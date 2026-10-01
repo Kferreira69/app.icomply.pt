@@ -1,5 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { date, oneOf, required, text } from '../common/utils/input';
+
+export const QUALITY_CONTROL_STATUSES = ['NOT_ASSESSED', 'PARTIAL', 'IMPLEMENTED', 'NOT_APPLICABLE'] as const;
+export const CAPA_TYPES = ['CORRECTIVE', 'PREVENTIVE'] as const;
+export const CAPA_STATUSES = ['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'CLOSED', 'OVERDUE', 'CANCELLED'] as const;
+export const CAPA_SOURCE_TYPES = ['AUDIT', 'INCIDENT', 'CUSTOMER_COMPLAINT', 'INTERNAL', 'RISK', 'OTHER'] as const;
+export const NC_CATEGORIES = ['PRODUCT', 'PROCESS', 'SUPPLIER', 'SYSTEM'] as const;
+export const NC_SEVERITIES = ['MINOR', 'MAJOR', 'CRITICAL'] as const;
+export const NC_STATUSES = ['OPEN', 'INVESTIGATING', 'CORRECTED', 'CLOSED'] as const;
 
 const ISO9001_CONTROLS = [
   { controlCode: 'ISO9001-4.1', clauseNumber: '4.1', title: 'Understanding the organization', description: 'Determine external and internal issues relevant to quality objectives' },
@@ -65,11 +74,41 @@ export class QualityService {
     };
   }
 
+  /** A user referenced by the body must belong to the caller's organisation. */
+  private async assertUserInOrg(organizationId: string, userId: unknown): Promise<string | null> {
+    const id = text(userId, 100);
+    if (!id) return null;
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Responsável inválido (não pertence à organização)');
+    return user.id;
+  }
+
+  /** Only these fields are editable; code, organisation, verification and closing columns are not. */
+  private async capaFields(organizationId: string, dto: any, isCreate: boolean) {
+    const data: any = {};
+    if (isCreate || dto?.type !== undefined) data.type = oneOf(dto?.type, CAPA_TYPES, 'Tipo');
+    if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (isCreate || dto?.description !== undefined) data.description = required(dto?.description, 'Descrição', 4000);
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, CAPA_STATUSES, 'Estado');
+    if (dto?.rootCause !== undefined) data.rootCause = text(dto.rootCause);
+    if (dto?.sourceType !== undefined) {
+      data.sourceType = text(dto.sourceType, 50) === null ? null : oneOf(dto.sourceType, CAPA_SOURCE_TYPES, 'Origem');
+    }
+    if (dto?.sourceRef !== undefined) data.sourceRef = text(dto.sourceRef, 300);
+    if (dto?.correctiveAction !== undefined) data.correctiveAction = text(dto.correctiveAction);
+    if (dto?.preventiveAction !== undefined) data.preventiveAction = text(dto.preventiveAction);
+    if (dto?.effectivenessCheck !== undefined) data.effectivenessCheck = text(dto.effectivenessCheck);
+    if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Data limite');
+    if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertUserInOrg(organizationId, dto.responsibleId);
+    return data;
+  }
+
   // CAPA CRUD
   async createCapa(organizationId: string, userId: string, dto: any) {
     const capaId = 'CAPA-' + Date.now().toString().slice(-6);
+    const fields = await this.capaFields(organizationId, dto, true);
     return (this.prisma as any).capaRecord.create({
-      data: { organizationId, capaId, responsibleId: userId, ...dto },
+      data: { responsibleId: userId, ...fields, organizationId, capaId },
     });
   }
 
@@ -83,9 +122,9 @@ export class QualityService {
   async updateCapa(organizationId: string, id: string, dto: any) {
     const capa = await (this.prisma as any).capaRecord.findFirst({ where: { id, organizationId } });
     if (!capa) throw new NotFoundException('CAPA not found');
-    const data: any = { ...dto };
-    if (dto.status === 'CLOSED' && !capa.closedAt) data.closedAt = new Date();
-    if (dto.status === 'PENDING_VERIFICATION' && !capa.verifiedAt) data.verifiedAt = null;
+    const data = await this.capaFields(organizationId, dto, false);
+    if (data.status === 'CLOSED' && !capa.closedAt) data.closedAt = new Date();
+    if (data.status === 'PENDING_VERIFICATION' && !capa.verifiedAt) data.verifiedAt = null;
     return (this.prisma as any).capaRecord.update({ where: { id }, data });
   }
 
@@ -103,18 +142,35 @@ export class QualityService {
     });
   }
 
+  private ncFields(dto: any, isCreate: boolean) {
+    const data: any = {};
+    if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (isCreate || dto?.category !== undefined) data.category = oneOf(dto?.category, NC_CATEGORIES, 'Categoria');
+    if (isCreate || dto?.severity !== undefined) data.severity = oneOf(dto?.severity, NC_SEVERITIES, 'Gravidade');
+    // `description` is a required column; the page lets it be left empty, so default to ''.
+    if (isCreate || dto?.description !== undefined) data.description = text(dto?.description) ?? '';
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, NC_STATUSES, 'Estado');
+    if (dto?.rootCause !== undefined) data.rootCause = text(dto.rootCause);
+    if (dto?.correctiveAction !== undefined) data.correctiveAction = text(dto.correctiveAction);
+    if (dto?.responsiblePerson !== undefined) data.responsiblePerson = text(dto.responsiblePerson, 200);
+    if (dto?.detectedAt !== undefined) data.detectedAt = date(dto.detectedAt, 'Data de deteção');
+    if (dto?.closedAt !== undefined) data.closedAt = date(dto.closedAt, 'Data de fecho');
+    return data;
+  }
+
   async createNC(organizationId: string, dto: any) {
     const ncId = 'NC-' + Date.now().toString().slice(-6);
+    const data = this.ncFields(dto, true);
     return (this.prisma as any).nonConformance.create({
-      data: { organizationId, ncId, ...dto },
+      data: { ...data, organizationId, ncId },
     });
   }
 
   async updateNC(organizationId: string, id: string, dto: any) {
     const nc = await (this.prisma as any).nonConformance.findFirst({ where: { id, organizationId } });
     if (!nc) throw new NotFoundException('Non-conformance not found');
-    const data: any = { ...dto };
-    if (dto.status === 'CLOSED' && !nc.closedAt) data.closedAt = new Date();
+    const data = this.ncFields(dto, false);
+    if (data.status === 'CLOSED' && !nc.closedAt && !data.closedAt) data.closedAt = new Date();
     return (this.prisma as any).nonConformance.update({ where: { id }, data });
   }
 
@@ -122,7 +178,16 @@ export class QualityService {
   async updateControl(organizationId: string, id: string, dto: any) {
     const control = await (this.prisma as any).qualityControl.findFirst({ where: { id, organizationId } });
     if (!control) throw new NotFoundException('Control not found');
-    return (this.prisma as any).qualityControl.update({ where: { id }, data: dto });
+    const data: any = {};
+    if (dto?.status !== undefined) {
+      data.status = oneOf(dto.status, QUALITY_CONTROL_STATUSES, 'Estado');
+      data.completedAt = data.status === 'IMPLEMENTED' ? control.completedAt ?? new Date() : null;
+    }
+    if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertUserInOrg(organizationId, dto.responsibleId);
+    return (this.prisma as any).qualityControl.update({ where: { id }, data });
   }
 
   private async seedControls(organizationId: string) {

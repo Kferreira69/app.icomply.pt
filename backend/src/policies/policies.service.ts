@@ -1,8 +1,11 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreatePolicyDto } from './dto/create-policy.dto';
-import { PolicyStatus } from '../generated/prisma/client';
+import { PolicyCategory, PolicyStatus } from '../generated/prisma/client';
 import { PolicyAttachmentsService } from './policy-attachments.service';
+import { date, oneOf, required, text, textList } from '../common/utils/input';
+
+const POLICY_CATEGORIES = Object.values(PolicyCategory) as readonly PolicyCategory[];
 
 @Injectable()
 export class PoliciesService {
@@ -13,10 +16,38 @@ export class PoliciesService {
 
   // ── Create ────────────────────────────────────────────────────
 
+  // Only these fields can be set from a request. status / version / ownerId / approverId / approvedAt belong to the
+  // workflow (submit / approve / archive / revert, attachments) and organizationId to the session: never from the body.
+  private async policyChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    // Stored as typed: the page resends it on every edit and a changed value starts a new version.
+    if (creating || dto?.content !== undefined) {
+      required(dto?.content, 'Conteúdo', 200000);
+      data.content = String(dto.content);
+    }
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.category !== undefined) data.category = oneOf(dto.category, POLICY_CATEGORIES, 'Categoria');
+    if (dto?.effectiveDate !== undefined) data.effectiveDate = date(dto.effectiveDate, 'Data de entrada em vigor');
+    if (dto?.reviewDate !== undefined) data.reviewDate = date(dto.reviewDate, 'Data de revisão');
+    if (dto?.expiresAt !== undefined) data.expiresAt = date(dto.expiresAt, 'Data de expiração');
+    if (dto?.tags !== undefined) data.tags = textList(dto.tags, 'Tags', 50, 100);
+    if (dto?.frameworkId !== undefined) {
+      const frameworkId = text(dto.frameworkId, 100);
+      if (frameworkId) {
+        const framework = await this.prisma.framework.findUnique({ where: { id: frameworkId }, select: { id: true } });
+        if (!framework) throw new BadRequestException('Framework inválida');
+      }
+      data.frameworkId = frameworkId;
+    }
+    return data;
+  }
+
   async create(dto: CreatePolicyDto, ownerId: string, organizationId: string) {
+    const changes = await this.policyChanges(dto, true);
     const policy = await this.prisma.policy.create({
       data: {
-        ...dto,
+        ...changes,
         ownerId,
         organizationId,
         version: '1.0',
@@ -30,7 +61,7 @@ export class PoliciesService {
       data: {
         policyId: policy.id,
         version: '1.0',
-        content: dto.content,
+        content: changes.content,
         changedById: ownerId,
         changeNote: 'Versão inicial',
       },
@@ -86,9 +117,12 @@ export class PoliciesService {
     const policy = await this.prisma.policy.findFirst({ where: { id, organizationId } });
     if (!policy) throw new NotFoundException('Policy not found');
 
+    const policyData = await this.policyChanges(data, false);
+    const changeNote = text(data?.changeNote, 500);
+
     // If content changed, bump version and save snapshot
     let newVersion = policy.version;
-    if (data.content && data.content !== policy.content) {
+    if (policyData.content && policyData.content !== policy.content) {
       const parts = policy.version.split('.');
       const minor = parseInt(parts[1] ?? '0') + 1;
       newVersion = `${parts[0]}.${minor}`;
@@ -97,15 +131,13 @@ export class PoliciesService {
         data: {
           policyId: id,
           version: newVersion,
-          content: data.content,
+          content: policyData.content,
           changedById: userId,
-          changeNote: data.changeNote || `Actualizado para v${newVersion}`,
+          changeNote: changeNote || `Actualizado para v${newVersion}`,
         },
       });
     }
 
-     
-    const { changeNote: _cn, ...policyData } = data;
     return this.prisma.policy.update({
       where: { id },
       data: { ...policyData, version: newVersion },

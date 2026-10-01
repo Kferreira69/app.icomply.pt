@@ -1,23 +1,57 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { boolStrict, oneOf, required, text } from '../common/utils/input';
 import { v4 as uuid } from 'uuid';
+
+const INTAKE_FIELD_TYPES = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date', 'file'] as const;
+const MAX_FIELDS = 100;
+const MAX_OPTIONS = 100;
 
 @Injectable()
 export class IntakeService {
   constructor(private prisma: PrismaService) {}
 
-  async create(organizationId: string, userId: string, dto: {
-    title: string;
-    description?: string;
-    fields: any[];
-  }) {
+  // The form definition is stored as JSON and rendered on a public page: rebuild every field from known keys.
+  private parseFields(v: unknown) {
+    if (!Array.isArray(v)) throw new BadRequestException('fields deve ser uma lista');
+    if (v.length > MAX_FIELDS) throw new BadRequestException(`No máximo ${MAX_FIELDS} campos`);
+    return v.map((f: any, i: number) => {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) throw new BadRequestException(`Campo ${i + 1} inválido`);
+      const field: Record<string, any> = {
+        id: required(f.id, `Id do campo ${i + 1}`, 100),
+        type: oneOf(f.type, INTAKE_FIELD_TYPES, `Tipo do campo ${i + 1}`),
+        label: text(f.label, 500) ?? '', // the builder lets it be blank
+        required: f.required === true,
+      };
+      const placeholder = text(f.placeholder, 300);
+      if (placeholder) field.placeholder = placeholder;
+      if (f.options !== undefined && f.options !== null) {
+        if (!Array.isArray(f.options) || f.options.length > MAX_OPTIONS) {
+          throw new BadRequestException(`Opções do campo ${i + 1} inválidas (máx. ${MAX_OPTIONS})`);
+        }
+        field.options = f.options.map((o: unknown) => text(o, 300)).filter((o: string | null): o is string => !!o);
+      }
+      return field;
+    });
+  }
+
+  // Only title / description / fields / isActive can be written from a request. organizationId, createdById,
+  // publicToken and the rest of the body are ignored.
+  private changes(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description, 4000);
+    if (creating || dto?.fields !== undefined) data.fields = this.parseFields(dto?.fields);
+    if (dto?.isActive !== undefined) data.isActive = boolStrict(dto.isActive, 'isActive');
+    return data;
+  }
+
+  async create(organizationId: string, userId: string, dto: any) {
     return this.prisma.intakeForm.create({
       data: {
+        ...this.changes(dto, true),
         organizationId,
         createdById: userId,
-        title: dto.title,
-        description: dto.description,
-        fields: dto.fields,
         publicToken: uuid(),
       },
       include: { createdBy: { select: { id: true, firstName: true, lastName: true } } },
@@ -58,16 +92,11 @@ export class IntakeService {
     return form;
   }
 
-  async update(id: string, organizationId: string, dto: {
-    title?: string;
-    description?: string;
-    fields?: any[];
-    isActive?: boolean;
-  }) {
+  async update(id: string, organizationId: string, dto: any) {
     await this.findOne(id, organizationId);
     return this.prisma.intakeForm.update({
       where: { id },
-      data: dto,
+      data: this.changes(dto, false),
     });
   }
 
@@ -84,13 +113,18 @@ export class IntakeService {
     ipAddress?: string;
   }) {
     const form = await this.findByToken(token);
+    if (!dto?.answers || typeof dto.answers !== 'object' || Array.isArray(dto.answers)) {
+      throw new BadRequestException('answers inválido');
+    }
+    if (JSON.stringify(dto.answers).length > 100_000) throw new BadRequestException('Respostas demasiado grandes');
     return this.prisma.intakeSubmission.create({
       data: {
         intakeFormId: form.id,
         answers: dto.answers,
-        submitterName: dto.submitterName,
-        submitterEmail: dto.submitterEmail,
-        ipAddress: dto.ipAddress,
+        submitterName: text(dto.submitterName, 200),
+        submitterEmail: text(dto.submitterEmail, 254),
+        // Set by the server from the request headers, not typed by anyone: cut rather than refuse.
+        ipAddress: String(dto.ipAddress ?? '').slice(0, 100) || null,
       },
     });
   }

@@ -1,6 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
+import { date, oneOf, required, text, textList } from '../common/utils/input';
+
+export const NIS2_INCIDENT_SEVERITIES = ['SIGNIFICANT', 'MAJOR', 'CRITICAL'] as const;
+const NIS2_SUBMISSION_TYPES = ['EARLY_WARNING', 'INITIAL_REPORT', 'FINAL_REPORT'] as const;
+// The submission workflow moves DRAFT → *_SENT by itself (submitNotification); the only status
+// a user may set by hand is closing the incident.
+const NIS2_MANUAL_STATUSES = ['CLOSED'] as const;
 
 // NIS2 Article 23 timeline:
 // T+24h: Early warning to NCA
@@ -32,17 +39,48 @@ export class Nis2IncidentsService {
     });
   }
 
+  private strList(v: unknown, label: string): string[] {
+    return v === undefined || v === null ? [] : textList(v, label);
+  }
+
+  private requiredDate(v: unknown, label: string): Date {
+    const d = date(v, label);
+    if (!d) throw new BadRequestException(`${label} é obrigatória`);
+    return d;
+  }
+
+  private async assertResponsible(organizationId: string, userId: unknown): Promise<string | null> {
+    const id = text(userId, 100);
+    if (!id) return null;
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Responsável inválido (não pertence à organização)');
+    return user.id;
+  }
+
   async create(organizationId: string, userId: string, dto: any) {
     const ref = `NIS2-INC-${Date.now().toString().slice(-6)}`;
-    const incidentDate = new Date(dto.incidentDate || Date.now());
+    const incidentDate = date(dto?.incidentDate, 'Data do incidente') ?? new Date();
+    const detectionDate = date(dto?.detectionDate, 'Data de deteção') ?? new Date();
+    // Built field by field: nothing else in the body (organizationId, status, workflow timestamps…) is stored.
+    const data = {
+      title: required(dto?.title, 'Título', 300),
+      description: text(dto?.description),
+      severity: oneOf(dto?.severity, NIS2_INCIDENT_SEVERITIES, 'Gravidade'),
+      incidentDate,
+      detectionDate,
+      affectedSystems: this.strList(dto?.affectedSystems, 'Sistemas afetados'),
+      affectedServices: this.strList(dto?.affectedServices, 'Serviços afetados'),
+      rootCause: text(dto?.rootCause),
+      impactDescription: text(dto?.impactDescription),
+      authorityName: text(dto?.authorityName, 200),
+      authorityCountry: text(dto?.authorityCountry, 10)?.toUpperCase() ?? null,
+    };
     return (this.prisma as any).nis2IncidentNotification.create({
       data: {
-        ...dto,
+        ...data,
         organizationId,
         responsibleId: userId,
         incidentRef: ref,
-        incidentDate,
-        detectionDate: dto.detectionDate ? new Date(dto.detectionDate) : new Date(),
         status: 'DRAFT',
       },
     });
@@ -68,11 +106,34 @@ export class Nis2IncidentsService {
   async update(id: string, organizationId: string, dto: any) {
     const n = await (this.prisma as any).nis2IncidentNotification.findFirst({ where: { id, organizationId } });
     if (!n) throw new NotFoundException('Not found');
-    return (this.prisma as any).nis2IncidentNotification.update({ where: { id }, data: dto });
+
+    // Only these fields can be changed; everything else (organizationId, incidentRef, the
+    // submission timestamps, status workflow…) is ignored.
+    const data: any = {};
+    if (dto?.title !== undefined) data.title = required(dto.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.severity !== undefined) data.severity = oneOf(dto.severity, NIS2_INCIDENT_SEVERITIES, 'Gravidade');
+    if (dto?.incidentDate !== undefined) data.incidentDate = this.requiredDate(dto.incidentDate, 'Data do incidente');
+    if (dto?.detectionDate !== undefined) data.detectionDate = this.requiredDate(dto.detectionDate, 'Data de deteção');
+    if (dto?.affectedSystems !== undefined) data.affectedSystems = this.strList(dto.affectedSystems, 'Sistemas afetados');
+    if (dto?.affectedServices !== undefined) data.affectedServices = this.strList(dto.affectedServices, 'Serviços afetados');
+    if (dto?.rootCause !== undefined) data.rootCause = text(dto.rootCause);
+    if (dto?.impactDescription !== undefined) data.impactDescription = text(dto.impactDescription);
+    if (dto?.earlyWarningText !== undefined) data.earlyWarningText = text(dto.earlyWarningText, 20000);
+    if (dto?.initialReportText !== undefined) data.initialReportText = text(dto.initialReportText, 20000);
+    if (dto?.finalReportText !== undefined) data.finalReportText = text(dto.finalReportText, 20000);
+    if (dto?.authorityName !== undefined) data.authorityName = text(dto.authorityName, 200);
+    if (dto?.authorityCountry !== undefined) data.authorityCountry = text(dto.authorityCountry, 10)?.toUpperCase() ?? null;
+    if (dto?.submissionRef !== undefined) data.submissionRef = text(dto.submissionRef, 200);
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, NIS2_MANUAL_STATUSES, 'Estado');
+    if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertResponsible(organizationId, dto.responsibleId);
+
+    return (this.prisma as any).nis2IncidentNotification.update({ where: { id }, data });
   }
 
-  async submitNotification(id: string, organizationId: string, type: 'EARLY_WARNING' | 'INITIAL_REPORT' | 'FINAL_REPORT') {
-    const n = await this.get(id, organizationId);
+  async submitNotification(id: string, organizationId: string, rawType: 'EARLY_WARNING' | 'INITIAL_REPORT' | 'FINAL_REPORT') {
+    const type = oneOf(rawType, NIS2_SUBMISSION_TYPES, 'Tipo de notificação');
+    await this.get(id, organizationId);
     const now = new Date();
     const statusMap = {
       EARLY_WARNING:  { field: 'earlyWarningAt',   status: 'EARLY_WARNING_SENT' },

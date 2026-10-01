@@ -4,10 +4,21 @@ import { BadRequestException } from '@nestjs/common';
 // whitelist those): pick the fields you accept, coerce them, reject garbage. Never hand a raw
 // body to Prisma — `{ organizationId, ...dto }` lets a caller overwrite organizationId.
 
-export const text = (v: unknown, max = 4000): string | null => {
+// Over the limit is a 400, never a silent cut: what a person typed is not thrown away.
+export const text = (v: unknown, max = 20_000): string | null => {
   if (v === undefined || v === null) return null;
   const s = String(v).trim();
-  return s ? s.slice(0, max) : null;
+  if (s.length > max) throw new BadRequestException(`Texto demasiado longo (máximo ${max} caracteres)`);
+  return s || null;
+};
+
+// A web address typed by a person: "www.site.pt" is read as https. Other schemes are refused.
+export const webUrl = (v: unknown, label: string, max = 2000): string | null => {
+  const s = text(v, max);
+  if (!s) return null;
+  const url = /^[a-z][a-z0-9+.-]*:/i.test(s) || !/^[^/\s]+\.[^/\s]+/.test(s) ? s : `https://${s}`;
+  if (!/^https?:\/\/[^\s"'<>]+$/i.test(url)) throw new BadRequestException(`${label} deve ser um endereço http(s) válido`);
+  return url;
 };
 
 export const required = (v: unknown, label: string, max = 500): string => {

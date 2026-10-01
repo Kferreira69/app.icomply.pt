@@ -1,5 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { Prisma } from '../generated/prisma/client';
+import { boolStrict, date, oneOf, required, text, textList } from '../common/utils/input';
+
+export const DORA_SERVICE_TYPES = ['ICT_SERVICES', 'CLOUD', 'SAAS', 'DATA_CENTER', 'NETWORK', 'SOFTWARE', 'OTHER'] as const;
+export const DORA_SUBSTITUTABILITY = ['EASY', 'MODERATE', 'DIFFICULT', 'IMPOSSIBLE'] as const;
+export const DORA_ENTRY_STATUSES = ['ACTIVE', 'TERMINATED', 'UNDER_REVIEW'] as const;
+const MAX_SUBCONTRACTORS = 50;
+const MAX_SUBCONTRACTORS_JSON = 20000;
 
 // DORA Article 28 — Register of Information fields required by ESA
 @Injectable()
@@ -27,23 +35,69 @@ export class DoraRegisterService {
   async list(organizationId: string, params?: any) {
     const where: any = { organizationId };
     if (params?.isCritical !== undefined) where.isCritical = params.isCritical === 'true';
-    if (params?.status) where.status = params.status;
+    // Only plain strings become a filter.
+    if (typeof params?.status === 'string' && params.status) where.status = params.status;
     return (this.prisma as any).doraRegisterEntry.findMany({
       where,
       orderBy: [{ isCritical: 'desc' }, { providerName: 'asc' }],
     });
   }
 
+  private subContractors(v: unknown): any[] | typeof Prisma.DbNull {
+    if (v === null || v === '') return Prisma.DbNull;
+    if (!Array.isArray(v)) throw new BadRequestException('Subcontratantes deve ser uma lista');
+    if (v.length > MAX_SUBCONTRACTORS) throw new BadRequestException(`Subcontratantes: no máximo ${MAX_SUBCONTRACTORS} itens`);
+    if (JSON.stringify(v).length > MAX_SUBCONTRACTORS_JSON) throw new BadRequestException('Subcontratantes demasiado extenso');
+    return v;
+  }
+
+  private stringList(v: unknown, label: string): string[] {
+    return v === null ? [] : textList(v, label);
+  }
+
+  /**
+   * Only these fields can be stored; everything else in the body (id, organizationId, createdAt…)
+   * is ignored — the page sends the whole row back on edit.
+   */
+  private entryChanges(dto: any, isCreate: boolean) {
+    const data: any = {};
+    const has = (k: string) => dto?.[k] !== undefined;
+    if (isCreate || has('providerName')) data.providerName = required(dto?.providerName, 'Nome do fornecedor', 300);
+    if (has('providerLei')) data.providerLei = text(dto.providerLei, 20);
+    if (has('providerCnpj')) data.providerCnpj = text(dto.providerCnpj, 30);
+    if (has('providerCountry')) data.providerCountry = text(dto.providerCountry, 10)?.toUpperCase() ?? 'PT';
+    if (isCreate || has('serviceType')) data.serviceType = oneOf(dto?.serviceType, DORA_SERVICE_TYPES, 'Tipo de serviço');
+    if (has('serviceDescription')) data.serviceDescription = text(dto.serviceDescription);
+    if (has('contractRef')) data.contractRef = text(dto.contractRef, 200);
+    if (has('contractStart')) data.contractStart = date(dto.contractStart, 'Início do contrato');
+    if (has('contractEnd')) data.contractEnd = date(dto.contractEnd, 'Fim do contrato');
+    if (has('isCritical')) data.isCritical = boolStrict(dto.isCritical, 'Função crítica');
+    if (has('concentrationRisk')) data.concentrationRisk = boolStrict(dto.concentrationRisk, 'Risco de concentração');
+    if (has('subContractors')) data.subContractors = this.subContractors(dto.subContractors);
+    if (has('dataTypes')) data.dataTypes = this.stringList(dto.dataTypes, 'Tipos de dados');
+    if (has('dataLocations')) data.dataLocations = this.stringList(dto.dataLocations, 'Localizações dos dados');
+    if (has('exitStrategy')) data.exitStrategy = text(dto.exitStrategy);
+    if (has('substitutability')) {
+      data.substitutability = dto.substitutability === null || dto.substitutability === ''
+        ? null
+        : oneOf(dto.substitutability, DORA_SUBSTITUTABILITY, 'Substituibilidade');
+    }
+    if (has('lastAssessedAt')) data.lastAssessedAt = date(dto.lastAssessedAt, 'Última avaliação');
+    if (has('status')) data.status = oneOf(dto.status, DORA_ENTRY_STATUSES, 'Estado');
+    if (has('notes')) data.notes = text(dto.notes);
+    return data;
+  }
+
   async create(organizationId: string, dto: any) {
     return (this.prisma as any).doraRegisterEntry.create({
-      data: { ...dto, organizationId },
+      data: { ...this.entryChanges(dto, true), organizationId },
     });
   }
 
   async update(id: string, organizationId: string, dto: any) {
     const entry = await (this.prisma as any).doraRegisterEntry.findFirst({ where: { id, organizationId } });
     if (!entry) throw new NotFoundException('Register entry not found');
-    return (this.prisma as any).doraRegisterEntry.update({ where: { id }, data: dto });
+    return (this.prisma as any).doraRegisterEntry.update({ where: { id }, data: this.entryChanges(dto, false) });
   }
 
   async remove(id: string, organizationId: string) {

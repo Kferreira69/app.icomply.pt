@@ -1,11 +1,24 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { WhistleblowStatus, WhistleblowTimelineEvent } from '../generated/prisma/client';
+import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
 import { randomBytes } from 'crypto';
+
+const WB_CATEGORIES = [
+  'CORRUPTION', 'FRAUD', 'BRIBERY', 'CONFLICT_OF_INTEREST', 'ABUSE_OF_POWER', 'EMBEZZLEMENT',
+  'MISUSE_OF_INFORMATION', 'DATA_BREACH', 'WORKPLACE_HARASSMENT', 'SAFETY_VIOLATION',
+  'ENVIRONMENTAL_VIOLATION', 'OTHER',
+] as const;
+const WB_STATUSES = ['RECEIVED', 'ACKNOWLEDGED', 'UNDER_INVESTIGATION', 'CONCLUDED', 'UNFOUNDED', 'ARCHIVED'] as const;
+const WB_PERSON_ROLES = ['ACCUSED', 'WITNESS', 'OTHER'] as const;
+const WB_CONCLUSION_TYPES = ['SUBSTANTIATED', 'UNSUBSTANTIATED', 'INSUFFICIENT_EVIDENCE'] as const;
+const MAX_PERSONS = 20;
+const MAX_ATTENDEES = 500;
 
 // ── Reference code generator ──────────────────────────────────
 function generateReferenceCode(seq: number): string {
@@ -24,6 +37,17 @@ export class WhistleblowService {
   // ── Public: Submit Report ────────────────────────────────────
 
   async submitReport(organizationId: string, dto: any) {
+    // Validate and normalise the public body first. Reporter identity is only ever kept for non-anonymous
+    // reports (anonymous is the default, also when the flag is missing).
+    const isAnonymous = dto?.isAnonymous === undefined || dto?.isAnonymous === null
+      ? true
+      : boolStrict(dto.isAnonymous, 'isAnonymous');
+    const category = oneOf(dto?.category, WB_CATEGORIES, 'Categoria');
+    const subject = required(dto?.subject, 'Assunto', 300);
+    const description = required(dto?.description, 'Descrição', 20000);
+    const incidentDate = date(dto?.incidentDate, 'Data do incidente');
+    const persons = this.cleanPersons(dto?.persons);
+
     // Count existing reports to generate sequential reference code
     const count = await this.prisma.whistleblowReport.count({
       where: { organizationId },
@@ -40,20 +64,20 @@ export class WhistleblowService {
         organizationId,
         referenceCode,
         secureToken,
-        isAnonymous: dto.isAnonymous ?? true,
-        category: dto.category,
-        subject: dto.subject,
-        description: dto.description,
-        incidentDate: dto.incidentDate ? new Date(dto.incidentDate) : undefined,
-        incidentLocation: dto.incidentLocation,
-        repeatOffense: dto.repeatOffense ?? false,
-        witnesses: dto.witnesses,
+        isAnonymous,
+        category,
+        subject,
+        description,
+        incidentDate: incidentDate ?? undefined,
+        incidentLocation: text(dto?.incidentLocation, 300),
+        repeatOffense: dto?.repeatOffense === undefined || dto?.repeatOffense === null ? false : boolStrict(dto.repeatOffense, 'repeatOffense'),
+        witnesses: text(dto?.witnesses, 2000),
         // Reporter info (only if not anonymous)
-        reporterName: dto.isAnonymous ? null : dto.reporterName,
-        reporterEmail: dto.isAnonymous ? null : dto.reporterEmail,
-        reporterPhone: dto.isAnonymous ? null : dto.reporterPhone,
-        reporterDept: dto.isAnonymous ? null : dto.reporterDept,
-        reporterRelation: dto.reporterRelation,
+        reporterName: isAnonymous ? null : text(dto?.reporterName, 200),
+        reporterEmail: isAnonymous ? null : text(dto?.reporterEmail, 254),
+        reporterPhone: isAnonymous ? null : text(dto?.reporterPhone, 50),
+        reporterDept: isAnonymous ? null : text(dto?.reporterDept, 200),
+        reporterRelation: text(dto?.reporterRelation, 50),
         ackDeadline,
         resolutionDeadline,
       },
@@ -64,22 +88,15 @@ export class WhistleblowService {
       data: {
         reportId: report.id,
         event: WhistleblowTimelineEvent.SUBMITTED,
-        description: `Denúncia submetida. Referência: ${referenceCode}. Canal: ${dto.isAnonymous ? 'Anónimo' : 'Identificado'}.`,
+        description: `Denúncia submetida. Referência: ${referenceCode}. Canal: ${isAnonymous ? 'Anónimo' : 'Identificado'}.`,
         actorRole: 'REPORTER',
       },
     });
 
     // Add accused/witness persons if provided
-    if (dto.persons?.length) {
+    if (persons.length) {
       await this.prisma.whistleblowPerson.createMany({
-        data: dto.persons.map((p: any) => ({
-          reportId: report.id,
-          role: p.role,
-          name: p.name,
-          jobTitle: p.jobTitle,
-          department: p.department,
-          notes: p.notes,
-        })),
+        data: persons.map(p => ({ ...p, reportId: report.id })),
       });
     }
 
@@ -90,6 +107,25 @@ export class WhistleblowService {
       message:
         'A sua denúncia foi recebida. Guarde o código de referência e o token para acompanhar o estado.',
     };
+  }
+
+  private cleanPersons(v: unknown) {
+    if (v === undefined || v === null) return [];
+    if (!Array.isArray(v)) throw new BadRequestException('persons deve ser uma lista');
+    if (v.length > MAX_PERSONS) throw new BadRequestException(`No máximo ${MAX_PERSONS} pessoas`);
+    return v.map((p: any) => ({
+      role: oneOf(p?.role, WB_PERSON_ROLES, 'Papel da pessoa') as any,
+      name: text(p?.name, 200),
+      jobTitle: text(p?.jobTitle, 200),
+      department: text(p?.department, 200),
+      notes: text(p?.notes, 2000),
+    }));
+  }
+
+  // The user must belong to the same organisation (assignees, training attendees…).
+  private async assertOrgUser(organizationId: string, userId: string, label = 'Utilizador') {
+    const user = await this.prisma.user.findFirst({ where: { id: userId, organizationId }, select: { id: true } });
+    if (!user) throw new BadRequestException(`${label} inválido`);
   }
 
   // ── Public: Check Status by Token ────────────────────────────
@@ -119,8 +155,8 @@ export class WhistleblowService {
 
   async listReports(organizationId: string, filters?: any) {
     const where: any = { organizationId };
-    if (filters?.status) where.status = filters.status;
-    if (filters?.category) where.category = filters.category;
+    if (filters?.status) where.status = oneOf(filters.status, WB_STATUSES, 'Estado');
+    if (filters?.category) where.category = oneOf(filters.category, WB_CATEGORIES, 'Categoria');
 
     const [reports, total] = await Promise.all([
       this.prisma.whistleblowReport.findMany({
@@ -176,32 +212,37 @@ export class WhistleblowService {
     });
     if (!report) throw new NotFoundException('Denúncia não encontrada.');
 
+    // Only the fields below can be changed by a manager; organizationId, referenceCode, secureToken, the
+    // reporter's data, deadlines and timestamps are never taken from the body.
     const data: any = {};
     const timelineEntries: any[] = [];
+    const newStatus = dto?.status ? oneOf(dto.status, WB_STATUSES, 'Estado') : undefined;
 
-    if (dto.status && dto.status !== report.status) {
-      data.status = dto.status;
+    if (newStatus && newStatus !== report.status) {
+      data.status = newStatus;
       timelineEntries.push({
         event: WhistleblowTimelineEvent.STATUS_CHANGED,
-        description: `Estado alterado: ${report.status} → ${dto.status}`,
+        description: `Estado alterado: ${report.status} → ${newStatus}`,
         actorId: userId,
         actorRole: 'MANAGER',
       });
 
-      if (dto.status === WhistleblowStatus.ACKNOWLEDGED && !report.acknowledgedAt) {
+      if (newStatus === WhistleblowStatus.ACKNOWLEDGED && !report.acknowledgedAt) {
         data.acknowledgedAt = new Date();
         timelineEntries[timelineEntries.length - 1].event =
           WhistleblowTimelineEvent.ACKNOWLEDGED;
       }
-      if (dto.status === WhistleblowStatus.CONCLUDED) {
+      if (newStatus === WhistleblowStatus.CONCLUDED) {
         data.concludedAt = new Date();
         timelineEntries[timelineEntries.length - 1].event =
           WhistleblowTimelineEvent.CONCLUDED;
       }
     }
 
-    if (dto.assignedToId !== undefined) {
-      data.assignedToId = dto.assignedToId;
+    if (dto?.assignedToId !== undefined) {
+      const assignee = text(dto.assignedToId, 100);
+      if (assignee) await this.assertOrgUser(organizationId, assignee, 'Responsável');
+      data.assignedToId = assignee;
       data.assignedAt = new Date();
       timelineEntries.push({
         event: WhistleblowTimelineEvent.ASSIGNED,
@@ -211,13 +252,18 @@ export class WhistleblowService {
       });
     }
 
-    if (dto.internalNotes !== undefined) data.internalNotes = dto.internalNotes;
-    if (dto.conclusionSummary !== undefined) data.conclusionSummary = dto.conclusionSummary;
-    if (dto.conclusionType !== undefined) data.conclusionType = dto.conclusionType;
-    if (dto.actionsTaken !== undefined) data.actionsTaken = dto.actionsTaken;
-    if (dto.regulatoryNotified !== undefined) {
-      data.regulatoryNotified = dto.regulatoryNotified;
-      if (dto.regulatoryNotified && !report.regulatoryNotified) {
+    if (dto?.internalNotes !== undefined) data.internalNotes = text(dto.internalNotes, 20000);
+    if (dto?.conclusionSummary !== undefined) data.conclusionSummary = text(dto.conclusionSummary, 20000);
+    if (dto?.conclusionType !== undefined) {
+      data.conclusionType = dto.conclusionType === null || dto.conclusionType === ''
+        ? null
+        : oneOf(dto.conclusionType, WB_CONCLUSION_TYPES, 'Tipo de conclusão');
+    }
+    if (dto?.actionsTaken !== undefined) data.actionsTaken = text(dto.actionsTaken, 20000);
+    if (dto?.regulatoryNotified !== undefined) {
+      const notified = boolStrict(dto.regulatoryNotified, 'regulatoryNotified');
+      data.regulatoryNotified = notified;
+      if (notified && !report.regulatoryNotified) {
         data.regulatoryNotifiedAt = new Date();
         timelineEntries.push({
           event: WhistleblowTimelineEvent.REGULATORY_NOTIFIED,
@@ -227,10 +273,12 @@ export class WhistleblowService {
         });
       }
     }
-    if (dto.deadlineExtended !== undefined) {
-      data.deadlineExtended = dto.deadlineExtended;
-      if (dto.extendedUntil) data.extendedUntil = new Date(dto.extendedUntil);
-      if (dto.extensionReason) data.extensionReason = dto.extensionReason;
+    if (dto?.deadlineExtended !== undefined) {
+      data.deadlineExtended = boolStrict(dto.deadlineExtended, 'deadlineExtended');
+      const extendedUntil = date(dto.extendedUntil, 'Prazo prorrogado');
+      if (extendedUntil) data.extendedUntil = extendedUntil;
+      const reason = text(dto.extensionReason, 2000);
+      if (reason) data.extensionReason = reason;
     }
 
     const updated = await this.prisma.whistleblowReport.update({
@@ -251,14 +299,16 @@ export class WhistleblowService {
   // ── Management: Add Internal Note ────────────────────────────
 
   async addNote(organizationId: string, reportId: string, note: string, userId: string) {
-    await this.prisma.whistleblowReport.findFirst({
+    const report = await this.prisma.whistleblowReport.findFirst({
       where: { id: reportId, organizationId },
+      select: { id: true },
     });
+    if (!report) throw new NotFoundException('Denúncia não encontrada.');
     return this.prisma.whistleblowTimeline.create({
       data: {
-        reportId,
+        reportId: report.id,
         event: WhistleblowTimelineEvent.NOTE_ADDED,
-        description: note,
+        description: required(note, 'Nota', 5000),
         actorId: userId,
         actorRole: 'MANAGER',
       },
@@ -465,6 +515,8 @@ export class WhistleblowService {
   }
 
   async upsertCodeOfConduct(organizationId: string, dto: any, id?: string) {
+    // Only these fields can be written from a request; organizationId, id, publishedAt and the rest are ignored.
+    const bool = (v: unknown, label: string) => (v === undefined || v === null ? undefined : boolStrict(v, label));
     if (id) {
       const existing = await this.prisma.codeOfConduct.findFirst({
         where: { id, organizationId },
@@ -473,18 +525,21 @@ export class WhistleblowService {
       return this.prisma.codeOfConduct.update({
         where: { id },
         data: {
-          title: dto.title,
-          content: dto.content,
-          version: dto.version,
-          requiresAck: dto.requiresAck,
-          reviewDate: dto.reviewDate ? new Date(dto.reviewDate) : undefined,
-          publishedAt: dto.publish ? new Date() : undefined,
-          isActive: dto.isActive,
+          title: dto?.title !== undefined ? required(dto.title, 'Título', 300) : undefined,
+          content: dto?.content !== undefined ? required(dto.content, 'Conteúdo', 200000) : undefined,
+          version: text(dto?.version, 50) ?? undefined,
+          requiresAck: bool(dto?.requiresAck, 'requiresAck'),
+          reviewDate: date(dto?.reviewDate, 'Data de revisão') ?? undefined,
+          publishedAt: bool(dto?.publish, 'publish') ? new Date() : undefined,
+          isActive: bool(dto?.isActive, 'isActive'),
         },
       });
     }
+    const title = required(dto?.title, 'Título', 300);
+    const content = required(dto?.content, 'Conteúdo', 200000);
+    const isActive = bool(dto?.isActive, 'isActive');
     // Deactivate previous active versions
-    if (dto.isActive) {
+    if (isActive) {
       await this.prisma.codeOfConduct.updateMany({
         where: { organizationId, isActive: true },
         data: { isActive: false },
@@ -493,18 +548,21 @@ export class WhistleblowService {
     return this.prisma.codeOfConduct.create({
       data: {
         organizationId,
-        title: dto.title,
-        content: dto.content,
-        version: dto.version ?? '1.0',
-        requiresAck: dto.requiresAck ?? true,
-        isActive: dto.isActive ?? true,
-        reviewDate: dto.reviewDate ? new Date(dto.reviewDate) : undefined,
-        publishedAt: dto.publish ? new Date() : undefined,
+        title,
+        content,
+        version: text(dto?.version, 50) ?? '1.0',
+        requiresAck: bool(dto?.requiresAck, 'requiresAck') ?? true,
+        isActive: isActive ?? true,
+        reviewDate: date(dto?.reviewDate, 'Data de revisão') ?? undefined,
+        publishedAt: bool(dto?.publish, 'publish') ? new Date() : undefined,
       },
     });
   }
 
-  async acknowledgeCodeOfConduct(conductId: string, userId: string, ipAddress?: string) {
+  async acknowledgeCodeOfConduct(organizationId: string, conductId: string, userId: string, ipAddress?: string) {
+    // The code of conduct must belong to the caller's organisation.
+    const conduct = await this.prisma.codeOfConduct.findFirst({ where: { id: conductId, organizationId }, select: { id: true } });
+    if (!conduct) throw new NotFoundException('Código de conduta não encontrado.');
     return this.prisma.codeOfConductAck.upsert({
       where: { conductId_userId: { conductId, userId } },
       create: { conductId, userId, ipAddress },
@@ -529,25 +587,58 @@ export class WhistleblowService {
     });
   }
 
+  // Only these fields can be written from a request; organizationId, id and the rest are ignored.
+  private trainingChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description, 4000);
+    if (creating || dto?.trainingDate !== undefined) {
+      const d = date(dto?.trainingDate, 'Data da formação');
+      if (!d) throw new BadRequestException('Data da formação é obrigatória');
+      data.trainingDate = d;
+    }
+    // 0 is what the page sends for an emptied field.
+    if (dto?.durationMinutes !== undefined && dto.durationMinutes !== null && dto.durationMinutes !== '' && Number(dto.durationMinutes) !== 0) {
+      data.durationMinutes = intBetween(dto.durationMinutes, 1, 1440, 'Duração (minutos)');
+    }
+    if (dto?.instructor !== undefined) data.instructor = text(dto.instructor, 200);
+    if (dto?.location !== undefined) data.location = text(dto.location, 500);
+    if (dto?.mandatory !== undefined) data.mandatory = boolStrict(dto.mandatory, 'mandatory');
+    if (dto?.materialUrl !== undefined) data.materialUrl = webUrl(dto.materialUrl, 'URL do material');
+    return data;
+  }
+
   async createTraining(organizationId: string, dto: any) {
+    const data = this.trainingChanges(dto, true);
+
+    // Attendees, when given, must all be users of this organisation.
+    let attendeeIds: string[] = [];
+    if (dto?.attendeeIds !== undefined && dto?.attendeeIds !== null) {
+      if (!Array.isArray(dto.attendeeIds)) throw new BadRequestException('attendeeIds deve ser uma lista');
+      if (dto.attendeeIds.length > MAX_ATTENDEES) throw new BadRequestException(`No máximo ${MAX_ATTENDEES} participantes`);
+      attendeeIds = [...new Set(dto.attendeeIds.map((uid: unknown) => text(uid, 100)).filter((x: string | null): x is string => !!x))] as string[];
+      if (attendeeIds.length) {
+        const found = await this.prisma.user.findMany({
+          where: { id: { in: attendeeIds }, organizationId },
+          select: { id: true },
+        });
+        if (found.length !== attendeeIds.length) throw new BadRequestException('Participante inválido');
+      }
+    }
+
     const training = await this.prisma.whistleblowTraining.create({
       data: {
+        ...data,
         organizationId,
-        title: dto.title,
-        description: dto.description,
-        trainingDate: new Date(dto.trainingDate),
-        durationMinutes: dto.durationMinutes ?? 60,
-        instructor: dto.instructor,
-        location: dto.location,
-        mandatory: dto.mandatory ?? true,
-        materialUrl: dto.materialUrl,
+        durationMinutes: data.durationMinutes ?? 60,
+        mandatory: data.mandatory ?? true,
       },
     });
 
-    // Auto-enroll all org users if attendeeIds provided
-    if (dto.attendeeIds?.length) {
+    // Auto-enroll the given org users
+    if (attendeeIds.length) {
       await this.prisma.whistleblowTrainingAttendee.createMany({
-        data: dto.attendeeIds.map((uid: string) => ({
+        data: attendeeIds.map(uid => ({
           trainingId: training.id,
           userId: uid,
         })),
@@ -559,31 +650,39 @@ export class WhistleblowService {
   }
 
   async updateTraining(organizationId: string, id: string, dto: any) {
-    await this.prisma.whistleblowTraining.findFirst({
+    const existing = await this.prisma.whistleblowTraining.findFirst({
       where: { id, organizationId },
+      select: { id: true },
     });
+    if (!existing) throw new NotFoundException('Formação não encontrada.');
     return this.prisma.whistleblowTraining.update({
       where: { id },
-      data: {
-        title: dto.title,
-        description: dto.description,
-        trainingDate: dto.trainingDate ? new Date(dto.trainingDate) : undefined,
-        durationMinutes: dto.durationMinutes,
-        instructor: dto.instructor,
-        location: dto.location,
-        mandatory: dto.mandatory,
-        materialUrl: dto.materialUrl,
-      },
+      data: this.trainingChanges(dto, false),
     });
   }
 
   async markAttendance(
+    organizationId: string,
     trainingId: string,
     userId: string,
     attended: boolean,
     score?: number,
     certificateUrl?: string,
   ) {
+    // Both the training and the attendee must belong to the caller's organisation.
+    const training = await this.prisma.whistleblowTraining.findFirst({
+      where: { id: trainingId, organizationId },
+      select: { id: true },
+    });
+    if (!training) throw new NotFoundException('Formação não encontrada.');
+    await this.assertOrgUser(organizationId, userId, 'Participante');
+
+    attended = boolStrict(attended, 'attended');
+    const scoreValue = score === undefined || score === null ? undefined : intBetween(score, 0, 100, 'Pontuação');
+    const certificate = certificateUrl === undefined ? undefined : webUrl(certificateUrl, 'URL do certificado');
+    score = scoreValue;
+    certificateUrl = certificate as any;
+
     return this.prisma.whistleblowTrainingAttendee.upsert({
       where: { trainingId_userId: { trainingId, userId } },
       create: {

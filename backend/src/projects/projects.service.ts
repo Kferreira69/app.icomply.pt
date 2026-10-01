@@ -1,23 +1,65 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectStatus } from '../generated/prisma/client';
+import { date, oneOf, required, text } from '../common/utils/input';
+
+const PROJECT_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED', 'ARCHIVED'] as const;
+const RAG_STATUSES = ['RED', 'AMBER', 'GREEN'] as const;
 
 @Injectable()
 export class ProjectsService {
   constructor(private prisma: PrismaService) {}
 
+  // The DTO classes are whitelisted by the ValidationPipe, but the data passed to Prisma is still built field
+  // by field: organizationId / id / complianceScore / completedAt can never come from the body, and the
+  // referenced framework / diagnostic run must exist (diagnostic runs: in the caller's organisation).
+  private async projectChanges(dto: Partial<CreateProjectDto> | undefined, organizationId: string, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.name !== undefined) data.name = required(dto?.name, 'Nome', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, PROJECT_STATUSES, 'Estado');
+    if (dto?.startDate !== undefined) data.startDate = date(dto.startDate, 'Data de início');
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    if (dto?.ragStatus !== undefined) data.ragStatus = dto.ragStatus === null ? null : oneOf(dto.ragStatus, RAG_STATUSES, 'Estado RAG');
+    if (dto?.statusNarrative !== undefined) data.statusNarrative = text(dto.statusNarrative);
+    if (creating || dto?.frameworkId !== undefined) {
+      const frameworkId = required(dto?.frameworkId, 'Framework', 100);
+      const framework = await this.prisma.framework.findUnique({ where: { id: frameworkId }, select: { id: true } });
+      if (!framework) throw new BadRequestException('Framework inválida');
+      data.frameworkId = frameworkId;
+    }
+    if (dto?.templateId !== undefined) {
+      const templateId = text(dto.templateId, 100);
+      if (templateId) {
+        const template = await this.prisma.template.findUnique({ where: { id: templateId }, select: { id: true } });
+        if (!template) throw new BadRequestException('Template inválido');
+      }
+      data.templateId = templateId;
+    }
+    if (dto?.diagnosticRunId !== undefined) {
+      const diagnosticRunId = text(dto.diagnosticRunId, 100);
+      if (diagnosticRunId) {
+        const run = await this.prisma.diagnosticRun.findFirst({ where: { id: diagnosticRunId, organizationId }, select: { id: true } });
+        if (!run) throw new BadRequestException('Diagnóstico inválido');
+      }
+      data.diagnosticRunId = diagnosticRunId;
+    }
+    return data;
+  }
+
   async create(dto: CreateProjectDto, organizationId: string) {
+    const data = await this.projectChanges(dto, organizationId, true);
     // Optionally auto-generate tasks from template
     const project = await this.prisma.project.create({
-      data: { ...dto, organizationId },
+      data: { ...data, organizationId },
       include: { framework: true, template: true },
     });
 
     // If a template is specified, generate tasks from it
-    if (dto.templateId) {
-      await this.generateTasksFromTemplate(project.id, dto.templateId, organizationId);
+    if (data.templateId) {
+      await this.generateTasksFromTemplate(project.id, data.templateId, organizationId);
     }
 
     return project;
@@ -69,7 +111,7 @@ export class ProjectsService {
     await this.findOne(id, organizationId);
     return this.prisma.project.update({
       where: { id },
-      data: dto,
+      data: await this.projectChanges(dto, organizationId, false),
       include: { framework: true },
     });
   }

@@ -1,5 +1,9 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { boolStrict, oneOf, text } from '../common/utils/input';
+
+export const FEATURE_FLAG_PLANS = ['FREE', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE'] as const;
+const MAX_BULK = 200;
 
 const DEFAULT_FLAGS = [
   // FREE
@@ -70,12 +74,29 @@ export class FeatureFlagsService implements OnModuleInit {
   }
 
   async updateFlag(key: string, data: { requiredPlan?: string; isActive?: boolean; label?: string; description?: string }) {
-    return (this.prisma as any).planFeatureFlag.update({ where: { key }, data });
+    // Only these columns are editable; `key`, `category`, `sortOrder` and ids are ignored.
+    const changes: any = {};
+    if (data?.requiredPlan !== undefined) changes.requiredPlan = oneOf(data.requiredPlan, FEATURE_FLAG_PLANS, 'Plano');
+    if (data?.isActive !== undefined) changes.isActive = boolStrict(data.isActive, 'isActive');
+    if (data?.label !== undefined) {
+      const label = text(data.label, 200);
+      if (!label) throw new BadRequestException('Etiqueta é obrigatória');
+      changes.label = label;
+    }
+    if (data?.description !== undefined) changes.description = text(data.description, 1000);
+    return (this.prisma as any).planFeatureFlag.update({ where: { key }, data: changes });
   }
 
   async bulkUpdate(updates: { key: string; requiredPlan: string }[]) {
+    if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
+    if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
+    const prepared = updates.map(u => {
+      const key = text(u?.key, 100);
+      if (!key) throw new BadRequestException('Cada alteração precisa de key');
+      return { key, requiredPlan: oneOf(u?.requiredPlan, FEATURE_FLAG_PLANS, 'Plano') };
+    });
     const results = await Promise.all(
-      updates.map(u => (this.prisma as any).planFeatureFlag.update({ where: { key: u.key }, data: { requiredPlan: u.requiredPlan } })),
+      prepared.map(u => (this.prisma as any).planFeatureFlag.update({ where: { key: u.key }, data: { requiredPlan: u.requiredPlan } })),
     );
     return { updated: results.length };
   }

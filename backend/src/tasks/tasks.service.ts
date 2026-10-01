@@ -4,6 +4,11 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TaskStatus, TaskPriority, NotificationType } from '../generated/prisma/client';
+import { date, num, oneOf, required, text, textList } from '../common/utils/input';
+
+const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'] as const;
+const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+const MAX_BULK_TASKS = 200;
 
 @Injectable()
 export class TasksService {
@@ -12,6 +17,61 @@ export class TasksService {
     private notifications: NotificationsService,
   ) {}
 
+  // The DTO classes are whitelisted by the ValidationPipe, but what reaches Prisma is built field by field:
+  // id / createdById / completedAt / organisation can never come from the body, and every reference
+  // (project, assignee, parent task) must belong to the caller's organisation.
+  private async taskChanges(dto: Partial<CreateTaskDto & UpdateTaskDto>, organizationId: string, creating: boolean, currentId?: string) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, TASK_STATUSES, 'Estado');
+    if (dto?.priority !== undefined) data.priority = oneOf(dto.priority, TASK_PRIORITIES, 'Prioridade');
+    if (dto?.startDate !== undefined) data.startDate = date(dto.startDate, 'Data de início');
+    if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Prazo');
+    if (dto?.estimatedHours !== undefined) data.estimatedHours = num(dto.estimatedHours, 'Horas estimadas');
+    if (dto?.actualHours !== undefined) data.actualHours = num(dto.actualHours, 'Horas reais');
+    if (dto?.sortOrder !== undefined && dto.sortOrder !== null) {
+      const n = Number(dto.sortOrder);
+      if (!Number.isInteger(n)) throw new BadRequestException('Ordem inválida');
+      data.sortOrder = n;
+    }
+    if (dto?.tags !== undefined) data.tags = textList(dto.tags, 'Tags', 50, 100);
+
+    if (dto?.assigneeId !== undefined) {
+      const assigneeId = text(dto.assigneeId, 100);
+      if (assigneeId) {
+        const user = await this.prisma.user.findFirst({ where: { id: assigneeId, organizationId }, select: { id: true } });
+        if (!user) throw new BadRequestException('Responsável inválido');
+      }
+      data.assigneeId = assigneeId;
+    }
+    if (dto?.controlId !== undefined) {
+      const controlId = text(dto.controlId, 100);
+      if (controlId) {
+        const control = await this.prisma.control.findUnique({ where: { id: controlId }, select: { id: true } });
+        if (!control) throw new BadRequestException('Controlo inválido');
+      }
+      data.controlId = controlId;
+    }
+    if (dto?.parentId !== undefined) {
+      const parentId = text(dto.parentId, 100);
+      if (parentId) {
+        if (parentId === currentId) throw new BadRequestException('Uma tarefa não pode ser subtarefa de si própria');
+        const parent = await this.prisma.task.findFirst({ where: { id: parentId, project: { organizationId } }, select: { id: true } });
+        if (!parent) throw new BadRequestException('Tarefa-mãe inválida');
+      }
+      data.parentId = parentId;
+    }
+    if (dto?.projectId !== undefined && !creating) {
+      // moving a task to another project is only allowed inside the organisation
+      const projectId = required(dto.projectId, 'Projeto', 100);
+      const project = await this.prisma.project.findFirst({ where: { id: projectId, organizationId }, select: { id: true } });
+      if (!project) throw new BadRequestException('Projeto inválido');
+      data.projectId = projectId;
+    }
+    return data;
+  }
+
   async create(dto: CreateTaskDto, createdById: string, organizationId: string) {
     // Verify project belongs to organization
     const project = await this.prisma.project.findFirst({
@@ -19,11 +79,11 @@ export class TasksService {
     });
     if (!project) throw new NotFoundException('Project not found');
 
+    const data = await this.taskChanges(dto, organizationId, true);
     const task = await this.prisma.task.create({
       data: {
-        ...dto,
-        startDate: dto.startDate ? new Date(dto.startDate) : undefined,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
+        ...data,
+        projectId: project.id,
         createdById,
       },
       include: {
@@ -119,16 +179,12 @@ export class TasksService {
   async update(id: string, organizationId: string, dto: UpdateTaskDto, userId: string) {
     await this.findOne(id, organizationId);
 
-    const updateData: any = {
-      ...dto,
-      startDate: dto.startDate ? new Date(dto.startDate) : undefined,
-      dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
-    };
+    const updateData: any = await this.taskChanges(dto, organizationId, false, id);
 
-    if (dto.status === TaskStatus.DONE) {
+    if (updateData.status === TaskStatus.DONE) {
       // Transition TO done — stamp completedAt if not already set
       updateData.completedAt = updateData.completedAt ?? new Date();
-    } else if (dto.status !== undefined) {
+    } else if (updateData.status !== undefined) {
       // Transition AWAY from done — clear completedAt
       updateData.completedAt = null;
     }
@@ -144,8 +200,9 @@ export class TasksService {
 
   async addComment(taskId: string, organizationId: string, userId: string, content: string) {
     await this.findOne(taskId, organizationId);
+    const body = required(content, 'Comentário', 5000);
     return this.prisma.taskComment.create({
-      data: { taskId, userId, content },
+      data: { taskId, userId, content: body },
       include: {
         user: { select: { firstName: true, lastName: true, avatarUrl: true } },
       },
@@ -153,13 +210,17 @@ export class TasksService {
   }
 
   async bulkUpdateStatus(ids: string[], status: TaskStatus, organizationId: string) {
-    const completedAt = status === TaskStatus.DONE ? new Date() : null;
+    const newStatus = oneOf(status, TASK_STATUSES, 'Estado') as TaskStatus;
+    if (!Array.isArray(ids) || ids.length === 0) throw new BadRequestException('Sem tarefas para atualizar');
+    if (ids.length > MAX_BULK_TASKS) throw new BadRequestException(`No máximo ${MAX_BULK_TASKS} tarefas por pedido`);
+    const safeIds = ids.map(id => required(id, 'Id da tarefa', 100));
+    const completedAt = newStatus === TaskStatus.DONE ? new Date() : null;
     return this.prisma.task.updateMany({
       where: {
-        id: { in: ids },
+        id: { in: safeIds },
         project: { organizationId },
       },
-      data: { status, completedAt },
+      data: { status: newStatus, completedAt },
     });
   }
 

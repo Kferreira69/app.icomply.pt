@@ -1,0 +1,162 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { ItsmService } from '../itsm.service';
+
+const ORG = 'org-1';
+const USER = 'user-1';
+
+function model() {
+  return {
+    findFirst: jest.fn().mockResolvedValue(null),
+    create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'new', ...data })),
+    update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'x', ...data })),
+  };
+}
+
+function make() {
+  const prisma: any = {
+    itsmChangeRequest: model(),
+    itsmIncident: model(),
+    itsmProblem: model(),
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) },
+  };
+  return { service: new ItsmService(prisma), prisma };
+}
+
+const extra = {
+  organizationId: 'extra-org', id: 'extra-id', requesterId: 'extra', reporterId: 'extra',
+  approverId: 'extra', changeId: 'X', incidentId: 'X', problemId: 'X', slaBreached: true,
+  approvedAt: '2000-01-01', implementedAt: '2000-01-01', resolvedAt: '2000-01-01', closedAt: '2000-01-01',
+  createdAt: '2000-01-01', updatedAt: '2000-01-01',
+};
+const PROTECTED = Object.keys(extra);
+
+describe('ItsmService input handling', () => {
+  describe('changes', () => {
+    it('create: organisation and requester come from the session, protected columns are dropped', async () => {
+      const { service, prisma } = make();
+      await service.createChange(ORG, { ...extra, title: ' T ', description: 'D', changeType: 'MAJOR', impactArea: ['a', ' b '], scheduledAt: '2030-01-02' }, USER);
+      const data = prisma.itsmChangeRequest.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ organizationId: ORG, requesterId: USER, title: 'T', description: 'D', changeType: 'MAJOR', impactArea: ['a', 'b'] });
+      expect(data.scheduledAt).toBeInstanceOf(Date);
+      expect(data.changeId).toMatch(/^CHG-/);
+      for (const k of ['id', 'approverId', 'approvedAt', 'implementedAt', 'closedAt', 'createdAt', 'updatedAt']) expect(data).not.toHaveProperty(k);
+    });
+
+    it('create: requires title and description, validates enums and dates', async () => {
+      const { service, prisma } = make();
+      await expect(service.createChange(ORG, { description: 'D' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createChange(ORG, { title: 'T' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createChange(ORG, { title: 'T', description: 'D', changeType: 'WHATEVER' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createChange(ORG, { title: 'T', description: 'D', status: 'NOPE' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createChange(ORG, { title: 'T', description: 'D', scheduledAt: 'not-a-date' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createChange(ORG, { title: 'T', description: 'D', impactArea: 'x' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createChange(ORG, 'string-body', USER)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.itsmChangeRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('update: looks the record up inside the organisation and 404s for a foreign one', async () => {
+      const { service, prisma } = make();
+      await expect(service.updateChange('c1', ORG, { title: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.itsmChangeRequest.findFirst.mock.calls[0][0].where).toEqual({ id: 'c1', organizationId: ORG });
+      expect(prisma.itsmChangeRequest.update).not.toHaveBeenCalled();
+    });
+
+    it('update: ignores protected columns and keeps the workflow timestamps server-side', async () => {
+      const { service, prisma } = make();
+      prisma.itsmChangeRequest.findFirst.mockResolvedValue({ id: 'c1' });
+      await service.updateChange('c1', ORG, { ...extra, status: 'CAB_APPROVED', notes: 'ok' });
+      const call = prisma.itsmChangeRequest.update.mock.calls[0][0];
+      expect(call.where).toEqual({ id: 'c1' });
+      expect(call.data.status).toBe('CAB_APPROVED');
+      expect(call.data.notes).toBe('ok');
+      expect(call.data.approvedAt).toBeInstanceOf(Date);
+      expect(call.data.approvedAt.getFullYear()).toBeGreaterThan(2020);
+      for (const k of PROTECTED.filter(k => k !== 'approvedAt')) expect(call.data).not.toHaveProperty(k);
+    });
+
+    it('update: sets implementedAt / closedAt on the matching status; rejects an invalid status', async () => {
+      const { service, prisma } = make();
+      prisma.itsmChangeRequest.findFirst.mockResolvedValue({ id: 'c1' });
+      await service.updateChange('c1', ORG, { status: 'COMPLETED' });
+      expect(prisma.itsmChangeRequest.update.mock.calls[0][0].data.implementedAt).toBeInstanceOf(Date);
+      await service.updateChange('c1', ORG, { status: 'REJECTED' });
+      expect(prisma.itsmChangeRequest.update.mock.calls[1][0].data.closedAt).toBeInstanceOf(Date);
+      await expect(service.updateChange('c1', ORG, { status: 'DONE' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.updateChange('c1', ORG, { title: '' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('incidents', () => {
+    it('create: organisation and reporter come from the session, protected columns are dropped', async () => {
+      const { service, prisma } = make();
+      await service.createIncident(ORG, { ...extra, title: 'T', description: 'D', priority: 'P1', affectedUsers: '12', affectedSystem: '' }, USER);
+      const data = prisma.itsmIncident.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ organizationId: ORG, reporterId: USER, priority: 'P1', affectedUsers: 12, affectedSystem: null });
+      expect(data.incidentId).toMatch(/^INC-/);
+      for (const k of ['id', 'slaBreached', 'resolvedAt', 'closedAt', 'createdAt', 'updatedAt']) expect(data).not.toHaveProperty(k);
+    });
+
+    it('rejects invalid enum, user count and a cross-organisation assignee', async () => {
+      const { service, prisma } = make();
+      const base = { title: 'T', description: 'D' };
+      await expect(service.createIncident(ORG, { ...base, priority: 'P9' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createIncident(ORG, { ...base, category: 'X' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createIncident(ORG, { ...base, affectedUsers: -3 }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createIncident(ORG, { ...base, affectedUsers: 'abc' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.createIncident(ORG, { ...base, assigneeId: 'stranger' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'stranger', organizationId: ORG });
+      expect(prisma.itsmIncident.create).not.toHaveBeenCalled();
+    });
+
+    it('update: org-scoped lookup, protected columns ignored, resolvedAt set by the server', async () => {
+      const { service, prisma } = make();
+      await expect(service.updateIncident('i1', ORG, { title: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.itsmIncident.findFirst.mock.calls[0][0].where).toEqual({ id: 'i1', organizationId: ORG });
+
+      prisma.itsmIncident.findFirst.mockResolvedValue({ id: 'i1' });
+      await service.updateIncident('i1', ORG, { ...extra, status: 'RESOLVED', resolution: 'fixed', assigneeId: 'u2' });
+      const data = prisma.itsmIncident.update.mock.calls[0][0].data;
+      expect(data).toMatchObject({ status: 'RESOLVED', resolution: 'fixed', assigneeId: 'u2' });
+      expect(data.resolvedAt.getFullYear()).toBeGreaterThan(2020);
+      for (const k of ['organizationId', 'id', 'reporterId', 'slaBreached', 'closedAt', 'createdAt']) expect(data).not.toHaveProperty(k);
+    });
+  });
+
+  describe('problems', () => {
+    it('create: owner defaults to the caller, organisation from the session, protected columns dropped', async () => {
+      const { service, prisma } = make();
+      await service.createProblem(ORG, { ...extra, title: 'T', description: 'D', category: 'SOFTWARE', solution: 'S', affectedServices: 'API' }, USER);
+      const data = prisma.itsmProblem.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ organizationId: ORG, ownerId: USER, resolution: 'S', affectedSystem: 'API' });
+      expect(data.problemId).toMatch(/^PRB-/);
+      expect(data).not.toHaveProperty('category'); // the page sends it, there is no column
+      for (const k of ['id', 'resolvedAt', 'closedAt', 'createdAt']) expect(data).not.toHaveProperty(k);
+    });
+
+    it('create/update: owner must belong to the organisation; invalid enums are rejected', async () => {
+      const { service, prisma } = make();
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.createProblem(ORG, { title: 'T', description: 'D', ownerId: 'stranger' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      prisma.user.findFirst.mockResolvedValue({ id: 'u2' });
+      await expect(service.createProblem(ORG, { title: 'T', description: 'D', priority: 'URGENT' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+
+      prisma.itsmProblem.findFirst.mockResolvedValue({ id: 'p1' });
+      await expect(service.updateProblem('p1', ORG, { status: 'OPEN' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.updateProblem('p1', ORG, { ownerId: '' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('update: org-scoped lookup and server-side closedAt', async () => {
+      const { service, prisma } = make();
+      await expect(service.updateProblem('p1', ORG, { title: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.itsmProblem.findFirst.mock.calls[0][0].where).toEqual({ id: 'p1', organizationId: ORG });
+
+      prisma.itsmProblem.findFirst.mockResolvedValue({ id: 'p1' });
+      await service.updateProblem('p1', ORG, { ...extra, status: 'CLOSED', rootCause: 'rc' });
+      const data = prisma.itsmProblem.update.mock.calls[0][0].data;
+      expect(data).toMatchObject({ status: 'CLOSED', rootCause: 'rc' });
+      expect(data.closedAt.getFullYear()).toBeGreaterThan(2020);
+      for (const k of ['organizationId', 'id', 'resolvedAt', 'createdAt']) expect(data).not.toHaveProperty(k);
+    });
+  });
+});
