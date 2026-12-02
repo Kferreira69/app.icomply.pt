@@ -81,7 +81,7 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como usar a chave de IA da tua organização',
-        body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
+        body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
       },
       {
         title: 'Onde vejo o que mudou em cada versão',

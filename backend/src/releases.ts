@@ -17,6 +17,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.1',
+    date: '2026-12-02',
+    title: 'AI Copilot mais barato com a sua chave de IA',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'AI Copilot: 99 €/mês; com a chave de IA da sua organização passa para 49 €/mês (valores sem IVA)',
+          'A IA da plataforma passa a usar a OpenAI por omissão',
+        ],
+      },
+      { kind: 'seguranca', items: ['Cópia de segurança antes de cada atualização da plataforma', 'Atualização de componentes e correção de falhas de segurança'] },
+    ],
+  },
+  {
     version: '2026.12',
     date: '2026-12-02',
     title: 'Navegação mais simples, assistente lateral e a sua própria IA',

@@ -115,6 +115,7 @@ export function OwnAiKeyCard() {
               Crie a chave na <a href={PROVIDERS[provider].console} target="_blank" rel="noreferrer" className="text-violet-600 underline">consola do fornecedor</a>.
               Uma assinatura do Claude ou do ChatGPT não é uma chave de API.
             </li>
+            <li>O add-on AI Copilot custa 99 €/mês com a IA da plataforma e 49 €/mês com a chave da sua organização (valores sem IVA).</li>
             <li>A chave é guardada cifrada, nunca volta a ser mostrada e pode removê-la quando quiser.</li>
             <li>Com a sua chave, um resumo dos dados de conformidade da organização é enviado ao fornecedor que escolher.</li>
           </ul>

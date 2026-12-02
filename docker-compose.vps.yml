@@ -151,6 +151,7 @@ services:
       TRULIOO_API_KEY: ${TRULIOO_API_KEY:-}
       # ── AI ──────────────────────────────────────────────────────
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # ── Moloni (faturação) ──────────────────────────────────────
       MOLONI_CLIENT_ID: ${MOLONI_CLIENT_ID}
       MOLONI_CLIENT_SECRET: ${MOLONI_CLIENT_SECRET}
