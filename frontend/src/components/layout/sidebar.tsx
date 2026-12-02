@@ -922,12 +922,23 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
           </div>
         </nav>
 
+        {/* ── Opt-in to the new layout: a labelled button, an icon alone went unnoticed ── */}
+        {onTryRail && !collapsed && (
+          <div className="px-2 pt-2 flex-shrink-0">
+            <button onClick={onTryRail}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-blue-500/50 px-3 py-2 text-xs font-semibold text-blue-300 hover:bg-blue-900/40 hover:text-white">
+              <Columns2 className="w-3.5 h-3.5 flex-shrink-0" />
+              Experimentar o menu novo
+            </button>
+          </div>
+        )}
+
         {/* ── Footer ───────────────────────────────────────────── */}
         <div className="border-t border-gray-700/60 p-2 flex-shrink-0 flex items-center gap-1">
           <div className="flex-1">
             <LocaleSwitcher collapsed={collapsed} />
           </div>
-          {onTryRail && (
+          {onTryRail && collapsed && (
             <button onClick={onTryRail} title="Experimentar o menu novo" aria-label="Experimentar o menu novo"
               className="p-1.5 rounded-lg transition-colors flex-shrink-0 text-gray-500 hover:text-gray-300 hover:bg-gray-800">
               <Columns2 className="w-3.5 h-3.5" />
