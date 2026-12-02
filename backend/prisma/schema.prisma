@@ -4827,3 +4827,72 @@ model OrgAiCredential {
 
   @@map("org_ai_credentials")
 }
+
+// ── Legal: DPA acceptance and notices to customers ───────────
+// No relation to Organization on purpose: these records are proof and must outlive the organisation.
+
+model DpaVersion {
+  id                 String   @id @default(uuid())
+  version            String   @unique
+  fileName           String
+  pdf                Bytes
+  sha256             String
+  requiresAcceptance Boolean  @default(true)
+  publishedAt        DateTime @default(now())
+  publishedById      String
+
+  @@map("dpa_versions")
+}
+
+model DpaAcceptance {
+  id             String   @id @default(uuid())
+  organizationId String
+  version        String
+  method         String   // IN_APP | SIGNED_PDF
+  signerName     String
+  signerRole     String
+  userId         String   // who accepted in the app, or who recorded the signed PDF
+  sha256         String   // of the PDF of that version
+  reference      String?  // where the signed PDF is kept
+  signedAt       DateTime @default(now())
+  ip             String?
+  userAgent      String?
+
+  @@index([organizationId, version])
+  @@map("dpa_acceptances")
+}
+
+model LegalNotice {
+  id            String               @id @default(uuid())
+  kind          String               // SUBPROCESSOR | DPA | PRIVACY | OTHER
+  titlePt       String
+  bodyPt        String               @db.Text
+  titleEn       String?
+  bodyEn        String?              @db.Text
+  effectiveAt   DateTime
+  publishedAt   DateTime             @default(now())
+  publishedById String
+  receipts      LegalNoticeReceipt[]
+
+  @@map("legal_notices")
+}
+
+model LegalNoticeReceipt {
+  id             String      @id @default(uuid())
+  noticeId       String
+  notice         LegalNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  organizationId String
+  userId         String
+  email          String
+  emailSentAt    DateTime?
+  emailError     String?
+  readAt         DateTime?
+  objectedAt     DateTime?
+  objection      String?     @db.Text
+  createdAt      DateTime    @default(now())
+
+  @@unique([noticeId, userId])
+  @@index([userId, readAt])
+  @@index([organizationId])
+  @@map("legal_notice_receipts")
+}

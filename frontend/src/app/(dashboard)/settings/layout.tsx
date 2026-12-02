@@ -14,6 +14,7 @@ const SETTINGS_TABS = [
   { href: '/settings/billing',       label: 'Faturação',      icon: CreditCard  },
   { href: '/settings/integrations',  label: 'Integrações',    icon: Plug        },
   { href: '/settings/audit-log',     label: 'Registo de Auditoria', icon: ScrollText },
+  { href: '/settings/legal',         label: 'Avisos legais',  icon: ScrollText },
 ];
 
 // Sub-pages every authenticated user (not just ADMIN/SUPER_ADMIN) may reach.

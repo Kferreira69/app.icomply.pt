@@ -11,6 +11,7 @@ import { CommandPalette } from '@/components/ui/command-palette';
 import { SearchHighlight } from '@/components/layout/search-highlight';
 import { HelpProvider } from '@/components/help/HelpContext';
 import { HelpSidebar } from '@/components/help/HelpSidebar';
+import { LegalGate } from '@/components/legal/legal-gate';
 
 const PIN_KEY = 'icomply-nav-pinned';
 // 'rail' = the new two-column menu + the side assistant, switched on by each user; anything else = classic
@@ -112,6 +113,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {rail && user?.role !== 'SUPPORT' && <AssistantPanel />}
 
         <HelpSidebar />
+        <LegalGate />
       </div>
     </HelpProvider>
   );
