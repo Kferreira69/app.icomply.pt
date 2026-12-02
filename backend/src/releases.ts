@@ -48,6 +48,7 @@ export const RELEASES: Release[] = [
           'O catálogo de add-ons mostra sempre todos os add-ons, e os valores em euros deixam de aparecer vazios ou como "NaN"',
         ],
       },
+      { kind: 'seguranca', items: ['Reforço das permissões na ligação entre organizações e na assinatura de relatórios'] },
     ],
   },
   {
