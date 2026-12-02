@@ -1,4 +1,31 @@
-# Cópias da base de dados antes de cada deploy
+# Cópias de segurança
+
+## Cópia diária externa (produção)
+
+`scripts/backup-offsite.sh` corre na VPS às 19:00 UTC e envia, cifrados, três ficheiros para um servidor
+dedicado: base de dados, ficheiros dos clientes e configuração. Esse servidor é copiado todas as noites para um
+cofre com imutabilidade. Os ficheiros com mais de 35 dias são apagados no destino.
+
+- Cifrados na VPS com um certificado público; **a chave privada e a frase-passe estão só com o responsável**.
+  Sem elas, as cópias não se recuperam.
+- O utilizador no destino só pode escrever (não lê nem apaga).
+- Instalar ou atualizar: `scripts/backup-keys.ps1` (uma vez) e o workflow **Install offsite backup on VPS**.
+- Registo na VPS: `~/icomply-offsite/registo.log`; último envio com sucesso: `~/icomply-offsite/ultimo-sucesso`.
+- Endereços e chaves não estão no repositório (segredos `BACKUP_*`).
+
+### Repor a partir da cópia externa
+
+Com os três ficheiros `AAAAMMDDThhmmssZ_icomply_*.cms` recuperados do destino ou do cofre:
+
+```bash
+openssl cms -decrypt -binary -inform DER -inkey icomply-copias-privada.pem -recip icomply-copias-publica.pem   -in <data>_icomply_bd.sql.gz.cms -out bd.sql.gz
+# repetir para _ficheiros.tar.gz.cms (out ficheiros.tar.gz) e _config.env.cms (out .env.production)
+```
+
+A base de dados repõe-se como abaixo; os ficheiros extraem-se para o volume `icomply_minio_data` com o
+serviço MinIO parado.
+
+## Cópia da base de dados antes de cada deploy
 
 Cada deploy (dev, staging, produção) corre `scripts/db-backup.sh` antes de reiniciar o backend.
 Se a cópia falhar, o deploy pára e os serviços continuam como estavam.
@@ -11,9 +38,8 @@ Se a cópia falhar, o deploy pára e os serviços continuam como estavam.
 
 ## O que não está coberto
 
-- Só há cópia quando há deploy; não é uma cópia diária.
-- As cópias ficam no mesmo servidor. Se o servidor se perder, perdem-se também.
-- Os ficheiros carregados pelos clientes (MinIO) não são copiados.
+Estas cópias ficam no mesmo servidor e só se fazem em cada deploy. O que as cobre contra a perda do servidor
+é a cópia diária externa, acima. Dev e staging não têm cópia externa.
 
 ## Repor
 
