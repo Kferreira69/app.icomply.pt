@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { MailService } from '../common/mail/mail.service';
 import { v4 as uuid } from 'uuid';
 import { AI_COPILOT } from './ai-copilot-price';
+import { mergeCatalogue, sellPrices } from './addon-catalogue';
 
 // ── Module catalogue ─────────────────────────────────────────
 
@@ -160,10 +161,10 @@ export class LicensingService {
   // ── Catalogue ────────────────────────────────────────────────
 
   async getCatalogue() {
-    const dbAddons = await (this.prisma as any).addonCatalogueItem.findMany({ where: { active: true } });
-    const addons = dbAddons.length > 0
-      ? dbAddons.map((a: any) => ({ key: a.key, label: a.label, monthlyPrice: Number(a.monthlyPrice), annualPrice: Number(a.annualPrice) }))
-      : ADDON_CATALOGUE;
+    const saved = await (this.prisma as any).addonCatalogueItem.findMany();
+    const addons = mergeCatalogue(ADDON_CATALOGUE, saved)
+      .filter((x: any) => x.active !== false)
+      .map((x: any) => ({ key: x.key, label: x.label, monthlyPrice: Number(x.monthlyPrice), annualPrice: Number(x.annualPrice) }));
     const withOwnKeyPrice = addons.map((a: any) => a.key === AI_COPILOT.key
       ? { ...a, ownKeyMonthlyPrice: AI_COPILOT.ownKeyMonthlyPrice, ownKeyAnnualPrice: AI_COPILOT.ownKeyAnnualPrice }
       : a);
@@ -173,15 +174,8 @@ export class LicensingService {
   // ── Add-on catalogue (superadmin cost/price management) ───────
 
   async listAddonCatalogue() {
-    const items = await (this.prisma as any).addonCatalogueItem.findMany({ orderBy: { key: 'asc' } });
-    if (items.length > 0) return items;
-    // Not seeded yet — surface the static defaults with costPrice=0 so the
-    // superadmin UI has something to edit before the first real seed runs.
-    return ADDON_CATALOGUE.map(a => ({
-      key: a.key, label: a.label, costPrice: 0,
-      monthlyPrice: a.monthlyPrice, annualPrice: a.annualPrice,
-      marginMultiplier: 1.5, active: true,
-    }));
+    const saved = await (this.prisma as any).addonCatalogueItem.findMany({ orderBy: { key: 'asc' } });
+    return mergeCatalogue(ADDON_CATALOGUE, saved);
   }
 
   async updateAddonCatalogueItem(
@@ -191,13 +185,12 @@ export class LicensingService {
     const existing = await (this.prisma as any).addonCatalogueItem.findUnique({ where: { key } });
     const catalogEntry = ADDON_CATALOGUE.find(a => a.key === key);
     const label = dto.label ?? existing?.label ?? catalogEntry?.label ?? key;
-    const marginMultiplier = dto.marginMultiplier ?? Number(existing?.marginMultiplier ?? 1.5);
-    const costPrice = dto.costPrice ?? Number(existing?.costPrice ?? 0);
-
-    // Sell price is auto-computed from cost × margin unless the superadmin
-    // explicitly overrides it in the same request.
-    const monthlyPrice = dto.monthlyPrice ?? Number((costPrice * marginMultiplier).toFixed(2));
-    const annualPrice = dto.annualPrice ?? Number((monthlyPrice * 10).toFixed(2)); // 2 months free, same convention as existing catalogue entries
+    const { costPrice, marginMultiplier, monthlyPrice, annualPrice } = sellPrices(dto, {
+      costPrice: Number(existing?.costPrice ?? 0),
+      marginMultiplier: Number(existing?.marginMultiplier ?? 1.5),
+      monthlyPrice: Number(existing?.monthlyPrice ?? catalogEntry?.monthlyPrice ?? 0),
+      annualPrice: Number(existing?.annualPrice ?? catalogEntry?.annualPrice ?? 0),
+    });
 
     return (this.prisma as any).addonCatalogueItem.upsert({
       where: { key },
