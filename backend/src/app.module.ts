@@ -82,11 +82,11 @@ import { IntegrationHubModule } from './integration-hub/integration-hub.module';
 import { CommonServicesModule } from './common/services/common-services.module';
 import { SupportTicketsModule } from './support-tickets/support-tickets.module';
 import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
+import { IdentityVerificationModule } from './identity-verification/identity-verification.module';
 import { QualityDocumentsModule } from './quality-documents/quality-documents.module';
 import { SearchModule } from './search/search.module';
 import { EnvironmentModule } from './environment/environment.module';
 import { StandardsModule } from './standards/standards.module';
-import { IdentityVerificationModule } from './identity-verification/identity-verification.module';
 
 @Module({
   imports: [
@@ -197,11 +197,11 @@ import { IdentityVerificationModule } from './identity-verification/identity-ver
     IntegrationHubModule,
     SupportTicketsModule,
     FeatureFlagsModule,
+    IdentityVerificationModule,
     QualityDocumentsModule,
     SearchModule,
     EnvironmentModule,
     StandardsModule,
-    IdentityVerificationModule,
   ],
   providers: [
     // ── ThrottlerGuard global — enforces @Throttle() on all routes ──

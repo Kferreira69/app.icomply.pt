@@ -6,6 +6,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../common/mail/mail.service';
 import { v4 as uuid } from 'uuid';
+import { AI_COPILOT } from './ai-copilot-price';
 import { MoloniClient } from './moloni/moloni.client';
 import { MoloniBilling, vatTreatment, BillingCustomer } from './moloni/moloni.billing';
 import { articleCatalogue } from './moloni/moloni.articles';
