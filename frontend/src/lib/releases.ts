@@ -1,0 +1,92 @@
+/**
+ * Versions of iComply and what each one brought: the single source for the version shown in the app and for the
+ * "Novidades" page. Newest first.
+ *
+ * Numbering by calendar: YYYY.MM (a second release in the same month is YYYY.MM.1, .2…).
+ * Writing rules: say what the customer can now do, in plain words. Security fixes are mentioned without detail.
+ * On every release: add an entry here AND set the same number in backend/src/version.ts (a test checks it).
+ */
+export type ChangeKind = 'novo' | 'melhorado' | 'corrigido' | 'seguranca';
+
+export interface Release {
+  version: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  changes: { kind: ChangeKind; items: string[] }[];
+}
+
+export const RELEASES: Release[] = [
+  {
+    version: '2026.12',
+    date: '2026-12-02',
+    title: 'Navegação mais simples, assistente lateral e a sua própria IA',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Menu em duas colunas, organizado por aquilo que quer fazer (opcional: pode voltar ao menu clássico)',
+          'Assistente ao lado de qualquer página, com sugestões e atalhos (Ctrl+J)',
+          'Use a sua própria chave de IA (Anthropic ou OpenAI): o consumo é faturado na sua conta',
+          'Verificação de identidade automática com a Didit para pessoas, empresas e listas de sanções',
+        ],
+      },
+      { kind: 'corrigido', items: ['Verificação de identidade de pessoas: o país do documento é agora aceite pelo fornecedor'] },
+    ],
+  },
+  {
+    version: '2026.11',
+    date: '2026-11-12',
+    title: 'Verificação de identidade completa',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Atualização do estado das verificações, a pedido e automática',
+          'Envio do link de verificação por email à pessoa',
+          'Teto mensal de consumo e relatório para faturação',
+        ],
+      },
+      { kind: 'seguranca', items: ['Reforço de segurança em toda a plataforma'] },
+    ],
+  },
+  {
+    version: '2026.10',
+    date: '2026-10-01',
+    title: 'Sete novas normas, ISO 14001, gestão documental e pesquisa global',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Sete normas com checklist, evidência por requisito e pontuação: ISO 22000, ISO 13485, ISO 20000-1, ISO 27018, ISO 27036, NIST AI RMF e ISO 23894',
+          'Gestão ambiental ISO 14001, com objetivos ligados às métricas ESG',
+          'Gestão documental por norma, com versões, aprovação e documentos partilhados entre normas',
+          'Pesquisa global em todo o conteúdo (Ctrl+K)',
+          'Anexos nas políticas, com histórico de versões',
+          'Verificação de identidade independente de fornecedor, com modo manual desde o primeiro dia',
+          'Avisos por email nos pedidos de suporte',
+        ],
+      },
+      { kind: 'corrigido', items: ['Listas das páginas Anti-Bribery e TISAX', 'Inicialização das métricas CSRD/GRI'] },
+      { kind: 'seguranca', items: ['Reforço de segurança e atualização de componentes'] },
+    ],
+  },
+  {
+    version: '1.0',
+    date: '2026-06-13',
+    title: 'Lançamento',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Painel executivo, riscos, projetos, tarefas e evidências',
+          'Relatórios em PDF e Excel e centro de confiança público',
+          'Módulos GDPR, NIS2, ISO 27701, DORA, ESG, fornecedores e continuidade de negócio',
+          'Aprovações, matriz RACI, formulários de entrada, automações e portal de auditores',
+          'Assistente de IA',
+        ],
+      },
+    ],
+  },
+];
+
+export const APP_VERSION = RELEASES[0].version;

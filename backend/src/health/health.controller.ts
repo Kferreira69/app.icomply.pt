@@ -8,6 +8,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { UserRole } from '../generated/prisma/client';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
+import { APP_VERSION } from '../version';
 
 @ApiTags('Health')
 @Controller('health')
@@ -37,7 +38,7 @@ export class HealthController {
     return {
       status: db ? 'ok' : 'degraded',
       timestamp: new Date().toISOString(),
-      version: process.env.npm_package_version || '1.0.0',
+      version: APP_VERSION,
       environment: process.env.NODE_ENV || 'development',
       services: {
         database: db    ? 'up' : 'down',
@@ -56,7 +57,7 @@ export class HealthController {
   @ApiOperation({ summary: 'Application version info' })
   getVersion() {
     return {
-      version: process.env.APP_VERSION || '1.0.0',
+      version: APP_VERSION,
       name: 'iComply OS',
       buildDate: process.env.BUILD_DATE || new Date().toISOString().split('T')[0],
       environment: process.env.NODE_ENV || 'development',
