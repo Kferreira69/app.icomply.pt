@@ -1,4 +1,4 @@
-import { monthlyBill, planForMonth, priceFor, type BilledCheck } from '../kyc-billing';
+import { monthlyBill, nextPeriodStart, planForMonth, planInEffect, priceFor, samePrice, type BilledCheck } from '../kyc-billing';
 
 const PLAN = {
   monthlyFee: 15, includedAmount: 15,
@@ -48,5 +48,34 @@ describe('monthly KYC bill', () => {
     expect(planForMonth(history, new Date('2026-12-01T00:00:00.000Z'))).toBeNull();
     expect(planForMonth(history, new Date('2027-01-01T00:00:00.000Z'))?.version).toBe(1);
     expect(planForMonth(history, new Date('2027-03-01T00:00:00.000Z'))?.version).toBe(2);
+  });
+});
+
+describe('changing the pack', () => {
+  const v1 = { ...PLAN, version: 1, acceptedAt: '2026-12-10T10:00:00.000Z', effectiveFrom: '2026-12-10T10:00:00.000Z' };
+  const v2 = { ...PLAN, version: 2, monthlyFee: 30, includedAmount: 30, acceptedAt: '2027-01-12T10:00:00.000Z', effectiveFrom: '2027-02-01T00:00:00.000Z' };
+
+  it('keeps the running month and applies from the next one', () => {
+    expect(planInEffect([v1, v2], new Date('2027-01-31T23:00:00.000Z'))?.monthlyFee).toBe(15);
+    expect(planInEffect([v1, v2], new Date('2027-02-01T00:00:00.000Z'))?.monthlyFee).toBe(30);
+    expect(planForMonth([v1, v2], new Date('2027-02-01T00:00:00.000Z'))?.version).toBe(1); // January
+    expect(planForMonth([v1, v2], new Date('2027-03-01T00:00:00.000Z'))?.version).toBe(2); // February
+  });
+
+  it('lets a later agreement replace one still scheduled', () => {
+    const v3 = { ...v1, version: 3, monthlyFee: 45, acceptedAt: '2027-01-20T10:00:00.000Z', effectiveFrom: '2027-02-01T00:00:00.000Z' };
+    expect(planInEffect([v1, v2, v3], new Date('2027-02-02T00:00:00.000Z'))?.version).toBe(3);
+  });
+
+  it('starts on the next month for monthly customers and on the renewal for annual ones', () => {
+    const now = new Date('2026-12-15T12:00:00.000Z');
+    expect(nextPeriodStart({ billingCycle: 'MONTHLY', nextBillingDate: '2026-12-20T00:00:00.000Z' }, now).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+    expect(nextPeriodStart({ billingCycle: 'ANNUAL', nextBillingDate: '2027-06-15T00:00:00.000Z' }, now).toISOString()).toBe('2027-06-15T00:00:00.000Z');
+    expect(nextPeriodStart({ billingCycle: 'ANNUAL', startDate: '2026-03-01T00:00:00.000Z' }, now).toISOString()).toBe('2027-03-01T00:00:00.000Z');
+  });
+
+  it('does not treat a new spending ceiling as a change of price', () => {
+    expect(samePrice(PLAN, { ...PLAN })).toBe(true);
+    expect(samePrice(PLAN, { ...PLAN, monthlyFee: 30 })).toBe(false);
   });
 });

@@ -17,6 +17,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.5',
+    date: '2026-12-02',
+    title: 'Alteração de pack sem interrupções',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'O pack da verificação de identidade é o acordado consigo; uma alteração à mensalidade ou aos preços só vale a partir da mensalidade seguinte (ou da próxima anuidade)',
+          'Enquanto uma proposta nova espera aceitação, ou ainda não começou, a verificação automática continua com as condições em vigor',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.4',
     date: '2026-12-02',
     title: 'Avisos legais e DPA na plataforma',

@@ -182,6 +182,13 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
           </ul>
           {c.terms.note && <p className="text-xs text-gray-500">{c.terms.note}</p>}
           <p className="text-xs text-gray-500">Valores sem IVA. As verificações manuais não têm custo.</p>
+          {c.current && c.current.version !== c.terms.version && (
+            <p className="text-xs text-amber-800">
+              {c.scheduledFrom ? <>Estas condições aplicam-se a partir de <b>{format(new Date(c.scheduledFrom), 'dd/MM/yyyy')}</b>. </>
+                : c.wouldApplyFrom ? <>Se aceitar, aplicam-se a partir de <b>{format(new Date(c.wouldApplyFrom), 'dd/MM/yyyy')}</b>. </> : null}
+              Até lá mantêm-se as atuais (v{c.current.version}{c.current.monthlyFee ? `, mensalidade ${money(c.current.monthlyFee, c.current.currency)}` : ''}).
+            </p>
+          )}
           {c.accepted ? (
             <p className="text-xs text-green-700">Aceites em {format(new Date(c.acceptance.acceptedAt), 'dd/MM/yyyy')}.</p>
           ) : canAccept ? (

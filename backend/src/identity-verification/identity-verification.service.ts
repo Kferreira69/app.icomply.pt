@@ -20,7 +20,9 @@ import {
 import { DecisionDto } from './dto/decision.dto';
 import { ProposeTermsDto } from './dto/terms.dto';
 import { RoutingDto } from './dto/routing.dto';
-import { monthlyBill, planForMonth, priceFor, type BilledCheck, type MonthlyPlan } from './kyc-billing';
+import {
+  monthlyBill, nextPeriodStart, planForMonth, planInEffect, priceFor, samePrice, type BilledCheck, type MonthlyPlan,
+} from './kyc-billing';
 
 export const IDENTITY_VERIFICATION_ADDON_KEY = 'identity_verification';
 export const MANUAL_PROVIDER_ID = 'MANUAL';
@@ -144,14 +146,47 @@ export class IdentityVerificationService {
   }
 
   /**
+   * The terms in force now. A newer proposal still to be accepted, or accepted but scheduled for the next period,
+   * does not interrupt them.
+   */
+  private currentTerms(c: Commercial, at = new Date()): KycTerms | null {
+    const plan = planInEffect(c.history, at);
+    // accepted before the history of plans existed
+    if (!plan) return !c.history?.length && this.isAccepted(c) ? c.terms! : null;
+    const same = c.terms?.version === plan.version ? c.terms : undefined;
+    return {
+      version: plan.version,
+      currency: plan.currency ?? c.terms?.currency ?? 'EUR',
+      setupFee: same?.setupFee ?? 0,
+      prices: (plan.prices ?? c.terms?.prices ?? {}) as KycTerms['prices'],
+      overagePrices: plan.overagePrices as KycTerms['prices'],
+      monthlyCap: plan.monthlyCap ?? same?.monthlyCap,
+      monthlyFee: plan.monthlyFee || undefined,
+      includedAmount: plan.monthlyFee ? plan.includedAmount : undefined,
+      note: same?.note,
+      proposedAt: same?.proposedAt ?? plan.acceptedAt,
+      proposedById: same?.proposedById ?? '',
+    };
+  }
+
+  /** From when the proposed terms would apply if accepted now. */
+  private async effectiveDate(organizationId: string, c: Commercial, now: Date): Promise<Date> {
+    const current = this.currentTerms(c, now);
+    if (!current || samePrice(current, c.terms!)) return now;
+    const subscription = await this.prisma.license.findUnique({
+      where: { organizationId }, select: { billingCycle: true, nextBillingDate: true, startDate: true },
+    });
+    return nextPeriodStart(subscription, now);
+  }
+
+  /**
    * How a request is served: through the external provider (only when configured on the platform, the customer
    * accepted the terms for that feature and the monthly cap allows it) or manually.
    */
   private async pickEngine(organizationId: string, feature: Feature): Promise<Engine> {
     const addon = await this.findAddon(organizationId);
-    const commercial = this.commercialFrom(addon);
-    if (!this.isAccepted(commercial)) return { mode: 'MANUAL' };
-    const terms = commercial.terms as KycTerms;
+    const terms = this.currentTerms(this.commercialFrom(addon));
+    if (!terms) return { mode: 'MANUAL' };
     if (terms.prices[feature] == null) return { mode: 'MANUAL' }; // feature not part of the accepted terms
     // the provider routed to this feature, else the default, else any configured one that can do it
     const provider = this.registry.resolveFor(feature, this.preferredFrom(addon, feature));
@@ -169,6 +204,14 @@ export class IdentityVerificationService {
     const selected = this.preferredFrom(addon);
     const commercial = this.commercialFrom(addon);
     const accepted = this.isAccepted(commercial);
+    const now = new Date();
+    const current = this.currentTerms(commercial, now);
+    const awaiting = !!commercial.terms && !accepted;
+    // accepted but not in force yet
+    const scheduled = accepted && current && current.version !== commercial.terms!.version
+      ? (commercial.history ?? []).find(p => p.version === commercial.terms!.version) : undefined;
+    // for a proposal still to be accepted: from when it would apply
+    const wouldApply = awaiting && current ? await this.effectiveDate(organizationId, commercial, now) : null;
     let effective: string | null = null;
     try { effective = this.registry.resolve(selected).id; } catch { /* nothing configured */ }
     const providers = this.registry.list();
@@ -179,25 +222,28 @@ export class IdentityVerificationService {
     }]));
     const anyAutomated = FEATURES.some(f => (routing as any)[f].effective);
     const { checks: monthChecks, ...usage } = await this.usage(organizationId);
-    const cap = commercial.terms?.monthlyCap ?? null;
-    const prices = Object.values(commercial.terms?.prices ?? {}).filter((p): p is number => typeof p === 'number');
+    const cap = (current ?? commercial.terms)?.monthlyCap ?? null;
+    const prices = Object.values((current ?? commercial.terms)?.prices ?? {}).filter((p): p is number => typeof p === 'number');
     return {
       // without the add-on nothing can be requested: the UI shows an activation notice instead of a form that fails
       addonActive: await this.licensing.hasActiveAddon(organizationId, IDENTITY_VERIFICATION_ADDON_KEY),
       providers, selected, effective, platformDefault: this.registry.defaultId(), routing,
-      // MANUAL until a provider is configured AND the customer accepted the terms
-      mode: accepted && anyAutomated ? 'AUTOMATED' : 'MANUAL',
+      // MANUAL until a provider is configured AND there are accepted terms in force
+      mode: current && anyAutomated ? 'AUTOMATED' : 'MANUAL',
       commercial: {
         terms: commercial.terms ?? null,
         acceptance: commercial.acceptance ?? null,
         accepted,
-        awaitingAcceptance: !!commercial.terms && !accepted,
+        awaitingAcceptance: awaiting,
         providerReady: anyAutomated,
+        current,
+        scheduledFrom: scheduled?.effectiveFrom ?? null,
+        wouldApplyFrom: wouldApply && wouldApply > now ? wouldApply.toISOString() : null,
       },
       usage: {
         ...usage, cap,
-        // what the month costs so far, fee included (only once the terms are accepted)
-        ...(accepted && commercial.terms?.monthlyFee ? { bill: monthlyBill(monthChecks, commercial.terms) } : {}),
+        // what the month costs so far, fee included (only while there are terms in force)
+        ...(current?.monthlyFee ? { bill: monthlyBill(monthChecks, current) } : {}),
         capReached: cap != null && prices.length > 0 && usage.amount + Math.min(...prices) > cap,
       },
     };
@@ -319,11 +365,16 @@ export class IdentityVerificationService {
     if (commercial.terms.version !== version) {
       throw new BadRequestException('As condições foram atualizadas. Reveja a versão mais recente antes de aceitar.');
     }
-    const acceptance: KycAcceptance = { version, acceptedAt: new Date().toISOString(), acceptedById: userId };
+    const now = new Date();
+    const acceptance: KycAcceptance = { version, acceptedAt: now.toISOString(), acceptedById: userId };
+    const effectiveFrom = (await this.effectiveDate(organizationId, commercial, now)).toISOString();
     // what was agreed from now on, so that a later revision does not rewrite what past months cost
     const { monthlyFee = 0, includedAmount = 0 } = commercial.terms;
-    const { prices, overagePrices } = commercial.terms;
-    const history = [...(commercial.history ?? []), { version, monthlyFee, includedAmount, prices, overagePrices, acceptedAt: acceptance.acceptedAt }];
+    const { prices, overagePrices, currency, monthlyCap } = commercial.terms;
+    const history: MonthlyPlan[] = [
+      ...(commercial.history ?? []),
+      { version, monthlyFee, includedAmount, prices, overagePrices, currency, monthlyCap, acceptedAt: acceptance.acceptedAt, effectiveFrom },
+    ];
     await this.saveMetadata(addon, { kycCommercial: { ...commercial, terms: commercial.terms, acceptance, history } });
     return this.getProviderSettings(organizationId);
   }
