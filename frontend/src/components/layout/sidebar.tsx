@@ -18,6 +18,7 @@ import {
   Star, Clock, ChevronRight, SlidersHorizontal, GripVertical, Flag, Recycle, Columns2,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
+import { APP_VERSION } from '@/lib/releases';
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { featureFlagsApi, api } from '@/lib/api';
@@ -956,9 +957,9 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
         </div>
 
         {!collapsed && (
-          <div className="px-4 py-2 text-xs text-gray-500 text-center flex-shrink-0">
-            v1.0.0
-          </div>
+          <Link href="/changelog" className="block px-4 py-2 text-xs text-gray-500 hover:text-gray-300 text-center flex-shrink-0">
+            Versão {APP_VERSION} · Novidades
+          </Link>
         )}
       </aside>
     </>
