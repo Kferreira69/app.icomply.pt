@@ -14,6 +14,10 @@ describe('add-on catalogue', () => {
     expect(merged.map(a => a.monthlyPrice)).toEqual([120, 79]);
   });
 
+  it('does not offer a retired add-on, even with a saved price', () => {
+    expect(mergeCatalogue(DEFAULTS, [{ key: 'white_label', label: 'White Label', monthlyPrice: 199 }]).map(a => a.key)).toEqual(['ai_copilot', 'api_access']);
+  });
+
   it('never makes an add-on free just because there is no cost yet', () => {
     const current = { costPrice: 0, marginMultiplier: 1.5, monthlyPrice: 99, annualPrice: 990 };
     expect(sellPrices({ marginMultiplier: 2 }, current)).toMatchObject({ monthlyPrice: 99, annualPrice: 990 });

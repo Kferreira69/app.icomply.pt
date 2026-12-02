@@ -4,6 +4,12 @@
  */
 export interface StaticAddon { key: string; label: string; monthlyPrice: number; annualPrice: number }
 
+/**
+ * Add-ons no longer offered: not listed, even if a price was saved. Customer records are kept.
+ * white_label (2026-12-02): if it comes back, the customer's brand always carries "by iComply.pt" at the foot of the screen.
+ */
+export const RETIRED_ADDONS = new Set(['white_label']);
+
 export function mergeCatalogue(defaults: readonly StaticAddon[], saved: any[]): any[] {
   const byKey = new Map(saved.map(a => [a.key, a]));
   const listed = defaults.map(d => {
@@ -11,7 +17,7 @@ export function mergeCatalogue(defaults: readonly StaticAddon[], saved: any[]): 
     return row ?? { key: d.key, label: d.label, costPrice: 0, monthlyPrice: d.monthlyPrice, annualPrice: d.annualPrice, marginMultiplier: 1.5, active: true };
   });
   const known = new Set(defaults.map(d => d.key));
-  return [...listed, ...saved.filter(a => !known.has(a.key))];
+  return [...listed, ...saved.filter(a => !known.has(a.key))].filter(a => !RETIRED_ADDONS.has(a.key));
 }
 
 /**
