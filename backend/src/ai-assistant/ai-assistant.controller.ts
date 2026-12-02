@@ -1,4 +1,9 @@
-import { Controller, Post, Get, Body, UseGuards, Request, Query } from '@nestjs/common';
+import { Controller, Post, Get, Put, Delete, Body, UseGuards, Request, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { Roles } from '../common/decorators/roles.decorator';
+import { UserRole } from '../generated/prisma/client';
+import { AiCredentialsService } from './ai-credentials.service';
+import { SaveAiKeyDto } from './dto/ai-key.dto';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { AiAssistantService } from './ai-assistant.service';
@@ -13,7 +18,31 @@ interface ChatDto { messages: ChatMessage[]; currentModule?: string; }
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('ai-assistant')
 export class AiAssistantController {
-  constructor(private readonly service: AiAssistantService) {}
+  constructor(
+    private readonly service: AiAssistantService,
+    private readonly credentials: AiCredentialsService,
+  ) {}
+
+  // ── The organisation's own AI API key (administrators only) ──
+
+  @Get('key')
+  @Roles(UserRole.ADMIN)
+  keyStatus(@Request() req: any) {
+    return this.credentials.status(req.user.organizationId);
+  }
+
+  @Put('key')
+  @Roles(UserRole.ADMIN)
+  @Throttle({ short: { limit: 5, ttl: 60_000 } })
+  saveKey(@Request() req: any, @Body() body: SaveAiKeyDto) {
+    return this.credentials.save(req.user.organizationId, req.user.userId, body);
+  }
+
+  @Delete('key')
+  @Roles(UserRole.ADMIN)
+  removeKey(@Request() req: any) {
+    return this.credentials.remove(req.user.organizationId);
+  }
 
   @Post('chat')
   @RequireModule('aiAssistant', 2)

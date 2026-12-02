@@ -298,6 +298,7 @@ model Organization {
   webhooks        Webhook[]
   orgRoles        OrgRole[]
   aiCreditUsage   AiCreditUsage[]
+  aiCredential    OrgAiCredential?
   raciAssignments   RaciAssignment[]
   approvalRequests   ApprovalRequest[]
   intakeForms        IntakeForm[]
@@ -4806,4 +4807,20 @@ model ProductLead {
   @@index([status, createdAt])
   @@index([email])
   @@map("product_leads")
+}
+
+// The organisation's own AI API key (billed to the customer). Kept apart from Organization on purpose, so it
+// never travels with organisation data. apiKeyEnc is AES-256-GCM (common/crypto/secret-box.ts).
+model OrgAiCredential {
+  organizationId String       @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       String       // ANTHROPIC | OPENAI
+  apiKeyEnc      String
+  keyLast4       String
+  model          String?
+  updatedById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@map("org_ai_credentials")
 }

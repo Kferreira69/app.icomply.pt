@@ -1,6 +1,7 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { AiCredentialsService, type OwnAiCredential } from './ai-credentials.service';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -18,6 +19,7 @@ export class AiAssistantService {
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
+    private credentials: AiCredentialsService,
   ) {
     this.anthropicKey = this.config.get<string>('ANTHROPIC_API_KEY');
     this.openaiKey    = this.config.get<string>('OPENAI_API_KEY');
@@ -127,14 +129,15 @@ CAPACIDADES:
     messages: ChatMessage[],
     systemPrompt: string,
     model?: string | null,
+    apiKey: string | undefined = this.anthropicKey,
   ): Promise<string> {
-    if (!this.anthropicKey) throw new Error('ANTHROPIC_API_KEY não configurada');
+    if (!apiKey) throw new Error('ANTHROPIC_API_KEY não configurada');
 
     const response = await fetch(this.anthropicUrl, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-api-key': this.anthropicKey,
+        'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
@@ -164,8 +167,9 @@ CAPACIDADES:
     messages: ChatMessage[],
     systemPrompt: string,
     model?: string | null,
+    apiKey: string | undefined = this.openaiKey,
   ): Promise<string> {
-    if (!this.openaiKey) throw new Error('OPENAI_API_KEY não configurada');
+    if (!apiKey) throw new Error('OPENAI_API_KEY não configurada');
 
     const openaiMessages = [
       { role: 'system', content: systemPrompt },
@@ -176,7 +180,7 @@ CAPACIDADES:
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'authorization': `Bearer ${this.openaiKey}`,
+        'authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model: model || 'gpt-4o-mini',
@@ -198,6 +202,24 @@ CAPACIDADES:
     return text;
   }
 
+  // ── The customer's own key ───────────────────────────────────
+
+  private async chatWithOwnKey(own: OwnAiCredential, messages: ChatMessage[], systemPrompt: string): Promise<string> {
+    try {
+      return own.provider === 'ANTHROPIC'
+        ? await this.chatWithAnthropic(messages, systemPrompt, own.model, own.apiKey)
+        : await this.chatWithOpenAI(messages, systemPrompt, own.model, own.apiKey);
+    } catch (err) {
+      // only the status is used: the provider's error text is neither logged nor shown (it may echo the key)
+      const status = Number(/^(?:Anthropic|OpenAI) (\d{3})/.exec((err as Error).message)?.[1] ?? 0);
+      this.logger.warn(`own AI key call failed (${own.provider}, status ${status || 'sem resposta'})`);
+      if (status === 401 || status === 403) throw new BadRequestException('A chave de IA da sua organização foi recusada. Verifique-a em Definições → Utilização de IA.');
+      if (status === 429) throw new BadRequestException('A conta de IA da sua organização atingiu um limite ou ficou sem saldo.');
+      if (status === 400 || status === 404) throw new BadRequestException('O fornecedor recusou o pedido. Confirme o nome do modelo em Definições → Utilização de IA.');
+      throw new BadGatewayException('O fornecedor de IA não respondeu. Tente outra vez.');
+    }
+  }
+
   // ── Main chat method ─────────────────────────────────────────
 
   async chat(
@@ -213,8 +235,13 @@ CAPACIDADES:
     const provider = org?.aiProvider || 'AUTO';
     const model    = org?.aiModel || null;
 
+    // the organisation's own key, when it has one, is the only one used: its account, its provider
+    const own = await this.credentials.resolve(organizationId);
+
     const context      = await this.buildOrgContext(organizationId);
     const systemPrompt = this.buildSystemPrompt(context, currentModule);
+
+    if (own) return this.chatWithOwnKey(own, messages, systemPrompt);
 
     // ANTHROPIC only
     if (provider === 'ANTHROPIC') {

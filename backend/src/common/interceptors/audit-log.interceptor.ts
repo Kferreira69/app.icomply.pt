@@ -20,13 +20,14 @@ const SKIP_BODY_LOG = [
   '/auth/reset-password',
   '/auth/change-password',
   '/auth/accept-invite',
+  '/ai-assistant/key', // the customer's AI API key
 ];
 
 // Campos a redactar no body antes de logar
 const SENSITIVE_FIELDS = [
   'password', 'passwordHash', 'currentPassword', 'newPassword',
   'token', 'secret', 'accessToken', 'refreshToken',
-  'creditCard', 'nif', 'iban', 'inviteToken',
+  'creditCard', 'nif', 'iban', 'inviteToken', 'apiKey',
 ];
 
 @Injectable()
