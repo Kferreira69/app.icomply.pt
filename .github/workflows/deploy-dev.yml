@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - develop
+  workflow_dispatch:
 
 concurrency:
   group: deploy-dev
@@ -41,6 +42,9 @@ jobs:
           echo "=== Build & restart backend ==="
           docker compose -f docker-compose.dev.yml --env-file .env.dev \
             build --no-cache backend
+          # backup before the restart: the backend runs 'prisma db push --accept-data-loss' on boot
+          echo "=== Backup database ==="
+          bash scripts/db-backup.sh dev docker-compose.dev.yml .env.dev < /dev/null
           docker compose -f docker-compose.dev.yml --env-file .env.dev \
             up -d backend
 

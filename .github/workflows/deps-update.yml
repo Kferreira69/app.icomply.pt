@@ -1,0 +1,93 @@
+name: Atualizar dependências
+
+# Todos os dias tenta as correções de segurança compatíveis (nunca --force), testa tudo e,
+# só se passar, publica em develop. Staging e produção: workflow "Promover dependências".
+# O job que corre código de terceiros não tem permissão de escrita; o que escreve não corre npm.
+
+on:
+  schedule:
+    - cron: '30 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: deps-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Atualizar e testar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Aplicar correções compatíveis
+        id: update
+        run: node scripts/deps-update.js
+      - name: Verificar tudo
+        if: steps.update.outputs.changed == 'true'
+        run: bash scripts/ci-check.sh
+      - name: Guardar as alterações
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git diff --binary -- backend/package.json backend/package-lock.json \
+            frontend/package.json frontend/package-lock.json > deps.patch
+          git rev-parse HEAD > base.txt
+      - uses: actions/upload-artifact@v4
+        if: steps.update.outputs.changed == 'true'
+        with:
+          name: deps-patch
+          path: |
+            deps.patch
+            base.txt
+          retention-days: 3
+
+  publish:
+    name: Publicar em develop
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: deps-patch
+          path: ${{ runner.temp }}/deps
+      - name: Commit e push
+        run: |
+          set -euo pipefail
+          # se develop mudou entretanto, o que foi testado já não é o que seria publicado
+          if [ "$(git rev-parse HEAD)" != "$(cat "$RUNNER_TEMP/deps/base.txt")" ]; then
+            echo "develop avançou durante os testes; fica para a próxima execução"
+            exit 0
+          fi
+          git apply "$RUNNER_TEMP/deps/deps.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(deps): atualizacao automatica de dependencias"
+          git push origin HEAD:develop
+          echo "PUBLICADO=sim" >> "$GITHUB_ENV"
+      # um push feito com o GITHUB_TOKEN não dispara workflows: dispara-se à mão
+      - name: Arrancar CI e deploy de dev
+        if: env.PUBLICADO == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ci.yml --ref develop
+          gh workflow run deploy-dev.yml --ref develop
