@@ -10,6 +10,7 @@ import * as cookieParser from 'cookie-parser';
 import * as path from 'path';
 import * as fs from 'fs';
 import { AppModule } from './app.module';
+import { useBodyParsers } from './common/body-parsers';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 
@@ -63,8 +64,7 @@ async function bootstrap() {
   app.use(cookieParser());
 
   // ── Body size limit — prevent DoS via huge payloads ──────────
-  app.use(require('express').json({ limit: '1mb' }));
-  app.use(require('express').urlencoded({ extended: true, limit: '1mb' }));
+  useBodyParsers(app);
 
   // ── Security headers (Helmet) ─────────────────────────────────
   app.use(

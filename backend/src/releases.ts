@@ -17,6 +17,28 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.7',
+    date: '2026-12-02',
+    title: 'Pagamento da subscrição',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Quando o pagamento online é a forma acordada, paga a subscrição em Faturação, por cartão ou débito direto, com renovação automática',
+          'Se uma renovação falhar, a aplicação avisa: mantém-se tudo durante 14 dias, depois fica só de leitura e é suspensa aos 30 dias; os dados são mantidos',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: ['A mudança de plano passa a ser tratada connosco, para a proposta e as condições ficarem acordadas antes de qualquer cobrança'],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforçada a validação das notificações recebidas de serviços externos'],
+      },
+    ],
+  },
+  {
     version: '2026.12.6',
     date: '2026-12-02',
     title: 'Subscrição e faturas mais claras',

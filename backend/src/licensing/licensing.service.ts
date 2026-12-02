@@ -15,6 +15,8 @@ import {
   invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle,
 } from './billing-lines';
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
+import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
+import { LicenceAccessService } from './licence-access.service';
 
 // ── Module catalogue ─────────────────────────────────────────
 
@@ -139,14 +141,12 @@ export class LicensingService {
   private moloniPassword     = this.config.get<string>('MOLONI_PASSWORD');
   private moloniCompanyId    = this.config.get<string>('MOLONI_COMPANY_ID');
   private moloniBaseUrl      = 'https://api.moloni.pt/v1';
-  private stripeSecretKey    = this.config.get<string>('STRIPE_SECRET_KEY');
-  private stripeWebhookSecret = this.config.get<string>('STRIPE_WEBHOOK_SECRET');
-  private appUrl             = this.config.get<string>('APP_URL', 'https://app.icomply.pt');
 
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
     private mail: MailService,
+    private access?: LicenceAccessService,
   ) {}
 
   // ── Guard ────────────────────────────────────────────────────
@@ -403,11 +403,22 @@ export class LicensingService {
       maxAiCredits, maxApiCalls, contactName, contactEmail, notes,
       moloniClientId, moloniCustomerId, stripeCustomerId, stripeSubscriptionId,
       modules, addons, isDemoMode, negotiatedMonthlyPrice, negotiatedAnnualPrice, commitmentYears, billing,
+      collectionMethod,
     } = dto;
+
+    const method = collectionMethod === undefined ? undefined : collectionMethod || null;
+    if (method && !COLLECTION_METHODS.includes(method)) throw new BadRequestException('Forma de cobrança inválida');
 
     if (billing && typeof billing === 'object') await this.saveBillingData(organizationId, billing);
 
     const existing = await this.prisma.license.findUnique({ where: { organizationId } });
+
+    // nunca as duas cobranças ao mesmo tempo
+    if (method === 'BANK_TRANSFER' && existing?.stripeSubscriptionId) {
+      throw new BadRequestException('Há uma subscrição ativa no Stripe: cancele-a no Stripe antes de passar a transferência.');
+    }
+    // um estado escrito à mão que não seja de atraso encerra a contagem do pagamento em falta
+    const pastDueSince = status && !['PAST_DUE', 'SUSPENDED'].includes(status) ? null : undefined;
 
     // preço negociado: vazio = usar o de tabela. Ao mudar de plano, o preço negociado do plano antigo não transita.
     const planChanged = !!existing && !!plan && existing.plan !== plan;
@@ -450,6 +461,7 @@ export class LicensingService {
         moloniCustomerId,
         stripeCustomerId,
         stripeSubscriptionId,
+        collectionMethod: method,
       },
       update: {
         plan, status, billingCycle,
@@ -463,8 +475,11 @@ export class LicensingService {
         maxUsers, maxStorageGb, maxAiCredits, maxApiCalls,
         contactName, contactEmail, notes,
         moloniClientId, moloniCustomerId, stripeCustomerId, stripeSubscriptionId,
+        collectionMethod: method,
+        pastDueSince,
       },
     });
+    this.access?.invalidate(organizationId);
 
     // Log subscription event if plan changed
     if (existing && existing.plan !== plan && plan) {
@@ -544,7 +559,7 @@ export class LicensingService {
   // ── Invoice creation ──────────────────────────────────────────
 
   /** Os preços em vigor: planos e módulos do código, add-ons com os preços guardados no backoffice. */
-  private async priceList(): Promise<PriceList> {
+  async priceList(): Promise<PriceList> {
     const saved = await (this.prisma as any).addonCatalogueItem.findMany();
     const addons = mergeCatalogue(ADDON_CATALOGUE, saved)
       .map((a: any) => ({ key: a.key, label: a.label, monthlyPrice: Number(a.monthlyPrice), annualPrice: Number(a.annualPrice) }));
@@ -576,9 +591,13 @@ export class LicensingService {
     }
   }
 
-  async createInvoice(organizationId: string, dto: any) {
+  /** `source` 'stripe' é só para o que o Stripe cobrou; à mão e na faturação automática é 'manual'. */
+  async createInvoice(organizationId: string, dto: any, source: 'manual' | 'stripe' = 'manual') {
     const license = await this.licenceForBilling(organizationId);
     if (!license) throw new NotFoundException('License not found');
+    if (source === 'manual' && collectionOf(license) === 'STRIPE') {
+      throw new BadRequestException('Este cliente paga pelo Stripe: a fatura nasce quando o Stripe cobra. Para a pedir por transferência, mude primeiro a forma de cobrança.');
+    }
 
     // Clientes fora de Portugal com NIF/VAT: M40, sem IVA português. Os restantes casos mantêm 23 %.
     const treatment = vatTreatment(license.organization?.country, license.organization?.vatNumber);
@@ -620,7 +639,7 @@ export class LicensingService {
         periodStart: start,
         periodEnd:   end,
         dueDate:     dto.dueDate ? new Date(dto.dueDate) : start,
-        stripeInvoiceId: dto.stripeInvoiceId,
+        stripeInvoiceId: source === 'stripe' ? dto.stripeInvoiceId : undefined,
       },
     });
 
@@ -648,15 +667,18 @@ export class LicensingService {
 
   /**
    * Fatura as licenças cuja «próxima faturação» já chegou e avança a data. Só entram licenças com essa data
-   * preenchida, ativas, com renovação automática, sem subscrição Stripe (essas faturam quando o Stripe cobra)
-   * e que não sejam de demonstração.
+   * preenchida, ativas, com renovação automática, cobradas por transferência (as do Stripe faturam quando o
+   * Stripe cobra) e que não sejam de demonstração.
    */
   async runDueBilling(now = new Date()) {
     const due = await this.prisma.license.findMany({
       where: {
         status: 'ACTIVE', autoRenew: true,
         nextBillingDate: { lte: now },
-        OR: [{ stripeSubscriptionId: null }, { stripeSubscriptionId: '' }],
+        OR: [
+          { collectionMethod: 'BANK_TRANSFER' },
+          { collectionMethod: null, OR: [{ stripeSubscriptionId: null }, { stripeSubscriptionId: '' }] },
+        ],
         organization: { isDemoMode: false },
       },
       include: { organization: { select: { name: true } } },
@@ -733,6 +755,7 @@ export class LicensingService {
     await (this.prisma as any).subscriptionEvent.create({
       data: { licenseId: invoice.licenseId, type: 'PAYMENT_SUCCEEDED', metadata: { invoiceId } },
     });
+    await this.restoreAfterPayment(invoice.licenseId);
 
     return invoice;
   }
@@ -780,6 +803,36 @@ export class LicensingService {
     });
 
     return { ok: true, moloniDraft: !!invoice.moloniId, nextBillingDate };
+  }
+
+  // ── Pagamentos em atraso ─────────────────────────────────────
+
+  /** Um pagamento que entra repõe o acesso de quem o tinha perdido por falta de pagamento (e só desses). */
+  async restoreAfterPayment(licenseId: string) {
+    const license = await this.prisma.license.findUnique({ where: { id: licenseId } });
+    if (!license?.pastDueSince || !['PAST_DUE', 'SUSPENDED'].includes(license.status)) return;
+    await this.prisma.license.update({
+      where: { id: licenseId },
+      data: { status: 'ACTIVE', pastDueSince: null, suspendedAt: null },
+    });
+    this.access?.invalidate(license.organizationId);
+  }
+
+  /** Aos 30 dias sem regularizar, a licença passa a suspensa. */
+  @Cron('30 6 * * *')
+  async suspendOverdue(now = new Date()) {
+    const limit = new Date(now.getTime() - SUSPEND_AFTER_DAYS * 86_400_000);
+    const late = await this.prisma.license.findMany({ where: { status: 'PAST_DUE', pastDueSince: { lte: limit } } });
+    for (const license of late) {
+      const changed = await this.prisma.license.updateMany({
+        where: { id: license.id, status: 'PAST_DUE' }, data: { status: 'SUSPENDED', suspendedAt: now },
+      });
+      if (!changed.count) continue;
+      await (this.prisma as any).subscriptionEvent.create({
+        data: { licenseId: license.id, type: 'SUSPENDED', metadata: { reason: 'payment_overdue' } },
+      });
+      this.access?.invalidate(license.organizationId);
+    }
   }
 
   // ── Add-ons management ────────────────────────────────────────
@@ -837,257 +890,6 @@ export class LicensingService {
     return result;
   }
 
-  // ── Stripe integration ────────────────────────────────────────
-
-  async createStripeCheckoutSession(organizationId: string, planKey: string, billingCycle: string) {
-    if (!this.stripeSecretKey) {
-      throw new BadRequestException('Stripe not configured');
-    }
-
-    let stripe: any;
-    try {
-      const Stripe = require('stripe');
-      stripe = new Stripe(this.stripeSecretKey, { apiVersion: '2024-06-20' });
-    } catch {
-      throw new BadRequestException('Stripe SDK not available');
-    }
-
-    const org = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      include: { license: { include: { modules: true, addons: true } } },
-    });
-    if (!org) throw new NotFoundException('Organization not found');
-
-    const plan = (PLANS as any)[planKey];
-    if (!plan || !PLAN_CODES[planKey]) throw new BadRequestException('Invalid plan');
-    if (!['MONTHLY', 'ANNUAL'].includes(billingCycle)) throw new BadRequestException('Invalid billing cycle');
-
-    // o Stripe cobra exatamente as linhas que a fatura vai ter, com o IVA incluído
-    const list = await this.priceList();
-    const oldPlan = org.license?.plan ?? 'FREE';
-    const samePlan = oldPlan === planKey;
-    const { lines, subtotal } = buildInvoiceLines({
-      plan: planKey,
-      billingCycle,
-      negotiatedMonthlyPrice: samePlan ? org.license?.negotiatedMonthlyPrice : null,
-      negotiatedAnnualPrice: samePlan ? org.license?.negotiatedAnnualPrice : null,
-      modules: modulesAfterPlanChange(org.license?.modules ?? [], oldPlan, planKey, list),
-      addons: org.license?.addons ?? [],
-    }, list);
-    if (!(subtotal > 0)) throw new BadRequestException('Nada a cobrar');
-    const treatment = vatTreatment(org.country, org.vatNumber);
-    const rate = treatment.kind === 'REVIEW' ? 23 : treatment.rate;
-
-    // Create or get Stripe customer
-    let customerId = org.license?.stripeCustomerId;
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: org.license?.contactEmail || org.billingEmail,
-        name:  org.name,
-        metadata: { organizationId, icomplyPlan: planKey },
-      });
-      customerId = customer.id;
-      if (org.license) {
-        await this.prisma.license.update({
-          where: { organizationId },
-          data: { stripeCustomerId: customerId },
-        });
-      }
-    }
-
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      payment_method_types: ['card', 'sepa_debit'],
-      mode: billingCycle === 'ANNUAL' ? 'payment' : 'subscription',
-      line_items: lines.map(l => ({
-        price_data: {
-          currency: 'eur',
-          product_data: { name: rate ? `${l.name}, IVA ${rate} % incluído` : l.name },
-          unit_amount: Math.round(l.unitPrice * (1 + rate / 100) * 100), // cents
-          ...(billingCycle !== 'ANNUAL' && { recurring: { interval: 'month' } }),
-        },
-        quantity: l.qty,
-      })),
-      metadata: { organizationId, planKey, billingCycle },
-      success_url: `${this.appUrl}/settings/billing?success=1&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url:  `${this.appUrl}/settings/billing?cancelled=1`,
-      invoice_creation: billingCycle === 'ANNUAL' ? { enabled: true } : undefined,
-    });
-
-    return { sessionId: session.id, url: session.url };
-  }
-
-  async handleStripeWebhook(rawBody: Buffer, signature: string) {
-    if (!this.stripeSecretKey || !this.stripeWebhookSecret) return;
-
-    let stripe: any;
-    try {
-      const Stripe = require('stripe');
-      stripe = new Stripe(this.stripeSecretKey, { apiVersion: '2024-06-20' });
-    } catch { return; }
-
-    let event: any;
-    try {
-      event = stripe.webhooks.constructEvent(rawBody, signature, this.stripeWebhookSecret);
-    } catch (e: any) {
-      throw new BadRequestException(`Webhook error: ${e.message}`);
-    }
-
-    const obj = event.data.object;
-
-    switch (event.type) {
-      case 'checkout.session.completed': {
-        await this.onCheckoutCompleted(obj);
-        break;
-      }
-
-      // SEPA e outros meios que só confirmam mais tarde
-      case 'checkout.session.async_payment_succeeded': {
-        const invoice = await this.prisma.licenseInvoice.findFirst({
-          where: { stripeInvoiceId: obj.id, status: { notIn: ['PAID', 'CANCELLED'] } },
-        });
-        if (invoice) await this.markPaid(invoice.id, { stripePaymentIntentId: obj.payment_intent });
-        break;
-      }
-
-      case 'invoice.payment_succeeded': {
-        await this.onStripeInvoicePaid(obj);
-        break;
-      }
-
-      case 'invoice.payment_failed': {
-        const customerId = obj.customer;
-        const license = await this.prisma.license.findFirst({ where: { stripeCustomerId: customerId } });
-        if (license) {
-          await (this.prisma as any).subscriptionEvent.create({
-            data: { licenseId: license.id, type: 'PAYMENT_FAILED', metadata: { stripeInvoiceId: obj.id } },
-          });
-          // Update to PAST_DUE after grace period
-          const daysSinceStart = Math.floor((Date.now() - new Date(license.createdAt).getTime()) / 86400000);
-          if (daysSinceStart > (license.gracePeriodDays || 7)) {
-            await this.prisma.license.update({
-              where: { id: license.id },
-              data: { status: 'SUSPENDED', suspendedAt: new Date() },
-            });
-          }
-        }
-        break;
-      }
-
-      case 'customer.subscription.deleted': {
-        const customerId = obj.customer;
-        const license = await this.prisma.license.findFirst({ where: { stripeCustomerId: customerId } });
-        if (license) {
-          await this.prisma.license.update({
-            where: { id: license.id },
-            data: { status: 'CANCELLED', cancelledAt: new Date() },
-          });
-          await (this.prisma as any).subscriptionEvent.create({
-            data: { licenseId: license.id, type: 'CANCELLED', metadata: { reason: 'stripe_subscription_deleted' } },
-          });
-        }
-        break;
-      }
-    }
-  }
-
-  private async onCheckoutCompleted(session: any) {
-    const { organizationId, planKey, billingCycle: cycleName } = session.metadata || {};
-    if (!organizationId || !planKey) return;
-    // o Stripe repete os avisos: cada sessão gera uma só fatura
-    if (await this.prisma.licenseInvoice.findFirst({ where: { stripeInvoiceId: session.id } })) return;
-
-    const cycle = toCycle(cycleName);
-    const before = await this.prisma.license.findUnique({ where: { organizationId }, include: { modules: true } });
-    const start = new Date();
-    await this.upsert(organizationId, {
-      plan: planKey,
-      status: 'ACTIVE',
-      billingCycle: cycle,
-      stripeCustomerId: session.customer,
-      stripeSubscriptionId: session.subscription ?? null, // anual: pagamento único, sem subscrição
-      nextBillingDate: addPeriod(start, cycle),
-      // ativar os módulos do plano comprado
-      modules: modulesAfterPlanChange(before?.modules ?? [], before?.plan ?? 'FREE', planKey, await this.priceList()),
-    });
-
-    const paid = session.payment_status === 'paid';
-    await this.billStripePayment(organizationId, { stripeInvoiceId: session.id, periodStart: start }, session.amount_total, paid);
-  }
-
-  private async onStripeInvoicePaid(stripeInvoice: any) {
-    const license = await this.prisma.license.findFirst({ where: { stripeCustomerId: stripeInvoice.customer } });
-    if (!license) return;
-
-    // renovação mensal: fatura do período novo
-    if (stripeInvoice.billing_reason === 'subscription_cycle') {
-      if (await this.prisma.licenseInvoice.findFirst({ where: { stripeInvoiceId: stripeInvoice.id } })) return;
-      const period = stripeInvoice.lines?.data?.[0]?.period;
-      const start = period?.start ? new Date(period.start * 1000) : new Date();
-      await this.prisma.license.update({
-        where: { id: license.id },
-        data: { nextBillingDate: period?.end ? new Date(period.end * 1000) : addPeriod(start, 'MONTHLY') },
-      });
-      await this.billStripePayment(license.organizationId, { stripeInvoiceId: stripeInvoice.id, periodStart: start }, stripeInvoice.amount_paid, true);
-      return;
-    }
-
-    // primeira cobrança confirmada depois do checkout (ex.: SEPA): marcar paga a fatura desse checkout
-    if (stripeInvoice.billing_reason === 'subscription_create') {
-      const open = await this.prisma.licenseInvoice.findFirst({
-        where: { licenseId: license.id, stripeInvoiceId: { not: null }, status: { notIn: ['PAID', 'CANCELLED'] } },
-        orderBy: { createdAt: 'desc' },
-      });
-      if (open) await this.markPaid(open.id, { stripePaymentIntentId: stripeInvoice.payment_intent });
-    }
-  }
-
-  /** Cria a fatura de um pagamento Stripe e só a envia ao Moloni se o valor cobrado for o da fatura. */
-  private async billStripePayment(
-    organizationId: string, dto: { stripeInvoiceId: string; periodStart: Date }, chargedCents: number | undefined, paid: boolean,
-  ) {
-    let invoice: any;
-    try {
-      invoice = await this.createInvoice(organizationId, dto);
-    } catch (e: any) {
-      const license = await this.prisma.license.findUnique({ where: { organizationId } });
-      if (license) await this.recordMoloniError(license.id, dto.stripeInvoiceId, `pagamento Stripe sem fatura: ${e.message}`);
-      return;
-    }
-    if (paid) {
-      await this.prisma.licenseInvoice.update({ where: { id: invoice.id }, data: { status: 'PAID', paidAt: new Date() } });
-    }
-    const charged = typeof chargedCents === 'number' ? chargedCents / 100 : undefined;
-    if (charged === undefined || Math.abs(charged - Number(invoice.totalAmount)) > 0.05) {
-      await this.recordMoloniError(invoice.licenseId, invoice.id,
-        `o Stripe cobrou ${charged?.toFixed(2) ?? '?'} € e a fatura calculada é ${Number(invoice.totalAmount).toFixed(2)} €: não foi enviada ao Moloni, rever.`);
-      return;
-    }
-    await this.emitMoloni(invoice.id, { paidNow: paid });
-  }
-
-  async getStripePortalUrl(organizationId: string) {
-    if (!this.stripeSecretKey) throw new BadRequestException('Stripe not configured');
-
-    let stripe: any;
-    try {
-      const Stripe = require('stripe');
-      stripe = new Stripe(this.stripeSecretKey, { apiVersion: '2024-06-20' });
-    } catch {
-      throw new BadRequestException('Stripe SDK not available');
-    }
-
-    const license = await this.prisma.license.findUnique({ where: { organizationId } });
-    if (!license?.stripeCustomerId) throw new NotFoundException('No Stripe customer found');
-
-    const session = await stripe.billingPortal.sessions.create({
-      customer:    license.stripeCustomerId,
-      return_url:  `${this.appUrl}/settings/billing`,
-    });
-
-    return { url: session.url };
-  }
-
   // ── Moloni ────────────────────────────────────────────────────
 
   private moloni?: MoloniBilling | null;
@@ -1136,7 +938,7 @@ export class LicensingService {
     };
   }
 
-  private async recordMoloniError(licenseId: string, invoiceId: string, message: string) {
+  async recordMoloniError(licenseId: string, invoiceId: string, message: string) {
     console.error(`Moloni (fatura ${invoiceId}): ${message}`);
     await (this.prisma as any).subscriptionEvent.create({
       data: { licenseId, type: 'MOLONI_ERROR', metadata: { invoiceId, message: String(message).slice(0, 1500) } },

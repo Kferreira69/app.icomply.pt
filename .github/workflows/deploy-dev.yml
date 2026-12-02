@@ -23,6 +23,44 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
 
+      # Segredos STRIPE_*_DEV (guardados por scripts/stripe-secrets.ps1) → .env.dev. Só chaves de teste.
+      - name: Stripe env (dev)
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY_DEV }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET_DEV }}
+        run: |
+          set -e
+          if [ -z "$STRIPE_SECRET_KEY" ] && [ -z "$STRIPE_WEBHOOK_SECRET" ]; then echo "Sem segredos Stripe: .env.dev fica como está."; exit 0; fi
+          case "$STRIPE_SECRET_KEY" in ""|sk_test_*|rk_test_*) ;; *) echo "::error::STRIPE_SECRET_KEY_DEV não é uma chave de teste."; exit 1 ;; esac
+          umask 077
+          f="$RUNNER_TEMP/stripe.env"
+          : > "$f"
+          for k in STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET; do
+            if [ -n "${!k}" ]; then printf "%s='%s'\n" "$k" "${!k}" >> "$f"; fi
+          done
+          remote="${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}"
+          scp -q "$f" "$remote:/tmp/stripe.env.$GITHUB_RUN_ID"
+          rm -f "$f"
+          ssh "$remote" bash -s -- "/tmp/stripe.env.$GITHUB_RUN_ID" << 'ENDSSH'
+          set -e
+          incoming="$1"
+          trap 'rm -f "$incoming"' EXIT
+          cd /opt/icomply/dev
+          umask 077
+          tmp="$(mktemp)"
+          cp .env.dev "$tmp"
+          while IFS= read -r line; do
+            key="${line%%=*}"
+            grep -v "^${key}=" "$tmp" > "$tmp.n" || true
+            mv "$tmp.n" "$tmp"
+            printf '%s\n' "$line" >> "$tmp"
+            echo "$key: definida"
+          done < "$incoming"
+          cp .env.dev .env.dev.bak.stripe
+          cat "$tmp" > .env.dev
+          rm -f "$tmp"
+          ENDSSH
+
       # Segredos MOLONI_*_DEV (guardados por scripts/moloni-secrets.ps1) → .env.dev, antes de o backend reiniciar.
       # Só substitui as chaves que têm segredo; os valores não aparecem nos registos.
       - name: Moloni env (dev)
