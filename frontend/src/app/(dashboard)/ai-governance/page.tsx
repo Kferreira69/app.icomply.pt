@@ -333,15 +333,18 @@ function Iso42001Tab() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['ai-42001'] }),
   });
 
-  const clauses = [...new Set<string>((controls || []).map((c: any) => String(c.clause)))];
-  const implemented = (controls || []).filter((c: any) => c.status === 'IMPLEMENTED').length;
-  const total = (controls || []).filter((c: any) => c.applicable).length;
+  // items of the first list that did not match the standard are kept apart, read-only and out of the score
+  const current = (controls || []).filter((c: any) => !c.retiredAt);
+  const previous = (controls || []).filter((c: any) => c.retiredAt);
+  const clauses = [...new Set<string>(current.map((c: any) => String(c.clause)))];
+  const implemented = current.filter((c: any) => c.status === 'IMPLEMENTED').length;
+  const total = current.filter((c: any) => c.applicable).length;
 
   return (
     <div className="space-y-4">
       <div>
         <h3 className="text-base font-semibold text-gray-900">ISO 42001 — AI Management System</h3>
-        <p className="text-sm text-gray-500">Controlos e requisitos do sistema de gestão de IA</p>
+        <p className="text-sm text-gray-500">Cláusulas 4 a 10 e os 38 controlos do Anexo A da ISO/IEC 42001:2023</p>
       </div>
 
       {/* Progress */}
@@ -359,7 +362,7 @@ function Iso42001Tab() {
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div> : (
         <div className="space-y-4">
           {clauses.map(clause => {
-            const clauseControls = (controls || []).filter((c: any) => c.clause === clause);
+            const clauseControls = current.filter((c: any) => c.clause === clause);
             return (
               <div key={clause} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
                 <div className="bg-gray-50 px-4 py-3 border-b border-gray-100">
@@ -372,7 +375,7 @@ function Iso42001Tab() {
                         <p className="text-xs font-mono text-gray-400">{ctrl.controlCode}</p>
                         <p className="text-sm text-gray-900">{ctrl.title}</p>
                         {ctrl.implementationNotes && (
-                          <p className="text-xs text-gray-500 mt-0.5">{ctrl.implementationNotes}</p>
+                          <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{ctrl.implementationNotes}</p>
                         )}
                       </div>
                       <select
@@ -393,6 +396,21 @@ function Iso42001Tab() {
               </div>
             );
           })}
+          {previous.length > 0 && (
+            <details className="bg-white rounded-xl border border-amber-200 shadow-sm p-4">
+              <summary className="cursor-pointer text-sm font-semibold text-amber-800">Itens da lista anterior ({previous.length}), só para consulta</summary>
+              <p className="mt-2 text-xs text-gray-500">A lista foi corrigida para os códigos da norma. O que estava escrito nestes itens foi copiado para o controlo correspondente, que deve ser confirmado.</p>
+              <div className="mt-2 divide-y divide-gray-100">
+                {previous.map((ctrl: any) => (
+                  <div key={ctrl.id} className="py-2">
+                    <p className="text-xs font-mono text-gray-400">{ctrl.controlCode.replace('ANT-', '')} · {ctrl.status.replace('_', ' ')}</p>
+                    <p className="text-sm text-gray-700">{ctrl.title}</p>
+                    {ctrl.implementationNotes && <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{ctrl.implementationNotes}</p>}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       )}
     </div>

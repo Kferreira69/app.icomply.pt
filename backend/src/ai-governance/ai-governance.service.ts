@@ -1,69 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { isUpToDate, planMigration, presentControls } from './iso42001.migration';
 
-// Default ISO 42001 controls to seed when org first opens module
-const ISO_42001_CONTROLS = [
-  // Clause 4 — Context
-  { controlCode: '4.1', clause: '4 Context', title: 'Understanding the organization and its context' },
-  { controlCode: '4.2', clause: '4 Context', title: 'Understanding the needs and expectations of interested parties' },
-  { controlCode: '4.3', clause: '4 Context', title: 'Determining the scope of the AI management system' },
-  { controlCode: '4.4', clause: '4 Context', title: 'AI management system' },
-  // Clause 5 — Leadership
-  { controlCode: '5.1', clause: '5 Leadership', title: 'Leadership and commitment' },
-  { controlCode: '5.2', clause: '5 Leadership', title: 'AI policy' },
-  { controlCode: '5.3', clause: '5 Leadership', title: 'Organizational roles, responsibilities and authorities' },
-  // Clause 6 — Planning
-  { controlCode: '6.1', clause: '6 Planning', title: 'Actions to address risks and opportunities' },
-  { controlCode: '6.1.1', clause: '6 Planning', title: 'General risk and opportunity considerations' },
-  { controlCode: '6.1.2', clause: '6 Planning', title: 'AI risk assessment' },
-  { controlCode: '6.1.3', clause: '6 Planning', title: 'AI risk treatment' },
-  { controlCode: '6.2', clause: '6 Planning', title: 'AI objectives and planning to achieve them' },
-  // Clause 7 — Support
-  { controlCode: '7.1', clause: '7 Support', title: 'Resources' },
-  { controlCode: '7.2', clause: '7 Support', title: 'Competence' },
-  { controlCode: '7.3', clause: '7 Support', title: 'Awareness' },
-  { controlCode: '7.4', clause: '7 Support', title: 'Communication' },
-  { controlCode: '7.5', clause: '7 Support', title: 'Documented information' },
-  // Clause 8 — Operation
-  { controlCode: '8.1', clause: '8 Operation', title: 'Operational planning and control' },
-  { controlCode: '8.2', clause: '8 Operation', title: 'AI risk assessment (operational)' },
-  { controlCode: '8.3', clause: '8 Operation', title: 'AI risk treatment (operational)' },
-  { controlCode: '8.4', clause: '8 Operation', title: 'AI system impact assessment' },
-  { controlCode: '8.5', clause: '8 Operation', title: 'AI system lifecycle' },
-  { controlCode: '8.6', clause: '8 Operation', title: 'AI system documentation' },
-  { controlCode: '8.7', clause: '8 Operation', title: 'Data for AI systems' },
-  // Clause 9 — Evaluation
-  { controlCode: '9.1', clause: '9 Evaluation', title: 'Monitoring, measurement, analysis and evaluation' },
-  { controlCode: '9.2', clause: '9 Evaluation', title: 'Internal audit' },
-  { controlCode: '9.3', clause: '9 Evaluation', title: 'Management review' },
-  // Clause 10 — Improvement
-  { controlCode: '10.1', clause: '10 Improvement', title: 'Continual improvement' },
-  { controlCode: '10.2', clause: '10 Improvement', title: 'Nonconformity and corrective action' },
-  // Annex A
-  { controlCode: 'A.2.2', clause: 'Annex A', title: 'AI policy' },
-  { controlCode: 'A.2.3', clause: 'Annex A', title: 'Internal organization' },
-  { controlCode: 'A.2.4', clause: 'Annex A', title: 'Responsibilities for AI systems' },
-  { controlCode: 'A.3.1', clause: 'Annex A', title: 'AI system impact assessment process' },
-  { controlCode: 'A.3.2', clause: 'Annex A', title: 'AI risk management approach' },
-  { controlCode: 'A.4.1', clause: 'Annex A', title: 'Intended use' },
-  { controlCode: 'A.4.2', clause: 'Annex A', title: 'AI system requirements' },
-  { controlCode: 'A.5.1', clause: 'Annex A', title: 'Data management' },
-  { controlCode: 'A.5.2', clause: 'Annex A', title: 'Data acquisition' },
-  { controlCode: 'A.5.3', clause: 'Annex A', title: 'Data preparation' },
-  { controlCode: 'A.6.1', clause: 'Annex A', title: 'AI system design and development' },
-  { controlCode: 'A.6.2', clause: 'Annex A', title: 'AI system testing' },
-  { controlCode: 'A.6.2.3', clause: 'Annex A', title: 'Human oversight review' },
-  { controlCode: 'A.7.1', clause: 'Annex A', title: 'Third party AI and data supply chain' },
-  { controlCode: 'A.8.1', clause: 'Annex A', title: 'Human oversight of AI systems' },
-  { controlCode: 'A.8.2', clause: 'Annex A', title: 'Responsible use of AI' },
-  { controlCode: 'A.9.1', clause: 'Annex A', title: 'Performance monitoring' },
-  { controlCode: 'A.9.2', clause: 'Annex A', title: 'Incident management' },
-  { controlCode: 'A.9.3', clause: 'Annex A', title: 'AI system change management' },
-  { controlCode: 'A.10.1', clause: 'Annex A', title: 'AI system decommissioning' },
-];
+const CONTROL_FIELDS = ['status', 'applicable', 'justification', 'implementationNotes', 'owner', 'evidence', 'targetDate', 'completedAt'] as const;
+/** Only what a person fills in: never the organisation, the code or the history marks. */
+const editable = (dto: any) => Object.fromEntries(CONTROL_FIELDS.filter(f => dto?.[f] !== undefined).map(f => [f, dto[f]]));
 
 @Injectable()
 export class AiGovernanceService {
+  private readonly logger = new Logger(AiGovernanceService.name);
+
   constructor(private prisma: PrismaService) {}
 
   // ── Dashboard ────────────────────────────────────────────────
@@ -83,7 +29,7 @@ export class AiGovernanceService {
       this.prisma.aiImpactAssessment.count({ where: { organizationId: orgId } }),
       this.prisma.ai42001Control.groupBy({
         by: ['status'],
-        where: { organizationId: orgId },
+        where: { organizationId: orgId, retiredAt: null },
         _count: { id: true },
       }),
     ]);
@@ -192,43 +138,42 @@ export class AiGovernanceService {
   // ── ISO 42001 Controls ───────────────────────────────────────
 
   async getControls(orgId: string) {
-    const existing = await this.prisma.ai42001Control.findMany({
-      where: { organizationId: orgId },
-      orderBy: { controlCode: 'asc' },
-    });
-
-    // Auto-seed if none exist
-    if (existing.length === 0) {
-      await this.prisma.ai42001Control.createMany({
-        data: ISO_42001_CONTROLS.map(c => ({
-          organizationId: orgId,
-          ...c,
-          status: 'NOT_STARTED',
-          applicable: true,
-        })),
-        skipDuplicates: true,
-      });
-      return this.prisma.ai42001Control.findMany({
-        where: { organizationId: orgId },
-        orderBy: { controlCode: 'asc' },
-      });
+    const db = this.prisma as any;
+    let rows = await db.ai42001Control.findMany({ where: { organizationId: orgId } });
+    if (!isUpToDate(planMigration(rows))) {
+      try {
+        await db.$transaction(async (tx: any) => {
+          const plan = planMigration(await tx.ai42001Control.findMany({ where: { organizationId: orgId } }));
+          // retire first: it frees the codes that the standard uses for something else
+          for (const step of plan.retire) await tx.ai42001Control.update({ where: { id: step.id }, data: step.data });
+          for (const step of plan.update) await tx.ai42001Control.update({ where: { id: step.id }, data: step.data });
+          if (plan.create.length) await tx.ai42001Control.createMany({ data: plan.create.map((c) => ({ ...c, organizationId: orgId })) });
+        });
+      } catch (err) {
+        // two people opening the page at once: the other request did it
+        this.logger.warn(`ISO 42001 catalogue update for ${orgId}: ${(err as Error).message.split('\n').pop()}`);
+      }
+      rows = await db.ai42001Control.findMany({ where: { organizationId: orgId } });
     }
-
-    return existing;
+    return presentControls(rows);
   }
 
   async updateControl(orgId: string, id: string, dto: any) {
-    await this.assertOwnership(orgId, 'ai42001Control', id);
-    return this.prisma.ai42001Control.update({ where: { id }, data: dto });
+    await this.assertCurrentControl(orgId, id);
+    return this.prisma.ai42001Control.update({ where: { id }, data: editable(dto) });
   }
 
   async bulkUpdateControls(orgId: string, updates: Array<{ id: string; [k: string]: any }>) {
-    return Promise.all(
-      updates.map(u => this.prisma.ai42001Control.update({
-        where: { id: u.id },
-        data: { status: u.status, implementationNotes: u.implementationNotes, owner: u.owner, targetDate: u.targetDate },
-      })),
-    );
+    if (!Array.isArray(updates) || updates.length > 200) throw new BadRequestException('Lista de alterações inválida.');
+    for (const u of updates) await this.assertCurrentControl(orgId, u.id);
+    return Promise.all(updates.map((u) => this.prisma.ai42001Control.update({ where: { id: u.id }, data: editable(u) })));
+  }
+
+  /** The control must belong to the organisation and not be a retired item (kept read-only). */
+  private async assertCurrentControl(orgId: string, id: string) {
+    const rec = await (this.prisma as any).ai42001Control.findUnique({ where: { id } });
+    if (!rec || rec.organizationId !== orgId) throw new NotFoundException();
+    if (rec.retiredAt) throw new BadRequestException('Este item é da lista anterior e fica só para consulta.');
   }
 
   // ── Helper ───────────────────────────────────────────────────

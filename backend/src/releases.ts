@@ -17,6 +17,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.2',
+    date: '2026-12-02',
+    title: 'Lista da ISO/IEC 42001 corrigida',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A lista da ISO/IEC 42001 segue agora os códigos da norma, com os 38 controlos do Anexo A; o que já tinha preenchido é mantido e os itens antigos ficam disponíveis para consulta',
+          'Confirme os controlos assinalados como trazidos da lista anterior',
+        ],
+      },
+      { kind: 'seguranca', items: ['Reforço das permissões na Governação de IA'] },
+    ],
+  },
+  {
     version: '2026.12.1',
     date: '2026-12-02',
     title: 'AI Copilot mais barato com a sua chave de IA',

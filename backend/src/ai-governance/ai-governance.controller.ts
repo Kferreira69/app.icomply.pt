@@ -96,15 +96,15 @@ export class AiGovernanceController {
     return this.svc.getControls(this.orgId(req));
   }
 
-  @Put('iso42001/:id')
-  @RequireModule('aiGovernance', 2)
-  updateControl(@Param('id') id: string, @Request() req: any, @Body() dto: any) {
-    return this.svc.updateControl(this.orgId(req), id, dto);
-  }
-
   @Put('iso42001/bulk')
   @RequireModule('aiGovernance', 2)
   bulkUpdate(@Request() req: any, @Body() dto: { updates: any[] }) {
     return this.svc.bulkUpdateControls(this.orgId(req), dto.updates);
+  }
+
+  @Put('iso42001/:id')
+  @RequireModule('aiGovernance', 2)
+  updateControl(@Param('id') id: string, @Request() req: any, @Body() dto: any) {
+    return this.svc.updateControl(this.orgId(req), id, dto);
   }
 }
