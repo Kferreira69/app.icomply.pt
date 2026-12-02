@@ -92,7 +92,9 @@ function MoloniPanel() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['license-clients'] }),
   });
 
-  const missing = (articles.data || []).filter((a: any) => !a.exists);
+  const rows: any[] = articles.data?.articles ?? [];
+  const company = articles.data?.company;
+  const missing = rows.filter(a => !a.exists);
   const button = 'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
 
   return (
@@ -139,8 +141,11 @@ function MoloniPanel() {
           {articles.isFetching && <p className="text-xs text-gray-500">A consultar o Moloni artigo a artigo, pode demorar um minuto.</p>}
           {articles.data && (
             <>
+              <p className="text-xs text-gray-600 bg-blue-50 rounded-lg px-3 py-2">
+                Ligado à empresa do Moloni <strong>{company?.name}</strong> (NIF {company?.vat}). Os artigos ficam nessa empresa, na categoria «iComply», com referências começadas por «ICY-».
+              </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-gray-700">{articles.data.length - missing.length} de {articles.data.length} artigos já existem no Moloni.</p>
+                <p className="text-sm text-gray-700">{rows.length - missing.length} de {rows.length} artigos já existem no Moloni.</p>
                 {missing.length > 0 && (confirm === 'articles' ? (
                   <div className="flex gap-2">
                     <button onClick={() => { setConfirm(null); create.mutate(); }} className={cn(button, 'bg-primary text-white')}>Confirmar: criar {missing.length} artigos</button>
@@ -153,6 +158,7 @@ function MoloniPanel() {
                   </button>
                 ))}
               </div>
+              {create.isPending && <p className="text-xs text-gray-500">A criar no Moloni, artigo a artigo. Pode demorar alguns minutos: não feche a página.</p>}
               {create.isError && <p className="text-sm text-red-600">{apiError(create.error)}</p>}
               {create.data && (
                 <div className="text-sm">
@@ -166,7 +172,7 @@ function MoloniPanel() {
                     <tr className="text-left text-gray-500"><th className="px-3 py-2">Referência</th><th className="px-3 py-2">Nome</th><th className="px-3 py-2 text-right">Preço s/ IVA</th><th className="px-3 py-2">No Moloni</th></tr>
                   </thead>
                   <tbody>
-                    {articles.data.map((a: any) => (
+                    {rows.map((a: any) => (
                       <tr key={a.reference} className="border-t border-gray-50">
                         <td className="px-3 py-1.5 font-mono">{a.reference}</td>
                         <td className="px-3 py-1.5">{a.name}</td>
@@ -354,6 +360,13 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
   const [invoiceForm, setInvoiceForm] = useState<{ description: string; dueDate: string; sendToMoloni: boolean; advance: boolean | null }>(
     { description: '', dueDate: '', sendToMoloni: true, advance: null });
   const [addonPrices, setAddonPrices] = useState<Record<string, string>>({});
+  // só o que for alterado é gravado
+  const [billingEdits, setBillingEdits] = useState<Record<string, string>>({});
+  const { data: billingData } = useQuery({
+    queryKey: ['billing-data', org.id],
+    queryFn: () => licensingApi.billingData(org.id).then(r => r.data),
+  });
+  const billingValue = (field: string) => billingEdits[field] ?? billingData?.[field] ?? '';
   const [inviteForm, setInviteForm]   = useState({ email: '', firstName: '', lastName: '', role: 'ADMIN' });
   const [inviting, setInviting]       = useState(false);
   const [inviteError, setInviteError] = useState('');
@@ -399,7 +412,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
 
   const saveMutation = useMutation({
     mutationFn: (d: any) => licensingApi.upsert(org.id, d),
-    onSuccess:  () => { setForm((p: any) => ({ ...p, nextDateTouched: false })); refresh(); },
+    onSuccess:  () => {
+      setForm((p: any) => ({ ...p, nextDateTouched: false }));
+      qc.invalidateQueries({ queryKey: ['billing-data', org.id] }).then(() => setBillingEdits({}));
+      refresh();
+    },
   });
   const invoiceMutation = useMutation({
     mutationFn: (d: any) => licensingApi.createInvoice(org.id, d).then(r => r.data),
@@ -469,6 +486,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
       negotiatedAnnualPrice:  numOrNull(rest.negotiatedAnnualPrice),
       commitmentYears: rest.billingCycle === 'ANNUAL' ? numOrNull(rest.commitmentYears) : null,
       ...(nextDateTouched && { nextBillingDate: nextBillingDate || null }),
+      ...(Object.keys(billingEdits).length > 0 && { billing: billingEdits }),
       modules,
     });
   };
@@ -615,6 +633,38 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   <input type="checkbox" id="autoRenew" checked={form.autoRenew} onChange={e => setForm((p: any) => ({ ...p, autoRenew: e.target.checked }))} />
                   <label htmlFor="autoRenew" className="text-sm text-gray-700">Renovação automática</label>
                 </div>
+              </div>
+
+              {/* Dados que vão na fatura */}
+              <div className="rounded-xl border border-gray-200 p-3 space-y-3">
+                <h3 className="text-sm font-semibold text-gray-700">Dados de faturação</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { f: 'legalName',    l: 'Nome legal',             wide: true },
+                    { f: 'vatNumber',    l: 'NIF / VAT' },
+                    { f: 'country',      l: 'País (2 letras)' },
+                    { f: 'street',       l: 'Morada',                 wide: true },
+                    { f: 'postalCode',   l: 'Código postal' },
+                    { f: 'city',         l: 'Localidade' },
+                    { f: 'billingEmail', l: 'Email da organização',   wide: true },
+                  ].map(({ f, l, wide }) => (
+                    <div key={f} className={wide ? 'col-span-2' : ''}>
+                      <label htmlFor={`billing-${f}`} className="block text-xs font-medium text-gray-500 mb-1">{l}</label>
+                      <input id={`billing-${f}`} value={billingValue(f)}
+                        onChange={e => setBillingEdits(p => ({ ...p, [f]: e.target.value }))}
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                  ))}
+                </div>
+                {(!billingValue('vatNumber') || !billingValue('street') || !billingValue('city')) && (
+                  <p className="text-xs text-amber-700">Sem NIF, morada e localidade não é possível faturar no Moloni.</p>
+                )}
+                {form.isDemoMode && (
+                  <p className="text-xs text-gray-500">
+                    Para este cliente de demonstração passar a pagante: preencha estes dados, desligue o Modo Demo, escolha o plano e o preço,
+                    deixe ativos só os add-ons contratados, indique a próxima faturação e Guarde.
+                  </p>
+                )}
               </div>
 
               {/* Preço e calendário */}
@@ -769,6 +819,12 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                 </div>
               )}
 
+              {form?.isDemoMode && (
+                <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
+                  Cliente em Modo Demo: não entra na faturação automática. Uma fatura criada aqui é enviada ao Moloni como a de qualquer cliente.
+                </p>
+              )}
+
               {/* Create invoice form */}
               <div className="bg-gray-50 rounded-xl p-4 space-y-3">
                 <h3 className="text-sm font-semibold text-gray-700">Nova Fatura</h3>
@@ -814,8 +870,9 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
               {/* Invoice list */}
               <div className="space-y-2">
                 {(licence?.invoices || []).map((inv: any) => (
-                  <div key={inv.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
-                    <div className="min-w-0">
+                  <div key={inv.id} className="p-3 bg-gray-50 rounded-xl space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-800 truncate">{inv.description || `Fatura ${inv.id.slice(-6)}`}</p>
                       <p className="text-xs text-gray-400">
                         {formatDate(inv.createdAt)}
@@ -824,9 +881,6 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                         {inv.stripePaymentIntentId && <span className="ml-2 text-violet-600">✓ Stripe</span>}
                         {inv.moloniId && !inv.moloniDocNo && <span className="ml-2 text-blue-600">rascunho no Moloni</span>}
                       </p>
-                      {Array.isArray(inv.lines) && inv.lines.map((l: any) => (
-                        <p key={l.reference} className="text-xs text-gray-500">{l.name}: {money(l.qty * l.unitPrice)}</p>
-                      ))}
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <span className="text-sm font-bold text-gray-900">€{Number(inv.totalAmount).toFixed(2)}</span>
@@ -844,6 +898,17 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                         </button>
                       )}
                     </div>
+                    </div>
+                    {Array.isArray(inv.lines) && inv.lines.length > 0 && (
+                      <div className="border-t border-gray-200 pt-2">
+                        {inv.lines.map((l: any) => (
+                          <div key={l.reference} className="flex justify-between gap-3 text-xs text-gray-500">
+                            <span>{l.name}</span>
+                            <span className="whitespace-nowrap">{money(l.qty * l.unitPrice)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -94,13 +94,14 @@ export function buildInvoiceLines(licence: BillableLicence, list: PriceList, now
   for (const a of licence.addons ?? []) {
     if (!a.enabled || (a.expiresAt && new Date(a.expiresAt) <= now)) continue;
     const item = list.addons.find(x => x.key === a.addonKey);
+    if (!item) continue; // add-on que já não se vende (o registo no cliente mantém-se, mas não se fatura)
     const monthly = Number(a.price);
     // sem preço anual escrito: o de tabela se o mensal é o de tabela; senão 10 mensalidades (2 meses grátis).
     // Mensalidade com consumo incluído (verificação de identidade): 12 mensalidades.
     const yearly = given(a.annualPrice) ? Number(a.annualPrice)
       : PER_USE_FEE[a.addonKey] ? monthly * 12
-      : item && monthly === item.monthlyPrice ? item.annualPrice : monthly * 10;
-    add(addonReference(a.addonKey, cycle), item?.label ?? a.addonKey, annual ? yearly : monthly);
+      : monthly === item.monthlyPrice ? item.annualPrice : monthly * 10;
+    add(addonReference(a.addonKey, cycle), item.label, annual ? yearly : monthly);
   }
 
   return { cycle, lines, subtotal: round2(lines.reduce((s, l) => s + l.qty * l.unitPrice, 0)) };
