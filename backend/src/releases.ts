@@ -28,6 +28,12 @@ export const RELEASES: Release[] = [
           'O preçário e o que está incluído aparecem no ecrã de Verificação de Identidade, com o valor do mês até agora',
         ],
       },
+      {
+        kind: 'corrigido',
+        items: [
+          'O catálogo de add-ons mostra sempre todos os add-ons, e os valores em euros deixam de aparecer vazios ou como "NaN"',
+        ],
+      },
     ],
   },
   {
