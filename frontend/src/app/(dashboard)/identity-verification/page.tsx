@@ -42,16 +42,22 @@ const input = 'w-full border rounded-lg px-3 py-2 text-sm';
 
 /** Public price list of the automated checks, and what each one includes. */
 function KycPriceList() {
+  const rows = [
+    { label: 'Pessoa (KYC): documento, prova de vida, comparação do rosto, sanções e PEP', in: KYC_PRICING.individual, out: KYC_PRICING.outside.individual },
+    { label: 'Empresa (KYB): registo comercial, documentos, pessoas-chave e sanções', in: KYC_PRICING.business, out: KYC_PRICING.outside.business },
+    { label: 'Rastreio de sanções e PEP', in: KYC_PRICING.sanctions, out: KYC_PRICING.outside.sanctions },
+  ];
   return (
     <div className="text-sm text-gray-700 space-y-1">
-      <p className="font-medium text-gray-900">Verificação automática: {money(KYC_PRICING.monthlyFee)}/mês, com {money(KYC_PRICING.includedAmount)} de consumo incluído</p>
-      <ul className="list-disc pl-5 space-y-0.5">
-        <li>Pessoa (KYC): documento, prova de vida, comparação do rosto, sanções e PEP: <b>{money(KYC_PRICING.individual)}</b></li>
-        <li>Empresa (KYB): registo comercial, documentos, pessoas-chave e sanções: <b>{money(KYC_PRICING.business)}</b></li>
-        <li>Rastreio de sanções e PEP: <b>{money(KYC_PRICING.sanctions)}</b></li>
-      </ul>
-      <p>O incluído dá, por exemplo, para {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.individual)} pessoas, ou {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.business)} empresas, ou {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.sanctions)} rastreios, ou uma mistura.</p>
-      <p className="text-xs text-gray-500">Acima do incluído paga ao preço da tabela. O que não for usado não passa para o mês seguinte. Taxa de arranque: {money(KYC_PRICING.setupFee)}. Teto mensal: {money(KYC_PRICING.monthlyCap)}, ajustável. Valores sem IVA.</p>
+      <p className="font-medium text-gray-900">Verificação automática: {money(KYC_PRICING.monthlyFee)}/mês, com {money(KYC_PRICING.includedAmount)} de consumo incluído (o pack)</p>
+      <table className="w-full text-sm">
+        <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1 pr-3">O que é feito</th><th className="pr-3 text-right">No pack</th><th className="text-right">Fora do pack</th></tr></thead>
+        <tbody>
+          {rows.map(r => <tr key={r.label} className="border-b last:border-b-0"><td className="py-1 pr-3">{r.label}</td><td className="pr-3 text-right whitespace-nowrap">{money(r.in)}</td><td className="text-right whitespace-nowrap">{money(r.out)}</td></tr>)}
+        </tbody>
+      </table>
+      <p>O pack dá, por exemplo, para {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.individual)} pessoas, ou {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.business)} empresas, ou {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.sanctions)} rastreios, ou uma mistura.</p>
+      <p className="text-xs text-gray-500">O que não for usado não passa para o mês seguinte. Taxa de arranque: {money(KYC_PRICING.setupFee)}. Teto mensal: {money(KYC_PRICING.monthlyCap)}, ajustável. Valores sem IVA.</p>
     </div>
   );
 }
@@ -168,10 +174,10 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
           <ul className="text-gray-700 space-y-0.5">
             <li>Taxa de arranque (única): <b>{money(c.terms.setupFee, c.terms.currency)}</b></li>
             {c.terms.monthlyFee > 0 && (
-              <li>Mensalidade: <b>{money(c.terms.monthlyFee, c.terms.currency)}</b>, com <b>{money(c.terms.includedAmount, c.terms.currency)}</b> de consumo incluído por mês; só paga o que exceder. O que não usar não passa para o mês seguinte e o primeiro mês é cobrado por inteiro.</li>
+              <li>Mensalidade: <b>{money(c.terms.monthlyFee, c.terms.currency)}</b>, com <b>{money(c.terms.includedAmount, c.terms.currency)}</b> de consumo incluído por mês (o pack); o que já não couber no pack é cobrado ao preço fora do pack. O que não usar não passa para o mês seguinte e o primeiro mês é cobrado por inteiro.</li>
             )}
             {Object.entries(c.terms.prices).map(([k, v]) => (
-              <li key={k}>{FEATURE_LABEL[k] ?? k}: <b>{money(v as number, c.terms.currency)}</b> por verificação</li>
+              <li key={k}>{FEATURE_LABEL[k] ?? k}: <b>{money(v as number, c.terms.currency)}</b> por verificação{c.terms.overagePrices?.[k] != null && <> no pack; <b>{money(c.terms.overagePrices[k], c.terms.currency)}</b> fora do pack</>}</li>
             ))}
           </ul>
           {c.terms.note && <p className="text-xs text-gray-500">{c.terms.note}</p>}

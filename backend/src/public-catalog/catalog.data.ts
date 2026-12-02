@@ -182,5 +182,5 @@ export const CATALOG_PLATFORM_FEATURES: string[] = [
   'Portal de confiança (Trust Center) público',
   'Assistente de IA ao lado de qualquer página, com a possibilidade de usar a chave de IA da própria organização (Anthropic ou OpenAI)',
   'Add-on AI Copilot: 99 €/mês; 49 €/mês com a chave de IA da própria organização (valores sem IVA)',
-  'Add-on Verificação de Identidade automática: 15 €/mês com 15 € de consumo incluído; pessoa (KYC) 1,20 €, empresa (KYB) 4,40 €, rastreio de sanções/PEP 0,40 €; sem taxa de arranque; teto mensal ajustável (valores sem IVA). O modo manual não tem custo',
+  'Add-on Verificação de Identidade automática: 15 €/mês com 15 € de consumo incluído; no pack: pessoa (KYC) 1,20 €, empresa (KYB) 4,40 €, rastreio de sanções/PEP 0,40 €; fora do pack: 2,50 €, 9,00 € e 0,75 €; sem taxa de arranque; teto mensal ajustável (valores sem IVA). O modo manual não tem custo',
 ];

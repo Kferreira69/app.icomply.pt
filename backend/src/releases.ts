@@ -24,7 +24,7 @@ export const RELEASES: Release[] = [
       {
         kind: 'novo',
         items: [
-          'Verificação de identidade automática com mensalidade de 15 € e 15 € de consumo incluído; paga apenas o que exceder',
+          'Verificação de identidade automática com mensalidade de 15 € e 15 € de consumo incluído; fora desse pack há um preço próprio por verificação',
           'O preçário e o que está incluído aparecem no ecrã de Verificação de Identidade, com o valor do mês até agora',
         ],
       },
