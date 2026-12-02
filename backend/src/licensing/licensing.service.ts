@@ -99,7 +99,6 @@ export const ADDON_CATALOGUE = [
   // Preços alinhados com o site público (icomply.pt/precos) — decisão de 2026-11-23: prevalece o site.
   { ...AI_COPILOT }, // 99 €; 49 € com a chave de IA da própria organização
   { key: 'api_access',          label: 'API Access',               monthlyPrice: 79,  annualPrice: 790  },
-  { key: 'white_label',         label: 'White Label',              monthlyPrice: 199, annualPrice: 1990 },
   { key: 'multi_entity',        label: 'Multi-Entity / Group',     monthlyPrice: 149, annualPrice: 1490 },
   { key: 'advanced_reporting',  label: 'Advanced Reporting',       monthlyPrice: 59,  annualPrice: 590  },
   { key: 'regulatory_monitoring', label: 'Regulatory Monitoring',  monthlyPrice: 129, annualPrice: 1290 },
