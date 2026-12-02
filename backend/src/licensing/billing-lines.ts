@@ -9,6 +9,8 @@
  * Cada linha corresponde a um artigo do Moloni, pela referência.
  */
 
+import { planInEffect } from '../identity-verification/kyc-billing';
+
 export type Cycle = 'MONTHLY' | 'ANNUAL';
 
 export interface InvoiceLine { reference: string; name: string; qty: number; unitPrice: number }
@@ -18,7 +20,7 @@ export interface PlanItem { label: string; monthlyPrice: number; annualPrice: nu
 export interface PriceList { plans: Record<string, PlanItem>; modules: ListItem[]; addons: ListItem[] }
 
 export interface ModuleRow { module: string; enabled: boolean; monthlyPrice: any; annualPrice: any }
-export interface AddonRow { addonKey: string; enabled: boolean; price: any; annualPrice?: any; expiresAt?: Date | string | null }
+export interface AddonRow { addonKey: string; enabled: boolean; price: any; annualPrice?: any; expiresAt?: Date | string | null; metadata?: any }
 
 export interface BillableLicence {
   plan: string;
@@ -95,10 +97,13 @@ export function buildInvoiceLines(licence: BillableLicence, list: PriceList, now
     if (!a.enabled || (a.expiresAt && new Date(a.expiresAt) <= now)) continue;
     const item = list.addons.find(x => x.key === a.addonKey);
     if (!item) continue; // add-on que já não se vende (o registo no cliente mantém-se, mas não se fatura)
-    const monthly = Number(a.price);
+    // verificação de identidade: a mensalidade é a do pack acordado e em vigor (15, 30, 45 € ou à medida)
+    const pack = a.addonKey === 'identity_verification' ? planInEffect(a.metadata?.kycCommercial?.history, now) : null;
+    const monthly = pack ? pack.monthlyFee : Number(a.price);
     // sem preço anual escrito: o de tabela se o mensal é o de tabela; senão 10 mensalidades (2 meses grátis).
     // Mensalidade com consumo incluído (verificação de identidade): 12 mensalidades.
-    const yearly = given(a.annualPrice) ? Number(a.annualPrice)
+    const yearly = pack ? monthly * 12
+      : given(a.annualPrice) ? Number(a.annualPrice)
       : PER_USE_FEE[a.addonKey] ? monthly * 12
       : monthly === item.monthlyPrice ? item.annualPrice : monthly * 10;
     add(addonReference(a.addonKey, cycle), item.label, annual ? yearly : monthly);

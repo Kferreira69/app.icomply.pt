@@ -15,6 +15,9 @@ export const KYC_PRICING = {
   monthlyCap: 250,
 };
 
+/** Packs offered in negotiation (set by the operator per customer, not published). Included = the monthly fee. */
+export const KYC_PACKS = [15, 30, 45];
+
 /** Provider list prices per check (Didit, USD) and the ECB rate used when the prices were set (2026-12-01). */
 export const KYC_COSTS_USD = { individual: 0.65, business: 2.4, sanctions: 0.2 };
 export const USD_PER_EUR = 1.0907;

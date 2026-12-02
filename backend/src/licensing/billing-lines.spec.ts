@@ -53,6 +53,19 @@ describe('linhas da fatura', () => {
     expect(buildInvoiceLines({ plan: 'CUSTOM', billingCycle: 'ANNUAL', addons }, list).subtotal).toBe(180);
   });
 
+  it('verificação de identidade: fatura a mensalidade do pack em vigor, não a de um pack ainda por começar', () => {
+    const history = [
+      { version: 1, monthlyFee: 30, includedAmount: 30, acceptedAt: '2026-01-10T00:00:00Z' },
+      { version: 2, monthlyFee: 45, includedAmount: 45, acceptedAt: '2026-02-10T00:00:00Z', effectiveFrom: '2026-03-01T00:00:00Z' },
+    ];
+    const addons = [{ addonKey: 'identity_verification', enabled: true, price: 15, metadata: { kycCommercial: { history } } }];
+    const at = (date: string, billingCycle = 'MONTHLY') =>
+      buildInvoiceLines({ plan: 'CUSTOM', billingCycle, addons }, list, new Date(date)).subtotal;
+    expect(at('2026-02-20T00:00:00Z')).toBe(30);
+    expect(at('2026-03-02T00:00:00Z')).toBe(45);
+    expect(at('2026-03-02T00:00:00Z', 'ANNUAL')).toBe(540);
+  });
+
   it('um add-on retirado não entra na fatura', () => {
     const addons = [{ addonKey: 'white_label', enabled: true, price: 199 }];
     expect(buildInvoiceLines(licence('ENTERPRISE', { addons }), list)).toMatchObject({ subtotal: 999, lines: [{ reference: 'ICY-PLANO-ENT-M' }] });

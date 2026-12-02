@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserCheck, AlertCircle, PlugZap, Download, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { identityVerificationApi, licensingApi } from '@/lib/api';
-import { KYC_PRICING } from '@/lib/content/kyc-pricing';
+import { KYC_PACKS, KYC_PRICING } from '@/lib/content/kyc-pricing';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 
@@ -141,7 +141,7 @@ function UsagePanel() {
               </div>
             ))}
           </div>
-          <p className="text-xs text-gray-500">A faturação é feita por si (Moloni); este relatório diz o que faturar. Os valores são os preços em vigor na data de cada verificação.</p>
+          <p className="text-xs text-gray-500">A mensalidade do pack já entra na fatura da subscrição (artigo ICY-KYC-MENSAL): fature à parte apenas o valor «Fora do pack». Os valores são os preços em vigor na data de cada verificação.</p>
         </>
       )}
     </div>
@@ -258,6 +258,14 @@ export default function KycTermsPage() {
                 {Object.entries(c.terms.prices).map(([k, v]) => `${FEATURE_LABEL[k] ?? k} ${v} €${c.terms.overagePrices?.[k] != null ? ` (fora do pack ${c.terms.overagePrices[k]} €)` : ''}`).join(' · ')}{c.terms.monthlyFee ? ` · mensalidade ${c.terms.monthlyFee} € (inclui ${c.terms.includedAmount} €)` : ''}{c.terms.monthlyCap != null ? ` · teto mensal ${c.terms.monthlyCap} €` : ''} —{' '}
                 {c.accepted ? <span className="text-green-700">aceites em {format(new Date(c.acceptance.acceptedAt), 'dd/MM/yyyy')}</span> : <span className="text-amber-700">a aguardar aceitação</span>}</p>
             ) : <p className="text-gray-500">Ainda sem condições propostas.</p>}
+            {c.current && c.terms && c.current.version !== c.terms.version && (
+              <p className="text-amber-700">
+                Em vigor: v{c.current.version}{c.current.monthlyFee ? `, mensalidade ${c.current.monthlyFee} €` : ', sem mensalidade'}.{' '}
+                {c.scheduledFrom ? `A v${c.terms.version} aplica-se a partir de ${format(new Date(c.scheduledFrom), 'dd/MM/yyyy')}.`
+                  : c.wouldApplyFrom ? `Se o cliente aceitar agora, a v${c.terms.version} aplica-se a partir de ${format(new Date(c.wouldApplyFrom), 'dd/MM/yyyy')}.`
+                  : `A v${c.terms.version} aplica-se logo que o cliente aceitar (o preço não muda).`}
+              </p>
+            )}
             <p className="text-gray-500">Este mês: {settings.usage.automatedChecks} verificações automáticas · {settings.usage.amount} €{settings.usage.cap != null ? ` de ${settings.usage.cap} €` : ''}{settings.usage.capReached ? ' — teto atingido: novos pedidos ficam em modo manual' : ''}</p>
           </div>
 
@@ -265,7 +273,17 @@ export default function KycTermsPage() {
 
           <div className="bg-white rounded-xl border p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">{c.terms ? 'Rever condições (nova versão)' : 'Propor condições'}</h2>
-            <Button size="sm" variant="outline" onClick={() => setForm(f => ({ ...f, ...STANDARD_FORM }))}>Preencher com o preçário público</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-gray-700">Pack acordado:</span>
+              {KYC_PACKS.map(fee => (
+                <Button key={fee} size="sm" variant={form.monthlyFee === String(fee) && form.includedAmount === String(fee) ? 'default' : 'outline'}
+                  onClick={() => setForm(f => ({ ...f, ...STANDARD_FORM, monthlyFee: String(fee), includedAmount: String(fee) }))}>
+                  {fee} €/mês
+                </Button>
+              ))}
+              <Button size="sm" variant="outline" onClick={() => setForm(f => ({ ...f, ...STANDARD_FORM, monthlyFee: '', includedAmount: '' }))}>À medida</Button>
+            </div>
+            <p className="text-xs text-gray-500">Cada botão preenche o preçário público com o consumo incluído igual à mensalidade. Em «À medida», escreva a mensalidade e o incluído.</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <div><label className="block text-sm mb-1">Mensalidade (€)</label><input className={input} inputMode="decimal" placeholder="sem mensalidade" value={form.monthlyFee} onChange={e => set('monthlyFee', e.target.value)} /></div>
               <div><label className="block text-sm mb-1">Consumo incluído na mensalidade (€)</label><input className={input} inputMode="decimal" placeholder="0" value={form.includedAmount} onChange={e => set('includedAmount', e.target.value)} /></div>
@@ -281,7 +299,7 @@ export default function KycTermsPage() {
               <div><label className="block text-sm mb-1">Sanções, fora do pack (€)</label><input className={input} inputMode="decimal" placeholder="igual ao do pack" value={form.overageSanctions} onChange={e => set('overageSanctions', e.target.value)} /></div>
             </div>
             <div><label className="block text-sm mb-1">Nota para o cliente</label><textarea className={input + ' resize-none'} rows={2} value={form.note} onChange={e => set('note', e.target.value)} /></div>
-            <p className="text-xs text-gray-500">Com mensalidade, os preços acima são os do pack e o que já não couber no incluído é cobrado ao preço fora do pack; o que sobra não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Deixe em branco a funcionalidade que não quer oferecer. O teto protege o cliente de surpresas: ao atingi-lo, os novos pedidos ficam em modo manual até ao mês seguinte. Uma nova versão exige nova aceitação do cliente.</p>
+            <p className="text-xs text-gray-500">Com mensalidade, os preços acima são os do pack e o que já não couber no incluído é cobrado ao preço fora do pack; o que sobra não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Deixe em branco a funcionalidade que não quer oferecer. O teto protege o cliente de surpresas: ao atingi-lo, os novos pedidos ficam em modo manual até ao mês seguinte. Uma nova versão exige nova aceitação do cliente. Se mudar a mensalidade ou os preços, a nova versão só vale a partir do mês seguinte (ou da próxima anuidade, para quem paga ao ano); até lá mantêm-se as condições em vigor.</p>
             <Button size="sm" disabled={save.isPending || form.setupFee.trim() === ''} onClick={() => save.mutate()}>{save.isPending ? 'A guardar…' : 'Guardar condições'}</Button>
           </div>
         </>
