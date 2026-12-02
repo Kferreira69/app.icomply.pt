@@ -2,7 +2,6 @@ import { Controller, Get, Post, Put, Body, Param, UseGuards } from '@nestjs/comm
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { Public } from '../common/decorators/public.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { BoardReportsService } from './board-reports.service';
@@ -36,7 +35,8 @@ export class BoardReportsController {
   @RequireModule('reports', 2)
   @Post(':id/request-signoff') requestSignoff(@Param('id') id: string, @CurrentUser('organizationId') o: string, @Body() body: { signers: any[] }) { return this.svc.requestSignoff(id, o, body.signers); }
 
-  @Public()
+  /** Signing needs a session: a person signs only for their own email, on a report of their organisation. */
+  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard)
   @Post(':id/sign')
-  sign(@Param('id') id: string, @Body() body: { name: string; email: string }) { return this.svc.sign(id, body.name, body.email); }
+  sign(@Param('id') id: string, @CurrentUser('organizationId') o: string, @CurrentUser('email') email: string) { return this.svc.sign(id, o, email); }
 }
