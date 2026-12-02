@@ -34,6 +34,9 @@ jobs:
           git clean -fd -e '.env*' -e 'traefik/'
           echo "Commit: $(git rev-parse --short HEAD)"
 
+          # one-off: a random key, generated on the server and never printed, to encrypt customers' AI keys
+          grep -q '^APP_ENCRYPTION_KEY=.' .env.dev || printf '\nAPP_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> .env.dev
+
           echo "=== Build & restart backend ==="
           docker compose -f docker-compose.dev.yml --env-file .env.dev \
             build --no-cache backend
