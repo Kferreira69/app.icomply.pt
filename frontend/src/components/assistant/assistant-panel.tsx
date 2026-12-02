@@ -52,7 +52,7 @@ export function AssistantPanel() {
   const { user } = useAuthStore();
   const { allNavItems, flagsMap, userPlan } = useNavModel();
   const { openHelp } = useHelp();
-  const { width, wide, floating, dragging, toggleWide, handle } = usePanelWidth();
+  const { width, wide, dragging, toggleWide, handle } = usePanelWidth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -157,7 +157,7 @@ export function AssistantPanel() {
   return (
     <aside aria-label="Assistente iComply" style={{ '--assistant-w': `${width}px` } as React.CSSProperties}
       className={cn('relative flex h-full w-[var(--assistant-w)] flex-shrink-0 flex-col border-l border-gray-200 bg-white max-lg:fixed max-lg:right-0 max-lg:top-0 max-lg:z-40 max-lg:shadow-2xl max-md:w-full',
-        floating && 'lg:!fixed lg:right-0 lg:top-0 lg:z-40 lg:shadow-2xl', dragging && 'select-none')}>
+        dragging && 'select-none')}>
       <div {...handle} title="Arraste para alargar (duplo clique: largo/estreito)"
         className={cn('absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none max-md:hidden hover:bg-blue-400/40 focus-visible:bg-blue-400/60', dragging && 'bg-blue-500/60')} />
       <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5">
