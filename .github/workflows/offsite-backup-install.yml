@@ -1,0 +1,62 @@
+name: Install offsite backup on VPS
+
+# Manual: installs scripts/backup-offsite.sh on the production VPS, with its daily cron, and runs it once.
+# Nothing secret is printed (these logs are public).
+#
+# Secrets: VPS_HOST, VPS_USER, VPS_SSH_KEY (deploys) and
+#   BACKUP_HOST, BACKUP_USER, BACKUP_SSH_KEY, BACKUP_KNOWN_HOSTS  destination server (restricted, write-only user)
+#   BACKUP_RECIPIENT_CERT  public certificate that encrypts the copies (scripts/backup-keys.ps1)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: offsite-backup-install
+  cancel-in-progress: false
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      BACKUP_HOST: ${{ secrets.BACKUP_HOST }}
+      BACKUP_USER: ${{ secrets.BACKUP_USER }}
+      BACKUP_SSH_KEY: ${{ secrets.BACKUP_SSH_KEY }}
+      BACKUP_KNOWN_HOSTS: ${{ secrets.BACKUP_KNOWN_HOSTS }}
+      BACKUP_RECIPIENT_CERT: ${{ secrets.BACKUP_RECIPIENT_CERT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare files
+        run: |
+          set -euo pipefail
+          for v in VPS_HOST VPS_USER VPS_SSH_KEY BACKUP_HOST BACKUP_USER BACKUP_SSH_KEY BACKUP_KNOWN_HOSTS BACKUP_RECIPIENT_CERT; do
+            [ -n "${!v}" ] || { echo "Falta o segredo $v"; exit 1; }
+          done
+          umask 077
+          mkdir -p ~/.ssh out
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_rsa
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          cp scripts/backup-offsite.sh out/
+          sed -i 's/\r$//' out/backup-offsite.sh
+          printf '%s\n' "$BACKUP_SSH_KEY" | tr -d '\r' > out/id_ed25519
+          printf '%s\n' "$BACKUP_KNOWN_HOSTS" | tr -d '\r' > out/known_hosts
+          printf '%s\n' "$BACKUP_RECIPIENT_CERT" | tr -d '\r' > out/recipient.pem
+          openssl x509 -in out/recipient.pem -noout || { echo "BACKUP_RECIPIENT_CERT não é um certificado válido"; exit 1; }
+          printf 'BACKUP_HOST=%q\nBACKUP_USER=%q\n' "$BACKUP_HOST" "$BACKUP_USER" > out/target.env
+
+      - name: Install, schedule and run once
+        run: |
+          set -euo pipefail
+          ssh "$VPS_USER@$VPS_HOST" 'umask 077; mkdir -p ~/icomply-offsite'
+          scp -q out/* "$VPS_USER@$VPS_HOST:icomply-offsite/"
+          ssh "$VPS_USER@$VPS_HOST" 'bash -s' <<'ENDSSH'
+          set -euo pipefail
+          chmod 700 ~/icomply-offsite && chmod 600 ~/icomply-offsite/*
+          command -v rsync >/dev/null || { echo "Falta o rsync na VPS"; exit 1; }
+          # 19:00 UTC: antes da cópia das 22:00 (Europa Central) do servidor de destino
+          (crontab -l 2>/dev/null | grep -v 'backup-offsite.sh' || true; echo '0 19 * * * bash $HOME/icomply-offsite/backup-offsite.sh >> $HOME/icomply-offsite/registo.log 2>&1') | crontab -
+          bash ~/icomply-offsite/backup-offsite.sh </dev/null
+          ENDSSH
