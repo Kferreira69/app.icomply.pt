@@ -165,6 +165,8 @@ services:
       MOLONI_DEFAULT_PAYMENT_METHOD_ID: ${MOLONI_DEFAULT_PAYMENT_METHOD_ID:-}
       MOLONI_DEFAULT_MATURITY_DATE_ID: ${MOLONI_DEFAULT_MATURITY_DATE_ID:-}
       MOLONI_STRIPE_PAYMENT_METHOD_ID: ${MOLONI_STRIPE_PAYMENT_METHOD_ID:-}
+      # faturação diária automática do que venceu: só com BILLING_AUTO=1
+      BILLING_AUTO: ${BILLING_AUTO:-}
     depends_on:
       postgres:
         condition: service_healthy

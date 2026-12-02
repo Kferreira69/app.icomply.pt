@@ -61,6 +61,130 @@ function StatCard({ icon: Icon, label, value, sub, color }: { icon: any; label: 
   );
 }
 
+const FIXED_PLANS = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE'];
+const numOrNull = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v));
+const dateInput = (d: any) => (d ? String(d).slice(0, 10) : '');
+const money = (n: any) => `${Number(n ?? 0).toFixed(2).replace('.', ',')} €`;
+const apiError = (e: any) => {
+  const m = e?.response?.data?.message;
+  return Array.isArray(m) ? m.join('; ') : m || e?.message || 'Erro';
+};
+
+// ── Moloni: artigos e faturação do que venceu ──────────────────
+
+function MoloniPanel() {
+  const qc = useQueryClient();
+  const [show, setShow] = useState(false);
+  const [confirm, setConfirm] = useState<'articles' | 'billing' | null>(null);
+
+  const articles = useQuery({
+    queryKey: ['moloni-articles'],
+    queryFn: () => licensingApi.moloniArticles().then(r => r.data),
+    enabled: show,
+    retry: false,
+  });
+  const create = useMutation({
+    mutationFn: () => licensingApi.createMoloniArticles().then(r => r.data),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['moloni-articles'] }),
+  });
+  const run = useMutation({
+    mutationFn: () => licensingApi.runBilling().then(r => r.data),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['license-clients'] }),
+  });
+
+  const missing = (articles.data || []).filter((a: any) => !a.exists);
+  const button = 'flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium disabled:opacity-50';
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-gray-900">Faturação no Moloni</h2>
+          <p className="text-xs text-gray-500 mt-0.5">Os artigos que as faturas usam e a faturação dos clientes cuja data de próxima faturação já chegou.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => { setShow(true); if (show) articles.refetch(); }} disabled={articles.isFetching}
+            className={cn(button, 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
+            {articles.isFetching && <Loader2 className="w-4 h-4 animate-spin" />}
+            Ver artigos
+          </button>
+          {confirm === 'billing' ? (
+            <>
+              <button onClick={() => { setConfirm(null); run.mutate(); }} className={cn(button, 'bg-primary text-white')}>Confirmar: faturar agora</button>
+              <button onClick={() => setConfirm(null)} className={cn(button, 'text-gray-500')}>Cancelar</button>
+            </>
+          ) : (
+            <button onClick={() => setConfirm('billing')} disabled={run.isPending} className={cn(button, 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
+              {run.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+              Faturar o que venceu
+            </button>
+          )}
+        </div>
+      </div>
+
+      {run.isError && <p className="px-6 py-3 text-sm text-red-600">{apiError(run.error)}</p>}
+      {run.data && (
+        <div className="px-6 py-3 text-sm border-b border-gray-100 space-y-1">
+          <p className="text-gray-700">{run.data.billed.length} fatura(s) criada(s), {run.data.skipped.length} por rever.</p>
+          {run.data.billed.map((b: any) => (
+            <p key={b.invoiceId} className="text-xs text-gray-500">{b.organization}: {money(b.total)}{b.moloni && <span className="text-red-600"> · Moloni: {b.moloni}</span>}</p>
+          ))}
+          {run.data.skipped.map((s: any) => <p key={s.organization} className="text-xs text-red-600">{s.organization}: {s.reason}</p>)}
+        </div>
+      )}
+
+      {show && (
+        <div className="px-6 py-4 space-y-3">
+          {articles.isError && <p className="text-sm text-red-600">{apiError(articles.error)}</p>}
+          {articles.isFetching && <p className="text-xs text-gray-500">A consultar o Moloni artigo a artigo, pode demorar um minuto.</p>}
+          {articles.data && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-gray-700">{articles.data.length - missing.length} de {articles.data.length} artigos já existem no Moloni.</p>
+                {missing.length > 0 && (confirm === 'articles' ? (
+                  <div className="flex gap-2">
+                    <button onClick={() => { setConfirm(null); create.mutate(); }} className={cn(button, 'bg-primary text-white')}>Confirmar: criar {missing.length} artigos</button>
+                    <button onClick={() => setConfirm(null)} className={cn(button, 'text-gray-500')}>Cancelar</button>
+                  </div>
+                ) : (
+                  <button onClick={() => setConfirm('articles')} disabled={create.isPending} className={cn(button, 'bg-primary text-white')}>
+                    {create.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                    Criar os {missing.length} que faltam
+                  </button>
+                ))}
+              </div>
+              {create.isError && <p className="text-sm text-red-600">{apiError(create.error)}</p>}
+              {create.data && (
+                <div className="text-sm">
+                  <p className="text-green-700">{create.data.created.length} criado(s), {create.data.existing} já existiam.</p>
+                  {create.data.failed.map((f: any) => <p key={f.reference} className="text-xs text-red-600 break-words">{f.reference}: {f.message}</p>)}
+                </div>
+              )}
+              <div className="max-h-72 overflow-auto border border-gray-100 rounded-lg">
+                <table className="w-full text-xs">
+                  <thead className="bg-gray-50 sticky top-0">
+                    <tr className="text-left text-gray-500"><th className="px-3 py-2">Referência</th><th className="px-3 py-2">Nome</th><th className="px-3 py-2 text-right">Preço s/ IVA</th><th className="px-3 py-2">No Moloni</th></tr>
+                  </thead>
+                  <tbody>
+                    {articles.data.map((a: any) => (
+                      <tr key={a.reference} className="border-t border-gray-50">
+                        <td className="px-3 py-1.5 font-mono">{a.reference}</td>
+                        <td className="px-3 py-1.5">{a.name}</td>
+                        <td className="px-3 py-1.5 text-right">{money(a.price)}</td>
+                        <td className="px-3 py-1.5">{a.exists ? <span className="text-green-700">existe</span> : <span className="text-amber-700">falta</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Add-on catalogue (superadmin cost/margin editor) ───────────
 
 function AddonCatalogueSection() {
@@ -227,7 +351,9 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
   const [tab, setTab]         = useState<'license' | 'addons' | 'invoices' | 'events' | 'users'>('license');
   const [form, setForm]       = useState<any>(null);
   const [moduleMap, setModMap] = useState<Record<string, any>>({});
-  const [invoiceForm, setInvoiceForm] = useState({ description: '', dueDate: '', sendToMoloni: true });
+  const [invoiceForm, setInvoiceForm] = useState<{ description: string; dueDate: string; sendToMoloni: boolean; advance: boolean | null }>(
+    { description: '', dueDate: '', sendToMoloni: true, advance: null });
+  const [addonPrices, setAddonPrices] = useState<Record<string, string>>({});
   const [inviteForm, setInviteForm]   = useState({ email: '', firstName: '', lastName: '', role: 'ADMIN' });
   const [inviting, setInviting]       = useState(false);
   const [inviteError, setInviteError] = useState('');
@@ -237,7 +363,12 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
     setForm({
       plan:         licence?.plan         || 'FREE',
       status:       licence?.status       || 'ACTIVE',
-      billingCycle: licence?.billingCycle || 'MONTHLY',
+      billingCycle: ['ANNUAL', 'MULTI_YEAR'].includes(licence?.billingCycle) ? 'ANNUAL' : 'MONTHLY',
+      negotiatedMonthlyPrice: licence?.negotiatedMonthlyPrice ?? '',
+      negotiatedAnnualPrice:  licence?.negotiatedAnnualPrice  ?? '',
+      commitmentYears: licence?.commitmentYears ?? '',
+      nextBillingDate: '',
+      nextDateTouched: false,
       aiProvider:   licence?.aiProvider   || 'AUTO',
       aiModel:      licence?.aiModel      || '',
       maxUsers:     licence?.maxUsers     || 5,
@@ -255,30 +386,97 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
     setModMap(map);
   }
 
-  const saveMutation = useMutation({
-    mutationFn: (d: any) => licensingApi.upsert(org.id, d),
-    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['license', org.id] }); qc.invalidateQueries({ queryKey: ['license-clients'] }); },
+  const { data: preview } = useQuery({
+    queryKey: ['billing-preview', org.id],
+    queryFn: () => licensingApi.billingPreview(org.id).then(r => r.data),
+    enabled: !!licence,
   });
-
-  const invoiceMutation = useMutation({
-    mutationFn: (d: any) => licensingApi.createInvoice(org.id, d),
-    onSuccess:  () => qc.invalidateQueries({ queryKey: ['license', org.id] }),
-  });
-
-  const markPaidMutation = useMutation({
-    mutationFn: (id: string) => licensingApi.markPaid(id),
-    onSuccess:  () => qc.invalidateQueries({ queryKey: ['license', org.id] }),
-  });
-
-  const handleSave = () => {
-    const modules = Object.entries(moduleMap).map(([module, v]: any) => ({
-      module, enabled: v.enabled ?? false, monthlyPrice: v.monthlyPrice ?? 0, annualPrice: v.annualPrice ?? 0,
-    }));
-    saveMutation.mutate({ ...form, modules });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['license', org.id] });
+    qc.invalidateQueries({ queryKey: ['billing-preview', org.id] });
+    qc.invalidateQueries({ queryKey: ['license-clients'] });
   };
 
-  const total = Object.values(moduleMap).filter((m: any) => m.enabled)
-    .reduce((s: number, m: any) => s + Number(form?.billingCycle === 'ANNUAL' ? m.annualPrice : m.monthlyPrice), 0);
+  const saveMutation = useMutation({
+    mutationFn: (d: any) => licensingApi.upsert(org.id, d),
+    onSuccess:  () => { setForm((p: any) => ({ ...p, nextDateTouched: false })); refresh(); },
+  });
+  const invoiceMutation = useMutation({
+    mutationFn: (d: any) => licensingApi.createInvoice(org.id, d).then(r => r.data),
+    onSuccess:  () => { setInvoiceForm(p => ({ ...p, advance: null })); refresh(); },
+  });
+  const markPaidMutation = useMutation({
+    mutationFn: (id: string) => licensingApi.markPaid(id),
+    onSuccess:  refresh,
+  });
+  const emitMutation = useMutation({
+    mutationFn: (id: string) => licensingApi.emitMoloni(id).then(r => r.data),
+    onSettled:  refresh,
+  });
+  const addonMutation = useMutation({
+    mutationFn: (v: { key: string; enabled: boolean; prices: { price?: number; annualPrice?: number | null } }) =>
+      licensingApi.toggleAddon(org.id, v.key, v.enabled, v.prices),
+    onSuccess: (_r, v) => { setAddonPrices(p => { const { [v.key]: _omit, ...rest } = p; return rest; }); refresh(); },
+  });
+
+  const annual = form?.billingCycle === 'ANNUAL';
+  const priceField = annual ? 'annualPrice' : 'monthlyPrice';
+  const fixedPlan = FIXED_PLANS.includes(form?.plan);
+  const planInfo = catalogue?.plans?.[form?.plan];
+  const included: string[] = fixedPlan ? planInfo?.modules ?? [] : [];
+  const negotiatedField = annual ? 'negotiatedAnnualPrice' : 'negotiatedMonthlyPrice';
+  const savedNextDate = dateInput(licence?.nextBillingDate);
+  const nextDateValue = form?.nextDateTouched ? form.nextBillingDate : savedNextDate;
+  // fatura manual: por omissão é a do próximo período quando este começa nos próximos 7 dias (ou já começou)
+  const advanceNext = !!savedNextDate
+    && (invoiceForm.advance ?? new Date(savedNextDate).getTime() <= Date.now() + 7 * 86_400_000);
+
+  // mudar de plano: entram os módulos do plano novo e saem os que só existiam por causa do anterior
+  const changePlan = (plan: string) => {
+    const next: string[] = catalogue?.plans?.[plan]?.modules ?? [];
+    const previous: string[] = catalogue?.plans?.[form.plan]?.modules ?? [];
+    setModMap(map => {
+      const out: Record<string, any> = { ...map };
+      for (const key of Object.keys(out)) {
+        if (!next.includes(key) && (form.plan === 'CUSTOM' || previous.includes(key))) out[key] = { ...out[key], enabled: false };
+      }
+      for (const key of next) out[key] = { ...out[key], module: key, enabled: true };
+      return out;
+    });
+    const same = plan === licence?.plan;
+    setForm((p: any) => ({
+      ...p, plan,
+      negotiatedMonthlyPrice: same ? licence?.negotiatedMonthlyPrice ?? '' : '',
+      negotiatedAnnualPrice:  same ? licence?.negotiatedAnnualPrice  ?? '' : '',
+    }));
+  };
+
+  const handleSave = () => {
+    const modules = Object.entries(moduleMap).map(([module, v]: any) => {
+      const list = catalogue?.modules?.find((m: any) => m.key === module);
+      return {
+        module,
+        enabled: v.enabled ?? false,
+        monthlyPrice: Number(v.monthlyPrice ?? list?.monthlyPrice ?? 0),
+        annualPrice:  Number(v.annualPrice  ?? list?.annualPrice  ?? 0),
+        submodules: v.submodules ?? [],
+      };
+    });
+    const { nextBillingDate, nextDateTouched, ...rest } = form;
+    saveMutation.mutate({
+      ...rest,
+      negotiatedMonthlyPrice: numOrNull(rest.negotiatedMonthlyPrice),
+      negotiatedAnnualPrice:  numOrNull(rest.negotiatedAnnualPrice),
+      commitmentYears: rest.billingCycle === 'ANNUAL' ? numOrNull(rest.commitmentYears) : null,
+      ...(nextDateTouched && { nextBillingDate: nextBillingDate || null }),
+      modules,
+    });
+  };
+
+  const planPrice = fixedPlan ? Number(numOrNull(form?.[negotiatedField]) ?? planInfo?.[priceField] ?? 0) : 0;
+  const total = planPrice + (catalogue?.modules ?? [])
+    .filter((m: any) => moduleMap[m.key]?.enabled && !included.includes(m.key))
+    .reduce((s: number, m: any) => s + Number(moduleMap[m.key]?.[priceField] ?? m[priceField] ?? 0), 0);
 
   const tabs = [
     { key: 'license',  label: 'Licença',       icon: Settings },
@@ -330,6 +528,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {saveMutation.isError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{apiError(saveMutation.error)}</p>}
 
           {/* ── License tab ─────────────────────────────────── */}
           {tab === 'license' && form && (
@@ -338,14 +537,15 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                 {[
                   { l: 'Plano',      f: 'plan',         opts: ['FREE','STARTER','PROFESSIONAL','ENTERPRISE','CUSTOM'] },
                   { l: 'Estado',     f: 'status',       opts: ['ACTIVE','TRIAL','SUSPENDED','CANCELLED','PAST_DUE','EXPIRED'] },
-                  { l: 'Faturação',  f: 'billingCycle', opts: ['MONTHLY','QUARTERLY','ANNUAL','MULTI_YEAR'] },
+                  { l: 'Faturação',  f: 'billingCycle', opts: ['MONTHLY','ANNUAL'] },
                   { l: 'Provider IA', f: 'aiProvider',  opts: ['AUTO','ANTHROPIC','OPENAI'] },
                 ].map(({ l, f, opts }) => (
                   <div key={f}>
                     <label className="block text-xs font-medium text-gray-500 mb-1">{l}</label>
-                    <select value={form[f]} onChange={e => setForm((p: any) => ({ ...p, [f]: e.target.value }))}
+                    <select value={form[f]}
+                      onChange={e => (f === 'plan' ? changePlan(e.target.value) : setForm((p: any) => ({ ...p, [f]: e.target.value })))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                      {opts.map(o => <option key={o} value={o}>{o}</option>)}
+                      {opts.map(o => <option key={o} value={o}>{f === 'billingCycle' ? (o === 'ANNUAL' ? 'Anual' : 'Mensal') : o}</option>)}
                     </select>
                   </div>
                 ))}
@@ -417,12 +617,47 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                 </div>
               </div>
 
+              {/* Preço e calendário */}
+              <div className="rounded-xl border border-gray-200 p-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  {fixedPlan && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-500 mb-1">Preço do plano para este cliente (€/{annual ? 'ano' : 'mês'}, sem IVA)</label>
+                      <input type="number" step="0.01" min="0" value={form[negotiatedField]} placeholder={`tabela: ${planInfo?.[priceField] ?? ''}`}
+                        onChange={e => setForm((p: any) => ({ ...p, [negotiatedField]: e.target.value }))}
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                  )}
+                  {annual && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-500 mb-1">Fidelização (anos)</label>
+                      <input type="number" min="1" step="1" value={form.commitmentYears} placeholder="sem fidelização"
+                        onChange={e => setForm((p: any) => ({ ...p, commitmentYears: e.target.value }))}
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                    </div>
+                  )}
+                  <div>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">Próxima faturação</label>
+                    <input type="date" value={nextDateValue}
+                      onChange={e => setForm((p: any) => ({ ...p, nextBillingDate: e.target.value, nextDateTouched: true }))}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500">
+                  Fatura-se no início de cada período (pré-pago){annual ? '; com fidelização, uma fatura por ano' : ''}.
+                  {fixedPlan && ' Preço do plano vazio = preço de tabela.'}
+                </p>
+              </div>
+
               {/* Modules */}
               <div>
                 <div className="flex justify-between items-center mb-2">
                   <h3 className="text-sm font-semibold text-gray-700">Módulos</h3>
-                  <span className="text-xs font-bold text-primary">€{total.toFixed(2)}/{form.billingCycle === 'ANNUAL' ? 'ano' : 'mês'}</span>
+                  <span className="text-xs font-bold text-primary">{fixedPlan ? 'Plano + extras' : 'Módulos'}: {money(total)}/{annual ? 'ano' : 'mês'}</span>
                 </div>
+                {preview && preview.lines.length > 0 && (
+                  <p className="text-xs text-gray-500 mb-2">Próxima fatura, com o que está guardado (inclui add-ons): {money(preview.subtotal)} + IVA = {money(preview.total)}</p>
+                )}
                 <div className="space-y-1.5">
                   {catalogue?.modules?.map((mod: any) => {
                     const cur = moduleMap[mod.key] || { enabled: false, monthlyPrice: mod.monthlyPrice, annualPrice: mod.annualPrice };
@@ -437,11 +672,17 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                         <span className={cn('flex-1 text-sm', enabled ? 'text-gray-900 font-medium' : 'text-gray-500')}>
                           {MODULE_CATALOGUE_MAP[mod.key] || mod.label}
                         </span>
-                        <span className="text-xs text-gray-400">€</span>
-                        <input type="number" value={price}
-                          onChange={e => setModMap(p => ({ ...p, [mod.key]: { ...p[mod.key], module: mod.key, [form.billingCycle === 'ANNUAL' ? 'annualPrice' : 'monthlyPrice']: Number(e.target.value) } }))}
-                          className="w-20 border border-gray-200 rounded px-2 py-0.5 text-xs text-right" disabled={!enabled} />
-                        <span className="text-xs text-gray-400">/{form.billingCycle === 'ANNUAL' ? 'ano' : 'mês'}</span>
+                        {included.includes(mod.key) ? (
+                          <span className="text-xs text-gray-400">incluído no plano</span>
+                        ) : (
+                          <>
+                            <span className="text-xs text-gray-400">€</span>
+                            <input type="number" step="0.01" min="0" value={price}
+                              onChange={e => setModMap(p => ({ ...p, [mod.key]: { ...p[mod.key], module: mod.key, enabled, [priceField]: Number(e.target.value) } }))}
+                              className="w-20 border border-gray-200 rounded px-2 py-0.5 text-xs text-right" disabled={!enabled} />
+                            <span className="text-xs text-gray-400">/{annual ? 'ano' : 'mês'}</span>
+                          </>
+                        )}
                       </div>
                     );
                   })}
@@ -453,19 +694,46 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
           {/* ── Add-ons tab ─────────────────────────────────── */}
           {tab === 'addons' && catalogue && (
             <div className="space-y-2">
-              <p className="text-xs text-gray-500">Activa ou desactiva add-ons para esta organização.</p>
+              <p className="text-xs text-gray-500">
+                Cada add-on ativo é uma linha da fatura. O preço escrito aqui (€/{annual ? 'ano' : 'mês'}, sem IVA) é o que se fatura a esta organização.
+              </p>
+              {addonMutation.isError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{apiError(addonMutation.error)}</p>}
               {catalogue.addons?.map((addon: any) => {
                 const active = licence?.addons?.find((a: any) => a.addonKey === addon.key);
                 const enabled = active?.enabled ?? false;
+                const saved = active ? (annual ? active.annualPrice : active.price) : null;
+                const typed = addonPrices[addon.key];
+                const value = typed ?? (saved === null || saved === undefined ? '' : String(Number(saved)));
+                const monthly = Number(active?.price ?? addon.monthlyPrice);
+                const fallback = !annual ? addon.monthlyPrice
+                  : addon.key === 'identity_verification' ? monthly * 12
+                  : monthly === addon.monthlyPrice ? addon.annualPrice : monthly * 10;
+                const prices = typed === undefined ? {}
+                  : annual ? { annualPrice: numOrNull(typed) }
+                  : typed === '' ? {} : { price: Number(typed) };
                 return (
-                  <div key={addon.key} className={cn('flex items-center gap-3 p-3 rounded-xl border transition-colors', enabled ? 'border-primary/30 bg-blue-50/50' : 'border-gray-100 bg-gray-50/50')}>
+                  <div key={addon.key} className={cn('flex flex-wrap items-center gap-3 p-3 rounded-xl border transition-colors', enabled ? 'border-primary/30 bg-blue-50/50' : 'border-gray-100 bg-gray-50/50')}>
                     <Package className={cn('w-4 h-4 flex-shrink-0', enabled ? 'text-primary' : 'text-gray-400')} />
                     <div className="flex-1 min-w-0">
                       <p className={cn('text-sm font-medium', enabled ? 'text-gray-900' : 'text-gray-500')}>{addon.label}</p>
-                      <p className="text-xs text-gray-400">€{addon.monthlyPrice}/mês · €{addon.annualPrice}/ano</p>
+                      <p className="text-xs text-gray-400">tabela: €{addon.monthlyPrice}/mês · €{addon.annualPrice}/ano</p>
                     </div>
+                    <div className="flex items-center gap-1">
+                      <input type="number" step="0.01" min="0" value={value} placeholder={String(fallback)}
+                        aria-label={`Preço de ${addon.label}`}
+                        onChange={e => setAddonPrices(p => ({ ...p, [addon.key]: e.target.value }))}
+                        className="w-24 border border-gray-200 rounded px-2 py-1 text-xs text-right" />
+                      <span className="text-xs text-gray-400">€/{annual ? 'ano' : 'mês'}</span>
+                    </div>
+                    {enabled && typed !== undefined && (
+                      <button onClick={() => addonMutation.mutate({ key: addon.key, enabled: true, prices })} disabled={addonMutation.isPending}
+                        className="px-3 py-1 rounded-lg text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200">
+                        Guardar preço
+                      </button>
+                    )}
                     <button
-                      onClick={() => licensingApi.toggleAddon(org.id, addon.key, !enabled).then(() => qc.invalidateQueries({ queryKey: ['license', org.id] }))}
+                      onClick={() => addonMutation.mutate({ key: addon.key, enabled: !enabled, prices: enabled ? {} : prices })}
+                      disabled={addonMutation.isPending}
                       className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors', enabled ? 'bg-primary text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300')}
                     >
                       {enabled ? 'Activo' : 'Activar'}
@@ -479,13 +747,35 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
           {/* ── Invoices tab ────────────────────────────────── */}
           {tab === 'invoices' && (
             <>
+              {/* O que a próxima fatura leva */}
+              {preview && (
+                <div className="rounded-xl border border-gray-200 p-4 space-y-1">
+                  <h3 className="text-sm font-semibold text-gray-700">Próxima fatura (com o que está guardado)</h3>
+                  {preview.lines.map((l: any) => (
+                    <div key={l.reference} className="flex justify-between gap-3 text-xs text-gray-700">
+                      <span><span className="font-mono text-gray-400 mr-2">{l.reference}</span>{l.name}</span>
+                      <span className="whitespace-nowrap">{money(l.qty * l.unitPrice)}</span>
+                    </div>
+                  ))}
+                  {preview.lines.length > 0 ? (
+                    <div className="border-t border-gray-100 pt-1 text-sm text-right">
+                      <p className="text-xs text-gray-500">Sem IVA {money(preview.subtotal)} · IVA {preview.taxRate} % {money(preview.taxAmount)}</p>
+                      <p className="font-bold text-gray-900">Total {money(preview.total)}</p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500">Nada a faturar com os dados atuais.</p>
+                  )}
+                  {preview.vatNote && <p className="text-xs text-amber-700">{preview.vatNote}</p>}
+                </div>
+              )}
+
               {/* Create invoice form */}
               <div className="bg-gray-50 rounded-xl p-4 space-y-3">
                 <h3 className="text-sm font-semibold text-gray-700">Nova Fatura</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2">
                     <input value={invoiceForm.description} onChange={e => setInvoiceForm(p => ({ ...p, description: e.target.value }))}
-                      placeholder="Descrição (ex: iComply Professional — Outubro 2025)"
+                      placeholder="Descrição (vazio: plano e período)"
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <input type="date" value={invoiceForm.dueDate} onChange={e => setInvoiceForm(p => ({ ...p, dueDate: e.target.value }))}
@@ -494,13 +784,32 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                     <input type="checkbox" id="sendMoloni" checked={invoiceForm.sendToMoloni} onChange={e => setInvoiceForm(p => ({ ...p, sendToMoloni: e.target.checked }))} />
                     <label htmlFor="sendMoloni" className="text-xs text-gray-600">Enviar para Moloni (série ICY)</label>
                   </div>
+                  {savedNextDate && (
+                    <label className="col-span-2 flex items-center gap-2 text-xs text-gray-600">
+                      <input type="checkbox" checked={advanceNext} onChange={e => setInvoiceForm(p => ({ ...p, advance: e.target.checked }))} />
+                      É a fatura do período que começa em {formatDate(licence.nextBillingDate)} (a próxima faturação avança)
+                    </label>
+                  )}
                 </div>
-                <button onClick={() => invoiceMutation.mutate(invoiceForm)} disabled={invoiceMutation.isPending}
+                <button disabled={invoiceMutation.isPending}
+                  onClick={() => invoiceMutation.mutate({
+                    description: invoiceForm.description || undefined,
+                    dueDate: invoiceForm.dueDate || undefined,
+                    sendToMoloni: invoiceForm.sendToMoloni,
+                    advanceNextBilling: advanceNext,
+                  })}
                   className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium">
                   {invoiceMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                   Criar fatura
                 </button>
+                {invoiceMutation.isError && <p className="text-sm text-red-600">{apiError(invoiceMutation.error)}</p>}
+                {invoiceMutation.data?.moloni && (invoiceMutation.data.moloni.ok
+                  ? <p className="text-sm text-green-700">Fatura criada e enviada ao Moloni.</p>
+                  : <p className="text-sm text-red-600 break-words">Fatura criada na app, mas o Moloni recusou: {invoiceMutation.data.moloni.message}</p>)}
               </div>
+
+              {emitMutation.data && !emitMutation.data.ok && <p className="text-sm text-red-600 break-words">Moloni: {emitMutation.data.message}</p>}
+              {emitMutation.isError && <p className="text-sm text-red-600">{apiError(emitMutation.error)}</p>}
 
               {/* Invoice list */}
               <div className="space-y-2">
@@ -513,11 +822,21 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                         {inv.moloniDocNo && <span className="ml-2 text-blue-600">#{inv.moloniDocNo}</span>}
                         {inv.moloniReceiptNo && <span className="ml-2 text-green-600">Recibo #{inv.moloniReceiptNo}</span>}
                         {inv.stripePaymentIntentId && <span className="ml-2 text-violet-600">✓ Stripe</span>}
+                        {inv.moloniId && !inv.moloniDocNo && <span className="ml-2 text-blue-600">rascunho no Moloni</span>}
                       </p>
+                      {Array.isArray(inv.lines) && inv.lines.map((l: any) => (
+                        <p key={l.reference} className="text-xs text-gray-500">{l.name}: {money(l.qty * l.unitPrice)}</p>
+                      ))}
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <span className="text-sm font-bold text-gray-900">€{Number(inv.totalAmount).toFixed(2)}</span>
                       <Badge text={inv.status} className={INVOICE_STATUS[inv.status] || 'bg-gray-100 text-gray-500'} />
+                      {!inv.moloniId && inv.status !== 'CANCELLED' && Array.isArray(inv.lines) && (
+                        <button onClick={() => emitMutation.mutate(inv.id)} disabled={emitMutation.isPending}
+                          className="text-xs text-blue-700 bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded-lg transition-colors">
+                          Enviar ao Moloni
+                        </button>
+                      )}
                       {inv.status !== 'PAID' && inv.status !== 'CANCELLED' && (
                         <button onClick={() => markPaidMutation.mutate(inv.id)}
                           className="text-xs text-green-700 bg-green-100 hover:bg-green-200 px-2 py-1 rounded-lg transition-colors">
@@ -631,12 +950,12 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   <div key={ev.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
                     <div className={cn('w-2 h-2 rounded-full mt-1.5 flex-shrink-0',
                       ev.type.includes('SUCCEEDED') || ev.type === 'CREATED' || ev.type === 'UPGRADED' ? 'bg-green-500' :
-                      ev.type.includes('FAILED') || ev.type === 'MOLONI_ERROR' || ev.type === 'SUSPENDED' || ev.type === 'CANCELLED' ? 'bg-red-500' : 'bg-blue-500'
+                      ev.type.includes('FAILED') || ev.type === 'MOLONI_ERROR' || ev.type === 'BILLING_ERROR' || ev.type === 'SUSPENDED' || ev.type === 'CANCELLED' ? 'bg-red-500' : 'bg-blue-500'
                     )} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-800">{ev.type.replace(/_/g, ' ')}</p>
                       {ev.fromPlan && <p className="text-xs text-gray-500">{ev.fromPlan} → {ev.toPlan}</p>}
-                      {ev.type === 'MOLONI_ERROR' && ev.metadata?.message && <p className="text-xs text-red-600 break-words">{ev.metadata.message}</p>}
+                      {['MOLONI_ERROR', 'BILLING_ERROR'].includes(ev.type) && ev.metadata?.message && <p className="text-xs text-red-600 break-words">{ev.metadata.message}</p>}
                       <p className="text-xs text-gray-400">{formatDateTime(ev.createdAt)}</p>
                     </div>
                   </div>
@@ -782,7 +1101,6 @@ export default function LicensingPage() {
                   const lic = org.license;
                   const enabledModules = lic?.modules?.filter((m: any) => m.enabled) || [];
                   const enabledAddons  = lic?.addons?.filter((a: any) => a.enabled) || [];
-                  const orgMrr = enabledModules.reduce((s: number, m: any) => s + parseFloat(String(m.monthlyPrice ?? 0)), 0);
                   const hasStripe = !!lic?.stripeCustomerId;
                   const hasMoloni = !!lic?.moloniCustomerId;
                   return (
@@ -810,7 +1128,7 @@ export default function LicensingPage() {
                       <td className="px-4 py-3">
                         <span className="text-sm text-gray-700">{org._count?.users ?? 0} / {lic?.maxUsers ?? org.maxUsers ?? 5}</span>
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-900">€{orgMrr}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-gray-900">€{Number(org.mrr ?? 0).toLocaleString('pt-PT')}</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1">
                           {hasStripe && <span className="text-xs bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">Stripe</span>}
@@ -829,6 +1147,8 @@ export default function LicensingPage() {
           </div>
         )}
       </div>
+
+      <MoloniPanel />
 
       {/* ── Catálogo de add-ons (custo/margem) ─────────────────── */}
       <AddonCatalogueSection />

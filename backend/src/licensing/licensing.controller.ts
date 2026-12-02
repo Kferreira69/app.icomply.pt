@@ -42,6 +42,11 @@ export class LicensingController {
     return this.svc.getFeatureFlags(orgId);
   }
 
+  @Get('my/billing-preview')
+  getMyBillingPreview(@CurrentUser('organizationId') orgId: string) {
+    return this.svc.billingPreview(orgId);
+  }
+
   // ── Stripe self-service ───────────────────────────────────────
   // ADMIN+ only: initiating checkout or opening the billing portal changes
   // the organization's subscription/payment method, not a read-only action.
@@ -121,6 +126,31 @@ export class LicensingController {
     return this.svc.upsert(orgId, dto, req.user.userId);
   }
 
+  @Get('clients/:orgId/billing-preview')
+  async billingPreview(@Param('orgId') orgId: string, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.svc.billingPreview(orgId);
+  }
+
+  @Get('moloni/articles')
+  async moloniArticles(@Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.svc.moloniArticles();
+  }
+
+  @Post('moloni/articles')
+  async createMoloniArticles(@Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.svc.createMoloniArticles();
+  }
+
+  /** Corre agora a faturação do que já venceu (o mesmo que a tarefa diária quando BILLING_AUTO=1). */
+  @Post('billing/run')
+  async runBilling(@Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.svc.runDueBilling();
+  }
+
   @Post('clients/:orgId/invoices')
   async createInvoice(@Param('orgId') orgId: string, @Body() dto: any, @Request() req: any) {
     await this.svc.assertSuperAdmin(req.user.userId);
@@ -144,11 +174,11 @@ export class LicensingController {
   async toggleAddon(
     @Param('orgId') orgId: string,
     @Param('addonKey') addonKey: string,
-    @Body() body: { enabled: boolean },
+    @Body() body: { enabled: boolean; price?: number; annualPrice?: number | null },
     @Request() req: any,
   ) {
     await this.svc.assertSuperAdmin(req.user.userId);
-    return this.svc.toggleAddon(orgId, addonKey, body.enabled, req.user.userId);
+    return this.svc.toggleAddon(orgId, addonKey, body.enabled, req.user.userId, { price: body.price, annualPrice: body.annualPrice });
   }
 
   @Patch('clients/:orgId/feature-flags/:key')

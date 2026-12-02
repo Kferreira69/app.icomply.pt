@@ -2323,7 +2323,11 @@ model License {
   organization   Organization @relation(fields: [organizationId], references: [id])
   plan           String   @default("FREE")    // FREE, STARTER, PROFESSIONAL, ENTERPRISE, CUSTOM
   status         String   @default("ACTIVE")  // ACTIVE, TRIAL, SUSPENDED, CANCELLED, PAST_DUE, EXPIRED
-  billingCycle   String   @default("MONTHLY") // MONTHLY, QUARTERLY, ANNUAL, MULTI_YEAR
+  billingCycle   String   @default("MONTHLY") // MONTHLY, ANNUAL (pré-pago no início de cada período)
+  // preço do plano acordado com o cliente; vazio = preço de tabela
+  negotiatedMonthlyPrice Decimal? @db.Decimal(10,2)
+  negotiatedAnnualPrice  Decimal? @db.Decimal(10,2)
+  commitmentYears        Int?     // fidelização em anos (fatura-se ano a ano)
   trialEndsAt    DateTime?
   startDate      DateTime @default(now())
   endDate        DateTime?
@@ -2403,6 +2407,7 @@ model LicenseInvoice {
   // Status
   status      String   @default("DRAFT") // DRAFT, SENT, PAID, OVERDUE, CANCELLED
   description String?
+  lines       Json?    // linhas faturadas: [{ reference, name, qty, unitPrice }] sem IVA
   periodStart DateTime?
   periodEnd   DateTime?
   dueDate     DateTime?
@@ -2463,7 +2468,8 @@ model LicenseAddon {
   license   License  @relation(fields: [licenseId], references: [id], onDelete: Cascade)
   addonKey  String   // ai_copilot, api_access, white_label, multi_entity, dpia_wizard, etc.
   enabled   Boolean  @default(true)
-  price     Decimal  @default(0) @db.Decimal(10,2)
+  price     Decimal  @default(0) @db.Decimal(10,2) // por mês
+  annualPrice Decimal? @db.Decimal(10,2) // por ano, se acordado; vazio = regra do catálogo
   expiresAt DateTime?
   metadata  Json?
   createdAt DateTime @default(now())
