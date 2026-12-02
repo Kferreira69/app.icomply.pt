@@ -3128,12 +3128,82 @@ model DataSubjectRequest {
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
+  // identity check of the requester (Art. 12(6))
+  identityMethod       String?
+  identityReference    String?
+  identityVerifiedAt   DateTime?
+  identityVerifiedBy   String?
+  // extension of the deadline (Art. 12(3))
+  originalDueAt        DateTime?
+  extendedAt           DateTime?
+  extensionMonths      Int?
+  extensionInformedAt  DateTime?
+  // last reminder sent for the current deadline: D7 | D3 | OVERDUE
+  reminderStage        String?
+
   organization     Organization @relation(fields: [organizationId], references: [id])
   handler          User?        @relation("DsarHandler", fields: [handlerId], references: [id])
+  events           DsarEvent[]
+  messages         DsarMessage[]
+  attachments      DsarAttachment[]
 
   @@index([organizationId, status])
   @@index([organizationId, dueAt])
   @@map("data_subject_requests")
+}
+
+/// History of a request: what happened, when and by whom.
+model DsarEvent {
+  id        String   @id @default(uuid())
+  requestId String
+  type      String
+  actorName String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  request DataSubjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+  @@map("dsar_events")
+}
+
+/// What was communicated to the data subject (kept as proof).
+model DsarMessage {
+  id          String   @id @default(uuid())
+  requestId   String
+  kind        String // RESPONSE | EXTENSION
+  channel     String // EMAIL | OTHER
+  recipient   String
+  subject     String
+  body        String
+  sentAt      DateTime
+  sentByName  String?
+  createdAt   DateTime @default(now())
+
+  request     DataSubjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  attachments DsarAttachment[]
+
+  @@index([requestId])
+  @@map("dsar_messages")
+}
+
+model DsarAttachment {
+  id             String   @id @default(uuid())
+  requestId      String
+  messageId      String?
+  fileName       String
+  mimeType       String
+  size           Int
+  sha256         String
+  storageKey     String
+  uploadedByName String?
+  createdAt      DateTime @default(now())
+
+  request DataSubjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  message DsarMessage?       @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([requestId])
+  @@map("dsar_attachments")
 }
 
 // ─── Consent Records ───────────────────────────────────────────

@@ -17,6 +17,28 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.9',
+    date: '2026-12-02',
+    title: 'Pedidos dos titulares do princípio ao fim',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Em GDPR, no separador DSAR, tem o endereço do formulário público para copiar para a sua política de privacidade',
+          'Com o add-on DSAR Workflows: um responsável por cada pedido, com avisos 7 e 3 dias antes do prazo e quando este passa',
+          'Com o add-on DSAR Workflows: registo de como foi confirmada a identidade de quem pede',
+          'Com o add-on DSAR Workflows: prorrogação do prazo com justificação, informando o titular',
+          'Com o add-on DSAR Workflows: resposta ao titular com anexos, enviada por email ou registada quando segue por outro meio, com comprovativo e histórico',
+          'Com o add-on DSAR Workflows: dossiê de cada pedido para imprimir ou guardar em PDF, para auditorias',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da validação dos pedidos dos titulares, incluindo os recebidos pelo formulário público'],
+      },
+    ],
+  },
+  {
     version: '2026.12.8',
     date: '2026-12-02',
     title: 'Avaliação de fornecedores completa',

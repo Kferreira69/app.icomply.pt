@@ -415,6 +415,20 @@ export const gdprApi = {
     create:       (data: any)               => api.post('/gdpr/dsar', data),
     update:       (id: string, data: any)   => api.patch(`/gdpr/dsar/${id}`, data),
     remove:       (id: string)              => api.delete(`/gdpr/dsar/${id}`),
+    features:     ()                        => api.get('/gdpr/dsar/features'),
+    handlers:     ()                        => api.get('/gdpr/dsar/handlers'),
+    verifications: ()                       => api.get('/gdpr/dsar/verifications'),
+    file:         (id: string)              => api.get(`/gdpr/dsar/${id}/file`),
+    identity:     (id: string, data: any)   => api.post(`/gdpr/dsar/${id}/identity`, data),
+    extend:       (id: string, data: any)   => api.post(`/gdpr/dsar/${id}/extend`, data),
+    respond:      (id: string, data: any)   => api.post(`/gdpr/dsar/${id}/response`, data),
+    upload:       (id: string, file: File)  => {
+      const form = new FormData();
+      form.append('file', file);
+      return api.post(`/gdpr/dsar/${id}/attachments`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    },
+    download:     (id: string, fileId: string) => api.get(`/gdpr/dsar/${id}/attachments/${fileId}`, { responseType: 'blob' }),
+    removeFile:   (id: string, fileId: string) => api.delete(`/gdpr/dsar/${id}/attachments/${fileId}`),
     publicInfo:   (orgSlug: string)         => fetch(`${BASE_URL}/gdpr/dsar/public/${orgSlug}`).then(r => r.json()),
     submitPublic: (orgSlug: string, data: any) => fetch(`${BASE_URL}/gdpr/dsar/public/${orgSlug}/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
   },

@@ -369,7 +369,11 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como responder a um pedido de exercício de direitos (DSAR)',
-        body: 'Em GDPR → Pedidos de Direitos, regista o pedido com data de receção. O sistema calcula automaticamente o prazo de resposta (30 dias, extensível a 3 meses). Atribui o pedido ao DPO ou responsável. Após conclusão, regista a resposta dada. O histórico completo fica auditável.',
+        body: 'Em GDPR → separador "DSAR — Pedidos" regista cada pedido (ou recebe-o pelo formulário público, cujo endereço aparece no topo para copiar). O prazo de resposta é calculado a partir da receção e a lista mostra quantos dias faltam. Pode mudar o estado e anotar a resposta dada. Com o add-on DSAR Workflows, o botão "Tratar pedido" permite ainda atribuir um responsável, registar a verificação de identidade, prorrogar o prazo, anexar ficheiros, responder ao titular e gerar o dossiê do pedido.',
+      },
+      {
+        title: 'Prorrogar o prazo e responder ao titular (add-on DSAR Workflows)',
+        body: 'Em "Tratar pedido":\n1. Escolhe o responsável: recebe avisos 7 e 3 dias antes do prazo e quando este passa (sem responsável, são avisados os administradores).\n2. Regista como foi confirmada a identidade, sem copiar dados do documento.\n3. Se precisar de mais tempo, prorroga por 1 ou 2 meses, uma só vez, com justificação; o titular tem de ser informado no prazo de um mês a contar da receção, por email ou por outro meio que fica registado.\n4. Anexa os ficheiros (até 10 MB cada) e envia a resposta por email, depois de a rever, ou regista a que seguiu por outro meio.\n5. Em "Dossiê" imprime ou guarda em PDF o pedido, as comunicações, os ficheiros e o histórico.\n\nAs respostas do titular ao email chegam a quem o enviou. Um pedido com comunicações registadas deixa de poder ser apagado, para a prova se manter.',
       },
       {
         title: 'Como mapear os controlos NIS2 no iComply',

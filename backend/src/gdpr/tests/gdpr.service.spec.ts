@@ -3,6 +3,7 @@ import { NotFoundException } from '@nestjs/common';
 import { GdprService } from '../gdpr.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
+import { LicensingService } from '../../licensing/licensing.service';
 
 const mockPrisma = {
   dataProcessingActivity: { groupBy: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
@@ -11,6 +12,8 @@ const mockPrisma = {
   dataSubjectRequest:     { count: jest.fn().mockResolvedValue(0), groupBy: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
   consentRecord:          { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
   organization:           { findUnique: jest.fn() },
+  dsarEvent:              { create: jest.fn() },
+  dsarMessage:            { count: jest.fn() },
 };
 
 const mockMail = { sendDsarConfirmation: jest.fn() };
@@ -24,6 +27,7 @@ describe('GdprService', () => {
         GdprService,
         { provide: PrismaService, useValue: mockPrisma },
         { provide: MailService,   useValue: mockMail },
+        { provide: LicensingService, useValue: { hasActiveAddon: jest.fn().mockResolvedValue(false) } },
       ],
     }).compile();
     service = module.get<GdprService>(GdprService);
@@ -42,7 +46,7 @@ describe('GdprService', () => {
       const mockDsar = { id: 'dsar1', requestType: 'ACCESS', organizationId: 'org1', dueAt: new Date(Date.now() + 30 * 86400000) };
       mockPrisma.dataSubjectRequest.create.mockResolvedValue(mockDsar);
 
-      const result = await service.createDsar({ requestType: 'ACCESS', subjectEmail: 'user@test.com' }, 'org1');
+      const result = await service.createDsar({ requestType: 'ACCESS', subjectName: 'Ana', subjectEmail: 'user@test.com' }, 'org1');
 
       const callData = mockPrisma.dataSubjectRequest.create.mock.calls[0][0].data;
       const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;

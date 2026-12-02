@@ -19,3 +19,10 @@ export function nextMinorVersion(current: string): string {
   const m = /^(\d+)\.(\d+)$/.exec(current);
   return m ? `${m[1]}.${Number(m[2]) + 1}` : `${current}.1`;
 }
+
+/** Name as typed by the person (multer reads it as latin1), without control characters or path separators. */
+export function safeFileName(original: string): string {
+  const utf8 = Buffer.from(original, 'latin1').toString('utf8');
+  const name = utf8.includes('\uFFFD') ? original : utf8;
+  return name.replace(/[\u0000-\u001f\u007f"\\/]+/g, '_').slice(-180);
+}

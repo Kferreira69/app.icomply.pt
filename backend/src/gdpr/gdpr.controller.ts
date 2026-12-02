@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { Public } from '../common/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { GdprService } from './gdpr.service';
@@ -141,7 +142,7 @@ export class GdprController {
   @RequireModule('gdpr', 2)
   @ApiOperation({ summary: 'Register a Data Subject Access Request' })
   createDsar(@Body() dto: any, @CurrentUser() user: any) {
-    return this.service.createDsar(dto, user.organizationId);
+    return this.service.createDsar(dto, user.organizationId, user);
   }
 
   @Get('dsar')
@@ -166,7 +167,7 @@ export class GdprController {
   @Patch('dsar/:id')
   @RequireModule('gdpr', 2)
   updateDsar(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
-    return this.service.updateDsar(id, user.organizationId, data);
+    return this.service.updateDsar(id, user.organizationId, data, user);
   }
 
   @Delete('dsar/:id')
@@ -225,6 +226,7 @@ export class GdprController {
   }
 
   @Public()
+  @Throttle({ short: { limit: 5, ttl: 60_000 } })
   @Post('dsar/public/:orgSlug/submit')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Submit a DSAR request publicly (no auth)' })
