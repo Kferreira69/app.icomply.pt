@@ -12,3 +12,7 @@ export const KYC_PRICING = {
   setupFee: 0,
   monthlyCap: 250,
 };
+
+/** Provider list prices per check (Didit, USD) and the ECB rate used when the prices were set (2026-12-01). */
+export const KYC_COSTS_USD = { individual: 0.65, business: 2.4, sanctions: 0.2 };
+export const USD_PER_EUR = 1.0907;

@@ -1,5 +1,6 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
+import { DecimalToNumberInterceptor } from './common/interceptors/decimal-to-number.interceptor';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
@@ -128,6 +129,7 @@ async function bootstrap() {
   // ── Global interceptors ───────────────────────────────────────
   app.useGlobalInterceptors(
     new ClassSerializerInterceptor(app.get(Reflector)),
+    new DecimalToNumberInterceptor(), // after the serializer: on the way out it runs first
     new AuditLogInterceptor(),
   );
 

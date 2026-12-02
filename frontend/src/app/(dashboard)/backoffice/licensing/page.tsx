@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn, formatDateTime, formatDate } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
+import { KYC_COSTS_USD, KYC_PRICING, USD_PER_EUR } from '@/lib/content/kyc-pricing';
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -80,14 +81,14 @@ function AddonCatalogueSection() {
     },
   });
 
-  const getValue = (item: any, field: string) => edits[item.key]?.[field as keyof typeof edits[string]] ?? Number(item[field]);
+  const getValue = (item: any, field: string) => edits[item.key]?.[field as keyof typeof edits[string]] ?? Number(item[field] ?? 0);
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-gray-100">
         <h2 className="text-base font-semibold text-gray-900">Catálogo de Add-ons — Custo &amp; Margem</h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          Preço de custo (o que a iComply paga ao fornecedor) e margem — o preço de venda ao cliente é calculado automaticamente (custo × margem), mas pode ser sobreposto manualmente.
+          Preço de custo (o que a iComply paga ao fornecedor) e multiplicador: quando há custo, o preço de venda é custo × multiplicador, e pode sempre escrevê-lo à mão. A margem mostra o que sobra por mês e em que percentagem do preço.
         </p>
       </div>
       {isLoading ? (
@@ -97,7 +98,7 @@ function AddonCatalogueSection() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Add-on', 'Custo (€/mês)', 'Margem', 'Preço venda (€/mês)', 'Preço venda (€/ano)', ''].map(h => (
+                {['Add-on', 'Custo (€/mês)', 'Multiplicador', 'Preço venda (€/mês)', 'Preço venda (€/ano)', 'Margem (€/mês)', ''].map(h => (
                   <th key={h} className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -108,8 +109,10 @@ function AddonCatalogueSection() {
                 const costPrice = getValue(item, 'costPrice');
                 const marginMultiplier = getValue(item, 'marginMultiplier');
                 const computedMonthly = Number((costPrice * marginMultiplier).toFixed(2));
-                const monthlyPrice = edits[item.key]?.monthlyPrice ?? computedMonthly;
-                const annualPrice = edits[item.key]?.annualPrice ?? Number(item.annualPrice ?? monthlyPrice * 10);
+                const recalculated = (edits[item.key]?.costPrice !== undefined || edits[item.key]?.marginMultiplier !== undefined) && costPrice > 0;
+                const monthlyPrice = edits[item.key]?.monthlyPrice ?? (recalculated ? computedMonthly : Number(item.monthlyPrice ?? 0));
+                const annualPrice = edits[item.key]?.annualPrice ?? (monthlyPrice !== Number(item.monthlyPrice) ? Number((monthlyPrice * 10).toFixed(2)) : Number(item.annualPrice ?? 0));
+                const margin = monthlyPrice - costPrice;
                 return (
                   <tr key={item.key} className="border-b border-gray-50">
                     <td className="px-4 py-2.5 text-sm text-gray-900">{item.label}</td>
@@ -134,6 +137,10 @@ function AddonCatalogueSection() {
                         onChange={e => setEdits(p => ({ ...p, [item.key]: { ...p[item.key], annualPrice: Number(e.target.value) } }))}
                         className="w-24 border border-gray-200 rounded px-2 py-1 text-xs text-right" />
                     </td>
+                    <td className="px-4 py-2.5 text-xs whitespace-nowrap">
+                      {costPrice > 0 ? <span className={margin < 0 ? 'text-red-600' : 'text-gray-900'}>{margin.toFixed(2)} € · {monthlyPrice > 0 ? Math.round((margin / monthlyPrice) * 100) : 0}%</span>
+                        : <span className="text-gray-400">{item.key === 'identity_verification' ? 'por utilização (abaixo)' : 'custo por preencher'}</span>}
+                    </td>
                     <td className="px-4 py-2.5">
                       <button
                         disabled={!dirty || saveMutation.isPending}
@@ -151,6 +158,37 @@ function AddonCatalogueSection() {
           </table>
         </div>
       )}
+      <KycMarginTable />
+    </div>
+  );
+}
+
+/** Identity verification is billed per use: cost at the provider, sale price and what is left. */
+function KycMarginTable() {
+  const rows = [
+    { label: 'Pessoa (KYC)', cost: KYC_COSTS_USD.individual, price: KYC_PRICING.individual },
+    { label: 'Empresa (KYB)', cost: KYC_COSTS_USD.business, price: KYC_PRICING.business },
+    { label: 'Rastreio de sanções / PEP', cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.sanctions },
+  ];
+  const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
+  return (
+    <div className="border-t border-gray-100 px-6 py-4 overflow-x-auto">
+      <h3 className="text-sm font-semibold text-gray-900">Verificação de Identidade — custo e margem por utilização</h3>
+      <p className="text-xs text-gray-500 mb-2">Mensalidade de {eur(KYC_PRICING.monthlyFee)} com {eur(KYC_PRICING.includedAmount)} de consumo incluído. Custos de tabela do fornecedor em dólares, convertidos a 1 € = {USD_PER_EUR} USD.</p>
+      <table className="w-full text-sm">
+        <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1.5 pr-3">Serviço</th><th className="pr-3 text-right">Custo (USD)</th><th className="pr-3 text-right">Custo (€)</th><th className="pr-3 text-right">Preço (€)</th><th className="text-right">Margem sobre o custo</th></tr></thead>
+        <tbody>
+          {rows.map(r => {
+            const cost = r.cost / USD_PER_EUR;
+            return (
+              <tr key={r.label} className="border-b last:border-b-0">
+                <td className="py-1.5 pr-3">{r.label}</td><td className="pr-3 text-right">{r.cost.toFixed(2)}</td><td className="pr-3 text-right">{eur(cost)}</td>
+                <td className="pr-3 text-right">{eur(r.price)}</td><td className="text-right">{eur(r.price - cost)} · {Math.round(((r.price - cost) / cost) * 100)}%</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
