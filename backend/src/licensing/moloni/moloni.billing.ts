@@ -120,16 +120,19 @@ export class MoloniBilling {
     }
     const country = await this.countryId(c.country);
     const next = await this.client.post<any>('customers/getNextNumber');
+    // o Moloni valida também os campos que a documentação não marca como obrigatórios: vão vazios ou a zero
     const created = await this.client.insert<any>('customers/insert', {
+      website: '', phone: '', fax: '', contact_name: '', contact_email: '', contact_phone: '', notes: '', field_notes: '',
+      salesman_id: 0, price_class_id: 0, payment_day: 0, discount: 0, credit_limit: 0, delivery_method_id: 0,
       vat,
       number: String(next?.number ?? ''),
       name: c.name,
       language_id: this.opts.languageId,
       address: c.address,
       city: c.city,
-      zip_code: c.zipCode || undefined,
+      zip_code: c.zipCode || '',
       country_id: country,
-      email: c.email || undefined,
+      email: c.email || '',
       maturity_date_id: this.opts.defaultMaturityDateId,
       payment_method_id: this.opts.defaultPaymentMethodId,
       copies: [],
@@ -161,6 +164,8 @@ export class MoloniBilling {
         name: line.name,
         qty: line.qty,
         price: line.unitPrice,
+        summary: '',
+        discount: 0,
         order: i + 1,
         taxes,
         ...(exempt ? { exemption_reason: (input.treatment as any).code } : {}),
@@ -174,7 +179,11 @@ export class MoloniBilling {
       expiration_date: day(input.dueDate ?? now),
       document_set_id: setId,
       customer_id: customerId,
-      our_reference: input.ourReference,
+      our_reference: input.ourReference ?? '',
+      financial_discount: 0,
+      special_discount: 0,
+      salesman_id: 0,
+      salesman_commission: 0,
       notes: input.notes,
       status: this.opts.status,
       products,
@@ -235,6 +244,10 @@ export class MoloniBilling {
           await this.client.insert<any>('products/insert', {
             category_id: categoryId,
             type: 2, // serviço
+            summary: '',
+            ean: '',
+            minimum_stock: 0,
+            pos_favorite: 0,
             name: a.name,
             reference: a.reference,
             price: a.price,
@@ -261,7 +274,7 @@ export class MoloniBilling {
       if (hit) return Number(hit.category_id);
       if (page.length < 50) break;
     }
-    const created = await this.client.insert<any>('productCategories/insert', { parent_id: 0, name });
+    const created = await this.client.insert<any>('productCategories/insert', { parent_id: 0, name, description: '', pos_enabled: 0 });
     return Number(created.category_id);
   }
 

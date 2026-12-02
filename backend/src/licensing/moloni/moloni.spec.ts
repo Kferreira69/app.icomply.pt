@@ -67,6 +67,12 @@ describe('MoloniClient', () => {
     expect(calls.filter(x => x.url.includes('grant_type=refresh_token')).length).toBe(1);
   });
 
+  it('a recusa mostra todos os motivos', async () => {
+    const reasons = [{ code: '1', description: "Field 'a' em falta" }, { code: '2', description: "Field 'b' inválido" }];
+    const { fn } = fakeFetch({ ...baseRoutes(), 'invoices/insert': reasons });
+    await expect(new MoloniClient(CFG, fn).insert('invoices/insert', {})).rejects.toThrow("Field 'a' em falta; Field 'b' inválido");
+  });
+
   it('insert recusado (valid != 1) lança erro', async () => {
     const { fn } = fakeFetch({ ...baseRoutes(), 'invoices/insert': ['1 name'] });
     await expect(new MoloniClient(CFG, fn).insert('invoices/insert', {})).rejects.toThrow(/recusado/);
@@ -143,6 +149,8 @@ describe('MoloniBilling.emit', () => {
     expect(await b.customerId(CUSTOMER)).toBe(88);
     const sent = JSON.parse(calls.find(c => c.url.includes('customers/insert'))!.init.body);
     expect(sent).toMatchObject({ vat: '501234567', number: 'C12', country_id: 1, language_id: 1, maturity_date_id: 9, payment_method_id: 5 });
+    // o Moloni recusa o cliente sem estes, apesar de a documentação não os marcar como obrigatórios
+    expect(sent).toMatchObject({ salesman_id: 0, payment_day: 0, discount: 0, credit_limit: 0, delivery_method_id: 0 });
   });
 
   it('cliente novo sem morada não é inventado: erro claro', async () => {
