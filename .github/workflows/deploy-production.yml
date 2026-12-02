@@ -120,6 +120,58 @@ jobs:
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
 
+      # Segredos MOLONI_*_DEV (a mesma conta Moloni nos três ambientes; o sufixo é histórico) → .env.production,
+      # antes de o backend reiniciar.
+      # Só substitui as chaves que têm segredo; os valores não aparecem nos registos.
+      - name: Moloni env (production)
+        env:
+          MOLONI_CLIENT_ID: ${{ secrets.MOLONI_CLIENT_ID_DEV }}
+          MOLONI_CLIENT_SECRET: ${{ secrets.MOLONI_CLIENT_SECRET_DEV }}
+          MOLONI_USERNAME: ${{ secrets.MOLONI_USERNAME_DEV }}
+          MOLONI_PASSWORD: ${{ secrets.MOLONI_PASSWORD_DEV }}
+          MOLONI_COMPANY_ID: ${{ secrets.MOLONI_COMPANY_ID_DEV }}
+          MOLONI_DEFAULT_PAYMENT_METHOD_ID: ${{ secrets.MOLONI_DEFAULT_PAYMENT_METHOD_ID_DEV }}
+          MOLONI_STRIPE_PAYMENT_METHOD_ID: ${{ secrets.MOLONI_STRIPE_PAYMENT_METHOD_ID_DEV }}
+          MOLONI_DEFAULT_MATURITY_DATE_ID: ${{ secrets.MOLONI_DEFAULT_MATURITY_DATE_ID_DEV }}
+          MOLONI_TAX_ID_23: ${{ secrets.MOLONI_TAX_ID_23_DEV }}
+          # '0' = os documentos ficam em rascunho; passar a '1' só por decisão do utilizador
+          MOLONI_DOC_STATUS: '0'
+        run: |
+          set -e
+          umask 077
+          f="$RUNNER_TEMP/moloni.env"
+          : > "$f"
+          q="'"
+          for k in $(compgen -e | grep '^MOLONI_' || true); do
+            v="${!k}"
+            [ -n "$v" ] || continue
+            # entre plicas o compose não interpreta $ nem #
+            printf "%s='%s'\n" "$k" "${v//$q/\\$q}" >> "$f"
+          done
+          if ! grep -q '^MOLONI_CLIENT_ID=' "$f"; then echo "Sem segredos Moloni: .env.production fica como está."; exit 0; fi
+          remote="${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}"
+          scp -q "$f" "$remote:/tmp/moloni.env.$GITHUB_RUN_ID"
+          rm -f "$f"
+          ssh "$remote" bash -s -- "/tmp/moloni.env.$GITHUB_RUN_ID" << 'ENDSSH'
+          set -e
+          incoming="$1"
+          trap 'rm -f "$incoming"' EXIT
+          cd /opt/icomply/production
+          umask 077
+          tmp="$(mktemp)"
+          cp .env.production "$tmp"
+          while IFS= read -r line; do
+            key="${line%%=*}"
+            grep -v "^${key}=" "$tmp" > "$tmp.n" || true
+            mv "$tmp.n" "$tmp"
+            printf '%s\n' "$line" >> "$tmp"
+            echo "$key: definida"
+          done < "$incoming"
+          cp .env.production .env.production.bak.moloni
+          cat "$tmp" > .env.production
+          rm -f "$tmp"
+          ENDSSH
+
       - name: Pull & restart on VPS
         env:
           GITHUB_OWNER: ${{ github.repository_owner }}
