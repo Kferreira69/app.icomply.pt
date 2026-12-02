@@ -371,13 +371,13 @@ model Organization {
   amlTrainingRecords     AmlTrainingRecord[]
   amlRegulatoryUpdates   AmlRegulatoryUpdate[]
   amlAuditItems          AmlAuditItem[]
+  identityVerifications  IdentityVerification[]
   qualityDocuments       QualityDocument[]
   standardRequirements      StandardRequirement[]      @relation("StandardRequirements")
   environmentalRequirements EnvironmentalRequirement[] @relation("EnvironmentalRequirements")
   environmentalAspects      EnvironmentalAspect[]      @relation("EnvironmentalAspects")
   environmentalObjectives   EnvironmentalObjective[]   @relation("EnvironmentalObjectives")
   environmentalObligations  EnvironmentalObligation[]  @relation("EnvironmentalObligations")
-  identityVerifications  IdentityVerification[]
   iso27701Controls       Iso27701Control[]
   soc2Criteria           Soc2Criterion[]
 
