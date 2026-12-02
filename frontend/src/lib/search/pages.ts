@@ -85,11 +85,11 @@ export const PAGES: PageEntry[] = [
   { href: '/program-templates', title: 'Modelos de Programa', group: 'Gerir', keywords: 'templates programa de conformidade ativar' },
   { href: '/automation', title: 'Automações', group: 'Ferramentas', keywords: 'regras fluxos de trabalho workflows automático gatilhos' },
   // ── Ferramentas, ajuda e definições ────────────────────────
-  { href: '/ai-assistant', title: 'Assistente de IA', group: 'Ferramentas', keywords: 'chat assistente perguntar copilot ia' },
+  { href: '/ai-assistant', title: 'Assistente de IA', group: 'Ferramentas', keywords: 'chat assistente perguntar copilot ia painel lateral atalhos' },
   { href: '/excel-import', title: 'Importar dados (Excel)', group: 'Ferramentas', keywords: 'importação xlsx folha de cálculo carregar dados em massa' },
   { href: '/academy', title: 'Centro de Formação', group: 'Ajuda & Formação', keywords: 'academia academy cursos tutoriais aprender' },
   { href: '/help', title: 'Centro de Ajuda', group: 'Ajuda & Formação', keywords: 'ajuda suporte faq base de conhecimento perguntas frequentes tickets contactar' },
-  { href: '/changelog', title: 'Novidades (Changelog)', group: 'Ajuda & Formação', keywords: 'novidades versões alterações lançamentos release notes' },
+  { href: '/changelog', title: 'Novidades (Changelog)', group: 'Ajuda & Formação', keywords: 'novidades versões versão 2026.12 alterações lançamentos release notes' },
   { href: '/docs/api', title: 'Documentação da API', group: 'Ajuda & Formação', keywords: 'api rest swagger programadores integração' },
   { href: '/docs/iguard', title: 'Documentação do iGuard', group: 'Ajuda & Formação', keywords: 'manual técnico agente instalação' },
   { href: '/notifications', title: 'Notificações', group: 'Definições', keywords: 'alertas avisos mensagens' },
@@ -106,5 +106,5 @@ export const PAGES: PageEntry[] = [
   { href: '/settings/billing', title: 'Faturação e plano', group: 'Definições', keywords: 'subscrição plano pagamento faturas licença' },
   { href: '/settings/audit-log', title: 'Registo de auditoria', group: 'Definições', keywords: 'audit log atividade histórico de ações quem fez' },
   { href: '/settings/translations', title: 'Traduções', group: 'Definições', keywords: 'idiomas textos personalizar' },
-  { href: '/settings/ai-usage', title: 'Utilização de IA', group: 'Definições', keywords: 'créditos consumo ia tokens' },
+  { href: '/settings/ai-usage', title: 'Utilização de IA', group: 'Definições', keywords: 'créditos consumo ia tokens chave api própria anthropic openai chatgpt claude' },
 ];

@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { HelpCircle, Send, SquarePen, X } from 'lucide-react';
+import { HelpCircle, Maximize2, Minimize2, Send, SquarePen, X } from 'lucide-react';
 import { aiAssistantApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
@@ -10,6 +10,7 @@ import { useHelp } from '@/components/help/HelpContext';
 import { useNavModel, PLAN_RANK, PLAN_LABEL } from '@/components/layout/sidebar';
 import { activeHref } from '@/components/layout/nav-areas';
 import { AssistantMascot } from './mascot';
+import { usePanelWidth } from './use-panel-width';
 import { PAGE_SUGGESTIONS, DEFAULT_SUGGESTIONS, COMMANDS } from './suggestions';
 
 /*
@@ -51,6 +52,7 @@ export function AssistantPanel() {
   const { user } = useAuthStore();
   const { allNavItems, flagsMap, userPlan } = useNavModel();
   const { openHelp } = useHelp();
+  const { width, wide, dragging, toggleWide, handle } = usePanelWidth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -87,6 +89,11 @@ export function AssistantPanel() {
   }, [open, setOpenAndRemember]);
 
   useEffect(() => { setUseContext(true); }, [segment]);
+  useEffect(() => {
+    if (!open) return;
+    document.body.dataset.assistantOpen = 'true';
+    return () => { delete document.body.dataset.assistantOpen; };
+  }, [open]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, loading]);
 
   if (!user || user.role === 'SUPPORT') return null;
@@ -148,11 +155,16 @@ export function AssistantPanel() {
   const iconButton = 'rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700';
 
   return (
-    <aside aria-label="Assistente iComply"
-      className="flex h-full w-[22rem] flex-shrink-0 flex-col border-l border-gray-200 bg-white max-lg:fixed max-lg:right-0 max-lg:top-0 max-lg:z-40 max-lg:shadow-2xl max-md:w-full">
+    <aside aria-label="Assistente iComply" style={{ '--assistant-w': `${width}px` } as React.CSSProperties}
+      className={cn('relative flex h-full w-[var(--assistant-w)] flex-shrink-0 flex-col border-l border-gray-200 bg-white max-lg:fixed max-lg:right-0 max-lg:top-0 max-lg:z-40 max-lg:shadow-2xl max-md:w-full',
+        wide && 'lg:!fixed lg:right-0 lg:top-0 lg:z-40 lg:shadow-2xl', dragging && 'select-none')}>
+      <div {...handle} title="Arraste para alargar (duplo clique: largo/estreito)"
+        className={cn('absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none max-md:hidden hover:bg-blue-400/40 focus-visible:bg-blue-400/60', dragging && 'bg-blue-500/60')} />
       <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5">
         <AssistantMascot size="sm" />
         <h2 className="flex-1 truncate text-sm font-bold text-gray-900">Assistente iComply</h2>
+        <button onClick={toggleWide} title={wide ? 'Estreitar' : 'Alargar para ler melhor'} aria-label={wide ? 'Estreitar o assistente' : 'Alargar o assistente'} aria-pressed={wide}
+          className={cn(iconButton, 'max-md:hidden')}>{wide ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
         <button onClick={newConversation} title="Conversa nova" aria-label="Conversa nova" className={iconButton}><SquarePen className="h-4 w-4" /></button>
         <button onClick={() => openHelp(segment)} title="Ajuda desta página" aria-label="Ajuda desta página" className={iconButton}><HelpCircle className="h-4 w-4" /></button>
         <button onClick={() => setOpenAndRemember(false)} title="Fechar (Ctrl+J)" aria-label="Fechar o assistente" className={iconButton}><X className="h-4 w-4" /></button>
@@ -171,7 +183,8 @@ export function AssistantPanel() {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto px-3 py-3 text-sm text-gray-800">
+      <div className={cn('flex-1 overflow-y-auto px-3 py-3 text-gray-800', wide ? 'text-[15px] leading-relaxed' : 'text-sm')}>
+        <div className="mx-auto w-full max-w-3xl">
         {messages.length === 0 && (
           <>
             <p className="text-base font-semibold text-gray-900">Como posso ajudar?</p>
@@ -197,6 +210,7 @@ export function AssistantPanel() {
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
         </div>
         <div ref={endRef} />
+        </div>
       </div>
 
       <div className="relative border-t border-gray-100 p-3">
@@ -216,7 +230,7 @@ export function AssistantPanel() {
         ) : (
           <div className="flex items-end gap-2">
             <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); setCommandIndex(0); }} onKeyDown={onKeyDown}
-              rows={3} placeholder="Pergunte, ou escreva / para atalhos" aria-label="Mensagem para o assistente"
+              rows={wide ? 4 : 3} placeholder="Pergunte, ou escreva / para atalhos" aria-label="Mensagem para o assistente"
               className="flex-1 resize-none rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:outline-none" />
             <button onClick={() => void send()} disabled={!input.trim() || loading} aria-label="Enviar"
               className="rounded-xl bg-blue-600 p-2.5 text-white hover:bg-blue-500 disabled:opacity-40">

@@ -32,7 +32,7 @@ export interface CatalogDomain {
   modules: string[];
 }
 
-export const CATALOG_VERSION = '1.1.0';
+export const CATALOG_VERSION = '1.2.0';
 export const CATALOG_RELEASED = '2026-10-01';
 
 export const RELEASE_HIGHLIGHTS: string[] = [
@@ -180,4 +180,5 @@ export const CATALOG_PLATFORM_FEATURES: string[] = [
   'Riscos, tarefas, evidências e relatórios partilhados por todos os domínios',
   'Permissões por função e por módulo, 2FA e SSO',
   'Portal de confiança (Trust Center) público',
+  'Assistente de IA ao lado de qualquer página, com a possibilidade de usar a chave de IA da própria organização (Anthropic ou OpenAI)',
 ];

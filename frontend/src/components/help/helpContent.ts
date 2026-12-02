@@ -354,4 +354,20 @@ export const helpContent: Record<string, HelpContent> = {
       'Os relatórios automáticos poupam tempo na comunicação com a gestão.',
     ],
   },
+  'ai-assistant': {
+    title: 'Assistente de IA',
+    description:
+      'Faça perguntas sobre a conformidade da sua organização e sobre as normas. No menu novo, o assistente abre ao lado de qualquer página (Ctrl+J).',
+    sections: [
+      {
+        heading: 'O que sabe',
+        text: 'Recebe um resumo dos dados da organização (projetos, riscos, tarefas, auditorias e evidências) e o módulo onde está. Só responde com texto: não altera nada.',
+      },
+      {
+        heading: 'Chave de IA própria',
+        text: 'Em Definições, Utilização de IA, o administrador pode guardar a chave de API da organização (Anthropic ou OpenAI). O consumo passa a ser faturado na conta do fornecedor.',
+      },
+    ],
+    tips: ['Escreva / para ver os atalhos.', 'Confirme sempre as respostas antes de as usar num documento oficial.'],
+  },
 };
