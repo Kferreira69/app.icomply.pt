@@ -113,7 +113,8 @@ export default function BillingPage() {
   const isAnnual        = license.billingCycle === 'ANNUAL' || license.billingCycle === 'MULTI_YEAR';
   const enabledModules  = (license.modules || []).filter((m: any) => m.enabled);
   const disabledModules = (license.modules || []).filter((m: any) => !m.enabled);
-  const invoices        = license.invoices || [];
+  // as anuladas (testes, enganos) não interessam ao cliente
+  const invoices        = (license.invoices || []).filter((i: any) => i.status !== 'CANCELLED');
   const activeAddons    = (addons as any[]).filter(a => a.enabled);
   const lines           = (preview?.lines ?? []) as { reference: string; name: string; qty: number; unitPrice: number }[];
   const subtotal        = Number(preview?.subtotal ?? 0);

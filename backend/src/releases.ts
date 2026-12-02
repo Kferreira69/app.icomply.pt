@@ -17,6 +17,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.6',
+    date: '2026-12-02',
+    title: 'Subscrição e faturas mais claras',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Em Faturação vê a subscrição linha a linha (plano, módulos extra e add-ons), o IVA e a data da próxima fatura',
+          'A fatura passa a ter o preço do plano e uma linha por cada extra',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.5',
     date: '2026-12-02',
     title: 'Alteração de pack sem interrupções',

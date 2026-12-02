@@ -580,6 +580,7 @@ export const licensingApi = {
   billingPreview:  (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-preview`),
   myBillingPreview: ()                              => api.get('/licensing/my/billing-preview'),
   emitMoloni:      (invoiceId: string)              => api.post(`/licensing/invoices/${invoiceId}/moloni`, {}),
+  cancelInvoice:   (invoiceId: string)              => api.put(`/licensing/invoices/${invoiceId}/cancel`, {}),
   // o Moloni é consultado artigo a artigo: pode demorar mais do que o tempo normal de um pedido
   moloniArticles:  ()                               => api.get('/licensing/moloni/articles', { timeout: 180000 }),
   createMoloniArticles: ()                          => api.post('/licensing/moloni/articles', {}, { timeout: 600000 }),
