@@ -631,11 +631,12 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   <div key={ev.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
                     <div className={cn('w-2 h-2 rounded-full mt-1.5 flex-shrink-0',
                       ev.type.includes('SUCCEEDED') || ev.type === 'CREATED' || ev.type === 'UPGRADED' ? 'bg-green-500' :
-                      ev.type.includes('FAILED') || ev.type === 'SUSPENDED' || ev.type === 'CANCELLED' ? 'bg-red-500' : 'bg-blue-500'
+                      ev.type.includes('FAILED') || ev.type === 'MOLONI_ERROR' || ev.type === 'SUSPENDED' || ev.type === 'CANCELLED' ? 'bg-red-500' : 'bg-blue-500'
                     )} />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-800">{ev.type.replace(/_/g, ' ')}</p>
                       {ev.fromPlan && <p className="text-xs text-gray-500">{ev.fromPlan} → {ev.toPlan}</p>}
+                      {ev.type === 'MOLONI_ERROR' && ev.metadata?.message && <p className="text-xs text-red-600 break-words">{ev.metadata.message}</p>}
                       <p className="text-xs text-gray-400">{formatDateTime(ev.createdAt)}</p>
                     </div>
                   </div>
