@@ -3,6 +3,7 @@ name: Atualizar dependências
 # Todos os dias tenta as correções de segurança compatíveis (nunca --force), testa tudo e,
 # só se passar, publica em develop. Staging e produção: workflow "Promover dependências".
 # O job que corre código de terceiros não tem permissão de escrita; o que escreve não corre npm.
+# (Sem persist-credentials: false: o checkout falha com o gitlink órfão app.icomply.pt; o token só lê.)
 
 on:
   schedule:
@@ -27,7 +28,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: develop
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
