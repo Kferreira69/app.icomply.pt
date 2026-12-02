@@ -76,6 +76,18 @@ export const KB_CATEGORIES = [
         body: 'Sim. O iComply aceita importação via Excel (.xlsx) para Tarefas, Riscos e Controlos. Vai a Definições → Importar dados e descarrega o template correspondente. Preenche com os teus dados e faz upload. O sistema processa de forma assíncrona e envia notificação quando termina.',
       },
       {
+        title: 'Como usar o menu novo e o assistente lateral',
+        body: 'No fundo do menu lateral, carrega em "Experimentar o menu novo". O menu passa a ter uma barra de áreas (cada governação tem a sua) e um painel com as páginas; passa o rato noutra área para a espreitar. Voltas ao anterior com "Menu clássico", no fundo do painel. Com o menu novo tens o assistente à direita (Ctrl+J): sugere perguntas conforme a página e tem atalhos começados por /. Para ler melhor, arrasta a margem esquerda do assistente ou usa o botão de alargar. Só responde com texto, não altera dados.',
+      },
+      {
+        title: 'Como usar a chave de IA da tua organização',
+        body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
+      },
+      {
+        title: 'Onde vejo o que mudou em cada versão',
+        body: 'A versão aparece no fundo do menu. Carrega nela para abrir "Novidades", com o que cada versão trouxe. A numeração é por ano e mês (ex.: 2026.12).',
+      },
+      {
         title: 'Como pesquisar em todo o programa (Ctrl+K)',
         body: 'Prime Ctrl+K (Cmd+K no Mac) ou clica em "Pesquisar" no topo e escreve 2 ou mais letras. A pesquisa ignora acentos e maiúsculas, encontra qualquer palavra dentro do conteúdo (títulos, descrições, texto das políticas, nomes de ficheiros) e tolera pequenos erros de escrita.\n\nOs resultados aparecem por prioridade:\n• Correspondência exata — contêm todas as palavras\n• Correspondência parcial — contêm algumas das palavras\n• Relacionados — o mesmo assunto com outras palavras (por exemplo, "formação" sugere o Centro de Formação, vídeos e ajuda)\n\n"Ver todos os resultados" abre uma página com filtros por tipo. Só aparecem registos dos módulos a que tens acesso. Ao abrir um resultado, a página faz scroll até ao item e destaca-o.',
       },

@@ -1,8 +1,10 @@
 'use client';
 
-import { CheckCircle2, History } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { CheckCircle2, History, Loader2 } from 'lucide-react';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { RELEASES, APP_VERSION, type ChangeKind } from '@/lib/releases';
+import { APP_VERSION, type ChangeKind, type Release } from '@/lib/releases';
 
 const KINDS: Record<ChangeKind, { label: string; style: string }> = {
   novo:      { label: 'Novo',      style: 'bg-green-100 text-green-800' },
@@ -14,6 +16,12 @@ const KINDS: Record<ChangeKind, { label: string; style: string }> = {
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
 
 export default function ChangelogPage() {
+  const { data: releases, isLoading, isError } = useQuery<Release[]>({
+    queryKey: ['releases'],
+    queryFn: () => api.get<Release[]>('/health/releases').then(r => r.data),
+    staleTime: 60 * 60 * 1000,
+  });
+
   return (
     <div className="mx-auto max-w-3xl p-6">
       <div className="mb-8 flex items-center gap-3">
@@ -26,8 +34,11 @@ export default function ChangelogPage() {
         </div>
       </div>
 
+      {isLoading && <Loader2 className="h-6 w-6 animate-spin text-blue-800" />}
+      {isError && <p role="alert" className="text-sm text-red-700">Não foi possível carregar as novidades.</p>}
+
       <div className="space-y-6">
-        {RELEASES.map((release, index) => (
+        {(Array.isArray(releases) ? releases : []).map((release, index) => (
           <section key={release.version} aria-labelledby={`v${release.version}`} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
             <div className="border-b border-gray-100 bg-gray-50 px-6 py-4">
               <div className="flex flex-wrap items-center gap-3">

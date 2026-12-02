@@ -1,6 +1,7 @@
 import { BadGatewayException, BadRequestException, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { APP_VERSION, RELEASES } from '../releases';
 import { AiCredentialsService, type OwnAiCredential } from './ai-credentials.service';
 
 interface ChatMessage {
@@ -85,6 +86,18 @@ export class AiAssistantService {
     ].join('\n');
   }
 
+  /** What the assistant may say about the application itself: its version and what each release brought. */
+  private appFacts(): string {
+    const [current, ...older] = RELEASES;
+    const items = current.changes.flatMap((c) => c.items).map((i) => `- ${i}`).join('\n');
+    return [
+      `Estás integrado na aplicação iComply, versão ${APP_VERSION} (${current.date}): ${current.title}.`,
+      `Novidades desta versão:\n${items}`,
+      `Versões anteriores: ${older.slice(0, 3).map((r) => `${r.version} (${r.title})`).join('; ')}.`,
+      'Quando perguntarem pela versão ou pelo que há de novo, responde com estes factos e indica a página "Novidades" (no fundo do menu). Não inventes funcionalidades.',
+    ].join('\n');
+  }
+
   private buildSystemPrompt(context: string, currentModule?: string): string {
     const moduleGuidance: Record<string, string> = {
       gdpr:     'O utilizador está no módulo GDPR. Foca em ROPA, DPIA, DSAR, violações de dados e obrigações RGPD.',
@@ -100,6 +113,9 @@ export class AiAssistantService {
     };
     const moduleCtx = currentModule ? (moduleGuidance[currentModule] || '') : '';
     return `És um assistente especializado em conformidade regulatória chamado "iComply AI". Ajudas gestores de conformidade a navegar frameworks como ISO 27001, GDPR, NIS2, DORA, ISO 9001, RGPC e EU AI Act.
+
+SOBRE A APLICAÇÃO:
+${this.appFacts()}
 
 CONTEXTO ATUAL DA ORGANIZAÇÃO:
 ${context}

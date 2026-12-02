@@ -9,6 +9,7 @@ import { UserRole } from '../generated/prisma/client';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
 import { APP_VERSION } from '../version';
+import { RELEASES } from '../releases';
 
 @ApiTags('Health')
 @Controller('health')
@@ -50,6 +51,13 @@ export class HealthController {
         },
       },
     };
+  }
+
+  @Public()
+  @Get('releases')
+  @ApiOperation({ summary: 'What each version brought, newest first' })
+  getReleases() {
+    return RELEASES;
   }
 
   @Public()

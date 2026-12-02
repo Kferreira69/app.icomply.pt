@@ -2,6 +2,7 @@ import * as crypto from 'crypto';
 import { open, parseEncryptionKey, seal } from '../../common/crypto/secret-box';
 import { AiCredentialsService } from '../ai-credentials.service';
 import { AiAssistantService } from '../ai-assistant.service';
+import { APP_VERSION, RELEASES } from '../../releases';
 
 const ENC = crypto.randomBytes(32).toString('base64');
 // made-up values: no real provider key is used anywhere in these tests
@@ -107,6 +108,14 @@ describe('chat with the organisation’s own key', () => {
     expect(error.message).toMatch(/foi recusada/);
     expect(JSON.stringify(error.getResponse())).not.toContain(OWN);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('is told the version of the application and what is new', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch' as any).mockResolvedValue(respond(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await assistant(null).chat('org-1', ask);
+    const { system } = JSON.parse((fetchMock.mock.calls[0] as any)[1].body);
+    expect(system).toContain(`versão ${APP_VERSION}`);
+    expect(system).toContain(RELEASES[0].changes[0].items[0]);
   });
 
   it('keeps using the platform key for organisations without their own', async () => {
