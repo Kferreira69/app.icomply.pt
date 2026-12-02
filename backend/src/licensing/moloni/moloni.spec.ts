@@ -1,5 +1,8 @@
 import { MoloniClient } from './moloni.client';
-import { MoloniBilling, vatTreatment, planReference } from './moloni.billing';
+import { MoloniBilling, vatTreatment } from './moloni.billing';
+import { articleCatalogue } from './moloni.articles';
+import { moduleReference, addonReference } from '../billing-lines';
+import { MODULE_CATALOGUE, ADDON_CATALOGUE, PLANS } from '../licensing.service';
 
 const ok = (data: any) => ({ ok: true, status: 200, json: async () => data });
 
@@ -19,6 +22,8 @@ const CFG = { clientId: 'cid', clientSecret: 'sec', username: 'u', password: 'p'
 const OPTS = { documentSetName: 'ICY', status: 0 as const, languageId: 1, defaultPaymentMethodId: 5, defaultMaturityDateId: 9, cardPaymentMethodId: 6, taxId23: 101 };
 const CUSTOMER = { vat: '501234567', name: 'ACME', address: 'Rua A', city: 'Lisboa', zipCode: '1000-001', country: 'PT', email: 'a@b.pt' };
 
+const line = (unitPrice: number, reference = 'ICY-PLANO-PRO-M') => ({ reference, name: 'iComply: linha', qty: 1, unitPrice });
+
 const baseRoutes = () => ({
   grant: { access_token: 'tok', refresh_token: 'ref', expires_in: 3600 },
   'documentSets/getAll': [{ document_set_id: 3, name: 'ICY' }],
@@ -35,15 +40,6 @@ describe('vatTreatment', () => {
   it('estrangeiro com VAT -> M40', () => expect(vatTreatment('ES', 'ESB12345678')).toEqual({ kind: 'EXEMPT', rate: 0, code: 'M40' }));
   it('fora da UE com VAT -> M40', () => expect(vatTreatment('BR', '12.345.678/0001-95').kind).toBe('EXEMPT'));
   it('estrangeiro sem VAT -> revisão manual', () => expect(vatTreatment('DE', '').kind).toBe('REVIEW'));
-});
-
-describe('planReference', () => {
-  it('mensal e anual', () => {
-    expect(planReference('PROFESSIONAL', 'MONTHLY')).toEqual({ reference: 'ICY-PLANO-PRO-M', qty: 1 });
-    expect(planReference('STARTER', 'ANNUAL')).toEqual({ reference: 'ICY-PLANO-STARTER-A', qty: 1 });
-    expect(planReference('ENTERPRISE', 'QUARTERLY')).toEqual({ reference: 'ICY-PLANO-ENT-M', qty: 3 });
-  });
-  it('planos sem artigo recusam', () => expect(() => planReference('FREE', 'MONTHLY')).toThrow(/não tem artigo/));
 });
 
 describe('MoloniClient', () => {
@@ -82,8 +78,8 @@ describe('MoloniBilling.emit', () => {
     const { fn, calls } = fakeFetch(baseRoutes());
     const b = new MoloniBilling(new MoloniClient(CFG, fn), OPTS);
     const res = await b.emit({
-      customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, reference: 'ICY-PLANO-PRO-M', qty: 1,
-      netAmount: 399, description: 'iComply PROFESSIONAL', ourReference: 'abc12345',
+      customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, lines: [line(399)],
+      notes: 'iComply PROFESSIONAL', ourReference: 'abc12345',
     }, new Date('2026-11-23T10:00:00Z'));
     expect(res).toMatchObject({ documentId: '900', kind: 'FT', closed: false, total: 490.77 });
     const sent = JSON.parse(calls.find(c => c.url.includes('invoices/insert'))!.init.body);
@@ -98,7 +94,7 @@ describe('MoloniBilling.emit', () => {
     const b = new MoloniBilling(new MoloniClient(CFG, fn), OPTS);
     const res = await b.emit({
       customer: { ...CUSTOMER, country: 'ES', vat: 'ESB12345678' }, treatment: { kind: 'EXEMPT', rate: 0, code: 'M40' },
-      reference: 'ICY-PLANO-PRO-M', qty: 1, netAmount: 399, description: 'x',
+      lines: [line(399)], notes: 'x',
     });
     expect(res.total).toBe(399);
     const sent = JSON.parse(calls.find(c => c.url.includes('invoices/insert'))!.init.body);
@@ -110,26 +106,27 @@ describe('MoloniBilling.emit', () => {
     const { fn, calls } = fakeFetch(baseRoutes());
     const b = new MoloniBilling(new MoloniClient(CFG, fn), OPTS);
     const res = await b.emit({
-      customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, reference: 'ICY-PLANO-PRO-M', qty: 1,
-      netAmount: 100, description: 'x', paidNow: true,
+      customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, lines: [line(100)], notes: 'x', paidNow: true, paidByCard: true,
     });
     expect(res.kind).toBe('FR');
     const sent = JSON.parse(calls.find(c => c.url.includes('invoiceReceipts/insert'))!.init.body);
     expect(sent.payments).toEqual([expect.objectContaining({ payment_method_id: 6, value: 123 })]);
   });
 
-  it('trimestral: quantidade 3 e preço unitário repartido', async () => {
-    const { fn, calls } = fakeFetch(baseRoutes());
+  it('uma linha por artigo, pela ordem, e o total soma todas', async () => {
+    const ids: Record<string, number> = { 'ICY-PLANO-PRO-M': 55, 'ICY-ADDON-API-M': 56 };
+    const { fn, calls } = fakeFetch({ ...baseRoutes(), 'products/getByReference': (b: any) => [{ product_id: ids[b.reference], reference: b.reference }] });
     const b = new MoloniBilling(new MoloniClient(CFG, fn), OPTS);
-    await b.emit({ customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, reference: 'ICY-PLANO-PRO-M', qty: 3, netAmount: 1197, description: 'x' });
+    const res = await b.emit({ customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, lines: [line(350), line(49, 'ICY-ADDON-API-M')], notes: 'x' });
+    expect(res.total).toBe(490.77);
     const sent = JSON.parse(calls.find(c => c.url.includes('invoices/insert'))!.init.body);
-    expect(sent.products[0]).toMatchObject({ qty: 3, price: 399 });
+    expect(sent.products.map((p: any) => [p.product_id, p.price, p.order])).toEqual([[55, 350, 1], [56, 49, 2]]);
   });
 
   it('artigo inexistente dá erro claro', async () => {
     const { fn } = fakeFetch({ ...baseRoutes(), 'products/getByReference': [] });
     const b = new MoloniBilling(new MoloniClient(CFG, fn), OPTS);
-    await expect(b.emit({ customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, reference: 'ICY-PLANO-PRO-M', qty: 1, netAmount: 1, description: 'x' }))
+    await expect(b.emit({ customer: CUSTOMER, treatment: { kind: 'PT', rate: 23 }, lines: [line(1)], notes: 'x' }))
       .rejects.toThrow(/não existe no Moloni/);
   });
 
@@ -167,5 +164,61 @@ describe('MoloniBilling.emit', () => {
     await b.receipt('900', CUSTOMER, 490.77, 'Pagamento', new Date('2026-11-23T10:00:00Z'));
     const sent = JSON.parse(calls.find(c => c.url.includes('receipts/insert'))!.init.body);
     expect(sent).toMatchObject({ net_value: 490.77, associated_documents: [{ associated_id: 900, value: 490.77 }] });
+  });
+});
+
+describe('artigos', () => {
+  const list = { plans: PLANS as any, modules: MODULE_CATALOGUE, addons: ADDON_CATALOGUE };
+  const articles = articleCatalogue(list);
+
+  it('referências únicas; planos mensal e anual ao preço de tabela', () => {
+    expect(new Set(articles.map(a => a.reference)).size).toBe(articles.length);
+    const price = (r: string) => articles.find(a => a.reference === r)?.price;
+    expect([price('ICY-PLANO-STARTER-M'), price('ICY-PLANO-STARTER-A')]).toEqual([149, 1490]);
+    expect([price('ICY-PLANO-PRO-M'), price('ICY-PLANO-PRO-A')]).toEqual([399, 3990]);
+    expect([price('ICY-PLANO-ENT-M'), price('ICY-PLANO-ENT-A')]).toEqual([999, 9990]);
+  });
+
+  it('há artigo para cada módulo pago e cada add-on que a faturação pode usar', () => {
+    const refs = new Set(articles.map(a => a.reference));
+    const needed = [
+      ...MODULE_CATALOGUE.filter(m => m.monthlyPrice > 0)
+        .flatMap(m => [moduleReference(m.key, 'MONTHLY'), moduleReference(m.key, 'ANNUAL')]),
+      ...ADDON_CATALOGUE
+        .flatMap(a => [addonReference(a.key, 'MONTHLY'), addonReference(a.key, 'ANNUAL')]),
+    ];
+    expect(needed.filter(r => !refs.has(r))).toEqual([]);
+  });
+
+  it('cria só os que faltam, como serviço com IVA 23 %, e não toca nos existentes', async () => {
+    const three = articles.slice(0, 3);
+    const { fn, calls } = fakeFetch({
+      ...baseRoutes(),
+      'products/getByReference': (b: any) => (b.reference === three[0].reference ? [{ product_id: 1, reference: b.reference }] : []),
+      'productCategories/getAll': [],
+      'productCategories/insert': { valid: 1, category_id: 4 },
+      'measurementUnits/getAll': [{ unit_id: 2, name: 'Unidade', short_name: 'Un' }],
+      'products/insert': { valid: 1, product_id: 10 },
+    });
+    const res = await new MoloniBilling(new MoloniClient(CFG, fn), OPTS).createArticles(three);
+    expect(res).toMatchObject({ created: [three[1].reference, three[2].reference], existing: 1, failed: [], total: 3 });
+    const sent = calls.filter(c => c.url.includes('products/insert')).map(c => JSON.parse(c.init.body));
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatchObject({ category_id: 4, type: 2, unit_id: 2, has_stock: 0, stock: 0, taxes: [{ tax_id: 101, value: 23 }] });
+    expect(calls.some(c => c.url.includes('products/update'))).toBe(false);
+  });
+
+  it('ao fim de três recusas seguidas pára', async () => {
+    const { fn, calls } = fakeFetch({
+      ...baseRoutes(),
+      'products/getByReference': [],
+      'productCategories/getAll': [{ category_id: 4, name: 'iComply' }],
+      'measurementUnits/getAll': [{ unit_id: 2, name: 'Unidade', short_name: 'Un' }],
+      'products/insert': ['1 name'],
+    });
+    const res = await new MoloniBilling(new MoloniClient(CFG, fn), OPTS).createArticles(articles.slice(0, 10));
+    expect(res.created).toEqual([]);
+    expect(res.failed).toHaveLength(3);
+    expect(calls.filter(c => c.url.includes('products/insert'))).toHaveLength(3);
   });
 });

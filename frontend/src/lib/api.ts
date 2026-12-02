@@ -574,7 +574,15 @@ export const licensingApi = {
   upsert:          (orgId: string, data: any)       => api.put(`/licensing/clients/${orgId}`, data),
   createInvoice:   (orgId: string, data: any)       => api.post(`/licensing/clients/${orgId}/invoices`, data),
   markPaid:        (invoiceId: string, data?: any)  => api.put(`/licensing/invoices/${invoiceId}/paid`, data || {}),
-  toggleAddon:     (orgId: string, addonKey: string, enabled: boolean) => api.patch(`/licensing/clients/${orgId}/addons/${addonKey}`, { enabled }),
+  toggleAddon:     (orgId: string, addonKey: string, enabled: boolean, prices: { price?: number; annualPrice?: number | null } = {}) =>
+    api.patch(`/licensing/clients/${orgId}/addons/${addonKey}`, { enabled, ...prices }),
+  billingPreview:  (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-preview`),
+  myBillingPreview: ()                              => api.get('/licensing/my/billing-preview'),
+  emitMoloni:      (invoiceId: string)              => api.post(`/licensing/invoices/${invoiceId}/moloni`, {}),
+  // o Moloni é consultado artigo a artigo: pode demorar mais do que o tempo normal de um pedido
+  moloniArticles:  ()                               => api.get('/licensing/moloni/articles', { timeout: 180000 }),
+  createMoloniArticles: ()                          => api.post('/licensing/moloni/articles', {}, { timeout: 600000 }),
+  runBilling:      ()                               => api.post('/licensing/billing/run', {}, { timeout: 180000 }),
   setFeatureFlag:  (orgId: string, key: string, enabled: boolean, expiresAt?: string) => api.patch(`/licensing/clients/${orgId}/feature-flags/${key}`, { enabled, expiresAt }),
   listAddonCatalogue: () => api.get('/licensing/catalogue/addons'),
   updateAddonCatalogueItem: (key: string, data: { costPrice?: number; marginMultiplier?: number; monthlyPrice?: number; annualPrice?: number; active?: boolean }) =>

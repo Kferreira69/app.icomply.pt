@@ -1,4 +1,6 @@
 import { MoloniClient, MoloniError } from './moloni.client';
+import type { InvoiceLine } from '../billing-lines';
+import type { Article } from './moloni.articles';
 
 /**
  * Regras fiscais e emissão de documentos no Moloni para as subscrições iComply.
@@ -31,15 +33,6 @@ export function vatTreatment(country?: string | null, vat?: string | null): VatT
   return { kind: 'REVIEW', reason: 'Cliente fora de Portugal sem NIF/VAT: classificar à mão (empresa → M40; particular → OSS ou M44).' };
 }
 
-/** Referência do artigo (ver a lista-mestre de artigos do Moloni) e quantidade conforme o ciclo. */
-export function planReference(plan: string, billingCycle: string): { reference: string; qty: number } {
-  const key = ({ STARTER: 'STARTER', PROFESSIONAL: 'PRO', ENTERPRISE: 'ENT' } as Record<string, string>)[String(plan).toUpperCase()];
-  if (!key) throw new MoloniError(`Plano ${plan} não tem artigo no Moloni (só Starter, Professional e Enterprise são faturáveis).`);
-  const annual = ['ANNUAL', 'MULTI_YEAR'].includes(String(billingCycle).toUpperCase());
-  const quarterly = String(billingCycle).toUpperCase() === 'QUARTERLY';
-  return { reference: `ICY-PLANO-${key}-${annual ? 'A' : 'M'}`, qty: quarterly ? 3 : 1 };
-}
-
 export interface BillingCustomer {
   moloniCustomerId?: string | null;
   vat?: string | null;
@@ -65,15 +58,15 @@ export interface BillingOptions {
 export interface EmitInput {
   customer: BillingCustomer;
   treatment: Exclude<VatTreatment, { kind: 'REVIEW' }>;
-  reference: string;
-  qty: number;
-  /** Preço total s/IVA da linha. */
-  netAmount: number;
-  description: string;
+  /** Uma linha por artigo; o preço é sem IVA e é o que vai no documento. */
+  lines: InvoiceLine[];
+  notes: string;
   ourReference?: string;
   dueDate?: Date;
-  /** Pagamento já confirmado (cartão): emite fatura-recibo em vez de fatura. */
+  /** Pagamento já confirmado: emite fatura-recibo em vez de fatura. */
   paidNow?: boolean;
+  /** Pago por cartão na plataforma (Stripe) ou por outro meio. */
+  paidByCard?: boolean;
 }
 
 export interface EmitResult {
@@ -154,14 +147,27 @@ export class MoloniBilling {
   }
 
   async emit(input: EmitInput, now = new Date()): Promise<EmitResult> {
-    const [setId, customerId, product] = await Promise.all([
-      this.documentSetId(), this.customerId(input.customer), this.product(input.reference),
-    ]);
+    if (!input.lines.length) throw new MoloniError('Documento sem linhas.');
+    const [setId, customerId] = await Promise.all([this.documentSetId(), this.customerId(input.customer)]);
     const exempt = input.treatment.kind === 'EXEMPT';
     const rate = input.treatment.rate;
     const taxes = exempt ? [] : [{ tax_id: await this.taxId(rate), value: rate, order: 1, cumulative: 0 }];
-    const unit = round2(input.netAmount / input.qty);
-    const total = round2(input.netAmount * (1 + rate / 100));
+
+    const products: Record<string, unknown>[] = [];
+    for (const [i, line] of input.lines.entries()) {
+      const product = await this.product(line.reference);
+      products.push({
+        product_id: product.id,
+        name: line.name,
+        qty: line.qty,
+        price: line.unitPrice,
+        order: i + 1,
+        taxes,
+        ...(exempt ? { exemption_reason: (input.treatment as any).code } : {}),
+      });
+    }
+    const net = round2(input.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0));
+    const total = round2(net + round2((net * rate) / 100));
 
     const body: Record<string, unknown> = {
       date: day(now),
@@ -169,23 +175,17 @@ export class MoloniBilling {
       document_set_id: setId,
       customer_id: customerId,
       our_reference: input.ourReference,
-      notes: input.description,
+      notes: input.notes,
       status: this.opts.status,
-      products: [{
-        product_id: product.id,
-        name: input.description,
-        qty: input.qty,
-        price: unit,
-        order: 1,
-        taxes,
-        ...(exempt ? { exemption_reason: (input.treatment as any).code } : {}),
-      }],
+      products,
     };
 
     const fr = !!input.paidNow;
     if (fr) {
-      const method = this.opts.cardPaymentMethodId ?? this.opts.defaultPaymentMethodId;
-      if (!method) throw new MoloniError('Falta MOLONI_STRIPE_PAYMENT_METHOD_ID (ou o método por omissão) para fatura-recibo.');
+      const method = input.paidByCard
+        ? this.opts.cardPaymentMethodId ?? this.opts.defaultPaymentMethodId
+        : this.opts.defaultPaymentMethodId;
+      if (!method) throw new MoloniError('Falta o método de pagamento (MOLONI_STRIPE_PAYMENT_METHOD_ID ou MOLONI_DEFAULT_PAYMENT_METHOD_ID) para fatura-recibo.');
       body.payments = [{ payment_method_id: method, date: datetime(now), value: total }];
     }
 
@@ -198,6 +198,68 @@ export class MoloniBilling {
       closed,
       total,
     };
+  }
+
+  // ── Artigos ────────────────────────────────────────────────
+
+  /** Quais das referências já existem no Moloni. */
+  async existingArticles(references: string[]): Promise<Set<string>> {
+    const found = new Set<string>();
+    for (const reference of references) {
+      const hits = await this.client.list<any>('products/getByReference', { reference, exact: 1 });
+      if (hits.some(p => String(p.reference).toUpperCase() === reference.toUpperCase())) found.add(reference);
+    }
+    return found;
+  }
+
+  /** Cria os que faltam (como serviços, IVA 23 %, na categoria iComply). Nunca altera um artigo existente. */
+  async createArticles(articles: Article[]) {
+    const existing = await this.existingArticles(articles.map(a => a.reference));
+    const missing = articles.filter(a => !existing.has(a.reference));
+    const created: string[] = [];
+    const failed: { reference: string; message: string }[] = [];
+    if (missing.length) {
+      const [categoryId, unitId, taxId] = [await this.categoryId('iComply'), await this.unitId(), await this.taxId(MOLONI_DEFAULT_RATE)];
+      for (const a of missing) {
+        try {
+          await this.client.insert<any>('products/insert', {
+            category_id: categoryId,
+            type: 2, // serviço
+            name: a.name,
+            reference: a.reference,
+            price: a.price,
+            unit_id: unitId,
+            has_stock: 0,
+            stock: 0,
+            taxes: [{ tax_id: taxId, value: MOLONI_DEFAULT_RATE, order: 1, cumulative: 0 }],
+          });
+          created.push(a.reference);
+        } catch (e: any) {
+          failed.push({ reference: a.reference, message: String(e.message).slice(0, 300) });
+          // o mesmo erro nos primeiros três é de configuração: não vale a pena repetir para todos
+          if (!created.length && failed.length >= 3) break;
+        }
+      }
+    }
+    return { created, existing: existing.size, failed, total: articles.length };
+  }
+
+  private async categoryId(name: string): Promise<number> {
+    for (let offset = 0; ; offset += 50) {
+      const page = await this.client.list<any>('productCategories/getAll', { parent_id: 0, qty: 50, offset });
+      const hit = page.find(c => String(c.name).trim().toUpperCase() === name.toUpperCase());
+      if (hit) return Number(hit.category_id);
+      if (page.length < 50) break;
+    }
+    const created = await this.client.insert<any>('productCategories/insert', { parent_id: 0, name });
+    return Number(created.category_id);
+  }
+
+  private async unitId(): Promise<number> {
+    const units = await this.client.list<any>('measurementUnits/getAll');
+    const unit = units.find(u => /^(un|uni|unid|unidade)\.?$/i.test(String(u.short_name).trim()) || /^unidade/i.test(String(u.name).trim())) ?? units[0];
+    if (!unit) throw new MoloniError('Não há unidades de medida no Moloni: criar a unidade "Unidade".');
+    return Number(unit.unit_id);
   }
 
   /** Recibo sobre uma fatura já emitida e fechada (pagamento confirmado depois). */
