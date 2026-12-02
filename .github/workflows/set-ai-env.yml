@@ -1,0 +1,81 @@
+name: Set AI key on VPS
+
+# Manual: copies the platform's default OpenAI key from the GitHub secret OPENAI_API_KEY into the
+# environment file of the chosen environment(s) and recreates only the backend. The value never
+# appears in logs or in a chat. Set it once with:  gh secret set OPENAI_API_KEY
+# Organisations with their own key (Definições → Utilização de IA) keep using theirs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment
+        type: choice
+        required: true
+        options: [ALL, DEV, STAGING, PROD]
+
+concurrency:
+  group: set-ai-env
+  cancel-in-progress: false
+
+jobs:
+  set:
+    name: Set AI key
+    runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - name: Check secret
+        run: |
+          [ -n "$OPENAI_API_KEY" ] || { echo "::error::Missing secret OPENAI_API_KEY"; exit 1; }
+          echo "::add-mask::$OPENAI_API_KEY"
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Update the environment files and restart the backends
+        run: |
+          set -euo pipefail
+          umask 077
+          remote="${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}"
+          if [ "$TARGET" = "ALL" ]; then targets="DEV STAGING PROD"; else targets="$TARGET"; fi
+          for t in $targets; do
+            case "$t" in
+              DEV)     args="dev dev .env.dev docker-compose.dev.yml https://api.dev.icomply.pt" ;;
+              STAGING) args="staging staging .env.staging docker-compose.staging.yml https://api.staging.icomply.pt" ;;
+              PROD)    args="production production .env.production docker-compose.vps.yml https://api.icomply.pt" ;;
+              *) echo "::error::Unknown target"; exit 1 ;;
+            esac
+            read -r dir env envfile compose url <<< "$args"
+            incoming="/tmp/ai.env.$GITHUB_RUN_ID.$env"
+            printf 'OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY" > "$RUNNER_TEMP/ai.env"
+            scp -q "$RUNNER_TEMP/ai.env" "$remote:$incoming"
+            rm -f "$RUNNER_TEMP/ai.env"
+            ssh "$remote" bash -s -- "$dir" "$env" "$envfile" "$compose" "$incoming" << 'ENDSSH'
+          set -euo pipefail
+          dir="$1"; env="$2"; envfile="$3"; compose="$4"; incoming="$5"
+          trap 'rm -f "$incoming"' EXIT
+          cd "/opt/icomply/$dir"
+          [ -f "$envfile" ] || { echo "Missing environment file"; exit 1; }
+          grep -q 'OPENAI_API_KEY' "$compose" || { echo "$compose does not pass OPENAI_API_KEY: deploy first"; exit 1; }
+          umask 077
+          cp "$envfile" "$envfile.bak.$(date +%Y%m%d%H%M%S)"
+          tmp="$(mktemp)"
+          grep -v '^OPENAI_API_KEY=' "$envfile" > "$tmp" || true
+          printf '\n' >> "$tmp"
+          cat "$incoming" >> "$tmp"
+          cat "$tmp" > "$envfile"
+          rm -f "$tmp"
+          echo "OPENAI_API_KEY set for $env"
+          BACKUP_KEEP=30 bash scripts/db-backup.sh "$env" "$compose" "$envfile" < /dev/null
+          docker compose -f "$compose" --env-file "$envfile" up -d backend < /dev/null
+          ENDSSH
+            sleep 25
+            curl -sf --retry 6 --retry-delay 5 "$url/api/v1/health" | grep -q '"status":"ok"'
+            echo "$env: healthy"
+          done

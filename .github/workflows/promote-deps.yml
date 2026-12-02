@@ -1,0 +1,91 @@
+name: Promover dependências
+run-name: Promover ${{ inputs.commit }} para ${{ inputs.target }}
+
+# Passa UMA atualização de dependências de develop para staging ou main, depois de aprovada.
+# Só aceita commits que mexem apenas em package.json e package-lock.json.
+# Só quem tem escrita no repositório o pode arrancar (à mão ou pelo n8n, após aprovação).
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: sha do commit em develop
+        type: string
+        required: true
+      target:
+        description: destino
+        type: choice
+        required: true
+        options: [staging, main]
+
+concurrency:
+  group: promote-deps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  COMMIT: ${{ inputs.commit }}
+  TARGET: ${{ inputs.target }}
+
+jobs:
+  verify:
+    name: Verificar e testar no destino
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      base: ${{ steps.pick.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validar o commit
+        run: |
+          cp scripts/promote-check.sh scripts/ci-check.sh "$RUNNER_TEMP/"
+          bash "$RUNNER_TEMP/promote-check.sh" "$COMMIT" "$TARGET"
+      - name: Aplicar sobre o destino
+        id: pick
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --detach "origin/$TARGET"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git cherry-pick "$COMMIT"
+      - name: Verificar tudo
+        run: |
+          mkdir -p scripts && cp "$RUNNER_TEMP/ci-check.sh" scripts/ci-check.sh
+          bash scripts/ci-check.sh
+
+  publish:
+    name: Publicar no destino
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target }}
+          fetch-depth: 0
+      - name: Cherry-pick e push
+        env:
+          TESTADO: ${{ needs.verify.outputs.base }}
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$TESTADO" ] || { echo "::error::$TARGET avançou durante os testes; repetir"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git cherry-pick "$COMMIT"
+          git push origin "HEAD:$TARGET"
+      - name: Arrancar o deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$TARGET" = "main" ]; then fluxo=deploy-production.yml; else fluxo=deploy-staging.yml; fi
+          gh workflow run "$fluxo" --ref "$TARGET"

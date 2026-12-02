@@ -6,12 +6,20 @@ on:
   push:
     branches: [develop, staging, main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  backup:
+    name: Deploy backup — dump and restore
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/test-db-backup.sh
+
   backend:
     name: Backend — types, lint, tests
     runs-on: ubuntu-latest
