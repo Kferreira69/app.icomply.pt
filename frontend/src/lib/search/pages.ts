@@ -105,6 +105,7 @@ export const PAGES: PageEntry[] = [
   { href: '/settings/trust-center', title: 'Trust Center', group: 'Definições', keywords: 'página pública certificações confiança clientes' },
   { href: '/settings/billing', title: 'Faturação e plano', group: 'Definições', keywords: 'subscrição plano pagamento faturas licença' },
   { href: '/settings/audit-log', title: 'Registo de auditoria', group: 'Definições', keywords: 'audit log atividade histórico de ações quem fez' },
+  { href: '/settings/legal', title: 'Avisos legais', group: 'Definições', keywords: 'dpa acordo de tratamento de dados subcontratantes privacidade aviso oposição rgpd' },
   { href: '/settings/translations', title: 'Traduções', group: 'Definições', keywords: 'idiomas textos personalizar' },
   { href: '/settings/ai-usage', title: 'Utilização de IA', group: 'Definições', keywords: 'créditos consumo ia tokens chave api própria anthropic openai chatgpt claude' },
 ];

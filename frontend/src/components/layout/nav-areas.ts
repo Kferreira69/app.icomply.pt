@@ -55,7 +55,7 @@ export const AREAS_AFTER: NavAreaDef[] = [
     key: 'tools', label: 'Ferramentas', icon: Wrench,
     groups: [
       { hrefs: ['/ai-assistant', '/automation', '/integrations', '/excel-import', '/iguard', '/academy', '/client-hub'] },
-      { label: 'Plataforma', hrefs: ['/backoffice/licensing', '/backoffice/feature-flags', '/backoffice/leads', '/backoffice/kyc-terms', '/admin/support'] },
+      { label: 'Plataforma', hrefs: ['/backoffice/licensing', '/backoffice/feature-flags', '/backoffice/leads', '/backoffice/legal', '/backoffice/kyc-terms', '/admin/support'] },
     ],
   },
 ];

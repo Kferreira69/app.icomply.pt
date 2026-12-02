@@ -710,6 +710,7 @@ export function useNavModel() {
           { href: '/backoffice/licensing',      label: t('backoffice'), icon: Layers },
           { href: '/backoffice/feature-flags',  label: 'Feature Flags', icon: Flag   },
           { href: '/backoffice/leads',          label: 'Leads do site', icon: Inbox  },
+          { href: '/backoffice/legal',          label: 'Avisos legais e DPA', icon: FileText },
           { href: '/backoffice/kyc-terms',      label: 'KYC · Condições', icon: UserCheck },
         ] : []),
         ...(isSupportStaff ? [supportItem] : []),
