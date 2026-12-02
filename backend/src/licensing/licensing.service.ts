@@ -357,6 +357,42 @@ export class LicensingService {
     return license;
   }
 
+  // ── Dados de faturação do cliente ─────────────────────────────
+
+  async getBillingData(organizationId: string) {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, include: { orgAddresses: true } });
+    if (!org) throw new NotFoundException('Organization not found');
+    const addr = org.orgAddresses.find(a => a.type === 'BILLING') ?? org.orgAddresses.find(a => a.isPrimary) ?? org.orgAddresses[0];
+    return {
+      legalName: org.legalName ?? '', vatNumber: org.vatNumber ?? '', country: org.country ?? 'PT',
+      billingEmail: org.billingEmail ?? '',
+      street: addr?.street ?? org.address ?? '', postalCode: addr?.postalCode ?? '', city: addr?.city ?? '',
+    };
+  }
+
+  /** O que vai na fatura: guarda na organização e na morada de faturação. Só os campos enviados mudam. */
+  private async saveBillingData(organizationId: string, data: Record<string, unknown>) {
+    const text = (k: string) => (typeof data[k] === 'string' ? (data[k] as string).trim() : undefined);
+    const country = text('country')?.toUpperCase() || undefined;
+    if (country && !/^[A-Z]{2}$/.test(country)) throw new BadRequestException('País: usar o código de duas letras (ex.: PT)');
+    await this.prisma.organization.update({
+      where: { id: organizationId },
+      data: {
+        legalName: text('legalName'), vatNumber: text('vatNumber')?.replace(/\s+/g, ''),
+        billingEmail: text('billingEmail'), country,
+      },
+    });
+
+    const address = { street: text('street'), postalCode: text('postalCode'), city: text('city') };
+    if (Object.values(address).every(v => v === undefined)) return;
+    const existing = await this.prisma.orgAddress.findFirst({ where: { organizationId, type: 'BILLING' } });
+    if (existing) {
+      await this.prisma.orgAddress.update({ where: { id: existing.id }, data: { ...address, country } });
+    } else {
+      await this.prisma.orgAddress.create({ data: { organizationId, type: 'BILLING', ...address, country: country || 'PT' } });
+    }
+  }
+
   // ── Upsert license ────────────────────────────────────────────
 
   async upsert(organizationId: string, dto: any, actorId?: string) {
@@ -365,8 +401,10 @@ export class LicensingService {
       autoRenew, gracePeriodDays, aiProvider, aiModel, maxUsers, maxStorageGb,
       maxAiCredits, maxApiCalls, contactName, contactEmail, notes,
       moloniClientId, moloniCustomerId, stripeCustomerId, stripeSubscriptionId,
-      modules, addons, isDemoMode, negotiatedMonthlyPrice, negotiatedAnnualPrice, commitmentYears,
+      modules, addons, isDemoMode, negotiatedMonthlyPrice, negotiatedAnnualPrice, commitmentYears, billing,
     } = dto;
+
+    if (billing && typeof billing === 'object') await this.saveBillingData(organizationId, billing);
 
     const existing = await this.prisma.license.findUnique({ where: { organizationId } });
 
@@ -1121,8 +1159,9 @@ export class LicensingService {
     const billing = this.requireMoloni();
     const articles = articleCatalogue(await this.priceList());
     try {
+      const company = await billing.company();
       const existing = await billing.existingArticles(articles.map(a => a.reference));
-      return articles.map(a => ({ ...a, exists: existing.has(a.reference) }));
+      return { company, articles: articles.map(a => ({ ...a, exists: existing.has(a.reference) })) };
     } catch (e: any) {
       throw new BadRequestException(e.message);
     }
@@ -1132,8 +1171,13 @@ export class LicensingService {
   async createMoloniArticles() {
     const billing = this.requireMoloni();
     try {
-      return await billing.createArticles(articleCatalogue(await this.priceList()));
+      const company = await billing.company();
+      const result = await billing.createArticles(articleCatalogue(await this.priceList()));
+      console.log(`Moloni artigos (empresa ${company.id}): ${result.created.length} criados, ${result.existing} já existiam, ${result.failed.length} recusados`
+        + (result.failed[0] ? ` — ${result.failed[0].reference}: ${result.failed[0].message}` : ''));
+      return { company, ...result };
     } catch (e: any) {
+      console.error(`Moloni artigos: ${e.message}`);
       throw new BadRequestException(e.message);
     }
   }

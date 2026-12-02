@@ -53,6 +53,11 @@ describe('linhas da fatura', () => {
     expect(buildInvoiceLines({ plan: 'CUSTOM', billingCycle: 'ANNUAL', addons }, list).subtotal).toBe(180);
   });
 
+  it('um add-on retirado não entra na fatura', () => {
+    const addons = [{ addonKey: 'white_label', enabled: true, price: 199 }];
+    expect(buildInvoiceLines(licence('ENTERPRISE', { addons }), list)).toMatchObject({ subtotal: 999, lines: [{ reference: 'ICY-PLANO-ENT-M' }] });
+  });
+
   it('Custom: sem linha de plano, uma por módulo ativo', () => {
     const modules = [
       { module: 'risk', enabled: true, monthlyPrice: 10, annualPrice: 100 },

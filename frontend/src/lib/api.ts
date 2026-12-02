@@ -576,6 +576,7 @@ export const licensingApi = {
   markPaid:        (invoiceId: string, data?: any)  => api.put(`/licensing/invoices/${invoiceId}/paid`, data || {}),
   toggleAddon:     (orgId: string, addonKey: string, enabled: boolean, prices: { price?: number; annualPrice?: number | null } = {}) =>
     api.patch(`/licensing/clients/${orgId}/addons/${addonKey}`, { enabled, ...prices }),
+  billingData:     (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-data`),
   billingPreview:  (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-preview`),
   myBillingPreview: ()                              => api.get('/licensing/my/billing-preview'),
   emitMoloni:      (invoiceId: string)              => api.post(`/licensing/invoices/${invoiceId}/moloni`, {}),
