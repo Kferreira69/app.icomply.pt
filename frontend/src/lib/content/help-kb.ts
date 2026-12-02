@@ -84,6 +84,10 @@ export const KB_CATEGORIES = [
         body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
       },
       {
+        title: 'O que mudou na lista da ISO 42001',
+        body: 'Em Governação de IA → ISO 42001, a lista segue os códigos da ISO/IEC 42001:2023 (cláusulas 4 a 10 e 38 controlos do Anexo A). O que estava preenchido mantém-se. Quando um item antigo não correspondia à norma, o texto foi copiado para o controlo certo com a indicação "Trazido da lista anterior": confirma-o e define o estado. Os itens antigos ficam no fim da página, só para consulta.',
+      },
+      {
         title: 'Onde vejo o que mudou em cada versão',
         body: 'A versão aparece no fundo do menu. Carrega nela para abrir "Novidades", com o que cada versão trouxe. A numeração é por ano e mês (ex.: 2026.12).',
       },

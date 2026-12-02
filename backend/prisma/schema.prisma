@@ -2954,6 +2954,9 @@ model Ai42001Control {
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 
+  catalogVersion      String?   // "2023" = the standard's catalogue; "anterior" = retired item of the first list
+  retiredAt           DateTime? // kept for history, read-only, out of the score
+
   @@unique([organizationId, controlCode])
   @@index([organizationId, status])
   @@map("ai_42001_controls")
