@@ -2,28 +2,30 @@ import { useCallback, useEffect, useState } from 'react';
 
 /*
  * Width of the assistant panel: dragged from its left edge (or with the arrow keys), or toggled between narrow
- * and wide with one button. Remembered in the browser. Up to DOCKED_MAX it sits beside the page; wider than that
- * it floats over it, so the page is not squeezed.
+ * and wide with one button. Remembered in the browser. It sits beside the page, which re-centres in the space that
+ * is left; only when that space would be too small (narrow screens, or dragged very wide) it floats over the page.
  */
 const KEY = 'icomply_assistant_width';
 export const NARROW = 352;
 const MIN = 320;
-const DOCKED_MAX = 480;
-const MENU_KEEPS = 320; // the menu stays visible even with the widest panel
+const MENU = 300;      // rail + panel of the menu, which stays visible even with the widest assistant
+const MIN_PAGE = 560;  // what the page needs beside the assistant
 
 /** Never narrower than MIN; never covering the menu. */
 export function clampWidth(width: number, viewport: number): number {
-  return Math.round(Math.max(MIN, Math.min(width, Math.max(MIN, viewport - MENU_KEEPS))));
+  return Math.round(Math.max(MIN, Math.min(width, Math.max(MIN, viewport - MENU - 20))));
 }
 
 export function usePanelWidth() {
   const [width, setWidth] = useState(NARROW);
+  const [viewport, setViewport] = useState(1920);
   const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     const stored = Number((() => { try { return localStorage.getItem(KEY); } catch { return null; } })());
     if (stored > 0) setWidth(clampWidth(stored, window.innerWidth));
-    const onResize = () => setWidth(w => clampWidth(w, window.innerWidth));
+    setViewport(window.innerWidth);
+    const onResize = () => { setViewport(window.innerWidth); setWidth(w => clampWidth(w, window.innerWidth)); };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -34,8 +36,10 @@ export function usePanelWidth() {
     try { localStorage.setItem(KEY, String(value)); } catch { /* ignore */ }
   }, []);
 
-  const wide = width > DOCKED_MAX;
-  const toggleWide = () => apply(wide ? NARROW : Math.max(DOCKED_MAX + 40, Math.min(900, window.innerWidth * 0.62)));
+  const wide = width > NARROW + 40;
+  const floating = wide && viewport - MENU - width < MIN_PAGE;
+  // wide: as much as the screen allows while the page stays beside it (between 560 and 860)
+  const toggleWide = () => apply(wide ? NARROW : Math.max(560, Math.min(860, window.innerWidth - MENU - MIN_PAGE)));
 
   /** Props for the drag handle on the left edge of the panel. */
   const handle = {
@@ -65,5 +69,5 @@ export function usePanelWidth() {
     },
   };
 
-  return { width, wide, dragging, toggleWide, handle };
+  return { width, wide, floating, dragging, toggleWide, handle };
 }
