@@ -137,3 +137,9 @@
 body[data-assistant-open] [data-floating-help] {
   display: none;
 }
+
+/* with the assistant open, pages that limit their own width (but stick to the left) centre in the space left */
+body[data-assistant-open] main > [class*="max-w-"] {
+  margin-left: auto;
+  margin-right: auto;
+}
