@@ -5,6 +5,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../common/mail/mail.service';
 import { v4 as uuid } from 'uuid';
+import { AI_COPILOT } from './ai-copilot-price';
 import { MoloniClient } from './moloni/moloni.client';
 import { MoloniBilling, vatTreatment, planReference, BillingCustomer } from './moloni/moloni.billing';
 
@@ -97,7 +98,7 @@ export const GOVERNANCE_SUITES = [
 
 export const ADDON_CATALOGUE = [
   // Preços alinhados com o site público (icomply.pt/precos) — decisão de 2026-11-23: prevalece o site.
-  { key: 'ai_copilot',          label: 'AI Copilot',               monthlyPrice: 99,  annualPrice: 990  },
+  { ...AI_COPILOT }, // 99 €; 49 € com a chave de IA da própria organização
   { key: 'api_access',          label: 'API Access',               monthlyPrice: 79,  annualPrice: 790  },
   { key: 'white_label',         label: 'White Label',              monthlyPrice: 199, annualPrice: 1990 },
   { key: 'multi_entity',        label: 'Multi-Entity / Group',     monthlyPrice: 149, annualPrice: 1490 },
@@ -165,7 +166,10 @@ export class LicensingService {
     const addons = dbAddons.length > 0
       ? dbAddons.map((a: any) => ({ key: a.key, label: a.label, monthlyPrice: Number(a.monthlyPrice), annualPrice: Number(a.annualPrice) }))
       : ADDON_CATALOGUE;
-    return { modules: MODULE_CATALOGUE, plans: PLANS, suites: GOVERNANCE_SUITES, addons };
+    const withOwnKeyPrice = addons.map((a: any) => a.key === AI_COPILOT.key
+      ? { ...a, ownKeyMonthlyPrice: AI_COPILOT.ownKeyMonthlyPrice, ownKeyAnnualPrice: AI_COPILOT.ownKeyAnnualPrice }
+      : a);
+    return { modules: MODULE_CATALOGUE, plans: PLANS, suites: GOVERNANCE_SUITES, addons: withOwnKeyPrice };
   }
 
   // ── Add-on catalogue (superadmin cost/price management) ───────
@@ -575,7 +579,10 @@ export class LicensingService {
 
     const dbEntry = await (this.prisma as any).addonCatalogueItem.findUnique({ where: { key: addonKey } });
     const catalogEntry = ADDON_CATALOGUE.find(a => a.key === addonKey);
-    const price = dbEntry ? Number(dbEntry.monthlyPrice) : (catalogEntry?.monthlyPrice ?? 0);
+    let price = dbEntry ? Number(dbEntry.monthlyPrice) : (catalogEntry?.monthlyPrice ?? 0);
+    if (addonKey === AI_COPILOT.key && await (this.prisma as any).orgAiCredential.findUnique({ where: { organizationId } })) {
+      price = AI_COPILOT.ownKeyMonthlyPrice;
+    }
     const result = await (this.prisma as any).licenseAddon.upsert({
       where: { licenseId_addonKey: { licenseId: license.id, addonKey } },
       create: { licenseId: license.id, addonKey, enabled, price },

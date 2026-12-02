@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { open, parseEncryptionKey, seal } from '../common/crypto/secret-box';
 import type { AiProviderId, SaveAiKeyDto } from './dto/ai-key.dto';
+import { syncAiCopilotPrice } from '../licensing/ai-copilot-price';
 
 export interface OwnAiCredential { provider: AiProviderId; apiKey: string; model: string | null }
 
@@ -53,11 +54,13 @@ export class AiCredentialsService {
       where: { organizationId }, create: { organizationId, ...data }, update: data,
     });
     this.logger.log(`own AI key saved for organisation ${organizationId} (${dto.provider})`);
+    await this.syncPrice(organizationId, true);
     return this.status(organizationId);
   }
 
   async remove(organizationId: string) {
     await (this.prisma as any).orgAiCredential.deleteMany({ where: { organizationId } });
+    await this.syncPrice(organizationId, false);
     return this.status(organizationId);
   }
 
@@ -75,6 +78,15 @@ export class AiCredentialsService {
     } catch (err) {
       this.logger.error(`own AI key of organisation ${organizationId} cannot be read: ${(err as Error).message}`);
       throw new ServiceUnavailableException('Não foi possível ler a chave de IA da organização. O administrador deve voltar a introduzi-la.');
+    }
+  }
+
+  /** The key is already saved or removed: a billing hiccup must not undo that, but it must be seen. */
+  private async syncPrice(organizationId: string, hasOwnKey: boolean) {
+    try {
+      await syncAiCopilotPrice(this.prisma as any, organizationId, hasOwnKey);
+    } catch (err) {
+      this.logger.error(`AI Copilot price of organisation ${organizationId} not updated: ${(err as Error).message}`);
     }
   }
 

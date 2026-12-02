@@ -259,6 +259,10 @@ CAPACIDADES:
 
     if (own) return this.chatWithOwnKey(own, messages, systemPrompt);
 
+    // the organisation's model override belongs to one provider: never send it to the other
+    const claudeModel = model?.startsWith('claude') ? model : null;
+    const openaiModel = model && !model.startsWith('claude') ? model : null;
+
     // ANTHROPIC only
     if (provider === 'ANTHROPIC') {
       if (!this.anthropicKey) {
@@ -266,7 +270,7 @@ CAPACIDADES:
           'ANTHROPIC_API_KEY não está configurada. Adicione-a ao ficheiro .env do servidor.',
         );
       }
-      return this.chatWithAnthropic(messages, systemPrompt, model);
+      return this.chatWithAnthropic(messages, systemPrompt, claudeModel);
     }
 
     // OPENAI only
@@ -276,28 +280,28 @@ CAPACIDADES:
           'OPENAI_API_KEY não está configurada. Adicione-a ao ficheiro .env do servidor.',
         );
       }
-      return this.chatWithOpenAI(messages, systemPrompt, model);
+      return this.chatWithOpenAI(messages, systemPrompt, openaiModel);
     }
 
-    // AUTO — try Anthropic first, fall back to OpenAI
-    if (this.anthropicKey) {
+    // AUTO — OpenAI is the platform's default; Anthropic is the fallback
+    if (this.openaiKey) {
       try {
-        return await this.chatWithAnthropic(messages, systemPrompt, model);
+        return await this.chatWithOpenAI(messages, systemPrompt, openaiModel);
       } catch (e: any) {
-        this.logger.warn(`Anthropic falhou, a tentar OpenAI: ${e.message}`);
-        if (this.openaiKey) {
-          return this.chatWithOpenAI(messages, systemPrompt, model);
+        this.logger.warn(`OpenAI falhou: ${e.message}`);
+        if (this.anthropicKey) {
+          return this.chatWithAnthropic(messages, systemPrompt, claudeModel);
         }
-        throw new InternalServerErrorException(`Anthropic error: ${e.message}`);
+        throw new InternalServerErrorException('O fornecedor de IA não respondeu. Tente outra vez.');
       }
     }
 
-    if (this.openaiKey) {
-      return this.chatWithOpenAI(messages, systemPrompt, model);
+    if (this.anthropicKey) {
+      return this.chatWithAnthropic(messages, systemPrompt, claudeModel);
     }
 
     throw new InternalServerErrorException(
-      'Nenhum provider de IA configurado. Adicione ANTHROPIC_API_KEY ou OPENAI_API_KEY ao .env do servidor.',
+      'Nenhum provider de IA configurado. Adicione OPENAI_API_KEY ou ANTHROPIC_API_KEY ao .env do servidor.',
     );
   }
 }
