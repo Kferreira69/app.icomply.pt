@@ -15,7 +15,7 @@ import {
   HardHat, ClipboardList, CalendarDays, Handshake, Rss,
   Plus, X, AlertOctagon, Grid3X3,
   GanttChart, BookTemplate, Plug2, GraduationCap,
-  Star, Clock, ChevronRight, SlidersHorizontal, GripVertical, Flag, Recycle,
+  Star, Clock, ChevronRight, SlidersHorizontal, GripVertical, Flag, Recycle, Columns2,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { useState, useEffect, useCallback } from 'react';
@@ -32,13 +32,13 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-interface NavLeaf  { href: string; label: string; icon: React.ElementType; badge?: string; pro?: boolean; flagKey?: string; }
-interface NavDomain { key: string; label: string; icon: React.ElementType; color: string; items: NavLeaf[]; }
+export interface NavLeaf  { href: string; label: string; icon: React.ElementType; badge?: string; pro?: boolean; flagKey?: string; }
+export interface NavDomain { key: string; label: string; icon: React.ElementType; color: string; items: NavLeaf[]; }
 
-const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PROFESSIONAL: 2, ENTERPRISE: 3 };
-const PLAN_LABEL: Record<string, string> = { STARTER: 'Starter', PROFESSIONAL: 'Professional', ENTERPRISE: 'Enterprise', FREE: 'Free' };
-const PLAN_BADGE: Record<string, string> = { STARTER: 'STR', PROFESSIONAL: 'PRO', ENTERPRISE: 'ENT', FREE: '' };
-interface NavSection {
+export const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PROFESSIONAL: 2, ENTERPRISE: 3 };
+export const PLAN_LABEL: Record<string, string> = { STARTER: 'Starter', PROFESSIONAL: 'Professional', ENTERPRISE: 'Enterprise', FREE: 'Free' };
+export const PLAN_BADGE: Record<string, string> = { STARTER: 'STR', PROFESSIONAL: 'PRO', ENTERPRISE: 'ENT', FREE: '' };
+export interface NavSection {
   label?: string;
   key?: string;          // unique key for hide/show
   type: 'domains' | 'flat' | 'flat-overflow';
@@ -49,7 +49,7 @@ interface NavSection {
 }
 
 /* ── PRO Toast ───────────────────────────────────────────────── */
-function ProToast({ plan, onDismiss }: { plan: string; onDismiss: () => void }) {
+export function ProToast({ plan, onDismiss }: { plan: string; onDismiss: () => void }) {
   useEffect(() => {
     const t = setTimeout(onDismiss, 4000);
     return () => clearTimeout(t);
@@ -86,7 +86,7 @@ const QUICK_CREATE = [
   { label: 'Nova Política',    href: '/policies', icon: BookOpen,       color: 'bg-purple-100 text-purple-700' },
 ];
 
-function QuickAddModal({ onClose }: { onClose: () => void }) {
+export function QuickAddModal({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" onClick={onClose}>
@@ -117,9 +117,9 @@ function QuickAddModal({ onClose }: { onClose: () => void }) {
 
 /* ── Starred hook ────────────────────────────────────────────── */
 const STARRED_KEY = 'icomply_starred';
-const MAX_STARRED = 10;
+export const MAX_STARRED = 10;
 
-function useStarred() {
+export function useStarred() {
   const [starred, setStarred] = useState<string[]>([]);
   const [limitReached, setLimitReached] = useState(false);
   useEffect(() => {
@@ -147,7 +147,7 @@ const SKIP_PREFIXES = ['/settings', '/backoffice'];
 
 interface RecentPage { href: string; label: string; }
 
-function useRecentPages(pathname: string, allItems: NavLeaf[]) {
+export function useRecentPages(pathname: string, allItems: NavLeaf[]) {
   const [recents, setRecents] = useState<RecentPage[]>([]);
   useEffect(() => {
     try { setRecents(JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')); } catch { /* ignore */ }
@@ -492,21 +492,11 @@ function CustomizePanel({ sections, hidden, onToggle, onClose, order, onReorder 
 }
 
 /* ── Main Sidebar ────────────────────────────────────────────── */
-export function Sidebar({ collapsed = false, pinned = false, onTogglePin }: {
-  collapsed?: boolean;
-  pinned?: boolean;
-  onTogglePin?: () => void;
-} = {}) {
-  const pathname = usePathname();
+/* ── Navigation model: single source of the menu entries (labels, icons, plans, role rules) ──
+   Used by this classic sidebar and by the rail menu (nav-rail.tsx), so they never drift apart. */
+export function useNavModel() {
   const { user } = useAuthStore();
   const t = useTranslations('nav');
-  const [quickAdd, setQuickAdd] = useState(false);
-  const [customize, setCustomize] = useState(false);
-  const [proToastPlan, setProToastPlan] = useState<string | null>(null);
-  const { starred, toggle: toggleStar, limitReached } = useStarred();
-  const { hidden: hiddenSections, toggle: toggleSection } = useHiddenSections();
-  const defaultSectionKeys = ['top', 'gerir', 'conformidade', 'intelligence', 'tools'];
-  const { order: sectionOrder, reorder: reorderSections } = useSectionOrder(defaultSectionKeys);
 
   const isCCAdmin = user?.role === 'SUPER_ADMIN' &&
     user?.organization?.name?.toLowerCase().includes('contemporary constellation');
@@ -535,8 +525,6 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin }: {
     queryFn:  () => featureFlagsApi.getPublic().then(r => r.data),
     staleTime: 5 * 60 * 1000,
   });
-
-  const handleGatedClick = useCallback((plan: string) => setProToastPlan(plan), []);
 
   const INTELLIGENCE_ITEMS: NavLeaf[] = [
     { href: '/approvals',          label: 'Aprovações',              icon: CheckSquare },
@@ -732,13 +720,34 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin }: {
     ? [{ key: 'support', type: 'flat', label: 'Suporte', fixed: true, items: [supportItem] }]
     : allSections;
 
-  const getDefaultOpen = (domain: NavDomain) =>
-    domain.items.some(i => pathname === i.href || pathname.startsWith(i.href + '/'));
-
   const allNavItems: NavLeaf[] = sections.flatMap(s => {
     if (s.type === 'flat' || s.type === 'flat-overflow') return s.items ?? [];
     return (s.domains ?? []).flatMap(d => d.items);
   });
+
+  return { sections, allNavItems, flagsMap, userPlan, isSupportAgent };
+}
+
+export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryRail }: {
+  collapsed?: boolean;
+  pinned?: boolean;
+  onTogglePin?: () => void;
+  onTryRail?: () => void;
+} = {}) {
+  const pathname = usePathname();
+  const [quickAdd, setQuickAdd] = useState(false);
+  const [customize, setCustomize] = useState(false);
+  const [proToastPlan, setProToastPlan] = useState<string | null>(null);
+  const { starred, toggle: toggleStar, limitReached } = useStarred();
+  const { hidden: hiddenSections, toggle: toggleSection } = useHiddenSections();
+  const defaultSectionKeys = ['top', 'gerir', 'conformidade', 'intelligence', 'tools'];
+  const { order: sectionOrder, reorder: reorderSections } = useSectionOrder(defaultSectionKeys);
+
+  const { sections, allNavItems, flagsMap, userPlan } = useNavModel();
+  const handleGatedClick = useCallback((plan: string) => setProToastPlan(plan), []);
+
+  const getDefaultOpen = (domain: NavDomain) =>
+    domain.items.some(i => pathname === i.href || pathname.startsWith(i.href + '/'));
 
   const recents = useRecentPages(pathname, allNavItems);
 
@@ -918,6 +927,12 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin }: {
           <div className="flex-1">
             <LocaleSwitcher collapsed={collapsed} />
           </div>
+          {onTryRail && (
+            <button onClick={onTryRail} title="Experimentar o menu novo" aria-label="Experimentar o menu novo"
+              className="p-1.5 rounded-lg transition-colors flex-shrink-0 text-gray-500 hover:text-gray-300 hover:bg-gray-800">
+              <Columns2 className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             onClick={() => setCustomize(v => !v)}
             title="Personalizar sidebar"
