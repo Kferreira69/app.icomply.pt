@@ -1,13 +1,19 @@
 import {
   Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { MailService } from '../common/mail/mail.service';
 import { v4 as uuid } from 'uuid';
 import { AI_COPILOT } from './ai-copilot-price';
 import { MoloniClient } from './moloni/moloni.client';
-import { MoloniBilling, vatTreatment, planReference, BillingCustomer } from './moloni/moloni.billing';
+import { MoloniBilling, vatTreatment, BillingCustomer } from './moloni/moloni.billing';
+import { articleCatalogue } from './moloni/moloni.articles';
+import {
+  BillingError, InvoiceLine, PriceList, PLAN_CODES, addPeriod, billingAnchor, buildInvoiceLines, cycleLabel,
+  invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle,
+} from './billing-lines';
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
 
 // ── Module catalogue ─────────────────────────────────────────
@@ -218,7 +224,18 @@ export class LicensingService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return orgs;
+    const list = await this.priceList();
+    return orgs.map(o => ({ ...o, mrr: o.license ? this.monthlyValue(o.license, list) : 0 }));
+  }
+
+  /** O que a licença fatura, por mês. */
+  private monthlyValue(license: Parameters<typeof buildInvoiceLines>[0], list: PriceList): number {
+    try {
+      const { cycle, subtotal } = buildInvoiceLines(license, list);
+      return Math.round((cycle === 'ANNUAL' ? subtotal / 12 : subtotal) * 100) / 100;
+    } catch {
+      return 0;
+    }
   }
 
   // ── Create new client org + optional first admin ──────────────
@@ -349,10 +366,23 @@ export class LicensingService {
       autoRenew, gracePeriodDays, aiProvider, aiModel, maxUsers, maxStorageGb,
       maxAiCredits, maxApiCalls, contactName, contactEmail, notes,
       moloniClientId, moloniCustomerId, stripeCustomerId, stripeSubscriptionId,
-      modules, addons, isDemoMode,
+      modules, addons, isDemoMode, negotiatedMonthlyPrice, negotiatedAnnualPrice, commitmentYears,
     } = dto;
 
     const existing = await this.prisma.license.findUnique({ where: { organizationId } });
+
+    // preço negociado: vazio = usar o de tabela. Ao mudar de plano, o preço negociado do plano antigo não transita.
+    const planChanged = !!existing && !!plan && existing.plan !== plan;
+    const price = (v: unknown) => {
+      if (v === undefined) return planChanged ? null : undefined;
+      if (v === null || v === '') return null;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) throw new BadRequestException('Preço negociado inválido');
+      return n;
+    };
+    const negotiated = { negotiatedMonthlyPrice: price(negotiatedMonthlyPrice), negotiatedAnnualPrice: price(negotiatedAnnualPrice) };
+    const years = commitmentYears === undefined ? undefined : Number(commitmentYears) > 1 ? Math.floor(Number(commitmentYears)) : null;
+    const nextDate = nextBillingDate === undefined ? undefined : nextBillingDate ? new Date(nextBillingDate) : null;
 
     const license = await this.prisma.license.upsert({
       where: { organizationId },
@@ -364,7 +394,9 @@ export class LicensingService {
         trialEndsAt:    trialEndsAt    ? new Date(trialEndsAt)    : undefined,
         startDate:      startDate      ? new Date(startDate)      : new Date(),
         endDate:        endDate        ? new Date(endDate)        : undefined,
-        nextBillingDate: nextBillingDate ? new Date(nextBillingDate) : undefined,
+        nextBillingDate: nextDate ?? undefined,
+        ...negotiated,
+        commitmentYears: years,
         autoRenew:      autoRenew ?? true,
         gracePeriodDays: gracePeriodDays ?? 7,
         aiProvider:     aiProvider || 'AUTO',
@@ -385,7 +417,9 @@ export class LicensingService {
         plan, status, billingCycle,
         trialEndsAt:    trialEndsAt    ? new Date(trialEndsAt)    : undefined,
         endDate:        endDate        ? new Date(endDate)        : undefined,
-        nextBillingDate: nextBillingDate ? new Date(nextBillingDate) : undefined,
+        nextBillingDate: nextDate,
+        ...negotiated,
+        commitmentYears: years,
         autoRenew, gracePeriodDays,
         aiProvider, aiModel,
         maxUsers, maxStorageGb, maxAiCredits, maxApiCalls,
@@ -413,11 +447,12 @@ export class LicensingService {
       });
     }
 
-    // Sync org
+    // Sync org (só o que veio no pedido: um checkout Stripe não pode repor limites)
     await this.prisma.organization.update({
       where: { id: organizationId },
       data: {
-        aiProvider: aiProvider || 'AUTO', aiModel, maxUsers: maxUsers || 5, plan: plan || 'FREE',
+        ...(aiProvider && { aiProvider }), ...(aiModel !== undefined && { aiModel }),
+        ...(maxUsers && { maxUsers }), ...(plan && { plan }),
         ...(isDemoMode !== undefined && { isDemoMode }),
       },
     });
@@ -456,9 +491,10 @@ export class LicensingService {
             enabled:   addon.enabled ?? true,
             price:     addon.price ?? 0,
           },
+          // sem preço no pedido, o preço acordado mantém-se
           update: {
             enabled: addon.enabled ?? true,
-            price:   addon.price ?? 0,
+            price:   addon.price ?? undefined,
           },
         });
       }
@@ -469,25 +505,68 @@ export class LicensingService {
 
   // ── Invoice creation ──────────────────────────────────────────
 
-  calcInvoiceAmount(licenseId: string, modules: any[], billingCycle: string, taxRate = 23) {
-    const subtotal = modules
-      .filter(m => m.enabled)
-      .reduce((sum, m) => sum + Number(billingCycle === 'ANNUAL' ? m.annualPrice : m.monthlyPrice), 0);
-    const taxAmount = (subtotal * taxRate) / 100;
-    return { subtotal, taxAmount, total: subtotal + taxAmount };
+  /** Os preços em vigor: planos e módulos do código, add-ons com os preços guardados no backoffice. */
+  private async priceList(): Promise<PriceList> {
+    const saved = await (this.prisma as any).addonCatalogueItem.findMany();
+    const addons = mergeCatalogue(ADDON_CATALOGUE, saved)
+      .map((a: any) => ({ key: a.key, label: a.label, monthlyPrice: Number(a.monthlyPrice), annualPrice: Number(a.annualPrice) }));
+    return { plans: PLANS as any, modules: MODULE_CATALOGUE, addons };
+  }
+
+  private licenceForBilling(organizationId: string) {
+    return this.prisma.license.findUnique({
+      where: { organizationId },
+      include: { modules: true, addons: true, organization: { select: { country: true, vatNumber: true } } },
+    });
+  }
+
+  /** O que a próxima fatura vai levar, sem criar nada. */
+  async billingPreview(organizationId: string) {
+    const license = await this.licenceForBilling(organizationId);
+    if (!license) throw new NotFoundException('License not found');
+    const treatment = vatTreatment(license.organization?.country, license.organization?.vatNumber);
+    const taxRate = treatment.kind === 'REVIEW' ? 23 : treatment.rate;
+    const common = { taxRate, nextBillingDate: license.nextBillingDate, commitmentYears: license.commitmentYears };
+    try {
+      const { cycle, lines, subtotal } = buildInvoiceLines(license, await this.priceList());
+      const vatNote = treatment.kind === 'REVIEW' ? treatment.reason
+        : treatment.kind === 'EXEMPT' ? `IVA - autoliquidação (${treatment.code})` : null;
+      return { ...common, cycle, lines, ...invoiceTotals(subtotal, taxRate), vatNote };
+    } catch (e: any) {
+      if (!(e instanceof BillingError)) throw e;
+      return { ...common, cycle: null, lines: [] as InvoiceLine[], subtotal: 0, taxAmount: 0, total: 0, vatNote: e.message };
+    }
   }
 
   async createInvoice(organizationId: string, dto: any) {
-    const license = await this.prisma.license.findUnique({
-      where: { organizationId },
-      include: { modules: { where: { enabled: true } }, organization: { select: { country: true, vatNumber: true } } },
-    });
+    const license = await this.licenceForBilling(organizationId);
     if (!license) throw new NotFoundException('License not found');
 
     // Clientes fora de Portugal com NIF/VAT: M40, sem IVA português. Os restantes casos mantêm 23 %.
     const treatment = vatTreatment(license.organization?.country, license.organization?.vatNumber);
-    const taxRate = dto.taxRate ?? (treatment.kind === 'REVIEW' ? 23 : treatment.rate);
-    const amounts = this.calcInvoiceAmount(license.id, license.modules, license.billingCycle, taxRate);
+    const taxRate = treatment.kind === 'REVIEW' ? 23 : treatment.rate;
+
+    let built: ReturnType<typeof buildInvoiceLines>;
+    try {
+      built = buildInvoiceLines(license, await this.priceList());
+    } catch (e: any) {
+      if (e instanceof BillingError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    if (!built.lines.length) {
+      throw new BadRequestException('Nada a faturar: o plano não tem preço e não há módulos ou add-ons pagos ativos.');
+    }
+    const amounts = invoiceTotals(built.subtotal, taxRate);
+
+    // pré-pago: o período começa na data da fatura e vence nesse dia.
+    // advanceNextBilling: fatura à mão do próximo período (a data avança, para não ser faturado outra vez)
+    const advance = !!dto.advanceNextBilling && !!license.nextBillingDate;
+    const start = dto.periodStart ? new Date(dto.periodStart) : advance ? license.nextBillingDate! : new Date();
+    if (advance && await this.prisma.licenseInvoice.findFirst({ where: { licenseId: license.id, periodStart: start, status: { not: 'CANCELLED' } } })) {
+      throw new BadRequestException('Este período já tem fatura.');
+    }
+    const end = dto.periodEnd ? new Date(dto.periodEnd) : periodEnd(start, built.cycle);
+    const pt = (d: Date) => d.toLocaleDateString('pt-PT', { timeZone: 'UTC' });
 
     const invoice = await this.prisma.licenseInvoice.create({
       data: {
@@ -498,18 +577,89 @@ export class LicensingService {
         totalAmount: amounts.total,
         currency:    'EUR',
         status:      'DRAFT',
-        description: dto.description || `iComply ${license.plan} — ${license.billingCycle}`,
-        periodStart: dto.periodStart ? new Date(dto.periodStart) : new Date(),
-        periodEnd:   dto.periodEnd   ? new Date(dto.periodEnd)   : undefined,
-        dueDate:     dto.dueDate     ? new Date(dto.dueDate)     : undefined,
+        lines:       built.lines as any,
+        description: dto.description || `iComply ${license.plan} (${cycleLabel(built.cycle)}): ${pt(start)} a ${pt(end)}`,
+        periodStart: start,
+        periodEnd:   end,
+        dueDate:     dto.dueDate ? new Date(dto.dueDate) : start,
+        stripeInvoiceId: dto.stripeInvoiceId,
       },
     });
 
-    if (dto.sendToMoloni) {
-      await this.emitMoloni(invoice.id, { paidNow: !!dto.paidNow });
+    if (advance) {
+      await this.prisma.license.update({
+        where: { id: license.id },
+        data: { nextBillingDate: addPeriod(start, built.cycle, billingAnchor(start, license.startDate)) },
+      });
     }
 
-    return invoice;
+    if (!dto.sendToMoloni) return invoice;
+    const moloni = await this.emitMoloni(invoice.id, { paidNow: !!dto.paidNow });
+    const fresh = await this.prisma.licenseInvoice.findUnique({ where: { id: invoice.id } });
+    return { ...(fresh ?? invoice), moloni };
+  }
+
+  // ── Faturação automática (pré-paga, no início de cada período) ──
+
+  @Cron('0 7 * * *')
+  async scheduledBilling() {
+    if (this.config.get<string>('BILLING_AUTO') !== '1') return;
+    const result = await this.runDueBilling();
+    console.log(`Faturação automática: ${result.billed.length} faturadas, ${result.skipped.length} por rever`);
+  }
+
+  /**
+   * Fatura as licenças cuja «próxima faturação» já chegou e avança a data. Só entram licenças com essa data
+   * preenchida, ativas, com renovação automática, sem subscrição Stripe (essas faturam quando o Stripe cobra)
+   * e que não sejam de demonstração.
+   */
+  async runDueBilling(now = new Date()) {
+    const due = await this.prisma.license.findMany({
+      where: {
+        status: 'ACTIVE', autoRenew: true,
+        nextBillingDate: { lte: now },
+        OR: [{ stripeSubscriptionId: null }, { stripeSubscriptionId: '' }],
+        organization: { isDemoMode: false },
+      },
+      include: { organization: { select: { name: true } } },
+    });
+
+    const billed: { organization: string; invoiceId: string; total: number; moloni?: string }[] = [];
+    const skipped: { organization: string; reason: string }[] = [];
+    for (const license of due) {
+      const organization = license.organization.name;
+      const start = license.nextBillingDate!;
+      const skip = async (reason: string) => {
+        skipped.push({ organization, reason });
+        await (this.prisma as any).subscriptionEvent.create({
+          data: { licenseId: license.id, type: 'BILLING_ERROR', metadata: { message: reason.slice(0, 500) } },
+        }).catch(() => undefined);
+      };
+      try {
+        const cycle = toCycle(license.billingCycle);
+        if (now.getTime() - start.getTime() > 31 * 86_400_000) {
+          await skip('A data da próxima faturação tem mais de um mês: faturar à mão e corrigir a data.');
+          continue;
+        }
+        const next = addPeriod(start, cycle, billingAnchor(start, license.startDate));
+        // reservar o período antes de faturar: dois processos não podem faturar o mesmo
+        const claim = await this.prisma.license.updateMany({ where: { id: license.id, nextBillingDate: start }, data: { nextBillingDate: next } });
+        if (!claim.count) continue;
+        if (await this.prisma.licenseInvoice.findFirst({ where: { licenseId: license.id, periodStart: start, status: { not: 'CANCELLED' } } })) continue;
+        try {
+          const invoice: any = await this.createInvoice(license.organizationId, {
+            periodStart: start, periodEnd: new Date(next.getTime() - 86_400_000), sendToMoloni: true,
+          });
+          billed.push({ organization, invoiceId: invoice.id, total: Number(invoice.totalAmount), moloni: invoice.moloni?.ok ? undefined : invoice.moloni?.message });
+        } catch (e) {
+          await this.prisma.license.update({ where: { id: license.id }, data: { nextBillingDate: start } });
+          throw e;
+        }
+      } catch (e: any) {
+        await skip(e.message);
+      }
+    }
+    return { billed, skipped };
   }
 
   async markPaid(invoiceId: string, dto: any = {}) {
@@ -565,9 +715,15 @@ export class LicensingService {
     return !!addon?.enabled;
   }
 
-  async toggleAddon(organizationId: string, addonKey: string, enabled: boolean, actorId?: string) {
+  async toggleAddon(
+    organizationId: string, addonKey: string, enabled: boolean, actorId?: string,
+    negotiated: { price?: number; annualPrice?: number | null } = {},
+  ) {
     const license = await this.prisma.license.findUnique({ where: { organizationId } });
     if (!license) throw new NotFoundException('License not found');
+    for (const v of [negotiated.price, negotiated.annualPrice]) {
+      if (v !== undefined && v !== null && !(Number.isFinite(Number(v)) && Number(v) >= 0)) throw new BadRequestException('Preço inválido');
+    }
 
     const dbEntry = await (this.prisma as any).addonCatalogueItem.findUnique({ where: { key: addonKey } });
     const catalogEntry = ADDON_CATALOGUE.find(a => a.key === addonKey);
@@ -575,17 +731,21 @@ export class LicensingService {
     if (addonKey === AI_COPILOT.key && await (this.prisma as any).orgAiCredential.findUnique({ where: { organizationId } })) {
       price = AI_COPILOT.ownKeyMonthlyPrice;
     }
+    const prices = {
+      ...(negotiated.price !== undefined && { price: Number(negotiated.price) }),
+      ...(negotiated.annualPrice !== undefined && { annualPrice: negotiated.annualPrice === null ? null : Number(negotiated.annualPrice) }),
+    };
     const result = await (this.prisma as any).licenseAddon.upsert({
       where: { licenseId_addonKey: { licenseId: license.id, addonKey } },
-      create: { licenseId: license.id, addonKey, enabled, price },
-      update: { enabled },
+      create: { licenseId: license.id, addonKey, enabled, price, ...prices },
+      update: { enabled, ...prices },
     });
 
     await (this.prisma as any).subscriptionEvent.create({
       data: {
         licenseId: license.id,
-        type: enabled ? 'ADDON_ADDED' : 'ADDON_REMOVED',
-        metadata: { addonKey },
+        type: Object.keys(prices).length ? 'ADDON_PRICE' : enabled ? 'ADDON_ADDED' : 'ADDON_REMOVED',
+        metadata: { addonKey, ...prices },
         createdById: actorId,
       },
     });
@@ -610,14 +770,29 @@ export class LicensingService {
 
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
-      include: { license: true },
+      include: { license: { include: { modules: true, addons: true } } },
     });
     if (!org) throw new NotFoundException('Organization not found');
 
     const plan = (PLANS as any)[planKey];
-    if (!plan) throw new BadRequestException('Invalid plan');
+    if (!plan || !PLAN_CODES[planKey]) throw new BadRequestException('Invalid plan');
+    if (!['MONTHLY', 'ANNUAL'].includes(billingCycle)) throw new BadRequestException('Invalid billing cycle');
 
-    const price = billingCycle === 'ANNUAL' ? plan.annualPrice : plan.monthlyPrice;
+    // o Stripe cobra exatamente as linhas que a fatura vai ter, com o IVA incluído
+    const list = await this.priceList();
+    const oldPlan = org.license?.plan ?? 'FREE';
+    const samePlan = oldPlan === planKey;
+    const { lines, subtotal } = buildInvoiceLines({
+      plan: planKey,
+      billingCycle,
+      negotiatedMonthlyPrice: samePlan ? org.license?.negotiatedMonthlyPrice : null,
+      negotiatedAnnualPrice: samePlan ? org.license?.negotiatedAnnualPrice : null,
+      modules: modulesAfterPlanChange(org.license?.modules ?? [], oldPlan, planKey, list),
+      addons: org.license?.addons ?? [],
+    }, list);
+    if (!(subtotal > 0)) throw new BadRequestException('Nada a cobrar');
+    const treatment = vatTreatment(org.country, org.vatNumber);
+    const rate = treatment.kind === 'REVIEW' ? 23 : treatment.rate;
 
     // Create or get Stripe customer
     let customerId = org.license?.stripeCustomerId;
@@ -640,18 +815,15 @@ export class LicensingService {
       customer: customerId,
       payment_method_types: ['card', 'sepa_debit'],
       mode: billingCycle === 'ANNUAL' ? 'payment' : 'subscription',
-      line_items: [{
+      line_items: lines.map(l => ({
         price_data: {
           currency: 'eur',
-          product_data: {
-            name: `iComply ${plan.label}`,
-            description: `Governance Operating System — ${billingCycle === 'ANNUAL' ? 'Anual' : 'Mensal'}`,
-          },
-          unit_amount: Math.round(price * 100), // cents
+          product_data: { name: rate ? `${l.name}, IVA ${rate} % incluído` : l.name },
+          unit_amount: Math.round(l.unitPrice * (1 + rate / 100) * 100), // cents
           ...(billingCycle !== 'ANNUAL' && { recurring: { interval: 'month' } }),
         },
-        quantity: 1,
-      }],
+        quantity: l.qty,
+      })),
       metadata: { organizationId, planKey, billingCycle },
       success_url: `${this.appUrl}/settings/billing?success=1&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url:  `${this.appUrl}/settings/billing?cancelled=1`,
@@ -681,36 +853,21 @@ export class LicensingService {
 
     switch (event.type) {
       case 'checkout.session.completed': {
-        const { organizationId, planKey, billingCycle } = obj.metadata || {};
-        if (organizationId && planKey) {
-          await this.upsert(organizationId, {
-            plan: planKey,
-            status: 'ACTIVE',
-            billingCycle: billingCycle || 'MONTHLY',
-            stripeCustomerId: obj.customer,
-            stripeSubscriptionId: obj.subscription,
-          });
-          await this.createInvoice(organizationId, {
-            description: `iComply ${planKey} — ${billingCycle}`,
-            sendToMoloni: true,
-            // Cartão confirmado pelo Stripe: fatura-recibo.
-            paidNow: obj.payment_status === 'paid',
-          });
-        }
+        await this.onCheckoutCompleted(obj);
+        break;
+      }
+
+      // SEPA e outros meios que só confirmam mais tarde
+      case 'checkout.session.async_payment_succeeded': {
+        const invoice = await this.prisma.licenseInvoice.findFirst({
+          where: { stripeInvoiceId: obj.id, status: { notIn: ['PAID', 'CANCELLED'] } },
+        });
+        if (invoice) await this.markPaid(invoice.id, { stripePaymentIntentId: obj.payment_intent });
         break;
       }
 
       case 'invoice.payment_succeeded': {
-        const customerId = obj.customer;
-        const license = await this.prisma.license.findFirst({
-          where: { stripeCustomerId: customerId },
-          include: { invoices: { where: { status: 'SENT' }, orderBy: { createdAt: 'desc' }, take: 1 } },
-        });
-        if (license?.invoices?.[0]) {
-          await this.markPaid(license.invoices[0].id, {
-            stripePaymentIntentId: obj.payment_intent,
-          });
-        }
+        await this.onStripeInvoicePaid(obj);
         break;
       }
 
@@ -748,6 +905,81 @@ export class LicensingService {
         break;
       }
     }
+  }
+
+  private async onCheckoutCompleted(session: any) {
+    const { organizationId, planKey, billingCycle: cycleName } = session.metadata || {};
+    if (!organizationId || !planKey) return;
+    // o Stripe repete os avisos: cada sessão gera uma só fatura
+    if (await this.prisma.licenseInvoice.findFirst({ where: { stripeInvoiceId: session.id } })) return;
+
+    const cycle = toCycle(cycleName);
+    const before = await this.prisma.license.findUnique({ where: { organizationId }, include: { modules: true } });
+    const start = new Date();
+    await this.upsert(organizationId, {
+      plan: planKey,
+      status: 'ACTIVE',
+      billingCycle: cycle,
+      stripeCustomerId: session.customer,
+      stripeSubscriptionId: session.subscription ?? null, // anual: pagamento único, sem subscrição
+      nextBillingDate: addPeriod(start, cycle),
+      // ativar os módulos do plano comprado
+      modules: modulesAfterPlanChange(before?.modules ?? [], before?.plan ?? 'FREE', planKey, await this.priceList()),
+    });
+
+    const paid = session.payment_status === 'paid';
+    await this.billStripePayment(organizationId, { stripeInvoiceId: session.id, periodStart: start }, session.amount_total, paid);
+  }
+
+  private async onStripeInvoicePaid(stripeInvoice: any) {
+    const license = await this.prisma.license.findFirst({ where: { stripeCustomerId: stripeInvoice.customer } });
+    if (!license) return;
+
+    // renovação mensal: fatura do período novo
+    if (stripeInvoice.billing_reason === 'subscription_cycle') {
+      if (await this.prisma.licenseInvoice.findFirst({ where: { stripeInvoiceId: stripeInvoice.id } })) return;
+      const period = stripeInvoice.lines?.data?.[0]?.period;
+      const start = period?.start ? new Date(period.start * 1000) : new Date();
+      await this.prisma.license.update({
+        where: { id: license.id },
+        data: { nextBillingDate: period?.end ? new Date(period.end * 1000) : addPeriod(start, 'MONTHLY') },
+      });
+      await this.billStripePayment(license.organizationId, { stripeInvoiceId: stripeInvoice.id, periodStart: start }, stripeInvoice.amount_paid, true);
+      return;
+    }
+
+    // primeira cobrança confirmada depois do checkout (ex.: SEPA): marcar paga a fatura desse checkout
+    if (stripeInvoice.billing_reason === 'subscription_create') {
+      const open = await this.prisma.licenseInvoice.findFirst({
+        where: { licenseId: license.id, stripeInvoiceId: { not: null }, status: { notIn: ['PAID', 'CANCELLED'] } },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (open) await this.markPaid(open.id, { stripePaymentIntentId: stripeInvoice.payment_intent });
+    }
+  }
+
+  /** Cria a fatura de um pagamento Stripe e só a envia ao Moloni se o valor cobrado for o da fatura. */
+  private async billStripePayment(
+    organizationId: string, dto: { stripeInvoiceId: string; periodStart: Date }, chargedCents: number | undefined, paid: boolean,
+  ) {
+    let invoice: any;
+    try {
+      invoice = await this.createInvoice(organizationId, dto);
+    } catch (e: any) {
+      const license = await this.prisma.license.findUnique({ where: { organizationId } });
+      if (license) await this.recordMoloniError(license.id, dto.stripeInvoiceId, `pagamento Stripe sem fatura: ${e.message}`);
+      return;
+    }
+    if (paid) {
+      await this.prisma.licenseInvoice.update({ where: { id: invoice.id }, data: { status: 'PAID', paidAt: new Date() } });
+    }
+    const charged = typeof chargedCents === 'number' ? chargedCents / 100 : undefined;
+    if (charged === undefined || Math.abs(charged - Number(invoice.totalAmount)) > 0.05) {
+      await this.recordMoloniError(invoice.licenseId, invoice.id,
+        `o Stripe cobrou ${charged?.toFixed(2) ?? '?'} € e a fatura calculada é ${Number(invoice.totalAmount).toFixed(2)} €: não foi enviada ao Moloni, rever.`);
+      return;
+    }
+    await this.emitMoloni(invoice.id, { paidNow: paid });
   }
 
   async getStripePortalUrl(organizationId: string) {
@@ -843,18 +1075,21 @@ export class LicensingService {
     if (invoice.moloniId) return { ok: true, documentId: invoice.moloniId, message: 'já emitida' };
 
     try {
+      const lines = invoice.lines as unknown as InvoiceLine[] | null;
+      if (!Array.isArray(lines) || !lines.length) throw new Error('Fatura sem linhas (anterior a esta versão): crie uma nova.');
       const customer = await this.moloniCustomer(invoice.license.organizationId);
       const treatment = vatTreatment(customer.country, customer.vat);
       if (treatment.kind === 'REVIEW') throw new Error(treatment.reason);
-      const { reference, qty } = planReference(invoice.license.plan, invoice.license.billingCycle);
+      if (treatment.rate !== Number(invoice.taxRate)) throw new Error('O IVA da fatura não corresponde aos dados atuais do cliente: crie uma nova fatura.');
 
       const result = await billing.emit({
-        customer, treatment, reference, qty,
-        netAmount: Number(invoice.amount),
-        description: invoice.description || `iComply ${invoice.license.plan}`,
+        customer, treatment, lines,
+        notes: invoice.description || `iComply ${invoice.license.plan}`,
         ourReference: invoice.id.slice(0, 8),
         dueDate: invoice.dueDate ?? undefined,
-        paidNow: !!opts.paidNow,
+        // já paga (Stripe, ou marcada como paga antes de emitir): fatura-recibo
+        paidNow: opts.paidNow || invoice.status === 'PAID',
+        paidByCard: !!invoice.stripeInvoiceId,
       });
 
       await this.prisma.licenseInvoice.update({
@@ -863,7 +1098,7 @@ export class LicensingService {
           moloniId: result.documentId,
           moloniDocNo: result.documentNumber || null,
           ...(result.kind === 'FR'
-            ? { status: 'PAID', paidAt: new Date() }
+            ? { status: 'PAID', paidAt: invoice.paidAt ?? new Date() }
             : result.closed ? { status: 'SENT' } : {}),
         },
       });
@@ -871,6 +1106,36 @@ export class LicensingService {
     } catch (e: any) {
       await this.recordMoloniError(invoice.licenseId, invoice.id, e.message);
       return { ok: false, message: e.message };
+    }
+  }
+
+  // ── Artigos no Moloni ─────────────────────────────────────────
+
+  private requireMoloni(): MoloniBilling {
+    const billing = this.moloniBilling();
+    if (!billing) throw new BadRequestException('Moloni não configurado neste ambiente');
+    return billing;
+  }
+
+  /** A lista de artigos que a faturação usa e quais já existem no Moloni. Não grava nada. */
+  async moloniArticles() {
+    const billing = this.requireMoloni();
+    const articles = articleCatalogue(await this.priceList());
+    try {
+      const existing = await billing.existingArticles(articles.map(a => a.reference));
+      return articles.map(a => ({ ...a, exists: existing.has(a.reference) }));
+    } catch (e: any) {
+      throw new BadRequestException(e.message);
+    }
+  }
+
+  /** Cria no Moloni os artigos que faltam. */
+  async createMoloniArticles() {
+    const billing = this.requireMoloni();
+    try {
+      return await billing.createArticles(articleCatalogue(await this.priceList()));
+    } catch (e: any) {
+      throw new BadRequestException(e.message);
     }
   }
 
@@ -904,16 +1169,13 @@ export class LicensingService {
     const totalRevenue  = Number(invoicePaid._sum.totalAmount ?? 0);
     const pendingRevenue = Number(invoicePending._sum.totalAmount ?? 0);
 
-    // Estimate MRR from active licenses
+    // MRR: o que cada licença ativa fatura, por mês
     const activeLicenses = await this.prisma.license.findMany({
       where: { status: { in: ['ACTIVE', 'TRIAL'] } },
-      include: { modules: { where: { enabled: true } } },
+      include: { modules: true, addons: true },
     });
-
-    const mrr = activeLicenses.reduce((sum, lic) => {
-      const monthly = lic.modules.reduce((s, m) => s + Number(m.monthlyPrice), 0);
-      return sum + (lic.billingCycle === 'ANNUAL' ? monthly : monthly);
-    }, 0);
+    const list = await this.priceList();
+    const mrr = Math.round(activeLicenses.reduce((sum, lic) => sum + this.monthlyValue(lic, list), 0) * 100) / 100;
 
     return {
       totalOrgs,

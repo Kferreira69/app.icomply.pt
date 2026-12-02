@@ -79,6 +79,11 @@ export default function BillingPage() {
     queryFn: () => licensingApi.catalogue().then(r => r.data),
   });
 
+  const { data: preview } = useQuery({
+    queryKey: ['my-billing-preview'],
+    queryFn: () => licensingApi.myBillingPreview().then(r => r.data),
+  });
+
   const checkoutMutation = useMutation({
     mutationFn: (data: { plan: string; billingCycle: string }) => licensingApi.stripeCheckout(data).then(r => r.data),
     onSuccess: (data) => { if (data.url) window.location.href = data.url; },
@@ -105,12 +110,14 @@ export default function BillingPage() {
     </div>
   );
 
-  const isAnnual        = license.billingCycle === 'ANNUAL';
+  const isAnnual        = license.billingCycle === 'ANNUAL' || license.billingCycle === 'MULTI_YEAR';
   const enabledModules  = (license.modules || []).filter((m: any) => m.enabled);
   const disabledModules = (license.modules || []).filter((m: any) => !m.enabled);
   const invoices        = license.invoices || [];
   const activeAddons    = (addons as any[]).filter(a => a.enabled);
-  const subtotal        = enabledModules.reduce((s: number, m: any) => s + Number(isAnnual ? m.annualPrice : m.monthlyPrice), 0);
+  const lines           = (preview?.lines ?? []) as { reference: string; name: string; qty: number; unitPrice: number }[];
+  const subtotal        = Number(preview?.subtotal ?? 0);
+  const money           = (n: number) => `${Number(n).toFixed(2).replace('.', ',')} €`;
   const hasStripe       = !!license.stripeCustomerId;
 
   return (
@@ -132,7 +139,7 @@ export default function BillingPage() {
         </div>
 
         <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-white/75">
-          <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{isAnnual ? 'Anual' : 'Mensal'}</span>
+          <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{isAnnual ? 'Anual' : 'Mensal'}{isAnnual && license.commitmentYears ? ` · fidelização de ${license.commitmentYears} anos` : ''}</span>
           <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" />{license.maxUsers} utilizadores</span>
           <span className="flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" />{license.maxStorageGb ?? 5} GB</span>
           <span className="flex items-center gap-1.5"><Brain className="w-3.5 h-3.5" />{license.maxAiCredits ?? 100} AI credits</span>
@@ -148,9 +155,9 @@ export default function BillingPage() {
         {subtotal > 0 && (
           <div className="mt-4 pt-4 border-t border-white/20 flex items-end justify-between">
             <div>
-              <p className="text-white/60 text-xs">Total subscrição</p>
+              <p className="text-white/60 text-xs">Total subscrição (sem IVA)</p>
               <p className="text-xl font-semibold">
-                €{subtotal.toFixed(2)}<span className="text-sm font-normal text-white/60">/{isAnnual ? 'ano' : 'mês'}</span>
+                {money(subtotal)}<span className="text-sm font-normal text-white/60">/{isAnnual ? 'ano' : 'mês'}</span>
               </p>
             </div>
             {hasStripe && (
@@ -165,6 +172,29 @@ export default function BillingPage() {
         )}
       </div>
 
+      {/* ── O que é faturado ─────────────────────────────────── */}
+      {lines.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+          <h2 className="text-base font-semibold text-gray-900 mb-1">Detalhe da subscrição</h2>
+          <p className="text-xs text-gray-400 mb-3">
+            Faturada no início de cada {isAnnual ? 'ano' : 'mês'}
+            {preview?.nextBillingDate ? ` · próxima fatura a ${formatDate(preview.nextBillingDate)}` : ''}
+          </p>
+          <div className="space-y-1.5">
+            {lines.map(l => (
+              <div key={l.reference} className="flex justify-between gap-3 text-sm text-gray-700">
+                <span>{l.name}</span>
+                <span className="whitespace-nowrap">{money(l.qty * l.unitPrice)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 pt-3 border-t border-gray-100 text-right">
+            <p className="text-xs text-gray-500">IVA {preview.taxRate} %: {money(preview.taxAmount)}</p>
+            <p className="text-sm font-bold text-gray-900">Total {money(preview.total)}</p>
+          </div>
+        </div>
+      )}
+
       {/* ── Active modules ────────────────────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
         <h2 className="text-base font-semibold text-gray-900 mb-4">Módulos activos ({enabledModules.length})</h2>
@@ -172,16 +202,12 @@ export default function BillingPage() {
           <p className="text-sm text-gray-400">Sem módulos activos</p>
         ) : (
           <div className="grid grid-cols-2 gap-2">
-            {enabledModules.map((mod: any) => {
-              const price = Number(isAnnual ? mod.annualPrice : mod.monthlyPrice);
-              return (
-                <div key={mod.module} className="flex items-center gap-2 px-3 py-2.5 bg-green-50 rounded-lg border border-green-100">
-                  <Check className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
-                  <span className="text-sm text-gray-700 truncate flex-1">{MODULE_LABELS[mod.module] ?? mod.module}</span>
-                  {price > 0 && <span className="text-xs text-gray-400 whitespace-nowrap">€{price}/{isAnnual ? 'ano' : 'mês'}</span>}
-                </div>
-              );
-            })}
+            {enabledModules.map((mod: any) => (
+              <div key={mod.module} className="flex items-center gap-2 px-3 py-2.5 bg-green-50 rounded-lg border border-green-100">
+                <Check className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                <span className="text-sm text-gray-700 truncate flex-1">{MODULE_LABELS[mod.module] ?? mod.module}</span>
+              </div>
+            ))}
           </div>
         )}
 
@@ -216,7 +242,6 @@ export default function BillingPage() {
                 <div key={addon.addonKey} className="flex items-center gap-3 px-3 py-2.5 bg-violet-50 rounded-lg border border-violet-100">
                   <Package className="w-4 h-4 text-violet-600 flex-shrink-0" />
                   <span className="text-sm text-gray-700 flex-1">{info?.label || addon.addonKey}</span>
-                  {addon.price > 0 && <span className="text-xs text-gray-400">€{Number(addon.price).toFixed(2)}/mês</span>}
                   <span className="text-xs text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">Activo</span>
                 </div>
               );
@@ -271,7 +296,11 @@ export default function BillingPage() {
               </div>
             ))}
           </div>
-          <p className="text-xs text-gray-400 mt-3">Pagamento seguro via Stripe · Cartão ou SEPA · Fatura emitida automaticamente</p>
+          <p className="text-xs text-gray-400 mt-3">Preços sem IVA. No pagamento acresce o IVA aplicável e entram os add-ons ativos.</p>
+          <p className="text-xs text-gray-400">Pagamento seguro via Stripe · Cartão ou SEPA · Fatura emitida automaticamente</p>
+          {checkoutMutation.isError && (
+            <p className="text-sm text-red-600 mt-2">{(checkoutMutation.error as any)?.response?.data?.message || 'Não foi possível iniciar o pagamento'}</p>
+          )}
         </div>
       )}
 
