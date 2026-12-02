@@ -1,12 +1,10 @@
-import {
-  LayoutDashboard, CheckSquare, AlertTriangle, Shield, ShieldCheck, Brain, Scale,
-  ClipboardList, BookOpen, CalendarDays, Wrench,
-} from 'lucide-react';
+import { LayoutDashboard, CheckSquare, AlertTriangle, Shield, BookOpen, Wrench } from 'lucide-react';
 
 /**
- * Regrouping of the menu for the rail layout: by what the person wants to do, not by how the modules were built.
- * Only the grouping lives here. Labels, icons, plans and who may see each entry come from useNavModel()
- * (sidebar.tsx). An entry that exists there but is missing here shows up under "Outros", so nothing gets lost.
+ * Areas of the rail layout. The GOVERNANCE areas are not listed here: each governance of the classic menu is its
+ * own area, with the same name, icon, colour and pages, taken from useNavModel() (sidebar.tsx). What is here are
+ * the cross-cutting areas around them, grouped by what the person wants to do.
+ * An entry of the menu that is in neither shows up under "Outros", so nothing gets lost.
  */
 export interface NavAreaDef {
   key: string;
@@ -15,7 +13,8 @@ export interface NavAreaDef {
   groups: { label?: string; hrefs: string[] }[];
 }
 
-export const NAV_AREAS: NavAreaDef[] = [
+/** Shown above the governances. */
+export const AREAS_BEFORE: NavAreaDef[] = [
   {
     key: 'home', label: 'Início', icon: LayoutDashboard,
     groups: [{ hrefs: ['/dashboard', '/diagnostic', '/approvals', '/portfolio'] }],
@@ -41,43 +40,16 @@ export const NAV_AREAS: NavAreaDef[] = [
       { label: 'Modelos', hrefs: ['/audit-templates', '/program-templates'] },
     ],
   },
-  {
-    key: 'security', label: 'Segurança e privacidade', icon: ShieldCheck,
-    groups: [
-      { label: 'Segurança', hrefs: ['/soa', '/nis2', '/nis2/incidents', '/dora', '/dora/register', '/soc2', '/cis', '/tisax', '/standards/ISO_20000'] },
-      { label: 'Privacidade', hrefs: ['/gdpr', '/iso27701', '/standards/ISO_27018'] },
-      { label: 'Continuidade', hrefs: ['/business-continuity'] },
-    ],
-  },
-  {
-    key: 'ai', label: 'Governação de IA', icon: Brain,
-    groups: [{ hrefs: ['/ai-governance', '/standards/NIST_AI_RMF', '/standards/ISO_23894', '/ai-tools'] }],
-  },
-  {
-    key: 'ethics', label: 'Ética, pessoas e terceiros', icon: Scale,
-    groups: [
-      { label: 'Ética e AML', hrefs: ['/denuncias', '/aml', '/identity-verification', '/anti-bribery'] },
-      { label: 'Pessoas', hrefs: ['/hr-compliance', '/workforce'] },
-      { label: 'Terceiros', hrefs: ['/vendors', '/standards/ISO_27036'] },
-    ],
-  },
-  {
-    key: 'quality', label: 'Qualidade e ambiente', icon: ClipboardList,
-    groups: [
-      { label: 'Qualidade', hrefs: ['/quality', '/standards/ISO_22000', '/standards/ISO_13485'] },
-      { label: 'Ambiente e ESG', hrefs: ['/esg', '/environment', '/quality/documents?standard=ISO_14001'] },
-    ],
-  },
+];
+
+/** Shown below the governances. */
+export const AREAS_AFTER: NavAreaDef[] = [
   {
     key: 'docs', label: 'Documentos e relatórios', icon: BookOpen,
     groups: [
       { label: 'Documentos', hrefs: ['/policies', '/quality/documents'] },
       { label: 'Relatórios', hrefs: ['/reports', '/board-reports', '/management-body'] },
     ],
-  },
-  {
-    key: 'regulation', label: 'Regulação', icon: CalendarDays,
-    groups: [{ hrefs: ['/regulatory-change', '/regulatory-feed', '/governance/obligations'] }],
   },
   {
     key: 'tools', label: 'Ferramentas', icon: Wrench,
@@ -87,6 +59,12 @@ export const NAV_AREAS: NavAreaDef[] = [
     ],
   },
 ];
+
+/** Pages the classic menu keeps elsewhere that belong with a governance (by the domain's key). */
+export const GOVERNANCE_EXTRAS: Record<string, string[]> = {
+  ai: ['/ai-tools'],
+  regulatory: ['/regulatory-feed', '/governance/obligations'],
+};
 
 /** The entry that matches the current page: the longest href wins ('/nis2/incidents' over '/nis2'). */
 export function activeHref(pathname: string, hrefs: string[]): string | undefined {
