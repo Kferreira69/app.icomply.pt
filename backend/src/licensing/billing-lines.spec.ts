@@ -152,3 +152,51 @@ describe('faturação do que venceu', () => {
     expect(prisma.license.update).toHaveBeenCalledWith({ where: { id: 'lic-1' }, data: { nextBillingDate: due().nextBillingDate } });
   });
 });
+
+describe('anular fatura', () => {
+  const invoice = (over: any = {}) => ({
+    id: 'inv-1', status: 'DRAFT', totalAmount: 183.27, moloniId: null, moloniDocNo: null, moloniReceiptId: null, stripeInvoiceId: null,
+    periodStart: new Date('2026-12-02T00:00:00Z'),
+    license: { id: 'lic-1', billingCycle: 'MONTHLY', startDate: new Date('2026-12-02T00:00:00Z'), nextBillingDate: new Date('2027-01-02T00:00:00Z') },
+    ...over,
+  });
+  function setup(row: any) {
+    const prisma = {
+      licenseInvoice: { findUnique: jest.fn(async () => row), updateMany: jest.fn(async () => ({ count: 1 })), update: jest.fn() },
+      license: { updateMany: jest.fn(async () => ({ count: 1 })) },
+      subscriptionEvent: { create: jest.fn(async () => ({})) },
+    } as any;
+    return { prisma, service: new LicensingService(prisma, { get: () => undefined } as any, {} as any) };
+  }
+
+  it('anula o rascunho, devolve o período e avisa que fica o rascunho no Moloni', async () => {
+    const { prisma, service } = setup(invoice({ moloniId: '123' }));
+    const result = await service.cancelInvoice('inv-1', 'user-1');
+    expect(result).toEqual({ ok: true, moloniDraft: true, nextBillingDate: new Date('2026-12-02T00:00:00Z') });
+    expect(prisma.licenseInvoice.updateMany).toHaveBeenCalledWith({ where: { id: 'inv-1', status: 'DRAFT' }, data: { status: 'CANCELLED' } });
+  });
+
+  it('não mexe na próxima faturação se a fatura não a tinha avançado', async () => {
+    const { prisma, service } = setup(invoice({ periodStart: new Date('2026-10-02T00:00:00Z') }));
+    expect((await service.cancelInvoice('inv-1')).nextBillingDate).toBeNull();
+    expect(prisma.license.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['paga', { status: 'PAID' }],
+    ['finalizada no Moloni', { status: 'SENT' }],
+    ['com número de documento', { moloniDocNo: 'ICY/1' }],
+    ['de um pagamento Stripe', { stripeInvoiceId: 'cs_1' }],
+    ['já anulada', { status: 'CANCELLED' }],
+  ])('recusa uma fatura %s', async (_name, over) => {
+    const { prisma, service } = setup(invoice(over));
+    await expect(service.cancelInvoice('inv-1')).rejects.toThrow();
+    expect(prisma.licenseInvoice.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('uma fatura anulada não vai para o Moloni nem se marca como paga', async () => {
+    const { prisma, service } = setup(invoice({ status: 'CANCELLED' }));
+    await expect(service.markPaid('inv-1')).rejects.toThrow('anulada');
+    expect(prisma.licenseInvoice.update).not.toHaveBeenCalled();
+  });
+});
