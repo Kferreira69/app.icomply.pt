@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Columns2, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, MoreHorizontal, History } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LocaleSwitcher } from '@/i18n/locale-switcher';
@@ -11,7 +11,7 @@ import {
   useNavModel, useStarred, useRecentPages, QuickAddModal, ProToast, PLAN_RANK, PLAN_BADGE, MAX_STARRED,
   type NavLeaf,
 } from './sidebar';
-import { NAV_AREAS, activeHref } from './nav-areas';
+import { AREAS_BEFORE, AREAS_AFTER, GOVERNANCE_EXTRAS, activeHref, type NavAreaDef } from './nav-areas';
 
 /*
  * Two-column menu (opt-in): a narrow rail with the areas, and a panel with the pages of one area.
@@ -19,7 +19,11 @@ import { NAV_AREAS, activeHref } from './nav-areas';
  * floats over the content instead, so every page stays reachable (unlike the classic collapsed menu).
  */
 
-interface Area { key: string; label: string; icon: React.ElementType; groups: { label?: string; items: NavLeaf[] }[] }
+interface Area {
+  key: string; label: string; icon: React.ElementType; groups: { label?: string; items: NavLeaf[] }[];
+  color?: string;        // governances keep the colour of the classic menu
+  startsBlock?: boolean; // a divider goes above it in the rail
+}
 
 const OPEN_DELAY = 120;   // ms before a hover shows another area (avoids flicker when crossing the rail)
 const CLOSE_DELAY = 250;  // ms before the preview goes away after the pointer leaves the menu
@@ -30,7 +34,7 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
   onUseClassic: () => void;
 }) {
   const pathname = usePathname();
-  const { allNavItems, flagsMap, userPlan } = useNavModel();
+  const { sections, allNavItems, flagsMap, userPlan } = useNavModel();
   const { starred, toggle: toggleStar, limitReached } = useStarred();
   const recents = useRecentPages(pathname, allNavItems);
   const [quickAdd, setQuickAdd] = useState(false);
@@ -48,19 +52,24 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
 
   const areas: Area[] = useMemo(() => {
     const used = new Set<string>();
-    const built: Area[] = NAV_AREAS.map(a => ({
+    const pick = (hrefs: string[]) => hrefs.flatMap(h => { const item = byHref.get(h); if (!item) return []; used.add(h); return [item]; });
+    const fromDef = (a: NavAreaDef): Area => ({
       key: a.key, label: a.label, icon: a.icon,
-      groups: a.groups
-        .map(g => ({
-          label: g.label,
-          items: g.hrefs.flatMap(h => { const item = byHref.get(h); if (!item) return []; used.add(h); return [item]; }),
-        }))
-        .filter(g => g.items.length),
-    })).filter(a => a.groups.length);
+      groups: a.groups.map(g => ({ label: g.label, items: pick(g.hrefs) })).filter(g => g.items.length),
+    });
+    // one area per governance of the classic menu (same name, icon, colour and pages)
+    const governances: Area[] = (sections.find(s => s.key === 'conformidade')?.domains ?? []).map(d => ({
+      key: `gov-${d.key}`, label: d.label, icon: d.icon, color: d.color,
+      groups: [{ items: pick([...d.items.map(i => i.href), ...(GOVERNANCE_EXTRAS[d.key] ?? [])]) }].filter(g => g.items.length),
+    }));
+    const blocks = [AREAS_BEFORE.map(fromDef), governances, AREAS_AFTER.map(fromDef)]
+      .map(block => block.filter(a => a.groups.length))
+      .filter(block => block.length);
+    const built = blocks.flatMap((block, i) => block.map((a, j) => ({ ...a, startsBlock: i > 0 && j === 0 })));
     const rest = [...byHref.values()].filter(i => !used.has(i.href));
-    if (rest.length) built.push({ key: 'other', label: 'Outros', icon: MoreHorizontal, groups: [{ items: rest }] });
+    if (rest.length) built.push({ key: 'other', label: 'Outros', icon: MoreHorizontal, groups: [{ items: rest }], startsBlock: false });
     return built;
-  }, [byHref]);
+  }, [byHref, sections]);
 
   const current = activeHref(pathname, [...byHref.keys()]);
   const currentArea = areas.find(a => a.groups.some(g => g.items.some(i => i.href === current)));
@@ -127,7 +136,8 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
   const starredItems = starred.flatMap(h => byHref.get(h) ?? []);
   const recentItems = recents.flatMap(r => byHref.get(r.href) ?? []).filter(i => !starred.includes(i.href));
 
-  const railButton = 'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl transition-colors';
+  // shorter screens get smaller buttons so that all areas stay in sight
+  const railButton = 'flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors [@media(max-height:800px)]:h-8 [@media(max-height:800px)]:w-8 [@media(max-height:660px)]:h-7';
   const railIdle = 'text-gray-400 hover:bg-gray-800 hover:text-white';
 
   return (
@@ -148,9 +158,9 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
         {/* ── rail ─────────────────────────────────────────────── */}
         {/* only the area list scrolls: the footer stays outside so the language menu is not clipped */}
         <nav aria-label="Áreas" className="flex w-14 flex-col items-center bg-gray-900 py-2">
-          <div className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:#374151_transparent] [@media(max-height:800px)]:gap-0">
           <button onClick={() => setQuickAdd(true)} title="Criar novo…" aria-label="Criar novo"
-            className={cn(railButton, 'mb-1 bg-blue-600 text-white hover:bg-blue-500')}>
+            className={cn(railButton, 'mb-1 bg-blue-600 text-white hover:bg-blue-500 [@media(max-height:800px)]:mb-0')}>
             <Plus className="h-5 w-5" />
           </button>
           {areas.map(area => {
@@ -158,36 +168,31 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
             const isCurrent = area.key === currentArea?.key;
             const isShown = area.key === shown?.key && panelVisible;
             return (
-              <button
-                key={area.key}
-                title={area.label}
-                aria-label={area.label}
-                aria-expanded={isShown}
-                onMouseEnter={() => later(OPEN_DELAY, () => setPreview(area.key))}
-                onFocus={() => setPreview(area.key)}
-                onClick={() => { stopTimer(); setSelected(area.key); setPreview(null); if (!panelOpen) setFloating(true); }}
-                className={cn(railButton, isCurrent ? 'bg-blue-600 text-white' : isShown ? 'bg-gray-800 text-white' : railIdle)}
-              >
-                <Icon className="h-5 w-5" />
-              </button>
+              <Fragment key={area.key}>
+                {area.startsBlock && <span aria-hidden="true" className="my-1 h-px w-6 flex-shrink-0 bg-gray-700 [@media(max-height:800px)]:my-0.5" />}
+                <button
+                  title={area.label}
+                  aria-label={area.label}
+                  aria-expanded={isShown}
+                  onMouseEnter={() => later(OPEN_DELAY, () => setPreview(area.key))}
+                  onFocus={() => setPreview(area.key)}
+                  onClick={() => { stopTimer(); setSelected(area.key); setPreview(null); if (!panelOpen) setFloating(true); }}
+                  className={cn(railButton, isCurrent ? 'bg-blue-600 text-white' : isShown ? 'bg-gray-800 text-white' : railIdle)}
+                >
+                  {area.color && !isCurrent
+                    ? <span className={cn('flex h-6 w-6 items-center justify-center rounded-md [@media(max-height:660px)]:h-5 [@media(max-height:660px)]:w-5', area.color)}><Icon className="h-3.5 w-3.5" /></span>
+                    : <Icon className="h-[18px] w-[18px]" />}
+                </button>
+              </Fragment>
             );
           })}
           </div>
-          <div className="flex flex-col items-center gap-1 pt-2">
+          <div className="flex flex-col items-center gap-1 pt-1">
             <button
               onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, metaKey: true, bubbles: true }))}
               title="Pesquisar (Ctrl+K)" aria-label="Pesquisar" className={cn(railButton, railIdle)}>
-              <Search className="h-5 w-5" />
+              <Search className="h-[18px] w-[18px]" />
             </button>
-            <Link href="/changelog" title={`Versão ${APP_VERSION} · Novidades`} aria-label={`Versão ${APP_VERSION}, ver novidades`}
-              className={cn(railButton, railIdle)}>
-              <History className="h-5 w-5" />
-            </Link>
-            <button onClick={onUseClassic} title="Voltar ao menu clássico" aria-label="Voltar ao menu clássico"
-              className={cn(railButton, railIdle)}>
-              <Columns2 className="h-5 w-5" />
-            </button>
-            <LocaleSwitcher collapsed />
           </div>
         </nav>
 
@@ -197,7 +202,10 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
             panelOpen ? 'max-md:absolute max-md:left-14 max-md:top-0 max-md:h-full max-md:shadow-2xl'
               : 'absolute left-14 top-0 h-full shadow-2xl')}>
             <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-3 py-3">
-              <h2 className="truncate text-sm font-bold text-gray-900">{shown.label}</h2>
+              <div className="min-w-0">
+                {shown.color && <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Governação</p>}
+                <h2 className="truncate text-sm font-bold text-gray-900" title={shown.label}>{shown.label}</h2>
+              </div>
               <button onClick={() => { dismiss(); onTogglePanel(); }}
                 title={panelOpen ? 'Recolher o painel' : 'Fixar o painel'} aria-label={panelOpen ? 'Recolher o painel' : 'Fixar o painel'}
                 className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
@@ -217,6 +225,18 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
               {shown.key === 'home' && recentItems.length > 0 && (
                 <div>{heading('Recentes')}<div className="space-y-0.5">{recentItems.map(i => row(i, 'rec'))}</div></div>
               )}
+            </div>
+            <div className="border-t border-gray-100 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+                <Link href="/changelog" className="flex items-center gap-1 hover:text-gray-900">
+                  <History className="h-3.5 w-3.5" /> Versão {APP_VERSION}
+                </Link>
+                <button onClick={onUseClassic} className="flex items-center gap-1 hover:text-gray-900">
+                  <Columns2 className="h-3.5 w-3.5" /> Menu clássico
+                </button>
+              </div>
+              {/* the language switcher is drawn for a dark background */}
+              <div className="mt-1.5 rounded-lg bg-gray-900"><LocaleSwitcher /></div>
             </div>
           </div>
         )}
