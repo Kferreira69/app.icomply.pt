@@ -10,6 +10,7 @@ import { ModuleGuard } from '@/components/module-guard';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { KYC_PRICING } from '@/lib/content/kyc-pricing';
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   PENDING:  { label: 'A processar',        cls: 'bg-blue-100 text-blue-700' },
@@ -39,6 +40,22 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 const input = 'w-full border rounded-lg px-3 py-2 text-sm';
 
+/** Public price list of the automated checks, and what each one includes. */
+function KycPriceList() {
+  return (
+    <div className="text-sm text-gray-700 space-y-1">
+      <p className="font-medium text-gray-900">Verificação automática: {money(KYC_PRICING.monthlyFee)}/mês, com {money(KYC_PRICING.includedAmount)} de consumo incluído</p>
+      <ul className="list-disc pl-5 space-y-0.5">
+        <li>Pessoa (KYC): documento, prova de vida, comparação do rosto, sanções e PEP: <b>{money(KYC_PRICING.individual)}</b></li>
+        <li>Empresa (KYB): registo comercial, documentos, pessoas-chave e sanções: <b>{money(KYC_PRICING.business)}</b></li>
+        <li>Rastreio de sanções e PEP: <b>{money(KYC_PRICING.sanctions)}</b></li>
+      </ul>
+      <p>O incluído dá, por exemplo, para {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.individual)} pessoas, ou {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.business)} empresas, ou {Math.floor(KYC_PRICING.includedAmount / KYC_PRICING.sanctions)} rastreios, ou uma mistura.</p>
+      <p className="text-xs text-gray-500">Acima do incluído paga ao preço da tabela. O que não for usado não passa para o mês seguinte. Taxa de arranque: {money(KYC_PRICING.setupFee)}. Teto mensal: {money(KYC_PRICING.monthlyCap)}, ajustável. Valores sem IVA.</p>
+    </div>
+  );
+}
+
 /** The add-on is not active for this organisation: explain and offer a one-click request instead of a form that would fail. */
 function AddonNotice() {
   const [ticket, setTicket] = useState<string | null>(null);
@@ -60,6 +77,7 @@ function AddonNotice() {
       <div className="space-y-2">
         <p className="font-semibold text-gray-900">Este módulo ainda não está ativo para a sua organização</p>
         <p className="text-sm text-gray-600">A Verificação de Identidade (pessoas, empresas, sanções e PEP) é um add-on. Começa em modo manual, sem custos adicionais; a verificação automática é opcional e só é cobrada depois de aceitar as condições.</p>
+        <KycPriceList />
         {ticket
           ? <p className="text-sm text-green-700">Pedido enviado ({ticket}). Entraremos em contacto em breve.</p>
           : <Button size="sm" disabled={busy} onClick={request}>{busy ? 'A enviar…' : 'Pedir ativação'}</Button>}
@@ -137,7 +155,7 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
 
       {!auto && !c.terms && (
         <p className="text-xs text-gray-500 flex gap-1.5"><Info className="w-4 h-4 flex-shrink-0" />
-          A verificação automática por um fornecedor especializado exige condições comerciais (taxa de arranque e preço por verificação). Contacte-nos para a ativar; o modo manual continua sempre disponível.</p>
+          A verificação automática por um fornecedor especializado exige condições comerciais (preço por verificação e mensalidade). Contacte-nos para a ativar; o modo manual continua sempre disponível.</p>
       )}
       {!auto && c.terms && !c.providerReady && c.accepted && (
         <p className="text-xs text-gray-500 flex gap-1.5"><Info className="w-4 h-4 flex-shrink-0" />
@@ -149,8 +167,11 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
           <p className="font-medium text-gray-900 flex items-center gap-1.5"><Euro className="w-4 h-4" /> Condições comerciais — verificação automática (v{c.terms.version})</p>
           <ul className="text-gray-700 space-y-0.5">
             <li>Taxa de arranque (única): <b>{money(c.terms.setupFee, c.terms.currency)}</b></li>
+            {c.terms.monthlyFee > 0 && (
+              <li>Mensalidade: <b>{money(c.terms.monthlyFee, c.terms.currency)}</b>, com <b>{money(c.terms.includedAmount, c.terms.currency)}</b> de consumo incluído por mês; só paga o que exceder. O que não usar não passa para o mês seguinte e o primeiro mês é cobrado por inteiro.</li>
+            )}
             {Object.entries(c.terms.prices).map(([k, v]) => (
-              <li key={k}>{FEATURE_LABEL[k] ?? k}: <b>{money(v as number, c.terms.currency)}</b> por verificação (pay-as-you-go)</li>
+              <li key={k}>{FEATURE_LABEL[k] ?? k}: <b>{money(v as number, c.terms.currency)}</b> por verificação</li>
             ))}
           </ul>
           {c.terms.note && <p className="text-xs text-gray-500">{c.terms.note}</p>}
@@ -158,7 +179,7 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
           {c.accepted ? (
             <p className="text-xs text-green-700">Aceites em {format(new Date(c.acceptance.acceptedAt), 'dd/MM/yyyy')}.</p>
           ) : canAccept ? (
-            <Button size="sm" disabled={busy} onClick={() => { if (confirm('Aceita as condições comerciais acima? A taxa de arranque e cada verificação automática serão faturadas.')) onAccept(c.terms.version); }}>
+            <Button size="sm" disabled={busy} onClick={() => { if (confirm('Aceita as condições comerciais acima? A taxa de arranque, a mensalidade (se houver) e o consumo serão faturados.')) onAccept(c.terms.version); }}>
               {busy ? 'A guardar…' : 'Aceitar condições'}
             </Button>
           ) : (
@@ -180,6 +201,7 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
         <p className="text-xs text-gray-500">
           Este mês ({settings.usage.month}): {settings.usage.automatedChecks} verificações automáticas · {money(settings.usage.amount, settings.usage.currency)}
           {settings.usage.cap != null && <> de um teto de {money(settings.usage.cap, settings.usage.currency)}</>}
+          {settings.usage.bill && <> · valor do mês até agora: {money(settings.usage.bill.total, settings.usage.currency)} (com a mensalidade)</>}
         </p>
       )}
       {settings.usage?.capReached && (

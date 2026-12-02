@@ -20,6 +20,7 @@ import {
 import { DecisionDto } from './dto/decision.dto';
 import { ProposeTermsDto } from './dto/terms.dto';
 import { RoutingDto } from './dto/routing.dto';
+import { monthlyBill, planForMonth, type MonthlyPlan } from './kyc-billing';
 
 export const IDENTITY_VERIFICATION_ADDON_KEY = 'identity_verification';
 export const MANUAL_PROVIDER_ID = 'MANUAL';
@@ -59,6 +60,9 @@ export interface KycTerms {
   prices: Partial<Record<Feature, number>>;
   /** Spending ceiling per calendar month (same currency). When it would be exceeded, new requests are handled manually. */
   monthlyCap?: number;
+  /** Fixed fee per calendar month and the consumption it already covers (see kyc-billing.ts). */
+  monthlyFee?: number;
+  includedAmount?: number;
   note?: string;
   proposedAt: string;
   proposedById: string;
@@ -68,7 +72,7 @@ export interface KycAcceptance {
   acceptedAt: string;
   acceptedById: string;
 }
-interface Commercial { terms?: KycTerms; acceptance?: KycAcceptance; setupInvoicedAt?: string | null }
+interface Commercial { terms?: KycTerms; acceptance?: KycAcceptance; setupInvoicedAt?: string | null; history?: MonthlyPlan[] }
 
 type Engine =
   | { mode: 'AUTOMATED'; provider: KycProvider; terms: KycTerms }
@@ -192,6 +196,8 @@ export class IdentityVerificationService {
       },
       usage: {
         ...usage, cap,
+        // what the month costs so far, fee included (only once the terms are accepted)
+        ...(accepted && commercial.terms?.monthlyFee ? { bill: monthlyBill(usage.amount, commercial.terms) } : {}),
         capReached: cap != null && prices.length > 0 && usage.amount + Math.min(...prices) > cap,
       },
     };
@@ -273,6 +279,14 @@ export class IdentityVerificationService {
     if (!Object.keys(prices).length) {
       throw new BadRequestException('Indique o preço de pelo menos uma funcionalidade.');
     }
+    const monthlyFee = dto.monthlyFee ?? 0;
+    const includedAmount = dto.includedAmount ?? 0;
+    if (includedAmount > 0 && monthlyFee <= 0) {
+      throw new BadRequestException('O consumo incluído só existe com uma mensalidade.');
+    }
+    if (dto.monthlyCap != null && dto.monthlyCap < includedAmount) {
+      throw new BadRequestException('O teto de consumo não pode ser inferior ao consumo incluído na mensalidade.');
+    }
     const previous = this.commercialFrom(addon);
     const terms: KycTerms = {
       version: (previous.terms?.version ?? 0) + 1,
@@ -280,11 +294,12 @@ export class IdentityVerificationService {
       setupFee: dto.setupFee,
       prices,
       ...(dto.monthlyCap != null ? { monthlyCap: dto.monthlyCap } : {}),
+      ...(monthlyFee > 0 ? { monthlyFee, includedAmount } : {}),
       note: dto.note,
       proposedAt: new Date().toISOString(),
       proposedById: actorId,
     };
-    await this.saveMetadata(addon, { kycCommercial: { terms, acceptance: previous.acceptance } });
+    await this.saveMetadata(addon, { kycCommercial: { ...previous, terms } });
     return this.getProviderSettings(organizationId);
   }
 
@@ -298,7 +313,10 @@ export class IdentityVerificationService {
       throw new BadRequestException('As condições foram atualizadas. Reveja a versão mais recente antes de aceitar.');
     }
     const acceptance: KycAcceptance = { version, acceptedAt: new Date().toISOString(), acceptedById: userId };
-    await this.saveMetadata(addon, { kycCommercial: { ...commercial, terms: commercial.terms, acceptance } });
+    // what was agreed from now on, so that a later revision does not rewrite what past months cost
+    const { monthlyFee = 0, includedAmount = 0 } = commercial.terms;
+    const history = [...(commercial.history ?? []), { version, monthlyFee, includedAmount, acceptedAt: acceptance.acceptedAt }];
+    await this.saveMetadata(addon, { kycCommercial: { ...commercial, terms: commercial.terms, acceptance, history } });
     return this.getProviderSettings(organizationId);
   }
 
@@ -360,8 +378,32 @@ export class IdentityVerificationService {
       }))
       .sort((x, y) => x.organizationName.localeCompare(y.organizationName));
 
+    // one line per customer with something to invoice for the month: monthly fee + what exceeded the included amount
+    const consumption = new Map<string, { name: string; amount: number }>();
+    for (const r of rows) {
+      const c = consumption.get(r.organizationId) ?? { name: r.organizationName, amount: 0 };
+      c.amount += r.amount;
+      consumption.set(r.organizationId, c);
+    }
+    const plans = new Map<string, { name: string; plan: MonthlyPlan }>();
+    for (const a of addons) {
+      const org = a.license?.organization;
+      const plan = planForMonth(this.commercialFrom(a).history, to);
+      // a switched-off add-on stops being charged (past consumption is still listed)
+      if (org && plan?.monthlyFee && a.enabled !== false) plans.set(org.id, { name: org.name, plan });
+    }
+    const billing = [...new Set([...consumption.keys(), ...plans.keys()])]
+      .map(id => ({
+        organizationId: id,
+        organizationName: consumption.get(id)?.name ?? plans.get(id)!.name,
+        ...monthlyBill(consumption.get(id)?.amount ?? 0, plans.get(id)?.plan ?? null),
+      }))
+      .sort((x, y) => x.organizationName.localeCompare(y.organizationName));
+
     return {
       month: m,
+      billing,
+      billingTotal: Math.round(billing.reduce((s, b) => s + b.total, 0) * 100) / 100,
       rows,
       totals: { checks: rows.reduce((s, r) => s + r.checks, 0), amount: Math.round(rows.reduce((s, r) => s + r.amount, 0) * 100) / 100, currency: 'EUR' },
       setupFees,

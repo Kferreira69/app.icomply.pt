@@ -84,6 +84,10 @@ export const KB_CATEGORIES = [
         body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
       },
       {
+        title: 'Quanto custa a verificação de identidade',
+        body: 'O modo manual não tem custo. A verificação automática custa 15 € por mês, com 15 € de consumo incluído: pessoa (KYC) 1,20 €, empresa (KYB) 4,40 €, rastreio de sanções/PEP 0,40 €. O incluído dá, por exemplo, para 12 pessoas, ou 3 empresas, ou 37 rastreios, ou uma mistura. Acima disso paga ao mesmo preço; o que não usar não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Não há taxa de arranque, o teto mensal é ajustável (250 € por omissão) e os valores não incluem IVA. Valem as condições que lhe forem propostas e que um administrador aceitar.',
+      },
+      {
         title: 'O que mudou na lista da ISO 42001',
         body: 'Em Governação de IA → ISO 42001, a lista segue os códigos da ISO/IEC 42001:2023 (cláusulas 4 a 10 e 38 controlos do Anexo A). O que estava preenchido mantém-se. Quando um item antigo não correspondia à norma, o texto foi copiado para o controlo certo com a indicação "Trazido da lista anterior": confirma-o e define o estado. Os itens antigos ficam no fim da página, só para consulta.',
       },
