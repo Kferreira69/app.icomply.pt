@@ -430,6 +430,16 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
     mutationFn: (id: string) => licensingApi.emitMoloni(id).then(r => r.data),
     onSettled:  refresh,
   });
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => licensingApi.cancelInvoice(id).then(r => r.data),
+    onSuccess:  refresh,
+  });
+  const cancelInvoice = (inv: any) => {
+    const warning = inv.moloniId
+      ? '\n\nEsta fatura tem um rascunho no Moloni, que não é apagado daqui: apague-o no Moloni. Se já o finalizou, não anule: emita uma nota de crédito.'
+      : '';
+    if (window.confirm(`Anular a fatura de €${Number(inv.totalAmount).toFixed(2)}?${warning}`)) cancelMutation.mutate(inv.id);
+  };
   const addonMutation = useMutation({
     mutationFn: (v: { key: string; enabled: boolean; prices: { price?: number; annualPrice?: number | null } }) =>
       licensingApi.toggleAddon(org.id, v.key, v.enabled, v.prices),
@@ -866,6 +876,14 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
 
               {emitMutation.data && !emitMutation.data.ok && <p className="text-sm text-red-600 break-words">Moloni: {emitMutation.data.message}</p>}
               {emitMutation.isError && <p className="text-sm text-red-600">{apiError(emitMutation.error)}</p>}
+              {cancelMutation.isError && <p className="text-sm text-red-600">{apiError(cancelMutation.error)}</p>}
+              {cancelMutation.data && (
+                <p className="text-sm text-gray-700">
+                  Fatura anulada.
+                  {cancelMutation.data.nextBillingDate && ` A próxima faturação voltou a ${formatDate(cancelMutation.data.nextBillingDate)}.`}
+                  {cancelMutation.data.moloniDraft && ' Falta apagar o rascunho no Moloni.'}
+                </p>
+              )}
 
               {/* Invoice list */}
               <div className="space-y-2">
@@ -895,6 +913,12 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                         <button onClick={() => markPaidMutation.mutate(inv.id)}
                           className="text-xs text-green-700 bg-green-100 hover:bg-green-200 px-2 py-1 rounded-lg transition-colors">
                           Marcar pago
+                        </button>
+                      )}
+                      {!['PAID', 'SENT', 'CANCELLED'].includes(inv.status) && !inv.moloniDocNo && !inv.stripeInvoiceId && (
+                        <button onClick={() => cancelInvoice(inv)} disabled={cancelMutation.isPending}
+                          className="text-xs text-red-700 bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-colors">
+                          Anular
                         </button>
                       )}
                     </div>

@@ -702,6 +702,7 @@ export class LicensingService {
   async markPaid(invoiceId: string, dto: any = {}) {
     const before = await this.prisma.licenseInvoice.findUnique({ where: { id: invoiceId } });
     if (!before) throw new NotFoundException('Invoice not found');
+    if (before.status === 'CANCELLED') throw new BadRequestException('Esta fatura está anulada.');
 
     const invoice = await this.prisma.licenseInvoice.update({
       where: { id: invoiceId },
@@ -733,6 +734,51 @@ export class LicensingService {
     });
 
     return invoice;
+  }
+
+  /**
+   * Anula uma fatura que não chegou a ser um documento fiscal fechado (ex.: um teste). Se tinha avançado a
+   * «próxima faturação», o período volta a ficar por faturar. Um rascunho no Moloni não é apagado por aqui.
+   */
+  async cancelInvoice(invoiceId: string, userId?: string) {
+    const invoice = await this.prisma.licenseInvoice.findUnique({ where: { id: invoiceId }, include: { license: true } });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    if (invoice.status === 'CANCELLED') throw new BadRequestException('Esta fatura já está anulada.');
+    if (invoice.status === 'PAID') throw new BadRequestException('Uma fatura paga não se anula: emita uma nota de crédito no Moloni.');
+    if (invoice.status === 'SENT' || invoice.moloniDocNo || invoice.moloniReceiptId) {
+      throw new BadRequestException('Esta fatura já está finalizada no Moloni: anule-a lá com uma nota de crédito.');
+    }
+    if (invoice.stripeInvoiceId) throw new BadRequestException('Esta fatura é de um pagamento Stripe: trate primeiro o pagamento no Stripe.');
+
+    // só se o estado não mudou entretanto (ex.: marcada como paga noutra janela)
+    const changed = await this.prisma.licenseInvoice.updateMany({
+      where: { id: invoiceId, status: invoice.status },
+      data: { status: 'CANCELLED' },
+    });
+    if (!changed.count) throw new ConflictException('A fatura mudou entretanto: atualize a página.');
+
+    const { license, periodStart } = invoice;
+    let nextBillingDate: Date | null = null;
+    const cycle = ['MONTHLY', 'ANNUAL', 'MULTI_YEAR'].includes(String(license.billingCycle)) ? toCycle(license.billingCycle) : null;
+    if (cycle && periodStart && license.nextBillingDate
+      && addPeriod(periodStart, cycle, billingAnchor(periodStart, license.startDate)).getTime() === license.nextBillingDate.getTime()) {
+      const moved = await this.prisma.license.updateMany({
+        where: { id: license.id, nextBillingDate: license.nextBillingDate },
+        data: { nextBillingDate: periodStart },
+      });
+      if (moved.count) nextBillingDate = periodStart;
+    }
+
+    await (this.prisma as any).subscriptionEvent.create({
+      data: {
+        licenseId: license.id,
+        type: 'INVOICE_CANCELLED',
+        metadata: { invoiceId, total: Number(invoice.totalAmount), moloniId: invoice.moloniId ?? null },
+        createdById: userId,
+      },
+    });
+
+    return { ok: true, moloniDraft: !!invoice.moloniId, nextBillingDate };
   }
 
   // ── Add-ons management ────────────────────────────────────────
@@ -1110,6 +1156,7 @@ export class LicensingService {
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
     if (invoice.moloniId) return { ok: true, documentId: invoice.moloniId, message: 'já emitida' };
+    if (invoice.status === 'CANCELLED') return { ok: false, message: 'Fatura anulada: não se envia ao Moloni.' };
 
     try {
       const lines = invoice.lines as unknown as InvoiceLine[] | null;

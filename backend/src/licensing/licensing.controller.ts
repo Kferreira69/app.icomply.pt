@@ -176,6 +176,13 @@ export class LicensingController {
     return this.svc.markPaid(id, dto);
   }
 
+  /** Anula uma fatura por fechar (testes, enganos). Não apaga o rascunho no Moloni. */
+  @Put('invoices/:invoiceId/cancel')
+  async cancelInvoice(@Param('invoiceId') id: string, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.svc.cancelInvoice(id, req.user.userId);
+  }
+
   @Patch('clients/:orgId/addons/:addonKey')
   async toggleAddon(
     @Param('orgId') orgId: string,
