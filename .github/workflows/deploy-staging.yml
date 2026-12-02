@@ -34,6 +34,10 @@ jobs:
           git clean -fd -e '.env*' -e 'traefik/'
           echo "Commit: $(git rev-parse --short HEAD)"
 
+          # one-off: a random key, generated on the server and never printed, to encrypt customers' AI keys
+          grep -q '^APP_ENCRYPTION_KEY=.' .env.staging || printf '\nAPP_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" >> .env.staging
+          for k in OPENAI_API_KEY ANTHROPIC_API_KEY; do grep -q "^$k=." .env.staging && echo "$k: definida" || echo "$k: ausente"; done
+
           echo "=== Build & restart backend ==="
           docker compose -f docker-compose.staging.yml --env-file .env.staging \
             build --no-cache backend

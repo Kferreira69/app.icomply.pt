@@ -31,6 +31,19 @@ function CopyCode({ text }: { text: string }) {
 
 const ENDPOINT_GROUPS = [
   {
+    tag: 'Assistente de IA',
+    icon: Lock,
+    color: 'text-violet-600 bg-violet-50 border-violet-100',
+    desc: 'Chat do assistente e chave de IA da organização',
+    endpoints: [
+      { method: 'POST',   path: '/ai-assistant/chat', desc: 'Pergunta ao assistente (usa a chave da organização, se existir)' },
+      { method: 'GET',    path: '/ai-assistant/key',  desc: 'Estado da chave de IA (admin; nunca devolve a chave)' },
+      { method: 'PUT',    path: '/ai-assistant/key',  desc: 'Validar e guardar a chave: provider, apiKey, model (admin)' },
+      { method: 'DELETE', path: '/ai-assistant/key',  desc: 'Remover a chave da organização (admin)' },
+      { method: 'GET',    path: '/health/releases',   desc: 'Versões da aplicação e o que cada uma trouxe (público)' },
+    ],
+  },
+  {
     tag: 'Auth',
     icon: Lock,
     color: 'text-red-600 bg-red-50 border-red-100',

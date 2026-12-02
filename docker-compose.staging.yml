@@ -122,6 +122,8 @@ services:
       DIDIT_CALLBACK_URL: ${DIDIT_CALLBACK_URL:-}
       # encrypts the secrets customers store (their AI API key): 32 random bytes, base64
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+      # the platform's own AI for testing (gpt-4o-mini by default), when the server has this key
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENSANCTIONS_API_KEY: ${OPENSANCTIONS_API_KEY:-}
       OPENSANCTIONS_DATASET: ${OPENSANCTIONS_DATASET:-}
       STRIPE_IDENTITY_SECRET_KEY: ${STRIPE_IDENTITY_SECRET_KEY:-}

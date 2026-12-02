@@ -132,3 +132,8 @@
   animation: search-hit-flash 3.5s ease-in-out;
   border-radius: 0.5rem;
 }
+
+/* the open assistant has its own help button: the floating one would cover its text */
+body[data-assistant-open] [data-floating-help] {
+  display: none;
+}
