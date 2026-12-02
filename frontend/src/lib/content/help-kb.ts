@@ -80,6 +80,10 @@ export const KB_CATEGORIES = [
         body: 'No fundo do menu lateral, carrega em "Experimentar o menu novo". O menu passa a ter uma barra de áreas (cada governação tem a sua) e um painel com as páginas; passa o rato noutra área para a espreitar. Voltas ao anterior com "Menu clássico", no fundo do painel. Com o menu novo tens o assistente à direita (Ctrl+J): sugere perguntas conforme a página e tem atalhos começados por /. Para ler melhor, arrasta a margem esquerda do assistente ou usa o botão de alargar. Só responde com texto, não altera dados.',
       },
       {
+        title: 'Aceitar o DPA e ler avisos legais',
+        body: 'Na primeira entrada, e quando houver uma versão nova que o peça, o administrador da organização lê o Acordo de Tratamento de Dados (DPA) e aceita-o em nome da organização. Ficam registados o nome, a função, a data e a versão. Os avisos sobre novos subcontratantes, DPA ou privacidade chegam por notificação e email, com 30 dias de antecedência, e ficam em Definições → Avisos legais, onde se pode marcar como lido ou registar oposição.',
+      },
+      {
         title: 'Como usar a chave de IA da tua organização',
         body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
       },

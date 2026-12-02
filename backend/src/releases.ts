@@ -17,6 +17,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.4',
+    date: '2026-12-02',
+    title: 'Avisos legais e DPA na plataforma',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'O administrador lê e aceita o Acordo de Tratamento de Dados na própria plataforma',
+          'Alterações ao DPA, aos subcontratantes e à privacidade são avisadas aqui e por email, com 30 dias de antecedência e possibilidade de oposição',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.3',
     date: '2026-12-02',
     title: 'Preços da verificação de identidade',
