@@ -273,6 +273,35 @@ describe('IdentityVerificationService — several providers', () => {
       await expect(none.acceptTerms(ORG, 'admin', 1)).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('a new pack neither interrupts the one in force nor applies before the next month', async () => {
+      const inForce = {
+        version: 1, monthlyFee: 15, includedAmount: 15, prices: TERMS.prices, currency: 'EUR',
+        acceptedAt: '2026-10-02T00:00:00.000Z', effectiveFrom: '2026-10-02T00:00:00.000Z',
+      };
+      const bigger = { ...TERMS, version: 2, monthlyFee: 30, includedAmount: 30 };
+      // proposed, not accepted yet: automated checks carry on under version 1
+      const pending = make({ commercial: { ...ACCEPTED, terms: bigger, history: [inForce] } });
+      const before = await pending.service.getProviderSettings(ORG);
+      expect(before.mode).toBe('AUTOMATED');
+      expect(before.commercial).toMatchObject({ awaitingAcceptance: true, current: { version: 1, monthlyFee: 15 } });
+      expect(new Date(before.commercial.wouldApplyFrom!).getUTCDate()).toBe(1);
+      // accepted: scheduled for the first day of a following month
+      await pending.service.acceptTerms(ORG, 'admin', 2);
+      const saved = pending.prisma.licenseAddon.update.mock.calls[0][0].data.metadata.kycCommercial;
+      const next = saved.history.at(-1);
+      expect(next).toMatchObject({ version: 2, monthlyFee: 30 });
+      expect(new Date(next.effectiveFrom).getTime()).toBeGreaterThan(Date.now());
+      const after = await make({ commercial: saved }).service.getProviderSettings(ORG);
+      expect(after.commercial).toMatchObject({ accepted: true, current: { version: 1 }, scheduledFrom: next.effectiveFrom });
+    });
+
+    it('the first pack applies on acceptance', async () => {
+      const { service, prisma } = make({ commercial: { terms: { ...TERMS, monthlyFee: 45, includedAmount: 45 } } });
+      await service.acceptTerms(ORG, 'admin', 1);
+      const [first] = prisma.licenseAddon.update.mock.calls[0][0].data.metadata.kycCommercial.history;
+      expect(first.effectiveFrom).toBe(first.acceptedAt);
+    });
+
     it('a person decides a manual verification once; decided or foreign ones are refused', async () => {
       const { service, prisma } = make();
       prisma.identityVerification.findFirst.mockResolvedValue({ id: 'v1', status: 'REVIEW', automated: false });
