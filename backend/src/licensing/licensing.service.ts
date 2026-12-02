@@ -1093,7 +1093,7 @@ export class LicensingService {
   private async recordMoloniError(licenseId: string, invoiceId: string, message: string) {
     console.error(`Moloni (fatura ${invoiceId}): ${message}`);
     await (this.prisma as any).subscriptionEvent.create({
-      data: { licenseId, type: 'MOLONI_ERROR', metadata: { invoiceId, message: String(message).slice(0, 500) } },
+      data: { licenseId, type: 'MOLONI_ERROR', metadata: { invoiceId, message: String(message).slice(0, 1500) } },
     }).catch(() => undefined);
   }
 

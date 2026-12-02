@@ -94,7 +94,11 @@ export class MoloniClient {
   async insert<T extends { valid?: number }>(path: string, body: Record<string, unknown>): Promise<T> {
     const data: any = await this.post<any>(path, body);
     if (!data || data.valid !== 1) {
-      throw new MoloniError(`Moloni ${path}: recusado ${JSON.stringify(data)?.slice(0, 400)}`, data);
+      // com human_errors=true vem uma lista { code, description }: mostrar todas as descrições, não só a primeira
+      const reasons = Array.isArray(data) && data.every(e => e?.description)
+        ? data.map(e => e.description).join('; ')
+        : JSON.stringify(data);
+      throw new MoloniError(`Moloni ${path}: recusado ${reasons?.slice(0, 1500)}`, data);
     }
     return data as T;
   }
