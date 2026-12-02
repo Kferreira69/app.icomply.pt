@@ -49,8 +49,11 @@ export class BoardReportsService {
     return { signoffs };
   }
 
-  async sign(id: string, name: string, email: string) {
-    const signoff = await (this.prisma as any).boardReportSignoff.findFirst({ where: { reportId: id, email } });
+  async sign(id: string, organizationId: string, email: string) {
+    if (!email) throw new NotFoundException('Signoff not found');
+    const signoff = await (this.prisma as any).boardReportSignoff.findFirst({
+      where: { reportId: id, email: { equals: email, mode: 'insensitive' }, report: { organizationId } },
+    });
     if (!signoff) throw new NotFoundException('Signoff not found');
     const updated = await (this.prisma as any).boardReportSignoff.update({
       where: { id: signoff.id },

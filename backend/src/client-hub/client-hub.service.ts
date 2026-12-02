@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 
 @Injectable()
@@ -25,13 +25,23 @@ export class ClientHubService {
     return { clients, total: clients.length, critical: clients.filter(c => c.health === 'CRITICAL').length };
   }
 
+  /**
+   * Linking an organisation shows its figures to another one, so until the linked organisation can give its consent
+   * only the platform operator does it, and by the exact identifier or name (never part of a name).
+   */
   async addClient(consultancyOrgId: string, userId: string, dto: any) {
-    // Find client org by slug or name
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { organization: { select: { name: true } } } });
+    if (user?.role !== 'SUPER_ADMIN' || !user.organization.name.toLowerCase().includes('contemporary constellation')) {
+      throw new ForbiddenException('A ligação de organizações é feita pela iComply, com o consentimento de ambas. Contacte o suporte.');
+    }
+    const slug = typeof dto?.clientSlug === 'string' ? dto.clientSlug.trim() : '';
+    const name = typeof dto?.clientName === 'string' ? dto.clientName.trim() : '';
+    if (!slug && !name) throw new BadRequestException('Indique o identificador ou o nome completo da organização.');
     const clientOrg = await this.prisma.organization.findFirst({
-      where: { OR: [{ slug: dto.clientSlug }, { name: { contains: dto.clientName, mode: 'insensitive' } }] },
+      where: slug ? { slug } : { name: { equals: name, mode: 'insensitive' } },
     });
-    if (!clientOrg) throw new NotFoundException('Client organisation not found — check slug or name');
-    if (clientOrg.id === consultancyOrgId) throw new ForbiddenException('Cannot add self as client');
+    if (!clientOrg) throw new NotFoundException('Organização não encontrada: confirme o identificador ou o nome completo.');
+    if (clientOrg.id === consultancyOrgId) throw new ForbiddenException('Não é possível ligar a própria organização.');
     return (this.prisma as any).clientHubMembership.upsert({
       where: { hubOrgId_clientOrgId: { hubOrgId: consultancyOrgId, clientOrgId: clientOrg.id } },
       create: { hubOrgId: consultancyOrgId, clientOrgId: clientOrg.id, role: dto.role || 'MANAGER', addedById: userId },
