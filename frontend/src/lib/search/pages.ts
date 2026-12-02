@@ -50,7 +50,7 @@ export const PAGES: PageEntry[] = [
   { href: '/anti-bribery', title: 'ISO 37001 · Anti-Bribery', group: 'Ética & Denúncias', keywords: 'anticorrupção suborno corrupção integridade presentes' },
   { href: '/hr-compliance', title: 'RH & Conformidade', group: 'Pessoas & Trabalho', keywords: 'recursos humanos hr formação colaboradores contratos igualdade salarial segurança no trabalho' },
   { href: '/workforce', title: 'ISO 45001 · Saúde e Segurança no Trabalho', group: 'Pessoas & Trabalho', keywords: 'ohs sst segurança e saúde acidentes trabalhadores' },
-  { href: '/vendors', title: 'Fornecedores (TPRM)', group: 'Terceiros', keywords: 'vendors supplier terceiros avaliação de fornecedores questionários subcontratantes risco' },
+  { href: '/vendors', title: 'Fornecedores (TPRM)', group: 'Terceiros', keywords: 'vendors supplier terceiros avaliação de fornecedores questionários subcontratantes risco modelos reavaliação respostas anexos pontuação' },
   { href: '/esg', title: 'ESG · CSRD · GRI', group: 'Sustentabilidade', keywords: 'sustentabilidade ambiente social governança métricas relatório csrd' },
   { href: '/business-continuity', title: 'Continuidade de Negócio (ISO 22301)', group: 'Resiliência', keywords: 'bcp plano de continuidade disaster recovery dr rto rpo testes' },
   { href: '/quality', title: 'ISO 9001 · Qualidade · CAPA', group: 'Qualidade & Operações', keywords: 'qualidade sgq não conformidades nc capa melhoria contínua objetivos de qualidade' },

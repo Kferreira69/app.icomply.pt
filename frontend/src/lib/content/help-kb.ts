@@ -242,6 +242,30 @@ export const KB_CATEGORIES = [
     ],
   },
   {
+    id: 'fornecedores',
+    label: 'Fornecedores (risco de terceiros)',
+    icon: Globe,
+    color: 'bg-indigo-100 text-indigo-700',
+    articles: [
+      {
+        title: 'Como enviar um questionário de segurança a um fornecedor',
+        body: 'Em Fornecedores, abre o fornecedor e, em "Questionários de segurança", escolhe o modelo e clica "Enviar questionário". Se o fornecedor tiver email de contacto, a ligação segue por email com o nome da tua organização; caso contrário, usa "Copiar ligação" e envia-a tu. O fornecedor responde sem precisar de conta, e a ligação vale 30 dias. Com o add-on Vendor Security, ele pode ainda anexar certificados, políticas ou relatórios (até 10 ficheiros de 10 MB).',
+      },
+      {
+        title: 'Como ver as respostas e como é calculada a pontuação',
+        body: 'No fornecedor, clica "Ver respostas". Vês cada pergunta com a resposta e a marca Favorável, Parcial, Exige atenção, Sem resposta ou Informativo, e os anexos recebidos. Podes mostrar só o que exige atenção e imprimir ou guardar em PDF.\n\nA pontuação (0 a 100) é a média das perguntas que pontuam, com o peso de cada uma, tendo em conta o sentido da resposta: por exemplo, "Sim" a "Sofreram incidentes de segurança?" conta contra. Uma pergunta que pontua e fica sem resposta conta como zero. 80 ou mais é risco baixo, 60 médio, 40 alto e abaixo disso crítico.\n\nEm questionários respondidos antes desta forma de pontuar, a pontuação guardada no fornecedor não muda sozinha: se concordares com a nova, usa "Aplicar esta pontuação ao fornecedor".',
+      },
+      {
+        title: 'Como criar o meu próprio modelo de questionário',
+        body: 'Os modelos próprios fazem parte do add-on Vendor Security (sem ele, usas o questionário padrão; em Fornecedores → Modelos podes pedir a ativação). Em Fornecedores → Modelos, clica "Novo modelo" ou duplica o questionário padrão. Define secções e perguntas (Sim/Não, escolher uma ou várias opções, texto), qual é a resposta favorável ou quantos pontos vale cada opção, e o peso. Os questionários já enviados mantêm as perguntas que tinham, mesmo que alteres ou apagues o modelo.',
+      },
+      {
+        title: 'Como agendar a reavaliação de um fornecedor',
+        body: 'A reavaliação periódica faz parte do add-on Vendor Security. Ao criar ou editar o fornecedor, escolhe "Reavaliar periodicamente" (3, 6, 12, 24 ou 36 meses). Os administradores recebem um aviso na aplicação e por email 14 dias antes e outro quando a data passa. Nada é enviado ao fornecedor: o novo questionário é enviado quando decidires. Quando ele responde, a data seguinte é calculada automaticamente.',
+      },
+    ],
+  },
+  {
     id: 'verificacao-identidade',
     label: 'Verificação de Identidade (KYC · KYB · Sanções)',
     icon: Recycle,

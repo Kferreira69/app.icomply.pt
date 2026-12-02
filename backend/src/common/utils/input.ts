@@ -42,3 +42,18 @@ export const date = (v: unknown, label: string): Date | null => {
   if (isNaN(d.getTime())) throw new BadRequestException(`${label} inválida`);
   return d;
 };
+
+// ── G6 additions (append-only) ──────────────────────────────────────────────────────────────
+// Strict boolean: accepts true/false (and the strings 'true'/'false'); anything else is a 400.
+export const boolStrict = (v: unknown, label: string): boolean => {
+  if (v === true || v === 'true') return true;
+  if (v === false || v === 'false') return false;
+  throw new BadRequestException(`${label} deve ser verdadeiro ou falso`);
+};
+
+// Array of trimmed non-empty strings with a cap on the number and length of the items.
+export const textList = (v: unknown, label: string, maxItems = 50, maxLen = 200): string[] => {
+  if (!Array.isArray(v)) throw new BadRequestException(`${label} deve ser uma lista`);
+  if (v.length > maxItems) throw new BadRequestException(`${label}: no máximo ${maxItems} itens`);
+  return v.map(x => text(x, maxLen)).filter((x): x is string => !!x);
+};
