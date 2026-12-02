@@ -202,11 +202,21 @@ export class MoloniBilling {
 
   // ── Artigos ────────────────────────────────────────────────
 
+  /** A empresa do Moloni a que a app está ligada (para se saber onde procurar o que foi criado). */
+  async company(): Promise<{ id: number; name: string; vat: string }> {
+    const all = await this.client.list<any>('companies/getAll');
+    const hit = all.find(c => Number(c?.company_id) === this.client.companyId);
+    if (!hit) throw new MoloniError(`A empresa ${this.client.companyId} (MOLONI_COMPANY_ID) não está entre as empresas desta conta Moloni.`);
+    return { id: Number(hit.company_id), name: String(hit.name ?? ''), vat: String(hit.vat ?? '') };
+  }
+
   /** Quais das referências já existem no Moloni. */
   async existingArticles(references: string[]): Promise<Set<string>> {
     const found = new Set<string>();
     for (const reference of references) {
       const hits = await this.client.list<any>('products/getByReference', { reference, exact: 1 });
+      // um erro do Moloni chega como lista de textos: não pode passar por "o artigo não existe"
+      if (hits.some(p => typeof p !== 'object')) throw new MoloniError(`Moloni products/getByReference: ${JSON.stringify(hits).slice(0, 300)}`);
       if (hits.some(p => String(p.reference).toUpperCase() === reference.toUpperCase())) found.add(reference);
     }
     return found;

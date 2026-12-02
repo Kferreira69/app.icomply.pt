@@ -126,6 +126,12 @@ export class LicensingController {
     return this.svc.upsert(orgId, dto, req.user.userId);
   }
 
+  @Get('clients/:orgId/billing-data')
+  async billingData(@Param('orgId') orgId: string, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.svc.getBillingData(orgId);
+  }
+
   @Get('clients/:orgId/billing-preview')
   async billingPreview(@Param('orgId') orgId: string, @Request() req: any) {
     await this.svc.assertSuperAdmin(req.user.userId);
