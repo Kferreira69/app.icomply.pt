@@ -3,6 +3,7 @@ import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
+import { APP_VERSION } from './version';
 import helmet from 'helmet';
 import * as cookieParser from 'cookie-parser';
 import * as path from 'path';
@@ -20,7 +21,7 @@ if (process.env.SENTRY_DSN) {
       dsn: process.env.SENTRY_DSN,
       environment: process.env.NODE_ENV || 'development',
       tracesSampleRate: 0.1,
-      release: process.env.APP_VERSION || 'unknown',
+      release: process.env.APP_VERSION || APP_VERSION,
     });
     console.log('[Sentry] Initialised successfully');
   } catch {
@@ -135,7 +136,7 @@ async function bootstrap() {
     const config = new DocumentBuilder()
       .setTitle('iComply API')
       .setDescription('iComply Compliance Operating System — REST API v1')
-      .setVersion('1.0.0')
+      .setVersion(APP_VERSION)
       .addBearerAuth(
         { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
         'JWT',

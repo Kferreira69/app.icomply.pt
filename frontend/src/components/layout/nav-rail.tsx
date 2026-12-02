@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Columns2, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, MoreHorizontal } from 'lucide-react';
+import { Columns2, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, MoreHorizontal, History } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LocaleSwitcher } from '@/i18n/locale-switcher';
+import { APP_VERSION } from '@/lib/releases';
 import {
   useNavModel, useStarred, useRecentPages, QuickAddModal, ProToast, PLAN_RANK, PLAN_BADGE, MAX_STARRED,
   type NavLeaf,
@@ -178,6 +179,10 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
               title="Pesquisar (Ctrl+K)" aria-label="Pesquisar" className={cn(railButton, railIdle)}>
               <Search className="h-5 w-5" />
             </button>
+            <Link href="/changelog" title={`Versão ${APP_VERSION} · Novidades`} aria-label={`Versão ${APP_VERSION}, ver novidades`}
+              className={cn(railButton, railIdle)}>
+              <History className="h-5 w-5" />
+            </Link>
             <button onClick={onUseClassic} title="Voltar ao menu clássico" aria-label="Voltar ao menu clássico"
               className={cn(railButton, railIdle)}>
               <Columns2 className="h-5 w-5" />
