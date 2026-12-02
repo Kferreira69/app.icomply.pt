@@ -36,6 +36,8 @@ jobs:
           MOLONI_STRIPE_PAYMENT_METHOD_ID: ${{ secrets.MOLONI_STRIPE_PAYMENT_METHOD_ID_DEV }}
           MOLONI_DEFAULT_MATURITY_DATE_ID: ${{ secrets.MOLONI_DEFAULT_MATURITY_DATE_ID_DEV }}
           MOLONI_TAX_ID_23: ${{ secrets.MOLONI_TAX_ID_23_DEV }}
+          # '0' = os documentos ficam em rascunho; passar a '1' só por decisão do utilizador
+          MOLONI_DOC_STATUS: '0'
         run: |
           set -e
           umask 077
@@ -48,7 +50,7 @@ jobs:
             # entre plicas o compose não interpreta $ nem #
             printf "%s='%s'\n" "$k" "${v//$q/\\$q}" >> "$f"
           done
-          if [ ! -s "$f" ]; then echo "Sem segredos Moloni: .env.dev fica como está."; exit 0; fi
+          if ! grep -q '^MOLONI_CLIENT_ID=' "$f"; then echo "Sem segredos Moloni: .env.dev fica como está."; exit 0; fi
           remote="${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}"
           scp -q "$f" "$remote:/tmp/moloni.env.$GITHUB_RUN_ID"
           rm -f "$f"
