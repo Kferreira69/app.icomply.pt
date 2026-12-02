@@ -20,7 +20,7 @@ import {
 import { DecisionDto } from './dto/decision.dto';
 import { ProposeTermsDto } from './dto/terms.dto';
 import { RoutingDto } from './dto/routing.dto';
-import { monthlyBill, planForMonth, type MonthlyPlan } from './kyc-billing';
+import { monthlyBill, planForMonth, priceFor, type BilledCheck, type MonthlyPlan } from './kyc-billing';
 
 export const IDENTITY_VERIFICATION_ADDON_KEY = 'identity_verification';
 export const MANUAL_PROVIDER_ID = 'MANUAL';
@@ -63,6 +63,8 @@ export interface KycTerms {
   /** Fixed fee per calendar month and the consumption it already covers (see kyc-billing.ts). */
   monthlyFee?: number;
   includedAmount?: number;
+  /** Prices once the included amount is used up; `prices` are the ones inside the pack. */
+  overagePrices?: Partial<Record<Feature, number>>;
   note?: string;
   proposedAt: string;
   proposedById: string;
@@ -75,7 +77,7 @@ export interface KycAcceptance {
 interface Commercial { terms?: KycTerms; acceptance?: KycAcceptance; setupInvoicedAt?: string | null; history?: MonthlyPlan[] }
 
 type Engine =
-  | { mode: 'AUTOMATED'; provider: KycProvider; terms: KycTerms }
+  | { mode: 'AUTOMATED'; provider: KycProvider; terms: KycTerms; price: number }
   | { mode: 'MANUAL'; reason?: 'CAP' };
 
 const monthStart = (d = new Date()) => { const f = new Date(d); f.setUTCDate(1); f.setUTCHours(0, 0, 0, 0); return f; };
@@ -150,17 +152,15 @@ export class IdentityVerificationService {
     const commercial = this.commercialFrom(addon);
     if (!this.isAccepted(commercial)) return { mode: 'MANUAL' };
     const terms = commercial.terms as KycTerms;
-    const price = terms.prices[feature];
-    if (price == null) return { mode: 'MANUAL' }; // feature not part of the accepted terms
+    if (terms.prices[feature] == null) return { mode: 'MANUAL' }; // feature not part of the accepted terms
     // the provider routed to this feature, else the default, else any configured one that can do it
     const provider = this.registry.resolveFor(feature, this.preferredFrom(addon, feature));
     if (!provider) return { mode: 'MANUAL' }; // nothing configured can serve it (yet)
-    if (terms.monthlyCap != null) {
-      // a soft ceiling: a burst of simultaneous requests can overshoot it by a few checks, never by much
-      const { amount } = await this.usage(organizationId);
-      if (amount + price > terms.monthlyCap) return { mode: 'MANUAL', reason: 'CAP' };
-    }
-    return { mode: 'AUTOMATED', provider, terms };
+    const { amount, checks } = await this.usage(organizationId);
+    const price = priceFor(feature, checks, terms)!; // the pack price while it fits in the pack, else the outside price
+    // a soft ceiling: a burst of simultaneous requests can overshoot it by a few checks, never by much
+    if (terms.monthlyCap != null && amount + price > terms.monthlyCap) return { mode: 'MANUAL', reason: 'CAP' };
+    return { mode: 'AUTOMATED', provider, terms, price };
   }
 
   /** Providers available on the platform, the organisation's choice, terms and this month's usage. */
@@ -178,7 +178,7 @@ export class IdentityVerificationService {
       effective: this.registry.resolveFor(f, this.preferredFrom(addon, f))?.id ?? null,
     }]));
     const anyAutomated = FEATURES.some(f => (routing as any)[f].effective);
-    const usage = await this.usage(organizationId);
+    const { checks: monthChecks, ...usage } = await this.usage(organizationId);
     const cap = commercial.terms?.monthlyCap ?? null;
     const prices = Object.values(commercial.terms?.prices ?? {}).filter((p): p is number => typeof p === 'number');
     return {
@@ -197,7 +197,7 @@ export class IdentityVerificationService {
       usage: {
         ...usage, cap,
         // what the month costs so far, fee included (only once the terms are accepted)
-        ...(accepted && commercial.terms?.monthlyFee ? { bill: monthlyBill(usage.amount, commercial.terms) } : {}),
+        ...(accepted && commercial.terms?.monthlyFee ? { bill: monthlyBill(monthChecks, commercial.terms) } : {}),
         capReached: cap != null && prices.length > 0 && usage.amount + Math.min(...prices) > cap,
       },
     };
@@ -287,6 +287,13 @@ export class IdentityVerificationService {
     if (dto.monthlyCap != null && dto.monthlyCap < includedAmount) {
       throw new BadRequestException('O teto de consumo não pode ser inferior ao consumo incluído na mensalidade.');
     }
+    const overagePrices: KycTerms['prices'] = {};
+    if (dto.overageIndividual != null) overagePrices.individual = dto.overageIndividual;
+    if (dto.overageBusiness != null) overagePrices.business = dto.overageBusiness;
+    if (dto.overageSanctions != null) overagePrices.sanctions = dto.overageSanctions;
+    if (Object.keys(overagePrices).length && monthlyFee <= 0) {
+      throw new BadRequestException('Os preços fora do pack só existem com uma mensalidade.');
+    }
     const previous = this.commercialFrom(addon);
     const terms: KycTerms = {
       version: (previous.terms?.version ?? 0) + 1,
@@ -294,7 +301,7 @@ export class IdentityVerificationService {
       setupFee: dto.setupFee,
       prices,
       ...(dto.monthlyCap != null ? { monthlyCap: dto.monthlyCap } : {}),
-      ...(monthlyFee > 0 ? { monthlyFee, includedAmount } : {}),
+      ...(monthlyFee > 0 ? { monthlyFee, includedAmount, ...(Object.keys(overagePrices).length ? { overagePrices } : {}) } : {}),
       note: dto.note,
       proposedAt: new Date().toISOString(),
       proposedById: actorId,
@@ -315,7 +322,8 @@ export class IdentityVerificationService {
     const acceptance: KycAcceptance = { version, acceptedAt: new Date().toISOString(), acceptedById: userId };
     // what was agreed from now on, so that a later revision does not rewrite what past months cost
     const { monthlyFee = 0, includedAmount = 0 } = commercial.terms;
-    const history = [...(commercial.history ?? []), { version, monthlyFee, includedAmount, acceptedAt: acceptance.acceptedAt }];
+    const { prices, overagePrices } = commercial.terms;
+    const history = [...(commercial.history ?? []), { version, monthlyFee, includedAmount, prices, overagePrices, acceptedAt: acceptance.acceptedAt }];
     await this.saveMetadata(addon, { kycCommercial: { ...commercial, terms: commercial.terms, acceptance, history } });
     return this.getProviderSettings(organizationId);
   }
@@ -334,10 +342,12 @@ export class IdentityVerificationService {
     const from = monthStart();
     const rows: any[] = await (this.prisma as any).identityVerification.findMany({
       where: { organizationId, automated: true, createdAt: { gte: from } },
-      select: { unitPrice: true, currency: true },
+      orderBy: { createdAt: 'asc' },
+      select: { unitPrice: true, currency: true, feature: true, subjectType: true },
     });
     const amount = rows.reduce((sum, r) => sum + Number(r.unitPrice ?? 0), 0);
-    return { month: from.toISOString().slice(0, 7), automatedChecks: rows.length, amount: Math.round(amount * 100) / 100, currency: rows[0]?.currency ?? 'EUR' };
+    const checks: BilledCheck[] = rows.map((r) => ({ feature: r.feature ?? (r.subjectType === 'BUSINESS' ? 'business' : 'individual'), unitPrice: Number(r.unitPrice ?? 0) }));
+    return { checks, month: from.toISOString().slice(0, 7), automatedChecks: rows.length, amount: Math.round(amount * 100) / 100, currency: rows[0]?.currency ?? 'EUR' };
   }
 
   /**
@@ -350,6 +360,7 @@ export class IdentityVerificationService {
     const to = new Date(from); to.setUTCMonth(to.getUTCMonth() + 1);
     const checks: any[] = await (this.prisma as any).identityVerification.findMany({
       where: { automated: true, createdAt: { gte: from, lt: to } },
+      orderBy: { createdAt: 'asc' },
       select: { organizationId: true, provider: true, feature: true, subjectType: true, unitPrice: true, currency: true, organization: { select: { name: true } } },
     });
     const grouped = new Map<string, any>();
@@ -379,11 +390,11 @@ export class IdentityVerificationService {
       .sort((x, y) => x.organizationName.localeCompare(y.organizationName));
 
     // one line per customer with something to invoice for the month: monthly fee + what exceeded the included amount
-    const consumption = new Map<string, { name: string; amount: number }>();
-    for (const r of rows) {
-      const c = consumption.get(r.organizationId) ?? { name: r.organizationName, amount: 0 };
-      c.amount += r.amount;
-      consumption.set(r.organizationId, c);
+    const consumption = new Map<string, { name: string; checks: BilledCheck[] }>();
+    for (const c of checks) {
+      const entry = consumption.get(c.organizationId) ?? { name: c.organization?.name ?? c.organizationId, checks: [] as BilledCheck[] };
+      entry.checks.push({ feature: c.feature ?? (c.subjectType === 'BUSINESS' ? 'business' : 'individual'), unitPrice: Number(c.unitPrice ?? 0) });
+      consumption.set(c.organizationId, entry);
     }
     const plans = new Map<string, { name: string; plan: MonthlyPlan }>();
     for (const a of addons) {
@@ -396,7 +407,7 @@ export class IdentityVerificationService {
       .map(id => ({
         organizationId: id,
         organizationName: consumption.get(id)?.name ?? plans.get(id)!.name,
-        ...monthlyBill(consumption.get(id)?.amount ?? 0, plans.get(id)?.plan ?? null),
+        ...monthlyBill(consumption.get(id)?.checks ?? [], plans.get(id)?.plan ?? null),
       }))
       .sort((x, y) => x.organizationName.localeCompare(y.organizationName));
 
@@ -456,7 +467,7 @@ export class IdentityVerificationService {
         automated,
         feature,
         // the price in force when the check was run, so later changes of the terms never rewrite history
-        unitPrice: engine.mode === 'AUTOMATED' ? engine.terms.prices[feature] : null,
+        unitPrice: engine.mode === 'AUTOMATED' ? engine.price : null,
         currency: engine.mode === 'AUTOMATED' ? engine.terms.currency : null,
         termsVersion: engine.mode === 'AUTOMATED' ? engine.terms.version : null,
       },

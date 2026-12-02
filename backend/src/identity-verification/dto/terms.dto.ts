@@ -34,6 +34,16 @@ export class ProposeTermsDto {
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000)
   includedAmount?: number;
 
+  /** Prices outside the pack (once the included amount is used up). Leave out to keep the pack price. */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000)
+  overageIndividual?: number;
+
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000)
+  overageBusiness?: number;
+
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000)
+  overageSanctions?: number;
+
   @IsOptional() @Transform(trim) @IsString() @MaxLength(2000)
   note?: string;
 }

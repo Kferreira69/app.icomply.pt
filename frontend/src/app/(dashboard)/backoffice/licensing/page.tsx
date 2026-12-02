@@ -166,9 +166,12 @@ function AddonCatalogueSection() {
 /** Identity verification is billed per use: cost at the provider, sale price and what is left. */
 function KycMarginTable() {
   const rows = [
-    { label: 'Pessoa (KYC)', cost: KYC_COSTS_USD.individual, price: KYC_PRICING.individual },
-    { label: 'Empresa (KYB)', cost: KYC_COSTS_USD.business, price: KYC_PRICING.business },
-    { label: 'Rastreio de sanções / PEP', cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.sanctions },
+    { label: 'Pessoa (KYC), no pack', cost: KYC_COSTS_USD.individual, price: KYC_PRICING.individual },
+    { label: 'Pessoa (KYC), fora do pack', cost: KYC_COSTS_USD.individual, price: KYC_PRICING.outside.individual },
+    { label: 'Empresa (KYB), no pack', cost: KYC_COSTS_USD.business, price: KYC_PRICING.business },
+    { label: 'Empresa (KYB), fora do pack', cost: KYC_COSTS_USD.business, price: KYC_PRICING.outside.business },
+    { label: 'Sanções / PEP, no pack', cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.sanctions },
+    { label: 'Sanções / PEP, fora do pack', cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.outside.sanctions },
   ];
   const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
   return (

@@ -78,7 +78,7 @@ function UsagePanel() {
     const lines = [['Cliente', 'Fornecedor', 'Funcionalidade', 'Verificações', 'Valor (EUR)'].map(q).join(';'),
       ...data.rows.map((r: any) => [r.organizationName, r.provider, FEATURE_LABEL[r.feature] ?? r.feature, r.checks, String(r.amount).replace('.', ',')].map(q).join(';')),
       ['TOTAL', '', '', data.totals.checks, String(data.totals.amount).replace('.', ',')].map(q).join(';'),
-      '', ['A faturar', 'Mensalidade (EUR)', 'Consumo (EUR)', 'Acima do incluído (EUR)', 'Total (EUR)'].map(q).join(';'),
+      '', ['A faturar', 'Mensalidade (EUR)', 'Consumo (EUR)', 'Fora do pack (EUR)', 'Total (EUR)'].map(q).join(';'),
       ...(data.billing ?? []).map((b: any) => [b.organizationName, ...[b.monthlyFee, b.consumption, b.extra, b.total].map((n: number) => String(n).replace('.', ','))].map(q).join(';'))];
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -117,7 +117,7 @@ function UsagePanel() {
             <div className="overflow-x-auto">
               <h3 className="text-sm font-medium text-gray-900 mb-1">A faturar em {data.month}</h3>
               <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1.5 pr-3">Cliente</th><th className="pr-3 text-right">Mensalidade</th><th className="pr-3 text-right">Consumo</th><th className="pr-3 text-right">Acima do incluído</th><th className="text-right">Total</th></tr></thead>
+                <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1.5 pr-3">Cliente</th><th className="pr-3 text-right">Mensalidade</th><th className="pr-3 text-right">Consumo</th><th className="pr-3 text-right">Fora do pack</th><th className="text-right">Total</th></tr></thead>
                 <tbody>
                   {data.billing.map((b: any) => (
                     <tr key={b.organizationId} className="border-b">
@@ -192,12 +192,13 @@ const STANDARD_FORM = {
   setupFee: String(KYC_PRICING.setupFee), monthlyFee: String(KYC_PRICING.monthlyFee), includedAmount: String(KYC_PRICING.includedAmount),
   priceIndividual: String(KYC_PRICING.individual), priceBusiness: String(KYC_PRICING.business), priceSanctions: String(KYC_PRICING.sanctions),
   monthlyCap: String(KYC_PRICING.monthlyCap),
+  overageIndividual: String(KYC_PRICING.outside.individual), overageBusiness: String(KYC_PRICING.outside.business), overageSanctions: String(KYC_PRICING.outside.sanctions),
 };
 
 export default function KycTermsPage() {
   const qc = useQueryClient();
   const [orgId, setOrgId] = useState('');
-  const [form, setForm] = useState({ setupFee: '', priceIndividual: '', priceBusiness: '', priceSanctions: '', monthlyCap: '', monthlyFee: '', includedAmount: '', note: '' });
+  const [form, setForm] = useState({ setupFee: '', priceIndividual: '', priceBusiness: '', priceSanctions: '', monthlyCap: '', monthlyFee: '', includedAmount: '', overageIndividual: '', overageBusiness: '', overageSanctions: '', note: '' });
   const set = (k: string, v: string) => setForm(p => ({ ...p, [k]: v }));
 
   const { data: clientsRaw, error } = useQuery({ queryKey: ['kyc-terms-clients'], queryFn: () => licensingApi.listClients().then(r => r.data) });
@@ -214,6 +215,7 @@ export default function KycTermsPage() {
       currency: 'EUR', setupFee: num(form.setupFee) ?? 0,
       priceIndividual: num(form.priceIndividual), priceBusiness: num(form.priceBusiness), priceSanctions: num(form.priceSanctions),
       monthlyCap: num(form.monthlyCap), monthlyFee: num(form.monthlyFee), includedAmount: num(form.includedAmount),
+      overageIndividual: num(form.overageIndividual), overageBusiness: num(form.overageBusiness), overageSanctions: num(form.overageSanctions),
       note: form.note.trim() || undefined,
     }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kyc-terms', orgId] }),
@@ -253,7 +255,7 @@ export default function KycTermsPage() {
             <p>Modo atual: <b>{settings.mode === 'AUTOMATED' ? 'Automático' : 'Manual'}</b> · fornecedor na plataforma: <b>{settings.effective ?? 'nenhum configurado'}</b></p>
             {c.terms ? (
               <p>Condições v{c.terms.version}: arranque {c.terms.setupFee} € ·{' '}
-                {Object.entries(c.terms.prices).map(([k, v]) => `${FEATURE_LABEL[k] ?? k} ${v} €`).join(' · ')}{c.terms.monthlyFee ? ` · mensalidade ${c.terms.monthlyFee} € (inclui ${c.terms.includedAmount} €)` : ''}{c.terms.monthlyCap != null ? ` · teto mensal ${c.terms.monthlyCap} €` : ''} —{' '}
+                {Object.entries(c.terms.prices).map(([k, v]) => `${FEATURE_LABEL[k] ?? k} ${v} €${c.terms.overagePrices?.[k] != null ? ` (fora do pack ${c.terms.overagePrices[k]} €)` : ''}`).join(' · ')}{c.terms.monthlyFee ? ` · mensalidade ${c.terms.monthlyFee} € (inclui ${c.terms.includedAmount} €)` : ''}{c.terms.monthlyCap != null ? ` · teto mensal ${c.terms.monthlyCap} €` : ''} —{' '}
                 {c.accepted ? <span className="text-green-700">aceites em {format(new Date(c.acceptance.acceptedAt), 'dd/MM/yyyy')}</span> : <span className="text-amber-700">a aguardar aceitação</span>}</p>
             ) : <p className="text-gray-500">Ainda sem condições propostas.</p>}
             <p className="text-gray-500">Este mês: {settings.usage.automatedChecks} verificações automáticas · {settings.usage.amount} €{settings.usage.cap != null ? ` de ${settings.usage.cap} €` : ''}{settings.usage.capReached ? ' — teto atingido: novos pedidos ficam em modo manual' : ''}</p>
@@ -273,8 +275,13 @@ export default function KycTermsPage() {
               <div><label className="block text-sm mb-1">Preço por verificação de empresa (€)</label><input className={input} inputMode="decimal" value={form.priceBusiness} onChange={e => set('priceBusiness', e.target.value)} /></div>
               <div><label className="block text-sm mb-1">Preço por rastreio de sanções/PEP (€)</label><input className={input} inputMode="decimal" value={form.priceSanctions} onChange={e => set('priceSanctions', e.target.value)} /></div>
             </div>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div><label className="block text-sm mb-1">Pessoa, fora do pack (€)</label><input className={input} inputMode="decimal" placeholder="igual ao do pack" value={form.overageIndividual} onChange={e => set('overageIndividual', e.target.value)} /></div>
+              <div><label className="block text-sm mb-1">Empresa, fora do pack (€)</label><input className={input} inputMode="decimal" placeholder="igual ao do pack" value={form.overageBusiness} onChange={e => set('overageBusiness', e.target.value)} /></div>
+              <div><label className="block text-sm mb-1">Sanções, fora do pack (€)</label><input className={input} inputMode="decimal" placeholder="igual ao do pack" value={form.overageSanctions} onChange={e => set('overageSanctions', e.target.value)} /></div>
+            </div>
             <div><label className="block text-sm mb-1">Nota para o cliente</label><textarea className={input + ' resize-none'} rows={2} value={form.note} onChange={e => set('note', e.target.value)} /></div>
-            <p className="text-xs text-gray-500">Com mensalidade, só é cobrado o consumo acima do incluído; o que sobra não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Deixe em branco a funcionalidade que não quer oferecer. O teto protege o cliente de surpresas: ao atingi-lo, os novos pedidos ficam em modo manual até ao mês seguinte. Uma nova versão exige nova aceitação do cliente.</p>
+            <p className="text-xs text-gray-500">Com mensalidade, os preços acima são os do pack e o que já não couber no incluído é cobrado ao preço fora do pack; o que sobra não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Deixe em branco a funcionalidade que não quer oferecer. O teto protege o cliente de surpresas: ao atingi-lo, os novos pedidos ficam em modo manual até ao mês seguinte. Uma nova versão exige nova aceitação do cliente.</p>
             <Button size="sm" disabled={save.isPending || form.setupFee.trim() === ''} onClick={() => save.mutate()}>{save.isPending ? 'A guardar…' : 'Guardar condições'}</Button>
           </div>
         </>
