@@ -1,6 +1,7 @@
 /*
- * Public price list of automated identity verification (euros, VAT excluded), agreed on 2026-12-02. What a customer
- * actually pays is what was proposed to them and accepted. Keep in step with the website and
+ * Public price list of automated identity verification (euros, VAT excluded), set on 2026-12-02. The monthly fee
+ * includes an amount of consumption counted at the pack prices; once that is used up, the outside prices apply.
+ * What a customer actually pays is what was proposed to them and accepted. Keep in step with the website and
  * backend/src/public-catalog/catalog.data.ts.
  */
 export const KYC_PRICING = {
@@ -9,6 +10,7 @@ export const KYC_PRICING = {
   individual: 1.2,
   business: 4.4,
   sanctions: 0.4,
+  outside: { individual: 2.5, business: 9, sanctions: 0.75 },
   setupFee: 0,
   monthlyCap: 250,
 };
