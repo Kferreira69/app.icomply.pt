@@ -17,6 +17,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.3',
+    date: '2026-12-02',
+    title: 'Preços da verificação de identidade',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Verificação de identidade automática com mensalidade de 15 € e 15 € de consumo incluído; paga apenas o que exceder',
+          'O preçário e o que está incluído aparecem no ecrã de Verificação de Identidade, com o valor do mês até agora',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.2',
     date: '2026-12-02',
     title: 'Lista da ISO/IEC 42001 corrigida',

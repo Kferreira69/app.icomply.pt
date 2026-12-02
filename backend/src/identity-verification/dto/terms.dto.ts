@@ -26,6 +26,14 @@ export class ProposeTermsDto {
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(1) @Max(1_000_000)
   monthlyCap?: number;
 
+  /** Fixed fee per calendar month. Leave out (or 0) for pay-as-you-go only. */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000)
+  monthlyFee?: number;
+
+  /** Consumption (in money, at the prices above) already covered by the monthly fee; only what exceeds it is charged. */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100_000)
+  includedAmount?: number;
+
   @IsOptional() @Transform(trim) @IsString() @MaxLength(2000)
   note?: string;
 }

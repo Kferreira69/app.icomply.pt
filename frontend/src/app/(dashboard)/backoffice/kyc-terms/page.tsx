@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserCheck, AlertCircle, PlugZap, Download, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { identityVerificationApi, licensingApi } from '@/lib/api';
+import { KYC_PRICING } from '@/lib/content/kyc-pricing';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 
@@ -76,7 +77,9 @@ function UsagePanel() {
     const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = [['Cliente', 'Fornecedor', 'Funcionalidade', 'Verificações', 'Valor (EUR)'].map(q).join(';'),
       ...data.rows.map((r: any) => [r.organizationName, r.provider, FEATURE_LABEL[r.feature] ?? r.feature, r.checks, String(r.amount).replace('.', ',')].map(q).join(';')),
-      ['TOTAL', '', '', data.totals.checks, String(data.totals.amount).replace('.', ',')].map(q).join(';')];
+      ['TOTAL', '', '', data.totals.checks, String(data.totals.amount).replace('.', ',')].map(q).join(';'),
+      '', ['A faturar', 'Mensalidade (EUR)', 'Consumo (EUR)', 'Acima do incluído (EUR)', 'Total (EUR)'].map(q).join(';'),
+      ...(data.billing ?? []).map((b: any) => [b.organizationName, ...[b.monthlyFee, b.consumption, b.extra, b.total].map((n: number) => String(n).replace('.', ','))].map(q).join(';'))];
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `kyc-consumo-${data.month}.csv`; a.click();
@@ -89,7 +92,7 @@ function UsagePanel() {
         <h2 className="font-semibold text-gray-900">Consumo e faturação</h2>
         <div className="flex items-center gap-2">
           <input type="month" className="border rounded-lg px-2 py-1.5 text-sm" value={month} onChange={e => e.target.value && setMonth(e.target.value)} />
-          <Button size="sm" variant="outline" disabled={!data?.rows?.length} onClick={csv}><Download className="w-4 h-4 mr-1" /> CSV</Button>
+          <Button size="sm" variant="outline" disabled={!data?.rows?.length && !data?.billing?.length} onClick={csv}><Download className="w-4 h-4 mr-1" /> CSV</Button>
         </div>
       </div>
       {isLoading ? <p className="text-sm text-gray-400">A carregar…</p> : !data ? null : (
@@ -106,6 +109,23 @@ function UsagePanel() {
                     </tr>
                   ))}
                   <tr className="font-semibold"><td className="py-1.5" colSpan={3}>Total (sem IVA)</td><td className="pr-3 text-right">{data.totals.checks}</td><td className="text-right">{money(data.totals.amount, data.totals.currency)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.billing?.length > 0 && (
+            <div className="overflow-x-auto">
+              <h3 className="text-sm font-medium text-gray-900 mb-1">A faturar em {data.month}</h3>
+              <table className="w-full text-sm">
+                <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1.5 pr-3">Cliente</th><th className="pr-3 text-right">Mensalidade</th><th className="pr-3 text-right">Consumo</th><th className="pr-3 text-right">Acima do incluído</th><th className="text-right">Total</th></tr></thead>
+                <tbody>
+                  {data.billing.map((b: any) => (
+                    <tr key={b.organizationId} className="border-b">
+                      <td className="py-1.5 pr-3">{b.organizationName}</td><td className="pr-3 text-right">{money(b.monthlyFee)}</td><td className="pr-3 text-right">{money(b.consumption)}</td>
+                      <td className="pr-3 text-right">{money(b.extra)}</td><td className="text-right">{money(b.total)}</td>
+                    </tr>
+                  ))}
+                  <tr className="font-semibold"><td className="py-1.5" colSpan={4}>Total (sem IVA)</td><td className="text-right">{money(data.billingTotal)}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -168,10 +188,16 @@ function RoutingEditor({ orgId, settings, onSaved }: { orgId: string; settings: 
   );
 }
 
+const STANDARD_FORM = {
+  setupFee: String(KYC_PRICING.setupFee), monthlyFee: String(KYC_PRICING.monthlyFee), includedAmount: String(KYC_PRICING.includedAmount),
+  priceIndividual: String(KYC_PRICING.individual), priceBusiness: String(KYC_PRICING.business), priceSanctions: String(KYC_PRICING.sanctions),
+  monthlyCap: String(KYC_PRICING.monthlyCap),
+};
+
 export default function KycTermsPage() {
   const qc = useQueryClient();
   const [orgId, setOrgId] = useState('');
-  const [form, setForm] = useState({ setupFee: '', priceIndividual: '', priceBusiness: '', priceSanctions: '', monthlyCap: '', note: '' });
+  const [form, setForm] = useState({ setupFee: '', priceIndividual: '', priceBusiness: '', priceSanctions: '', monthlyCap: '', monthlyFee: '', includedAmount: '', note: '' });
   const set = (k: string, v: string) => setForm(p => ({ ...p, [k]: v }));
 
   const { data: clientsRaw, error } = useQuery({ queryKey: ['kyc-terms-clients'], queryFn: () => licensingApi.listClients().then(r => r.data) });
@@ -187,7 +213,7 @@ export default function KycTermsPage() {
     mutationFn: () => identityVerificationApi.proposeTerms(orgId, {
       currency: 'EUR', setupFee: num(form.setupFee) ?? 0,
       priceIndividual: num(form.priceIndividual), priceBusiness: num(form.priceBusiness), priceSanctions: num(form.priceSanctions),
-      monthlyCap: num(form.monthlyCap),
+      monthlyCap: num(form.monthlyCap), monthlyFee: num(form.monthlyFee), includedAmount: num(form.includedAmount),
       note: form.note.trim() || undefined,
     }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kyc-terms', orgId] }),
@@ -205,7 +231,7 @@ export default function KycTermsPage() {
         <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><UserCheck className="w-5 h-5" /></div>
         <div>
           <h1 className="text-xl font-semibold text-gray-900">KYC — fornecedores, condições e consumo</h1>
-          <p className="text-sm text-gray-500">Taxa de arranque e preço pay-as-you-go por funcionalidade. Só depois de o administrador do cliente aceitar é que as verificações passam a ser automáticas (e cobradas).</p>
+          <p className="text-sm text-gray-500">Taxa de arranque e mensalidade opcional e preço por utilização. Só depois de o administrador do cliente aceitar é que as verificações passam a ser automáticas (e cobradas).</p>
         </div>
       </div>
 
@@ -227,7 +253,7 @@ export default function KycTermsPage() {
             <p>Modo atual: <b>{settings.mode === 'AUTOMATED' ? 'Automático' : 'Manual'}</b> · fornecedor na plataforma: <b>{settings.effective ?? 'nenhum configurado'}</b></p>
             {c.terms ? (
               <p>Condições v{c.terms.version}: arranque {c.terms.setupFee} € ·{' '}
-                {Object.entries(c.terms.prices).map(([k, v]) => `${FEATURE_LABEL[k] ?? k} ${v} €`).join(' · ')}{c.terms.monthlyCap != null ? ` · teto mensal ${c.terms.monthlyCap} €` : ''} —{' '}
+                {Object.entries(c.terms.prices).map(([k, v]) => `${FEATURE_LABEL[k] ?? k} ${v} €`).join(' · ')}{c.terms.monthlyFee ? ` · mensalidade ${c.terms.monthlyFee} € (inclui ${c.terms.includedAmount} €)` : ''}{c.terms.monthlyCap != null ? ` · teto mensal ${c.terms.monthlyCap} €` : ''} —{' '}
                 {c.accepted ? <span className="text-green-700">aceites em {format(new Date(c.acceptance.acceptedAt), 'dd/MM/yyyy')}</span> : <span className="text-amber-700">a aguardar aceitação</span>}</p>
             ) : <p className="text-gray-500">Ainda sem condições propostas.</p>}
             <p className="text-gray-500">Este mês: {settings.usage.automatedChecks} verificações automáticas · {settings.usage.amount} €{settings.usage.cap != null ? ` de ${settings.usage.cap} €` : ''}{settings.usage.capReached ? ' — teto atingido: novos pedidos ficam em modo manual' : ''}</p>
@@ -237,7 +263,10 @@ export default function KycTermsPage() {
 
           <div className="bg-white rounded-xl border p-5 space-y-3">
             <h2 className="font-semibold text-gray-900">{c.terms ? 'Rever condições (nova versão)' : 'Propor condições'}</h2>
+            <Button size="sm" variant="outline" onClick={() => setForm(f => ({ ...f, ...STANDARD_FORM }))}>Preencher com o preçário público</Button>
             <div className="grid sm:grid-cols-2 gap-3">
+              <div><label className="block text-sm mb-1">Mensalidade (€)</label><input className={input} inputMode="decimal" placeholder="sem mensalidade" value={form.monthlyFee} onChange={e => set('monthlyFee', e.target.value)} /></div>
+              <div><label className="block text-sm mb-1">Consumo incluído na mensalidade (€)</label><input className={input} inputMode="decimal" placeholder="0" value={form.includedAmount} onChange={e => set('includedAmount', e.target.value)} /></div>
               <div><label className="block text-sm mb-1">Taxa de arranque (€) *</label><input className={input} inputMode="decimal" value={form.setupFee} onChange={e => set('setupFee', e.target.value)} /></div>
               <div><label className="block text-sm mb-1">Teto de consumo por mês (€)</label><input className={input} inputMode="decimal" placeholder="sem teto" value={form.monthlyCap} onChange={e => set('monthlyCap', e.target.value)} /></div>
               <div><label className="block text-sm mb-1">Preço por verificação de pessoa (€)</label><input className={input} inputMode="decimal" value={form.priceIndividual} onChange={e => set('priceIndividual', e.target.value)} /></div>
@@ -245,7 +274,7 @@ export default function KycTermsPage() {
               <div><label className="block text-sm mb-1">Preço por rastreio de sanções/PEP (€)</label><input className={input} inputMode="decimal" value={form.priceSanctions} onChange={e => set('priceSanctions', e.target.value)} /></div>
             </div>
             <div><label className="block text-sm mb-1">Nota para o cliente</label><textarea className={input + ' resize-none'} rows={2} value={form.note} onChange={e => set('note', e.target.value)} /></div>
-            <p className="text-xs text-gray-500">Deixe em branco a funcionalidade que não quer oferecer. O teto protege o cliente de surpresas: ao atingi-lo, os novos pedidos ficam em modo manual até ao mês seguinte. Uma nova versão exige nova aceitação do cliente.</p>
+            <p className="text-xs text-gray-500">Com mensalidade, só é cobrado o consumo acima do incluído; o que sobra não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Deixe em branco a funcionalidade que não quer oferecer. O teto protege o cliente de surpresas: ao atingi-lo, os novos pedidos ficam em modo manual até ao mês seguinte. Uma nova versão exige nova aceitação do cliente.</p>
             <Button size="sm" disabled={save.isPending || form.setupFee.trim() === ''} onClick={() => save.mutate()}>{save.isPending ? 'A guardar…' : 'Guardar condições'}</Button>
           </div>
         </>
