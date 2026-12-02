@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Brain, Zap, TrendingUp, Database, Loader2, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
+import { OwnAiKeyCard } from './own-ai-key';
 
 // Fetch AI usage stats from the backend
 const aiUsageApi = {
@@ -29,6 +30,8 @@ export default function AiUsagePage() {
 
   return (
     <div className="max-w-2xl space-y-6">
+      <OwnAiKeyCard />
+
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center"><Brain className="w-5 h-5 text-violet-600" /></div>
@@ -97,30 +100,6 @@ export default function AiUsagePage() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Model info */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-        <h3 className="text-sm font-semibold text-gray-900 mb-4">Configuração do Modelo IA</h3>
-        <div className="space-y-3 text-sm text-gray-600">
-          <div className="flex justify-between py-2 border-b border-gray-50">
-            <span>Provider ativo</span>
-            <span className="font-medium text-gray-900">AUTO (Anthropic → OpenAI fallback)</span>
-          </div>
-          <div className="flex justify-between py-2 border-b border-gray-50">
-            <span>Modelo principal</span>
-            <span className="font-medium text-gray-900">Claude Sonnet 4.x</span>
-          </div>
-          <div className="flex justify-between py-2 border-b border-gray-50">
-            <span>Modelo fallback</span>
-            <span className="font-medium text-gray-900">GPT-4o-mini</span>
-          </div>
-          <div className="flex justify-between py-2">
-            <span>Contexto organizacional</span>
-            <span className="text-green-600 font-medium">✓ Ativo</span>
-          </div>
-        </div>
-        <p className="text-xs text-gray-400 mt-4">O modelo pode ser alterado nas definições de licenciamento → Provider IA.</p>
       </div>
     </div>
   );
