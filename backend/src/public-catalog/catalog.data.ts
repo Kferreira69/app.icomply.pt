@@ -181,4 +181,5 @@ export const CATALOG_PLATFORM_FEATURES: string[] = [
   'Permissões por função e por módulo, 2FA e SSO',
   'Portal de confiança (Trust Center) público',
   'Assistente de IA ao lado de qualquer página, com a possibilidade de usar a chave de IA da própria organização (Anthropic ou OpenAI)',
+  'Add-on AI Copilot: 99 €/mês; 49 €/mês com a chave de IA da própria organização (valores sem IVA)',
 ];

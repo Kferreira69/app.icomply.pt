@@ -365,7 +365,7 @@ export const helpContent: Record<string, HelpContent> = {
       },
       {
         heading: 'Chave de IA própria',
-        text: 'Em Definições, Utilização de IA, o administrador pode guardar a chave de API da organização (Anthropic ou OpenAI). O consumo passa a ser faturado na conta do fornecedor.',
+        text: 'Em Definições, Utilização de IA, o administrador pode guardar a chave de API da organização (Anthropic ou OpenAI). O consumo passa a ser faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês.',
       },
     ],
     tips: ['Escreva / para ver os atalhos.', 'Confirme sempre as respostas antes de as usar num documento oficial.'],

@@ -111,16 +111,27 @@ describe('chat with the organisation’s own key', () => {
   });
 
   it('is told the version of the application and what is new', async () => {
-    const fetchMock = jest.spyOn(global, 'fetch' as any).mockResolvedValue(respond(200, { content: [{ type: 'text', text: 'ok' }] }));
+    const fetchMock = jest.spyOn(global, 'fetch' as any).mockResolvedValue(respond(200, { choices: [{ message: { content: 'ok' } }] }));
     await assistant(null).chat('org-1', ask);
-    const { system } = JSON.parse((fetchMock.mock.calls[0] as any)[1].body);
+    const system = JSON.parse((fetchMock.mock.calls[0] as any)[1].body).messages[0].content;
     expect(system).toContain(`versão ${APP_VERSION}`);
     expect(system).toContain(RELEASES[0].changes[0].items[0]);
   });
 
-  it('keeps using the platform key for organisations without their own', async () => {
-    const fetchMock = jest.spyOn(global, 'fetch' as any).mockResolvedValue(respond(200, { content: [{ type: 'text', text: 'ok' }] }));
+  it('uses the platform’s OpenAI key by default for organisations without their own', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch' as any).mockResolvedValue(respond(200, { choices: [{ message: { content: 'ok' } }] }));
     await expect(assistant(null).chat('org-1', ask)).resolves.toBe('ok');
-    expect((fetchMock.mock.calls[0] as any)[1].headers['x-api-key']).toBe(PLATFORM);
+    const [url, init] = fetchMock.mock.calls[0] as [string, any];
+    expect(url).toContain('api.openai.com');
+    expect(init.headers.authorization).toBe(`Bearer ${PLATFORM}`);
+    expect(JSON.parse(init.body).model).toBe('gpt-4o-mini');
+  });
+
+  it('falls back to Anthropic when OpenAI fails', async () => {
+    const fetchMock = jest.spyOn(global, 'fetch' as any)
+      .mockResolvedValueOnce(respond(500))
+      .mockResolvedValueOnce(respond(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await expect(assistant(null).chat('org-1', ask)).resolves.toBe('ok');
+    expect((fetchMock.mock.calls[1] as any)[1].headers['x-api-key']).toBe(PLATFORM);
   });
 });
