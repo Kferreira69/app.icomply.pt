@@ -94,6 +94,7 @@ jobs:
           rm -f "$tmp" "$incoming"
           echo "Keys now set in $envfile:"
           grep -oE '^DIDIT_[A-Z_]+' "$envfile" | sort -u
+          bash scripts/db-backup.sh "$(basename "$dir")" "$compose" "$envfile" < /dev/null
           docker compose -f "$compose" --env-file "$envfile" up -d backend
           ENDSSH
 

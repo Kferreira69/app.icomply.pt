@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
   group: deploy-production
@@ -59,6 +60,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────
   build-and-push:
     name: Build & push to GHCR
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
@@ -148,6 +150,19 @@ jobs:
           # VPS keep running untouched.
           echo "=== Pull latest app images ==="
           docker compose -f docker-compose.vps.yml --env-file .env.production pull backend frontend
+
+          echo "=== Keep the running app images as :previous ==="
+          for svc in backend frontend; do
+            running=$(docker inspect --format '{{.Image}}' "icomply_$svc" 2>/dev/null || true)
+            latest=$(docker image inspect --format '{{.Id}}' "ghcr.io/kferreira69/icomply-$svc:latest")
+            if [ -n "$running" ] && [ "$running" != "$latest" ]; then
+              docker tag "$running" "icomply-$svc:previous"
+            fi
+          done
+
+          # backup before the restart: the backend runs 'prisma db push --accept-data-loss' on boot
+          echo "=== Backup database ==="
+          BACKUP_KEEP=30 bash scripts/db-backup.sh production docker-compose.vps.yml .env.production < /dev/null
 
           echo "=== Restart services (zero-downtime rolling) ==="
           docker compose -f docker-compose.vps.yml --env-file .env.production up -d --remove-orphans
