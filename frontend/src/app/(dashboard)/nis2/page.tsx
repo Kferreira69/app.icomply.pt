@@ -108,11 +108,8 @@ function EditMeasureModal({
         <div className="p-5 border-t flex justify-end gap-3">
           <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button onClick={() => {
-            const d: any = { status: form.status };
-            if (form.evidence) d.evidence = form.evidence;
-            if (form.notes) d.notes = form.notes;
-            if (form.targetDate) d.targetDate = form.targetDate;
-            onSave(d);
+            // The form starts with the stored values, so an empty field means "clear it".
+            onSave({ status: form.status, evidence: form.evidence, notes: form.notes, targetDate: form.targetDate || null });
           }}>
             {tCommon('save')}
           </Button>

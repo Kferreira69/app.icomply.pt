@@ -201,3 +201,12 @@ describe('UnifiedControlsService input handling', () => {
     });
   });
 });
+
+describe('UnifiedControlsService gap impact', () => {
+  it('selects what the gaps list needs to assign a control', async () => {
+    const { service, prisma } = make();
+    prisma.unifiedControl.findMany = jest.fn().mockResolvedValue([]);
+    await service.getGapImpact(ORG);
+    expect(prisma.unifiedControl.findMany.mock.calls[0][0].select).toMatchObject({ id: true, owner: true, targetDate: true });
+  });
+});

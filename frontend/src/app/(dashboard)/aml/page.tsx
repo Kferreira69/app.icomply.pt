@@ -119,7 +119,7 @@ function CaseModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
         <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-        <Button size="sm" disabled={!form.subjectName} onClick={() => onSave({ ...form, description: form.description || undefined, findings: form.findings || undefined })}>Guardar</Button>
+        <Button size="sm" disabled={!form.subjectName} onClick={() => onSave(form)}>Guardar</Button>
       </div>
     </ModalShell>
   );
@@ -215,8 +215,7 @@ function RiskAssessmentModal({ initial, onClose, onSave }: { initial?: any; onCl
         <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
         <Button size="sm" disabled={!form.entityName} onClick={() => onSave({
           ...form,
-          factors: form.factors || undefined, notes: form.notes || undefined,
-          nextReviewAt: form.nextReviewAt ? new Date(form.nextReviewAt).toISOString() : undefined,
+          nextReviewAt: form.nextReviewAt ? new Date(form.nextReviewAt).toISOString() : null,
         })}>Guardar</Button>
       </div>
     </ModalShell>
@@ -260,9 +259,8 @@ function TrainingModal({ initial, onClose, onSave }: { initial?: any; onClose: (
         <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
         <Button size="sm" disabled={!form.employeeName || !form.trainingTitle} onClick={() => onSave({
           ...form,
-          completedAt: form.completedAt ? new Date(form.completedAt).toISOString() : undefined,
-          expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : undefined,
-          notes: form.notes || undefined,
+          completedAt: form.completedAt ? new Date(form.completedAt).toISOString() : null,
+          expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
         })}>Guardar</Button>
       </div>
     </ModalShell>
@@ -313,8 +311,6 @@ function RegulatoryModal({ initial, onClose, onSave }: { initial?: any; onClose:
         <Button size="sm" disabled={!form.title} onClick={() => onSave({
           ...form,
           publishedAt: new Date(form.publishedAt).toISOString(),
-          url: form.url || undefined, summary: form.summary || undefined,
-          actionNotes: form.actionNotes || undefined,
         })}>Guardar</Button>
       </div>
     </ModalShell>
@@ -355,9 +351,7 @@ function AuditItemModal({ initial, onClose, onSave }: { initial?: any; onClose: 
         <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
         <Button size="sm" disabled={!form.requirement} onClick={() => onSave({
           ...form,
-          reference: form.reference || undefined, evidence: form.evidence || undefined,
-          notes: form.notes || undefined,
-          dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : undefined,
+          dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : null,
         })}>Guardar</Button>
       </div>
     </ModalShell>

@@ -141,6 +141,14 @@ export class HrComplianceService {
     return this.prisma.hrSalaryBand.delete({ where: { id } });
   }
 
+  // Decimal(5,2)
+  private gap(v: unknown): number | null {
+    const n = num(v, 'Gap salarial');
+    if (n === null) return null;
+    if (Math.abs(n) > 999.99) throw new BadRequestException('Gap salarial deve estar entre -999,99 e 999,99');
+    return Math.round(n * 100) / 100;
+  }
+
   async upsertPayGap(orgId: string, bandId: string, dto: any) {
     await this.assertBelongsToOrg(orgId, 'hrSalaryBand', bandId);
     const year = intBetween(dto?.year, 1900, 2200, 'Ano');
@@ -154,14 +162,17 @@ export class HrComplianceService {
     if (dto?.actionPlan !== undefined) fields.actionPlan = text(dto.actionPlan);
 
     const { maleAvgSalary, femaleAvgSalary } = fields;
+    // The gap computed from both averages wins; otherwise a percentage typed by the user is kept.
+    const typed = dto?.gapPercentage !== undefined ? this.gap(dto.gapPercentage) : undefined;
+    const salariesSent = 'maleAvgSalary' in fields || 'femaleAvgSalary' in fields;
     const gapPercentage = maleAvgSalary && femaleAvgSalary
       ? Math.max(-999.99, Math.min(999.99, Math.round(((maleAvgSalary - femaleAvgSalary) / maleAvgSalary) * 10000) / 100))
-      : null;
+      : typed !== undefined ? typed : salariesSent ? null : undefined;
     return this.prisma.hrPayGapAnalysis.upsert({
       where: { salaryBandId_year: { salaryBandId: bandId, year } },
-      create: { ...fields, salaryBandId: bandId, year, gapPercentage },
-      // Keep the stored gap unless the salaries were part of this request.
-      update: { ...fields, ...('maleAvgSalary' in fields || 'femaleAvgSalary' in fields ? { gapPercentage } : {}) },
+      create: { ...fields, salaryBandId: bandId, year, gapPercentage: gapPercentage ?? null },
+      // Keep the stored gap unless the salaries or a percentage were part of this request.
+      update: { ...fields, ...(gapPercentage !== undefined ? { gapPercentage } : {}) },
     });
   }
 

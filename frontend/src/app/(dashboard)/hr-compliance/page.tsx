@@ -196,7 +196,7 @@ function PayTab() {
             <tbody>
               {(bands || []).map((b: any) => {
                 const latestGap = b.payGapAnalyses?.[0];
-                const gap = latestGap ? Number(latestGap.gapPercentage) : null;
+                const gap = latestGap?.gapPercentage != null ? Number(latestGap.gapPercentage) : null;
                 return (
                   <tr key={b.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{b.jobFamily}</td>
@@ -240,10 +240,14 @@ interface SalaryBandForm {
   genderPayGap: string;
 }
 
+const gapText = (analysis?: any): string =>
+  analysis?.gapPercentage != null ? String(Number(analysis.gapPercentage)) : '';
+
 const EMPTY_BAND_FORM: SalaryBandForm = { role: '', level: '', minSalary: '', maxSalary: '', medianSalary: '', currency: 'EUR', genderPayGap: '' };
 
 function SalaryBandModal({ initial, onClose, onSave, saving }: { initial: SalaryBandForm; onClose: () => void; onSave: (d: SalaryBandForm) => void; saving: boolean }) {
   const [form, setForm] = useState<SalaryBandForm>(initial);
+  const gapOutOfRange = form.genderPayGap !== '' && Math.abs(Number(form.genderPayGap)) > 999.99;
   const set = (k: keyof SalaryBandForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(p => ({ ...p, [k]: e.target.value }));
 
   return (
@@ -259,9 +263,10 @@ function SalaryBandModal({ initial, onClose, onSave, saving }: { initial: Salary
         <Field label="Mediana (€)"><input type="number" value={form.medianSalary} onChange={set('medianSalary')} className={inputCls} /></Field>
         <Field label="Gap Género (%)"><input type="number" step="0.1" value={form.genderPayGap} onChange={set('genderPayGap')} className={inputCls} placeholder="ex: 3.5" /></Field>
       </div>
+      {gapOutOfRange && <p className="text-xs text-red-600">O gap tem de estar entre -999,99 e 999,99.</p>}
       <div className="flex gap-2 justify-end pt-2">
         <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
-        <button onClick={() => onSave(form)} disabled={saving || !form.role} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
+        <button onClick={() => onSave(form)} disabled={saving || !form.role || gapOutOfRange} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
           {saving ? 'A guardar...' : 'Guardar'}
         </button>
       </div>
@@ -278,21 +283,42 @@ function GapTab() {
     queryFn: () => hrComplianceApi.listBands().then(r => r.data),
   });
 
+  const bandPayload = (d: SalaryBandForm) => ({
+    jobFamily: d.role, jobLevel: d.level, minSalary: d.minSalary, maxSalary: d.maxSalary,
+    midSalary: d.medianSalary, currency: d.currency,
+  });
+
+  // The gender pay gap is stored per year in the band's pay gap analysis, not on the band.
+  const savePayGap = async (bandId: string, typed: string, latest?: any) => {
+    if (typed === gapText(latest)) return;
+    const year = Math.max(latest?.year ?? 0, new Date().getFullYear());
+    await hrComplianceApi.upsertPayGap(bandId, { year, gapPercentage: typed });
+  };
+
   const createMutation = useMutation({
-    mutationFn: (d: any) => hrComplianceApi.createBand({ jobFamily: d.role, jobLevel: d.level, minSalary: d.minSalary, maxSalary: d.maxSalary, currency: d.currency }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['hr-salary-bands'] }); setModal({ open: false, record: null }); },
+    mutationFn: async (d: SalaryBandForm) => {
+      const { data: band } = await hrComplianceApi.createBand(bandPayload(d));
+      await savePayGap(band.id, d.genderPayGap);
+    },
+    onSuccess: () => setModal({ open: false, record: null }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['hr-salary-bands'] }),
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: any) => hrComplianceApi.updateBand(id, { jobFamily: data.role, jobLevel: data.level, minSalary: data.minSalary, maxSalary: data.maxSalary, currency: data.currency }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['hr-salary-bands'] }); setModal({ open: false, record: null }); },
+    mutationFn: async ({ record, data }: { record: any; data: SalaryBandForm }) => {
+      await hrComplianceApi.updateBand(record.id, bandPayload(data));
+      await savePayGap(record.id, data.genderPayGap, record.payGapAnalyses?.[0]);
+    },
+    onSuccess: () => setModal({ open: false, record: null }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['hr-salary-bands'] }),
   });
 
   const items: any[] = bands || [];
-  const gaps = items.map((b: any) => {
-    const latestGap = b.payGapAnalyses?.[0];
-    return latestGap ? Number(latestGap.gapPercentage) : 0;
-  });
+  // Bands without a recorded gap do not count as 0%.
+  const gaps: number[] = items
+    .map((b: any) => b.payGapAnalyses?.[0]?.gapPercentage)
+    .filter((g: any) => g !== null && g !== undefined)
+    .map(Number);
   const avgGap = gaps.length ? (gaps.reduce((a: number, b: number) => a + b, 0) / gaps.length) : 0;
   const highGapCount = gaps.filter((g: number) => g > 5).length;
 
@@ -331,7 +357,7 @@ function GapTab() {
             <tbody>
               {items.map((b: any) => {
                 const latestGap = b.payGapAnalyses?.[0];
-                const gap = latestGap ? Number(latestGap.gapPercentage) : null;
+                const gap = latestGap?.gapPercentage != null ? Number(latestGap.gapPercentage) : null;
                 return (
                   <tr key={b.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{b.jobFamily}</td>
@@ -366,9 +392,9 @@ function GapTab() {
 
       {modal.open && (
         <SalaryBandModal
-          initial={modal.record ? { role: modal.record.jobFamily, level: modal.record.jobLevel || '', minSalary: String(modal.record.minSalary), maxSalary: String(modal.record.maxSalary), medianSalary: String(modal.record.midSalary || ''), currency: modal.record.currency, genderPayGap: '' } : EMPTY_BAND_FORM}
+          initial={modal.record ? { role: modal.record.jobFamily, level: modal.record.jobLevel || '', minSalary: String(modal.record.minSalary), maxSalary: String(modal.record.maxSalary), medianSalary: String(modal.record.midSalary || ''), currency: modal.record.currency, genderPayGap: gapText(modal.record.payGapAnalyses?.[0]) } : EMPTY_BAND_FORM}
           onClose={() => setModal({ open: false, record: null })}
-          onSave={d => modal.record ? updateMutation.mutate({ id: modal.record.id, data: d }) : createMutation.mutate(d)}
+          onSave={d => modal.record ? updateMutation.mutate({ record: modal.record, data: d }) : createMutation.mutate(d)}
           saving={saving}
         />
       )}

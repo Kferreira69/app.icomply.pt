@@ -456,7 +456,7 @@ function NewFindingModal({ auditId, onClose }: { auditId: string; onClose: () =>
   const { register, handleSubmit } = useForm();
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => auditsApi.createFinding(auditId, data),
+    mutationFn: (data: any) => auditsApi.createFinding(auditId, { ...data, dueDate: data.dueDate || undefined }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['audit', auditId] }); onClose(); },
   });
 

@@ -72,8 +72,8 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
       treatmentPlan:   description.trim() || undefined,
       treatmentStatus: 'PLANNED',
       treatmentDueDate: dueDate || undefined,
-      riskOwner:       responsible.trim() || undefined,
-      residualLevel:   residualLevel || undefined,
+      treatmentOwnerName:  responsible.trim() || undefined,
+      targetResidualLevel: residualLevel || undefined,
     });
   }
 

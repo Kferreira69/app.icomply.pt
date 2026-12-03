@@ -77,7 +77,8 @@ function EditControlModal({ control, onClose }: { control: any; onClose: () => v
   const mutation = useMutation({
     mutationFn: () => soaApi.update(control.controlCode, {
       ...form,
-      targetDate: form.targetDate ? new Date(form.targetDate).toISOString() : undefined,
+      // null clears a date that was emptied
+      targetDate: form.targetDate ? new Date(form.targetDate).toISOString() : null,
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['soa-controls'] });

@@ -17,6 +17,15 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { format } from 'date-fns';
 
+// The values of the PolicyCategory enum in the API: anything else is refused on save.
+const POLICY_CATEGORIES = [
+  'INFORMATION_SECURITY', 'DATA_PROTECTION', 'BUSINESS_CONTINUITY', 'HUMAN_RESOURCES', 'PHYSICAL_SECURITY',
+  'ACCESS_CONTROL', 'INCIDENT_MANAGEMENT', 'SUPPLIER_MANAGEMENT', 'COMPLIANCE', 'OPERATIONAL', 'OTHER',
+] as const;
+
+const categoryLabels = (t: (key: string) => string): Record<string, string> =>
+  Object.fromEntries(POLICY_CATEGORIES.map(c => [c, t(`category.${c}`)]));
+
 // ── Modal: Create / Edit Policy ───────────────────────────────
 function PolicyModal({
   onClose, onSave, initial,
@@ -24,15 +33,7 @@ function PolicyModal({
   const t = useTranslations('policies');
   const tCommon = useTranslations('common');
 
-  const CATEGORY_LABELS: Record<string, string> = {
-    INFORMATION_SECURITY: t('category.INFORMATION_SECURITY'),
-    DATA_PROTECTION: t('category.DATA_PROTECTION'),
-    HR: t('category.HUMAN_RESOURCES'),
-    COMPLIANCE: t('category.COMPLIANCE'),
-    OPERATIONS: t('category.OPERATIONAL'),
-    FINANCE: 'Finanças',
-    OTHER: t('category.OTHER'),
-  };
+  const CATEGORY_LABELS = categoryLabels(t);
 
   const [form, setForm] = useState({
     title: initial?.title ?? '',
@@ -74,7 +75,7 @@ function PolicyModal({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('reviewDate')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('colCategory')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.category} onChange={e => set('category', e.target.value)}>
                 {Object.entries(CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
@@ -297,15 +298,7 @@ function ViewPolicyModal({
     APPROVED:  { bg: 'bg-green-100',  text: 'text-green-800',  label: t('status.APPROVED') },
     ARCHIVED:  { bg: 'bg-red-50',     text: 'text-red-700',    label: t('status.ARCHIVED') },
   };
-  const CATEGORY_LABELS: Record<string, string> = {
-    INFORMATION_SECURITY: t('category.INFORMATION_SECURITY'),
-    DATA_PROTECTION: t('category.DATA_PROTECTION'),
-    HR: t('category.HUMAN_RESOURCES'),
-    COMPLIANCE: t('category.COMPLIANCE'),
-    OPERATIONS: t('category.OPERATIONAL'),
-    FINANCE: 'Finanças',
-    OTHER: t('category.OTHER'),
-  };
+  const CATEGORY_LABELS = categoryLabels(t);
 
   const s = STATUS_STYLES[policy.status] ?? STATUS_STYLES.DRAFT;
   return (
@@ -432,15 +425,7 @@ export default function PoliciesPage() {
     APPROVED:  { bg: 'bg-green-100',  text: 'text-green-800',  label: t('status.APPROVED') },
     ARCHIVED:  { bg: 'bg-red-50',     text: 'text-red-700',    label: t('status.ARCHIVED') },
   };
-  const CATEGORY_LABELS: Record<string, string> = {
-    INFORMATION_SECURITY: t('category.INFORMATION_SECURITY'),
-    DATA_PROTECTION: t('category.DATA_PROTECTION'),
-    HR: t('category.HUMAN_RESOURCES'),
-    COMPLIANCE: t('category.COMPLIANCE'),
-    OPERATIONS: t('category.OPERATIONAL'),
-    FINANCE: 'Finanças',
-    OTHER: t('category.OTHER'),
-  };
+  const CATEGORY_LABELS = categoryLabels(t);
 
   const { data: stats } = useQuery({
     queryKey: ['policies', 'stats'],

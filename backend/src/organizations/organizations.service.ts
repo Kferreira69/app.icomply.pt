@@ -7,6 +7,7 @@ import { UserRole } from '../generated/prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
+import { SOC2_DONE_STATUSES } from '../soc2/soc2.service';
 
 // Only these columns can be written from a request. slug, plan, maxUsers, isActive, isDemoMode,
 // aiProvider/aiModel, parentId, id… are platform-controlled and never come from the body.
@@ -125,7 +126,7 @@ export class OrganizationsService {
         this.prisma.nis2Assessment.count({ where: { organizationId, status: 'COMPLIANT' as any } }),
       ]).then(([total, implemented]) => ({ total, implemented })).catch(() => ({ total: 0, implemented: 0 })),
       (this.prisma as any).cisControl.aggregate({ where: { organizationId }, _count: { _all: true } }).then((r: any) => (this.prisma as any).cisControl.count({ where: { organizationId, status: 'IMPLEMENTED' } }).then((impl: number) => ({ total: r._count._all, implemented: impl }))).catch(() => ({ total: 0, implemented: 0 })),
-      (this.prisma as any).soc2Criterion.aggregate({ where: { organizationId }, _count: { _all: true } }).then((r: any) => (this.prisma as any).soc2Criterion.count({ where: { organizationId, status: 'IMPLEMENTED' } }).then((impl: number) => ({ total: r._count._all, implemented: impl }))).catch(() => ({ total: 0, implemented: 0 })),
+      (this.prisma as any).soc2Criterion.aggregate({ where: { organizationId }, _count: { _all: true } }).then((r: any) => (this.prisma as any).soc2Criterion.count({ where: { organizationId, status: { in: SOC2_DONE_STATUSES } } }).then((impl: number) => ({ total: r._count._all, implemented: impl }))).catch(() => ({ total: 0, implemented: 0 })),
       (this.prisma as any).iso27701Control.aggregate({ where: { organizationId }, _count: { _all: true } }).then((r: any) => (this.prisma as any).iso27701Control.count({ where: { organizationId, status: 'IMPLEMENTED' } }).then((impl: number) => ({ total: r._count._all, implemented: impl }))).catch(() => ({ total: 0, implemented: 0 })),
       (this.prisma as any).antiBriberyControl.aggregate({ where: { organizationId }, _count: { _all: true } }).then((r: any) => (this.prisma as any).antiBriberyControl.count({ where: { organizationId, status: 'IMPLEMENTED' } }).then((impl: number) => ({ total: r._count._all, implemented: impl }))).catch(() => ({ total: 0, implemented: 0 })),
       (this.prisma as any).workforceCompliance.aggregate({ where: { organizationId }, _count: { _all: true } }).then((r: any) => (this.prisma as any).workforceCompliance.count({ where: { organizationId, status: 'IMPLEMENTED' } }).then((impl: number) => ({ total: r._count._all, implemented: impl }))).catch(() => ({ total: 0, implemented: 0 })),
