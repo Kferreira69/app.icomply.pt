@@ -117,6 +117,7 @@ services:
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
       APP_PORT: 3001
       APP_URL: https://api.${DEV_DOMAIN}
+      FRONTEND_URL: https://${DEV_DOMAIN}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
@@ -130,6 +131,10 @@ services:
       LEADS_NOTIFY_EMAIL: ${LEADS_NOTIFY_EMAIL:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # chaves reais (sk_live_) só cobram com STRIPE_ALLOW_LIVE=1
+      STRIPE_ALLOW_LIVE: ${STRIPE_ALLOW_LIVE:-}
+      # 1 = quem não paga passa a só leitura (14 dias) e fica suspenso (30 dias)
+      LICENCE_ENFORCEMENT: ${LICENCE_ENFORCEMENT:-1}
       KYC_PROVIDER: ${KYC_PROVIDER:-}
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}

@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Put, Patch, Param, Body, UseGuards, Request, RawBodyRequest, Req, Headers,
+  Controller, Get, Post, Put, Patch, Param, Body, UseGuards, Request, RawBodyRequest, Req, Headers, HttpCode,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -7,11 +7,17 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { UserRole } from '../generated/prisma/client';
 import { LicensingService } from './licensing.service';
+import { LicenceAccessService } from './licence-access.service';
+import { StripePaymentsService } from './stripe/stripe-payments.service';
 
 @UseGuards(JwtAuthGuard)
 @Controller('licensing')
 export class LicensingController {
-  constructor(private readonly svc: LicensingService) {}
+  constructor(
+    private readonly svc: LicensingService,
+    private readonly payments: StripePaymentsService,
+    private readonly access: LicenceAccessService,
+  ) {}
 
   // ── Catalogue ────────────────────────────────────────────────
 
@@ -47,23 +53,31 @@ export class LicensingController {
     return this.svc.billingPreview(orgId);
   }
 
-  // ── Stripe self-service ───────────────────────────────────────
-  // ADMIN+ only: initiating checkout or opening the billing portal changes
-  // the organization's subscription/payment method, not a read-only action.
+  /** What the licence allows right now, with the dates when a payment is missing. */
+  @Get('my/access')
+  async getMyAccess(@CurrentUser('organizationId') orgId: string) {
+    return { ...(await this.access.accessFor(orgId)), enforced: this.access.enforced() };
+  }
+
+  @Get('my/payment')
+  getMyPaymentOptions(@CurrentUser('organizationId') orgId: string) {
+    return this.payments.paymentOptions(orgId);
+  }
+
+  // ── Stripe ───────────────────────────────────────────────────
+  // ADMIN+ only: paying or opening the billing portal changes the organisation's payment method.
+  // The checkout takes no plan: the customer pays the licence as agreed.
 
   @Post('stripe/checkout')
   @Roles(UserRole.ADMIN)
-  stripeCheckout(
-    @CurrentUser('organizationId') orgId: string,
-    @Body() body: { plan: string; billingCycle: string },
-  ) {
-    return this.svc.createStripeCheckoutSession(orgId, body.plan, body.billingCycle);
+  stripeCheckout(@CurrentUser('organizationId') orgId: string) {
+    return this.payments.createCheckout(orgId);
   }
 
   @Post('stripe/portal')
   @Roles(UserRole.ADMIN)
   stripePortal(@CurrentUser('organizationId') orgId: string) {
-    return this.svc.getStripePortalUrl(orgId);
+    return this.payments.portalUrl(orgId);
   }
 
   // ── Backoffice ────────────────────────────────────────────────
@@ -206,17 +220,18 @@ export class LicensingController {
   }
 
   // ── Stripe webhook (no auth guard needed) ─────────────────────
-  // Note: webhook endpoint bypasses JwtAuthGuard — handled in main.ts raw body
+  // The exact bytes Stripe signed come from main.ts (rawBody + useBodyParser)
 
   // @Public() is what actually bypasses the global login guard (an empty @UseGuards() does not);
   // the request is authenticated by Stripe's signature, verified over the raw body.
   @Public()
   @Post('stripe/webhook')
+  @HttpCode(200)
   async stripeWebhook(
     @Req() req: RawBodyRequest<Request>,
     @Headers('stripe-signature') signature: string,
   ) {
     const rawBody = (req as any).rawBody;
-    return this.svc.handleStripeWebhook(rawBody, signature);
+    return this.payments.handleWebhook(rawBody, signature);
   }
 }
