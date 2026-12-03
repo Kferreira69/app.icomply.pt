@@ -19,7 +19,9 @@ export default function NoticeClient() {
 
   useEffect(() => {
     if (!navigator.language?.toLowerCase().startsWith('pt')) setLang('en');
-    fetch(`${BASE_URL}/identity-verification/privacy-notice`)
+    // ?v=<verification> fills in who asks, why and on what legal basis
+    const v = new URLSearchParams(window.location.search).get('v');
+    fetch(`${BASE_URL}/identity-verification/privacy-notice${v ? `?v=${encodeURIComponent(v)}` : ''}`)
       .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(setNotice)
       .catch(() => setFailed(true));

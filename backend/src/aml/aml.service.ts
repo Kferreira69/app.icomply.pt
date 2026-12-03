@@ -200,16 +200,16 @@ export class AmlService {
     let verification: any;
     if (subjectType !== 'INDIVIDUAL') {
       verification = await this.identityVerification.verifyBusiness(orgId, screenedBy, {
-        legalName: subjectName, country, vatNumber: text(dto?.vatNumber, 40) ?? undefined,
+        legalName: subjectName, country, vatNumber: text(dto?.vatNumber, 40) ?? undefined, purpose: 'AML',
       });
     } else if (screeningType === 'KYC') {
       verification = await this.identityVerification.verifyIndividual(orgId, screenedBy, {
-        fullName: subjectName, country, documentNumber: text(dto?.documentNumber, 60) ?? undefined,
+        fullName: subjectName, country, documentNumber: text(dto?.documentNumber, 60) ?? undefined, purpose: 'AML',
       });
     } else {
       const dob = date(dto?.dateOfBirth, 'Data de nascimento');
       verification = await this.identityVerification.screenSanctions(orgId, screenedBy, {
-        name: subjectName, country, dateOfBirth: dob ? dob.toISOString().slice(0, 10) : undefined,
+        name: subjectName, country, dateOfBirth: dob ? dob.toISOString().slice(0, 10) : undefined, purpose: 'AML',
       });
     }
 

@@ -257,7 +257,7 @@ describe('privacy information for the person being verified', () => {
 
   it('links the notice in the email of a Didit verification, and only there', async () => {
     process.env.KYC_PRIVACY_NOTICE = 'draft';
-    expect((await sentBody(live())).extra).toMatchObject({ url: `https://app.example${NOTICE_PATH}` });
+    expect((await sentBody(live())).extra).toMatchObject({ url: `https://app.example${NOTICE_PATH}?v=v1` });
     expect((await sentBody(live({ provider: 'STRIPE' }))).extra).toBeUndefined();
   });
 
@@ -266,6 +266,53 @@ describe('privacy information for the person being verified', () => {
     const approved = publicNotice('approved')!;
     expect(approved.draft).toBe(false);
     expect(approved.pt.sections).toHaveLength(approved.en.sections.length);
+  });
+
+  const textOf = (ctx: any) => JSON.stringify(publicNotice('draft', ctx)!.pt);
+
+  it('fills in the organisation, the legal basis and the retention from the reason for the request', () => {
+    const aml = textOf({ organisation: 'Beta Lda', purpose: 'AML' });
+    expect(aml).toContain('Beta Lda pede-lhe');
+    expect(aml).toContain('Lei n.º 83/2017');
+    expect(aml).toContain('7 anos');
+    expect(aml).toContain('consentimento explícito');
+
+    // a voluntary standard is a legitimate interest, never a legal obligation
+    const iso = textOf({ purpose: 'STANDARD', reference: 'ISO/IEC 27001' });
+    expect(iso).toContain('ISO/IEC 27001 (artigo 6.º, n.º 1, alínea f)');
+    expect(iso).not.toContain('alínea c)');
+    expect(iso).toContain('1 ano após a última utilização');
+  });
+
+  it('a person only searched in lists gets a notice without link, document or biometric consent', () => {
+    const text = textOf({ organisation: 'Beta Lda', feature: 'sanctions', purpose: 'AML' });
+    expect(text).toContain('consultou o seu nome');
+    expect(text).not.toContain('consentimento');
+    expect(text).not.toContain('Biométricos');
+  });
+
+  it('the public notice only looks up a well-formed Didit verification id', async () => {
+    process.env.KYC_PRIVACY_NOTICE = 'draft';
+    const m = make();
+    expect((await m.service.privacyNotice("1' or 1=1"))!.pt.intro).toContain('Uma organização');
+    expect(m.prisma.identityVerification.findFirst).not.toHaveBeenCalled();
+
+    m.prisma.identityVerification.findFirst.mockResolvedValue(null);
+    expect((await m.service.privacyNotice('11111111-2222-3333-4444-555555555555'))!.pt.intro).toContain('Uma organização');
+    expect(m.prisma.identityVerification.findFirst.mock.calls[0][0].where).toMatchObject({ provider: 'DIDIT' });
+
+    delete process.env.KYC_PRIVACY_NOTICE;
+    await expect(m.service.privacyNotice()).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('keeps the reason on the record, never sends it to the provider, and asks for the reference when needed', async () => {
+    const m = make();
+    await expect(m.service.verifyIndividual(ORG, 'u1', { ...person, purpose: 'STANDARD' } as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(m.prisma.identityVerification.create).not.toHaveBeenCalled();
+
+    await m.service.verifyIndividual(ORG, 'u1', { ...person, purpose: 'STANDARD', purposeReference: ' ISO/IEC 27001 ' } as any);
+    expect(m.prisma.identityVerification.create.mock.calls[0][0].data).toMatchObject({ purpose: 'STANDARD', purposeReference: 'ISO/IEC 27001' });
+    expect(JSON.stringify(m.providers.DIDIT.verifyIndividual.mock.calls)).not.toContain('27001');
   });
 });
 

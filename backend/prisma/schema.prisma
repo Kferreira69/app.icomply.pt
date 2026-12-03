@@ -3636,6 +3636,9 @@ model IdentityVerification {
   decisionNote   String?
   decidedById    String?
   decidedAt      DateTime?
+  // Why the person is verified: fills the legal basis and retention in the privacy notice sent to them.
+  purpose          String? // AML | CONTRACT | STANDARD | LEGAL | LEGITIMATE
+  purposeReference String? // the contract, standard, law or interest in question
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

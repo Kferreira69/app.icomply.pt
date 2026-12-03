@@ -45,7 +45,7 @@ describe('AmlService.createScreening — automated (the form sends the country: 
   it('a person KYC goes to document verification and the screening is saved with only its own fields', async () => {
     const { service, db, iv } = make();
     const out: any = await service.createScreening(ORG, { subjectName: 'Ana Silva', subjectType: 'INDIVIDUAL', screeningType: 'KYC', country: 'pt', automated: true, result: 'CLEAR', notes: 'cliente novo' }, 'u1');
-    expect(iv.verifyIndividual).toHaveBeenCalledWith(ORG, 'u1', { fullName: 'Ana Silva', country: 'PT', documentNumber: undefined });
+    expect(iv.verifyIndividual).toHaveBeenCalledWith(ORG, 'u1', { fullName: 'Ana Silva', country: 'PT', documentNumber: undefined, purpose: 'AML' });
     const data = db.amlScreening.create.mock.calls[0][0].data;
     expect(data).not.toHaveProperty('country');
     expect(data).not.toHaveProperty('automated');
@@ -63,14 +63,14 @@ describe('AmlService.createScreening — automated (the form sends the country: 
     }
     expect(iv.verifyIndividual).not.toHaveBeenCalled();
     expect(iv.screenSanctions).toHaveBeenCalledTimes(3);
-    expect(iv.screenSanctions).toHaveBeenCalledWith(ORG, 'u1', { name: 'Ana Silva', country: 'PT', dateOfBirth: '1990-05-17' });
+    expect(iv.screenSanctions).toHaveBeenCalledWith(ORG, 'u1', { name: 'Ana Silva', country: 'PT', dateOfBirth: '1990-05-17', purpose: 'AML' });
     expect(db.amlScreening.create.mock.calls[0][0].data.result).toBe('CLEAR'); // an approved screening reads CLEAR in the AML list
   });
 
   it('a company or entity goes to KYB, whatever the screening type', async () => {
     const { service, iv } = make();
     await service.createScreening(ORG, { subjectName: 'ACME Lda', subjectType: 'ENTITY', screeningType: 'SANCTIONS', country: 'PT', vatNumber: '500000000', automated: true }, 'u1');
-    expect(iv.verifyBusiness).toHaveBeenCalledWith(ORG, 'u1', { legalName: 'ACME Lda', country: 'PT', vatNumber: '500000000' });
+    expect(iv.verifyBusiness).toHaveBeenCalledWith(ORG, 'u1', { legalName: 'ACME Lda', country: 'PT', vatNumber: '500000000', purpose: 'AML' });
     expect(iv.screenSanctions).not.toHaveBeenCalled();
   });
 
