@@ -18,6 +18,7 @@ import { RisksModule } from './risks/risks.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { ApiAccessModule } from './api-access/api-access.module';
 import { VulnerabilitiesModule } from './vulnerabilities/vulnerabilities.module';
+import { FriaModule } from './fria/fria.module';
 import { ControlsModule } from './controls/controls.module';
 import { AuditsModule } from './audits/audits.module';
 import { CapaModule } from './capa/capa.module';
@@ -142,6 +143,7 @@ import { StandardsModule } from './standards/standards.module';
     EvidenceModule,
     ApiAccessModule,
     VulnerabilitiesModule,
+    FriaModule,
     ControlsModule,
     AuditsModule,
     CapaModule,

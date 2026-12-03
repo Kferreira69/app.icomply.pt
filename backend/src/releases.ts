@@ -17,6 +17,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.25',
+    date: '2026-12-03',
+    title: 'Impacto nos direitos fundamentais (artigo 27.º do Regulamento de IA)',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Add-on FRIA Engine: questionário guiado pelos seis elementos do artigo 27.º, com a indicação de quando a avaliação é exigida.',
+          'Ligação ao sistema do inventário de IA e à DPIA, direitos fundamentais afetados, riscos antes e depois das medidas, supervisão humana e mecanismo de queixas.',
+          'Aprovação com cada versão guardada, revisão com o motivo da alteração, registo da notificação à autoridade e alerta antes da data de revisão.',
+          'Documento em PDF de cada versão. O registado continua visível e pode ser descarregado sem o add-on.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.22',
     date: '2026-12-03',
     title: 'Vulnerabilidades: registo, prazos e prova do tratamento',

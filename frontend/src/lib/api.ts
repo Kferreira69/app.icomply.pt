@@ -1236,6 +1236,20 @@ const csvForm = (file: File, options: { mapping?: Record<string, string> | null;
 };
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 };
 
+export const friaApi = {
+  features: () => api.get('/fria/features'),
+  options:  () => api.get('/fria/options'),
+  list:     () => api.get('/fria'),
+  get:      (id: string) => api.get(`/fria/${id}`),
+  create:   (data: { title: string; aiSystemId?: string }) => api.post('/fria', data),
+  update:   (id: string, data: Record<string, unknown>) => api.patch(`/fria/${id}`, data),
+  remove:   (id: string) => api.delete(`/fria/${id}`),
+  approve:  (id: string) => api.post(`/fria/${id}/approve`, {}),
+  revise:   (id: string, reason: string) => api.post(`/fria/${id}/revise`, { reason }),
+  notification: (id: string, data: Record<string, string>) => api.put(`/fria/${id}/notification`, data),
+  report:   (id: string, version: number) => api.get(`/fria/${id}/report.pdf`, { params: { version }, responseType: 'blob' }),
+};
+
 export const vulnerabilitiesApi = {
   features: () => api.get('/vulnerabilities/features'),
   summary:  () => api.get('/vulnerabilities/summary'),

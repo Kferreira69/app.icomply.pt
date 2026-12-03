@@ -458,6 +458,26 @@ export const KB_CATEGORIES = [
     ],
   },
   {
+    id: 'fria',
+    label: 'Direitos fundamentais (FRIA)',
+    icon: Database,
+    color: 'bg-violet-100 text-violet-700',
+    articles: [
+      {
+        title: 'Quando é exigida a avaliação de impacto nos direitos fundamentais (artigo 27.º)',
+        body: 'O artigo 27.º do Regulamento de IA pede a avaliação, antes da primeira utilização de um sistema de risco elevado do anexo III, a organismos de direito público, a entidades privadas que prestam serviços públicos e, seja quem for, a quem usa sistemas de avaliação de crédito ou de risco e preço em seguros de vida e de saúde (anexo III, ponto 5, alíneas b) e c)). Os sistemas de infraestruturas críticas (ponto 2) ficam de fora. Aplica-se a partir de 2 de dezembro de 2027. Em cada avaliação, o passo "Enquadramento" mostra o resultado conforme o que indicares; a decisão é da organização.',
+      },
+      {
+        title: 'Como fazer uma avaliação (add-on FRIA Engine)',
+        body: 'Em Governação de IA → "FRIA · Direitos fundamentais", clica "Nova avaliação" e, se existir, escolhe o sistema do inventário (a finalidade, a supervisão e o domínio são trazidos para conferires). Percorre os passos: enquadramento, utilização, pessoas afetadas, riscos, supervisão e resposta, conclusão. Podes guardar a meio. No passo "Aprovação" vês o que falta; ao aprovar fica guardada uma cópia da versão com o teu nome e a data.',
+      },
+      {
+        title: 'Notificação, revisão e documento',
+        body: 'Depois de aprovada, regista no passo "Aprovação" a data, a autoridade e a referência da notificação, ou o motivo da dispensa. A iComply não envia nada à autoridade e o PDF não substitui o modelo de questionário do Serviço para a IA. Quando algo mudar, abre uma nova revisão e escreve o que mudou: a versão aprovada continua disponível. Define a próxima revisão e quem acompanha recebe um alerta 30 dias antes e outro se a data passar. Sem o add-on, o que foi registado continua visível e pode ser descarregado em PDF.',
+      },
+    ],
+  },
+  {
     id: 'api',
     label: 'API & Integrações',
     icon: Database,
