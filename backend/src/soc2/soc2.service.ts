@@ -2,13 +2,13 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, oneOf, required, text } from '../common/utils/input';
 
-// Seeded as NOT_STARTED, the score counts IMPLEMENTED, and the page edits with the NOT_ASSESSED /
-// COMPLIANT / NON_COMPLIANT / PARTIAL vocabulary — all of them are accepted, nothing else.
+// Seeded as NOT_STARTED, the page edits with the NOT_ASSESSED / COMPLIANT / NON_COMPLIANT / PARTIAL
+// vocabulary and imports use IMPLEMENTED / VERIFIED — all of them are accepted, nothing else.
 export const SOC2_STATUSES = [
   'NOT_STARTED', 'NOT_ASSESSED', 'PLANNED', 'IN_PROGRESS', 'PARTIAL',
   'IMPLEMENTED', 'COMPLIANT', 'VERIFIED', 'NON_COMPLIANT', 'NOT_APPLICABLE',
 ] as const;
-const DONE_STATUSES = ['IMPLEMENTED', 'COMPLIANT', 'VERIFIED'];
+export const SOC2_DONE_STATUSES = ['IMPLEMENTED', 'COMPLIANT', 'VERIFIED'];
 const MAX_BULK = 200;
 
 const SOC2_CRITERIA = [
@@ -100,7 +100,7 @@ export class Soc2Service {
       }
     }
 
-    const implemented = byStatus['IMPLEMENTED'] || 0;
+    const implemented = SOC2_DONE_STATUSES.reduce((sum, status) => sum + (byStatus[status] || 0), 0);
     const score = criteria.length > 0
       ? Math.round((implemented / criteria.length) * 100)
       : 0;
@@ -127,7 +127,7 @@ export class Soc2Service {
     const data: any = {};
     if (dto?.status !== undefined) {
       data.status = oneOf(dto.status, SOC2_STATUSES, 'Estado');
-      data.completedAt = DONE_STATUSES.includes(data.status) ? current?.completedAt ?? new Date() : null;
+      data.completedAt = SOC2_DONE_STATUSES.includes(data.status) ? current?.completedAt ?? new Date() : null;
     }
     if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
     if (dto?.notes !== undefined) data.notes = text(dto.notes);
@@ -142,7 +142,7 @@ export class Soc2Service {
     const existing = await db.soc2Criterion.findFirst({ where: { organizationId: orgId, criterionCode } });
     if (!existing) throw new NotFoundException('Criterion not found');
     if (data.status !== undefined) {
-      data.completedAt = DONE_STATUSES.includes(data.status) ? existing.completedAt ?? new Date() : null;
+      data.completedAt = SOC2_DONE_STATUSES.includes(data.status) ? existing.completedAt ?? new Date() : null;
     }
     return db.soc2Criterion.update({ where, data });
   }

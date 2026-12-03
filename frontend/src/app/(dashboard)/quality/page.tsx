@@ -208,8 +208,9 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
             disabled={!isEdit && (!form.title || !form.description)}
             onClick={() => onSave({
               ...(isEdit
-                ? { status: form.status, rootCause: form.rootCause || undefined, correctiveAction: form.correctiveAction || undefined, preventiveAction: form.preventiveAction || undefined, effectivenessCheck: form.effectivenessCheck || undefined, notes: form.notes || undefined, dueDate: form.dueDate || undefined }
-                : { type: form.type, title: form.title, description: form.description, rootCause: form.rootCause || undefined, sourceType: form.sourceType, sourceRef: form.sourceRef || undefined, correctiveAction: form.correctiveAction || undefined, preventiveAction: form.preventiveAction || undefined, dueDate: form.dueDate || undefined }
+                // Sent as typed: an emptied field is cleared on the server.
+                ? { status: form.status, rootCause: form.rootCause, correctiveAction: form.correctiveAction, preventiveAction: form.preventiveAction, effectivenessCheck: form.effectivenessCheck, notes: form.notes, dueDate: form.dueDate }
+                : { type: form.type, title: form.title, description: form.description, rootCause: form.rootCause || undefined, sourceType: form.sourceType, sourceRef: form.sourceRef || undefined, correctiveAction: form.correctiveAction || undefined, preventiveAction: form.preventiveAction || undefined, notes: form.notes || undefined, dueDate: form.dueDate || undefined }
               ),
             })}>
             Save

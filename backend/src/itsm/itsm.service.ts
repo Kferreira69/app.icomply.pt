@@ -13,6 +13,7 @@ export const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 export const INCIDENT_STATUSES = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED', 'CANCELLED'] as const;
 export const PROBLEM_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 export const PROBLEM_STATUSES = ['NEW', 'UNDER_INVESTIGATION', 'ROOT_CAUSE_IDENTIFIED', 'KNOWN_ERROR', 'RESOLVED', 'CLOSED'] as const;
+export const PROBLEM_CATEGORIES = ['HARDWARE', 'SOFTWARE', 'NETWORK', 'PROCESS', 'OTHER'] as const;
 const MAX_LIST = 50;
 
 /** The controllers type bodies as `any`, so the ValidationPipe cannot whitelist them. */
@@ -316,8 +317,11 @@ export class ItsmService {
     if (has(body, 'status')) data.status = oneOf(body.status, PROBLEM_STATUSES, 'Estado');
     if (has(body, 'rootCause')) data.rootCause = text(body.rootCause, 10000);
     if (has(body, 'workaround')) data.workaround = text(body.workaround, 10000);
-    // The page labels these "Solução Definitiva" / "Serviços Afetados" and also sends `category`
-    // (no column); the columns are `resolution` / `affectedSystem`. `category` is accepted and ignored.
+    if (has(body, 'category')) {
+      data.category = text(body.category, 50) === null ? null : oneOf(body.category, PROBLEM_CATEGORIES, 'Categoria');
+    }
+    // The page labels these "Solução Definitiva" / "Serviços Afetados"; the columns are
+    // `resolution` / `affectedSystem`.
     if (has(body, 'resolution') || has(body, 'solution')) {
       data.resolution = text(has(body, 'resolution') ? body.resolution : body.solution, 10000);
     }

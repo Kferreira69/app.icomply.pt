@@ -77,7 +77,7 @@ export function usePdfExport() {
         r.impact ?? '—',
         r.inherentScore ?? '—',
         r.status ?? '—',
-        r.owner ?? r.treatmentOwner ?? '—',
+        r.owner ? `${r.owner.firstName} ${r.owner.lastName}` : r.treatmentOwnerName ?? '—',
       ]),
       styles: { fontSize: 8 },
       headStyles: { fillColor: [239, 68, 68] },

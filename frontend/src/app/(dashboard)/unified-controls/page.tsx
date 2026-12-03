@@ -56,7 +56,11 @@ const FRAMEWORKS_OPTIONS = [
   { value: 'GDPR',      label: 'GDPR' },
 ];
 
-const DOMAIN_CATEGORIES = ['SECURITY', 'PRIVACY', 'AI_GOVERNANCE', 'ETHICS_SPEAKUP', 'WORKFORCE', 'THIRD_PARTY', 'OTHER'];
+// The values of the GovernanceDomain enum in the API.
+const DOMAIN_CATEGORIES = [
+  'SECURITY', 'PRIVACY', 'AI_GOVERNANCE', 'ETHICS_SPEAKUP', 'WORKFORCE', 'THIRD_PARTY', 'AUDIT_ASSURANCE',
+  'REGULATORY_CHANGE', 'AML_FINANCIAL', 'ESG', 'DATA_RECORDS', 'RESILIENCE', 'QUALITY', 'CORPORATE',
+];
 const DOMAIN_LABELS: Record<string, string> = {
   SECURITY:       'Segurança',
   PRIVACY:        'Privacidade',
@@ -64,7 +68,14 @@ const DOMAIN_LABELS: Record<string, string> = {
   ETHICS_SPEAKUP: 'Ética e Denúncias',
   WORKFORCE:      'Gestão de Pessoas',
   THIRD_PARTY:    'Terceiros',
-  OTHER:          'Outro',
+  AUDIT_ASSURANCE:   'Auditoria',
+  REGULATORY_CHANGE: 'Alterações Regulatórias',
+  AML_FINANCIAL:  'AML e Financeiro',
+  ESG:            'ESG',
+  DATA_RECORDS:   'Dados e Registos',
+  RESILIENCE:     'Resiliência',
+  QUALITY:        'Qualidade',
+  CORPORATE:      'Governo Societário',
 };
 
 function fwBadge(mapping: string) {
@@ -92,6 +103,7 @@ function ControlModal({
 }) {
   const editing = !!initial;
   const [form, setForm] = useState({
+    domain:           initial?.domain           ?? 'SECURITY',
     controlId:        initial?.controlId        ?? '',
     title:            initial?.title            ?? '',
     description:      initial?.description      ?? '',
@@ -131,7 +143,7 @@ function ControlModal({
           {/* Código + Título */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Código</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Código *</label>
               <input
                 value={form.controlId}
                 onChange={e => s('controlId', e.target.value)}
@@ -147,6 +159,18 @@ function ControlModal({
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               />
             </div>
+          </div>
+
+          {/* Domínio */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Domínio *</label>
+            <select
+              value={form.domain}
+              onChange={e => s('domain', e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+            >
+              {DOMAIN_CATEGORIES.map(d => <option key={d} value={d}>{DOMAIN_LABELS[d]}</option>)}
+            </select>
           </div>
 
           {/* Descrição */}
@@ -261,7 +285,7 @@ function ControlModal({
             Cancelar
           </button>
           <button
-            disabled={!form.title || saving}
+            disabled={!form.title.trim() || !form.controlId.trim() || saving}
             onClick={() => onSave(form)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
           >

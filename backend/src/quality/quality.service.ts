@@ -99,6 +99,7 @@ export class QualityService {
     if (dto?.correctiveAction !== undefined) data.correctiveAction = text(dto.correctiveAction);
     if (dto?.preventiveAction !== undefined) data.preventiveAction = text(dto.preventiveAction);
     if (dto?.effectivenessCheck !== undefined) data.effectivenessCheck = text(dto.effectivenessCheck);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
     if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Data limite');
     if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertUserInOrg(organizationId, dto.responsibleId);
     return data;

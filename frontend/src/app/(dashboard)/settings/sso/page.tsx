@@ -14,12 +14,23 @@ const PROVIDERS = [
   { key: 'OIDC',              label: 'OpenID Connect',             logo: '🔑', description: 'Qualquer IdP OpenID Connect' },
 ];
 
+const EMPTY_FORM = { clientId: '', tenantId: '', domain: '', metadata: '' };
+
+// What the form shows for a saved configuration. The API only returns the client ID masked, so that field
+// starts empty: leaving it empty keeps the stored value.
+const formOf = (config: any): typeof EMPTY_FORM => ({
+  clientId: '',
+  tenantId: config?.tenantId ?? '',
+  domain: config?.domain ?? '',
+  metadata: !config?.metadata ? '' : typeof config.metadata === 'string' ? config.metadata : JSON.stringify(config.metadata, null, 2),
+});
+
 const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
 
 export default function SsoPage() {
   const qc = useQueryClient();
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
-  const [form, setForm] = useState({ clientId: '', tenantId: '', domain: '', metadata: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
 
   const { data: config } = useQuery({ queryKey: ['sso-config'], queryFn: () => ssoApi.getConfig().then(r => r.data) });
@@ -28,8 +39,19 @@ export default function SsoPage() {
     if (config?.provider) setSelectedProvider(config.provider);
   }, [config?.provider]);
 
+  useEffect(() => {
+    if (config) setForm(formOf(config));
+  }, [config]);
+
   const saveMutation = useMutation({
-    mutationFn: () => ssoApi.upsertConfig({ provider: selectedProvider, ...form, isActive: true }),
+    // Only what the person changed is sent: a field left as it was is never overwritten.
+    mutationFn: () => {
+      const saved = formOf(config);
+      const changed = Object.fromEntries(
+        Object.entries(form).filter(([key, value]) => value !== saved[key as keyof typeof EMPTY_FORM]),
+      );
+      return ssoApi.upsertConfig({ provider: selectedProvider, ...changed, isActive: true });
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sso-config'] }); },
   });
 
@@ -87,7 +109,8 @@ export default function SsoPage() {
             {(selectedProvider === 'AZURE_AD' || selectedProvider === 'OIDC') && (
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1.5">Client ID (Application ID)</label>
-                <input className={inp} value={form.clientId} onChange={e => setForm(p => ({ ...p, clientId: e.target.value }))} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
+                <input className={inp} value={form.clientId} onChange={e => setForm(p => ({ ...p, clientId: e.target.value }))} placeholder={config?.clientId ?? 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'} />
+                {config?.clientId && <p className="text-xs text-gray-500 mt-1">Já guardado ({config.clientId}). Deixe em branco para manter.</p>}
               </div>
             )}
             {selectedProvider === 'AZURE_AD' && (
@@ -122,7 +145,7 @@ export default function SsoPage() {
                 {testMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
                 Testar ligação
               </button>
-              <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}
+              <button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !config}
                 className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors">
                 {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Ativar SSO

@@ -24,8 +24,11 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; 
   NOT_APPLICABLE: { label: 'N/A',             color: 'text-gray-300',   bg: 'bg-gray-50',    icon: MinusCircle },
 };
 
+// Imports and older records say IMPLEMENTED / VERIFIED for what this page calls "Conforme".
+const asShown = (status: string) => (status === 'IMPLEMENTED' || status === 'VERIFIED' ? 'COMPLIANT' : status);
+
 function EditModal({ criterion, onClose, onSave }: { criterion: any; onClose: () => void; onSave: (d: any) => void }) {
-  const [form, setForm] = useState({ status: criterion.status, evidence: criterion.evidence ?? '', notes: criterion.notes ?? '' });
+  const [form, setForm] = useState({ status: asShown(criterion.status), evidence: criterion.evidence ?? '', notes: criterion.notes ?? '' });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -101,7 +104,7 @@ export default function Soc2Page() {
             </div>
             <div className="bg-green-50 rounded-xl p-4">
               <div className="text-xs font-medium text-green-600 uppercase mb-2">Conformes</div>
-              <div className="text-3xl font-bold text-green-700">{dashboard.byStatus?.COMPLIANT ?? 0}</div>
+              <div className="text-3xl font-bold text-green-700">{allCriteria.filter((c: any) => asShown(c.status) === 'COMPLIANT').length}</div>
             </div>
             <div className="bg-gray-50 rounded-xl p-4">
               <div className="text-xs font-medium text-gray-600 uppercase mb-2">Total Critérios</div>
@@ -113,7 +116,7 @@ export default function Soc2Page() {
           <div className="grid grid-cols-5 gap-3">
             {Object.entries(CATEGORIES).map(([cat, cfg]) => {
               const items = byCategory[cat] || [];
-              const compliant = items.filter((c: any) => c.status === 'COMPLIANT').length;
+              const compliant = items.filter((c: any) => asShown(c.status) === 'COMPLIANT').length;
               const pct = items.length > 0 ? Math.round((compliant / items.length) * 100) : 0;
               return (
                 <div key={cat} className={`${cfg.bg} rounded-xl p-3 text-center`}>
@@ -138,7 +141,7 @@ export default function Soc2Page() {
                 </div>
                 <div className="divide-y divide-gray-100">
                   {items.map((c: any) => {
-                    const st = STATUS_CONFIG[c.status] || STATUS_CONFIG.NOT_ASSESSED;
+                    const st = STATUS_CONFIG[asShown(c.status)] || STATUS_CONFIG.NOT_ASSESSED;
                     const StatusIcon = st.icon;
                     return (
                       <div key={c.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 group">

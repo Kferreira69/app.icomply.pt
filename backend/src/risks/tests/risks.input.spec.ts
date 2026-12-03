@@ -90,7 +90,7 @@ describe('RisksService input handling', () => {
       const { service, prisma } = make();
       await service.updateTreatmentPlan('r1', ORG, {
         treatmentType: 'MITIGATE', treatmentStatus: 'COMPLETED', treatmentPlan: ' plano ', residualScore: '8', riskAppetite: '',
-        treatmentDueDate: '2026-10-10', treatmentOwner: 'free text', riskOwner: 'x', residualLevel: 'LOW',
+        treatmentDueDate: '2026-10-10', treatmentOwnerName: ' Ana ', targetResidualLevel: 'LOW', treatmentOwner: 'x', residualLevel: 'LOW',
         organizationId: 'extra', status: 'CLOSED', acceptedById: 'me', inherentScore: 1,
       });
       const data = prisma.risk.update.mock.calls[0][0].data;
@@ -98,8 +98,9 @@ describe('RisksService input handling', () => {
       expect(data.treatmentDueDate).toBeInstanceOf(Date);
       expect(data.treatmentCompletedAt).toBeInstanceOf(Date);
       expect(Object.keys(data).sort()).toEqual([
-        'residualScore', 'riskAppetite', 'treatmentCompletedAt', 'treatmentDueDate', 'treatmentOwnerId', 'treatmentPlan', 'treatmentStatus', 'treatmentType',
+        'residualScore', 'riskAppetite', 'targetResidualLevel', 'treatmentCompletedAt', 'treatmentDueDate', 'treatmentOwnerId', 'treatmentOwnerName', 'treatmentPlan', 'treatmentStatus', 'treatmentType',
       ]);
+      expect(data).toMatchObject({ treatmentOwnerName: 'Ana', targetResidualLevel: 'LOW' });
       expect(data.riskAppetite).toBeNull(); // '' clears it
     });
 
@@ -109,6 +110,7 @@ describe('RisksService input handling', () => {
       await expect(service.updateTreatmentPlan('r1', ORG, { treatmentStatus: 'DONE' })).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.updateTreatmentPlan('r1', ORG, { residualScore: 'abc' })).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.updateTreatmentPlan('r1', ORG, { treatmentDueDate: 'zzz' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.updateTreatmentPlan('r1', ORG, { targetResidualLevel: 'NONE' })).rejects.toBeInstanceOf(BadRequestException);
       prisma.user.findFirst.mockResolvedValue(null);
       await expect(service.updateTreatmentPlan('r1', ORG, { treatmentOwnerId: 'stranger' })).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'stranger', organizationId: ORG });

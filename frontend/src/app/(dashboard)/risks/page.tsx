@@ -361,6 +361,10 @@ function HeatmapTab({ risks }: { risks: any[] }) {
   );
 }
 
+const RESIDUAL_LEVEL_OPTIONS = [
+  ['CRITICAL', 'Crítico'], ['HIGH', 'Alto'], ['MEDIUM', 'Médio'], ['LOW', 'Baixo'], ['NEGLIGIBLE', 'Negligível'],
+] as const;
+
 // ── Treatment edit modal ───────────────────────────────────────
 function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void }) {
   const qc = useQueryClient();
@@ -370,7 +374,8 @@ function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void 
       treatmentStatus: risk.treatmentStatus || 'PLANNED',
       treatmentPlan:   risk.treatmentPlan   || '',
       residualScore:   risk.residualScore   || '',
-      treatmentOwner:  risk.treatmentOwner  || '',
+      treatmentOwnerName:  risk.treatmentOwnerName  || '',
+      targetResidualLevel: risk.targetResidualLevel || '',
       treatmentDueDate: risk.treatmentDueDate ? risk.treatmentDueDate.split('T')[0] : '',
     },
   });
@@ -420,6 +425,17 @@ function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void 
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">Prazo</label>
               <input type="date" {...register('treatmentDueDate')} className={inp} />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Responsável</label>
+              <input {...register('treatmentOwnerName')} maxLength={200} className={inp} placeholder="Nome ou email..." />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Nível Residual Esperado</label>
+              <select {...register('targetResidualLevel')} className={inp}>
+                <option value="">Selecionar...</option>
+                {RESIDUAL_LEVEL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
             </div>
           </div>
 
@@ -488,6 +504,7 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Estado</th>
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Score Residual</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Responsável</th>
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Prazo</th>
               <th className="px-4 py-3 w-16" />
             </tr>
@@ -495,7 +512,7 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
           <tbody>
             {treatmentRisks.length === 0 ? (
               <tr>
-                <td colSpan={6} className="text-center py-12 text-gray-400">
+                <td colSpan={7} className="text-center py-12 text-gray-400">
                   <ShieldCheck className="w-8 h-8 mx-auto mb-2 opacity-30" />
                   <p className="text-sm">Nenhum risco com tratamento definido</p>
                   <p className="text-xs mt-1 text-gray-300">Use o botão "Tratar" na lista de riscos para adicionar planos</p>
@@ -529,6 +546,7 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
                       <span className="text-xs text-gray-400">—</span>
                     )}
                   </td>
+                  <td className="px-4 py-3 text-xs text-gray-500">{r.treatmentOwnerName || '—'}</td>
                   <td className="px-4 py-3 text-xs text-gray-500">
                     {r.treatmentDueDate ? formatDate(r.treatmentDueDate) : '—'}
                   </td>
@@ -679,6 +697,8 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
       treatmentStatus: risk.treatmentStatus || 'PLANNED',
       residualScore:   risk.residualScore   || '',
       riskAppetite:    risk.riskAppetite    || '',
+      treatmentOwnerName:  risk.treatmentOwnerName  || '',
+      targetResidualLevel: risk.targetResidualLevel || '',
       treatmentDueDate: risk.treatmentDueDate ? risk.treatmentDueDate.split('T')[0] : '',
     },
   });
@@ -825,6 +845,17 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
                     <option value="BELOW">Abaixo do Apetite</option>
                     <option value="AT">Dentro do Apetite</option>
                     <option value="ABOVE">Acima do Apetite</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Responsável</label>
+                  <input {...regTreatment('treatmentOwnerName')} maxLength={200} className={inp} placeholder="Nome ou email..." />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Nível Residual Esperado</label>
+                  <select {...regTreatment('targetResidualLevel')} className={inp}>
+                    <option value="">Selecionar...</option>
+                    {RESIDUAL_LEVEL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </div>
               </div>
