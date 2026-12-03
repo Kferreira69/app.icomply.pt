@@ -49,9 +49,8 @@ function PolicyModal({
 
   function handleSave() {
     if (!form.title || !form.content) return;
+    // An emptied date is sent as '' so that saving clears it.
     const d: any = { ...form };
-    if (!d.reviewDate) delete d.reviewDate;
-    if (!d.effectiveDate) delete d.effectiveDate;
     if (!d.changeNote) delete d.changeNote;
     onSave(d);
   }
@@ -123,7 +122,7 @@ function PolicyModal({
         <div className="p-6 border-t flex justify-end gap-3">
           <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button onClick={handleSave}>
-            {initial ? t('status.APPROVED') : t('newPolicy')}
+            {initial ? tCommon('save') : t('newPolicy')}
           </Button>
         </div>
       </div>

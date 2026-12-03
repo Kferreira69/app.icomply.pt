@@ -5,11 +5,17 @@ import { ScrollText, Plus, Search, AlertTriangle, Clock, CheckCircle2, X } from 
 import { unifiedControlsApi } from '@/lib/api';
 import { showError } from '@/components/ui/toaster';
 
+// One entry per status the API accepts (OBLIGATION_STATUSES).
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  ACTIVE:   { label: 'Active',   color: 'bg-green-900/30 text-green-400 border-green-700/30' },
-  PENDING:  { label: 'Pending',  color: 'bg-yellow-900/30 text-yellow-400 border-yellow-700/30' },
-  EXPIRED:  { label: 'Expired',  color: 'bg-red-900/30 text-red-400 border-red-700/30' },
-  ARCHIVED: { label: 'Archived', color: 'bg-gray-800 text-gray-500 border-gray-700/30' },
+  ACTIVE:         { label: 'Active',         color: 'bg-green-900/30 text-green-400 border-green-700/30' },
+  PENDING:        { label: 'Pending',        color: 'bg-yellow-900/30 text-yellow-400 border-yellow-700/30' },
+  MONITORING:     { label: 'Monitoring',     color: 'bg-cyan-900/30 text-cyan-400 border-cyan-700/30' },
+  IN_PROGRESS:    { label: 'In Progress',    color: 'bg-blue-900/30 text-blue-400 border-blue-700/30' },
+  COMPLIANT:      { label: 'Compliant',      color: 'bg-emerald-900/30 text-emerald-400 border-emerald-700/30' },
+  NON_COMPLIANT:  { label: 'Non-Compliant',  color: 'bg-orange-900/30 text-orange-400 border-orange-700/30' },
+  NOT_APPLICABLE: { label: 'N/A',            color: 'bg-gray-800 text-gray-400 border-gray-700/30' },
+  EXPIRED:        { label: 'Expired',        color: 'bg-red-900/30 text-red-400 border-red-700/30' },
+  ARCHIVED:       { label: 'Archived',       color: 'bg-gray-800 text-gray-500 border-gray-700/30' },
 };
 
 const IMPACT_COLOR: Record<string, string> = {
