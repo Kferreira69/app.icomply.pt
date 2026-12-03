@@ -87,7 +87,12 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
       { name: 'NIST AI RMF', status: 'available', appPath: '/standards/NIST_AI_RMF' },
       { name: 'ISO 23894', status: 'available', appPath: '/standards/ISO_23894' },
     ],
-    capabilities: ['Inventário de sistemas de IA', 'Riscos e avaliações de impacto de IA', 'Checklists NIST AI RMF e ISO 23894'],
+    capabilities: [
+      'Inventário de sistemas de IA',
+      'Add-on AI Inventory: perguntas guiadas do Regulamento de IA com justificação, ligações à ISO/IEC 42001 e exportação em Excel e PDF',
+      'Riscos e avaliações de impacto de IA',
+      'Checklists NIST AI RMF e ISO 23894',
+    ],
     modules: ['aiGovernance'],
   },
   {
