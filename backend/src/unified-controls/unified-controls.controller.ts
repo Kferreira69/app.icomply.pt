@@ -56,7 +56,7 @@ export class UnifiedControlsController {
   @Put('bulk/status')
   @RequireModule('soa', 2)
   bulkUpdate(@Request() req: any, @Body() dto: { updates: any[] }) {
-    return this.svc.bulkUpdateStatus(this.orgId(req), dto.updates);
+    return this.svc.bulkUpdateStatus(this.orgId(req), dto?.updates);
   }
 
   // ── Seed from catalogue ───────────────────────────────────────
@@ -64,7 +64,7 @@ export class UnifiedControlsController {
   @Post('seed')
   @RequireModule('soa', 2)
   seed(@Request() req: any, @Body() dto: { domains: string[] }) {
-    return this.svc.seedFromCatalogue(this.orgId(req), dto.domains);
+    return this.svc.seedFromCatalogue(this.orgId(req), dto?.domains);
   }
 
   // ── Evidence linking ─────────────────────────────────────────
@@ -77,7 +77,7 @@ export class UnifiedControlsController {
     @Request() req: any,
     @Body() dto: any,
   ) {
-    return this.svc.linkEvidence(this.orgId(req), id, evidenceId, dto.notes);
+    return this.svc.linkEvidence(this.orgId(req), id, evidenceId, dto?.notes);
   }
 
   @Delete(':id/evidence/:evidenceId')
@@ -85,8 +85,9 @@ export class UnifiedControlsController {
   unlinkEvidence(
     @Param('id') id: string,
     @Param('evidenceId') evidenceId: string,
+    @Request() req: any,
   ) {
-    return this.svc.unlinkEvidence(id, evidenceId);
+    return this.svc.unlinkEvidence(this.orgId(req), id, evidenceId);
   }
 
   // ── Regulatory obligations ────────────────────────────────────

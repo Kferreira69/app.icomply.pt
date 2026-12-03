@@ -1,5 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { date, intBetween, num, oneOf, required, text } from '../common/utils/input';
+
+const ESG_PILLARS = ['ENVIRONMENTAL', 'SOCIAL', 'GOVERNANCE'] as const;
+const ESG_METRIC_STATUSES = ['NOT_REPORTED', 'COLLECTING', 'REPORTED', 'VERIFIED'] as const;
+const ESG_REPORT_STATUSES = ['DRAFT', 'IN_REVIEW', 'PUBLISHED'] as const;
+const ESG_FRAMEWORKS = ['CSRD', 'GRI', 'ESRS', 'CUSTOM'] as const;
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
 
 // ── CSRD seed metrics ────────────────────────────────────────────────────────
 
@@ -163,10 +171,24 @@ export class EsgService {
     });
   }
 
+  // Only these fields can be set from a request; organizationId, ownerId, publishedAt and the rest are ignored.
+  private reportChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (creating || dto?.year !== undefined) data.year = intBetween(dto?.year, MIN_YEAR, MAX_YEAR, 'Ano');
+    if (dto?.framework !== undefined) data.framework = oneOf(dto.framework, ESG_FRAMEWORKS, 'Framework');
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (!creating && dto?.status !== undefined) {
+      data.status = oneOf(dto.status, ESG_REPORT_STATUSES, 'Estado');
+      if (data.status === 'PUBLISHED') data.publishedAt = new Date();
+    }
+    return data;
+  }
+
   async createReport(organizationId: string, dto: any, ownerId: string) {
     return (this.prisma as any).esgReport.create({
       data: {
-        ...dto,
+        ...this.reportChanges(dto, true),
         organizationId,
         ownerId,
       },
@@ -174,10 +196,10 @@ export class EsgService {
   }
 
   async updateReport(id: string, organizationId: string, data: any) {
-    return (this.prisma as any).esgReport.update({
-      where: { id, organizationId },
-      data,
-    });
+    const changes = this.reportChanges(data, false);
+    const report = await (this.prisma as any).esgReport.findFirst({ where: { id, organizationId } });
+    if (!report) throw new NotFoundException('Report not found');
+    return (this.prisma as any).esgReport.update({ where: { id }, data: changes });
   }
 
   // ── Metrics ──────────────────────────────────────────────────────────────────
@@ -198,34 +220,63 @@ export class EsgService {
     });
   }
 
+  // Editable fields of a metric. The identity (organizationId, standardCode, year, framework), reportId and the
+  // verification stamp (verifiedBy / verifiedAt) are never changed from the body.
+  private metricChanges(dto: any) {
+    const data: any = {};
+    if (dto?.actualValue !== undefined) data.actualValue = num(dto.actualValue, 'Valor atual');
+    if (dto?.targetValue !== undefined) data.targetValue = num(dto.targetValue, 'Valor-alvo');
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, ESG_METRIC_STATUSES, 'Estado');
+    if (dto?.dataSource !== undefined) data.dataSource = text(dto.dataSource, 500);
+    if (dto?.methodology !== undefined) data.methodology = text(dto.methodology);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    if (dto?.period !== undefined) data.period = text(dto.period, 100);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.unit !== undefined) data.unit = text(dto.unit, 50);
+    return data;
+  }
+
   async upsertMetric(organizationId: string, dto: any) {
-    const { standardCode, framework, year, ...rest } = dto;
+    const standardCode = required(dto?.standardCode, 'Código da norma', 100);
+    const framework = oneOf(dto?.framework ?? 'CSRD', ESG_FRAMEWORKS, 'Framework');
+    const year = intBetween(dto?.year, MIN_YEAR, MAX_YEAR, 'Ano');
+    const changes = this.metricChanges(dto);
+    // Creating a metric that is not in the seeded catalogue needs a pillar and a label.
+    const pillar = dto?.pillar !== undefined ? oneOf(dto.pillar, ESG_PILLARS, 'Pilar') : undefined;
+    const indicator = dto?.indicator !== undefined ? required(dto.indicator, 'Indicador', 500) : undefined;
+
+    const where = {
+      organizationId_standardCode_year_framework: { organizationId, standardCode, framework, year },
+    };
+    const existing = await (this.prisma as any).esgMetric.findUnique({ where });
+    if (!existing && (!pillar || !indicator)) {
+      throw new BadRequestException('Pilar e indicador são obrigatórios para criar uma métrica');
+    }
 
     return (this.prisma as any).esgMetric.upsert({
-      where: {
-        organizationId_standardCode_year_framework: {
-          organizationId,
-          standardCode,
-          framework,
-          year,
-        },
-      },
+      where,
       create: {
-        ...rest,
+        ...changes,
+        pillar,
+        indicator,
         organizationId,
         standardCode,
         framework,
         year,
-        status: rest.status ?? 'NOT_REPORTED',
+        status: changes.status ?? 'NOT_REPORTED',
       },
-      update: { ...rest },
+      update: {
+        ...changes,
+        ...(pillar && { pillar }),
+        ...(indicator && { indicator }),
+      },
     });
   }
 
   async updateMetric(id: string, organizationId: string, data: any) {
-    return (this.prisma as any).esgMetric.update({
-      where: { id, organizationId },
-      data,
-    });
+    const changes = this.metricChanges(data);
+    const metric = await (this.prisma as any).esgMetric.findFirst({ where: { id, organizationId } });
+    if (!metric) throw new NotFoundException('Metric not found');
+    return (this.prisma as any).esgMetric.update({ where: { id }, data: changes });
   }
 }

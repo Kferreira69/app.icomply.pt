@@ -155,7 +155,7 @@ export class WhistleblowController {
     @Param('id') id: string,
     @Ip() ip: string,
   ) {
-    return this.svc.acknowledgeCodeOfConduct(id, req.user.id, ip);
+    return this.svc.acknowledgeCodeOfConduct(req.user.organizationId, id, req.user.id, ip);
   }
 
   // ── Training Plans ───────────────────────────────────────────
@@ -193,11 +193,13 @@ export class WhistleblowController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 2)
   async markAttendance(
+    @Request() req: any,
     @Param('trainingId') trainingId: string,
     @Param('userId') userId: string,
     @Body() body: { attended: boolean; score?: number; certificateUrl?: string },
   ) {
     return this.svc.markAttendance(
+      req.user.organizationId,
       trainingId,
       userId,
       body.attended,

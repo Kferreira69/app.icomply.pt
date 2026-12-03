@@ -1,0 +1,204 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { WhistleblowService } from '../whistleblow.service';
+
+const ORG = 'org-1';
+
+function make() {
+  const prisma: any = {
+    whistleblowReport: {
+      count: jest.fn().mockResolvedValue(0),
+      findFirst: jest.fn().mockResolvedValue({ id: 'r1', organizationId: ORG, status: 'RECEIVED', regulatoryNotified: false }),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'r1', ...data })),
+      update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'r1', ...data })),
+    },
+    whistleblowTimeline: {
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 't1', ...data })),
+      createMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    whistleblowPerson: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    codeOfConduct: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'c1' }),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'c1', ...data })),
+      update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'c1', ...data })),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    codeOfConductAck: { upsert: jest.fn().mockResolvedValue({}) },
+    whistleblowTraining: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'tr1' }),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'tr1', ...data })),
+      update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'tr1', ...data })),
+    },
+    whistleblowTrainingAttendee: {
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+      upsert: jest.fn().mockResolvedValue({}),
+    },
+    user: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'u1' }),
+      findMany: jest.fn().mockImplementation(async ({ where }: any) => where.id.in.map((id: string) => ({ id }))),
+    },
+  };
+  return { service: new WhistleblowService(prisma), prisma };
+}
+
+const report = (over: any = {}) => ({
+  category: 'FRAUD', subject: 'Assunto da denúncia', description: 'Descrição detalhada', ...over,
+});
+
+describe('WhistleblowService', () => {
+  describe('submitReport (public)', () => {
+    it('keeps reporter identity out of anonymous reports (also when the flag is missing)', async () => {
+      const { service, prisma } = make();
+      await service.submitReport(ORG, report({ reporterName: 'Ana', reporterEmail: 'a@x.pt', reporterPhone: '1', reporterDept: 'IT' }));
+      const data = prisma.whistleblowReport.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ organizationId: ORG, isAnonymous: true, reporterName: null, reporterEmail: null, reporterPhone: null, reporterDept: null });
+    });
+
+    it('stores identity only for identified reports, and ignores protected columns', async () => {
+      const { service, prisma } = make();
+      await service.submitReport(ORG, report({
+        isAnonymous: false, reporterName: ' Ana ', reporterEmail: 'a@x.pt',
+        status: 'CONCLUDED', organizationId: 'org-2', referenceCode: 'DEN-0000', secureToken: 'mine', assignedToId: 'u9',
+      }));
+      const data = prisma.whistleblowReport.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ organizationId: ORG, isAnonymous: false, reporterName: 'Ana', reporterEmail: 'a@x.pt' });
+      expect(data.referenceCode).toMatch(/^DEN-\d{4}-0001$/);
+      expect(data.secureToken).not.toBe('mine');
+      for (const k of ['status', 'assignedToId']) expect(data).not.toHaveProperty(k);
+    });
+
+    it('validates category, required texts, dates and booleans', async () => {
+      const { service } = make();
+      await expect(service.submitReport(ORG, report({ category: 'NOPE' }))).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.submitReport(ORG, report({ subject: '' }))).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.submitReport(ORG, report({ incidentDate: 'garbage' }))).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.submitReport(ORG, report({ isAnonymous: 'maybe' }))).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('validates and caps the persons list', async () => {
+      const { service, prisma } = make();
+      await service.submitReport(ORG, report({ persons: [{ role: 'ACCUSED', name: ' Rui ', reportId: 'other', id: 'x' }] }));
+      expect(prisma.whistleblowPerson.createMany.mock.calls[0][0].data).toEqual([
+        { role: 'ACCUSED', name: 'Rui', jobTitle: null, department: null, notes: null, reportId: 'r1' },
+      ]);
+      await expect(service.submitReport(ORG, report({ persons: [{ role: 'BOSS' }] }))).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.submitReport(ORG, report({ persons: 'x' }))).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.submitReport(ORG, report({ persons: Array(21).fill({ role: 'WITNESS' }) }))).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('updateReport', () => {
+    it('is scoped to the organisation', async () => {
+      const { service, prisma } = make();
+      prisma.whistleblowReport.findFirst.mockResolvedValue(null);
+      await expect(service.updateReport(ORG, 'r1', { status: 'ARCHIVED' }, 'u1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.whistleblowReport.findFirst.mock.calls[0][0].where).toEqual({ id: 'r1', organizationId: ORG });
+    });
+
+    it('writes only manager-editable fields and keeps the status timeline', async () => {
+      const { service, prisma } = make();
+      await service.updateReport(ORG, 'r1', {
+        status: 'CONCLUDED', conclusionSummary: ' feito ', conclusionType: 'SUBSTANTIATED',
+        organizationId: 'org-2', secureToken: 'x', referenceCode: 'x', reporterName: 'leak', ackDeadline: '2000-01-01', isAnonymous: false,
+      }, 'u1');
+      const data = prisma.whistleblowReport.update.mock.calls[0][0].data;
+      expect(data).toMatchObject({ status: 'CONCLUDED', conclusionSummary: 'feito', conclusionType: 'SUBSTANTIATED' });
+      expect(data.concludedAt).toBeInstanceOf(Date);
+      for (const k of ['organizationId', 'secureToken', 'referenceCode', 'reporterName', 'ackDeadline', 'isAnonymous']) expect(data).not.toHaveProperty(k);
+      expect(prisma.whistleblowTimeline.createMany.mock.calls[0][0].data[0]).toMatchObject({ event: 'CONCLUDED', reportId: 'r1' });
+    });
+
+    it('rejects an invalid status/conclusion and an assignee from another organisation', async () => {
+      const { service, prisma } = make();
+      await expect(service.updateReport(ORG, 'r1', { status: 'DONE' }, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.updateReport(ORG, 'r1', { conclusionType: 'WHATEVER' }, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.updateReport(ORG, 'r1', { assignedToId: 'stranger' }, 'u1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'stranger', organizationId: ORG });
+      expect(prisma.whistleblowReport.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('addNote', () => {
+    it('only writes to reports of the caller organisation', async () => {
+      const { service, prisma } = make();
+      prisma.whistleblowReport.findFirst.mockResolvedValue(null);
+      await expect(service.addNote(ORG, 'foreign', 'nota', 'u1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.whistleblowTimeline.create).not.toHaveBeenCalled();
+      const ok = make();
+      await ok.service.addNote(ORG, 'r1', ' nota ', 'u1');
+      expect(ok.prisma.whistleblowTimeline.create.mock.calls[0][0].data).toMatchObject({ reportId: 'r1', description: 'nota', event: 'NOTE_ADDED' });
+    });
+  });
+
+  describe('code of conduct', () => {
+    it('create forces the organisation and only keeps editable fields', async () => {
+      const { service, prisma } = make();
+      await service.upsertCodeOfConduct(ORG, { title: 'Código', content: 'texto', publish: true, organizationId: 'org-2', id: 'x', publishedAt: '2000-01-01' });
+      const data = prisma.codeOfConduct.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ organizationId: ORG, title: 'Código', content: 'texto', version: '1.0', requiresAck: true });
+      expect(data.publishedAt).toBeInstanceOf(Date);
+      expect(data).not.toHaveProperty('id');
+      await expect(service.upsertCodeOfConduct(ORG, { content: 'x' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('update is scoped and ignores organizationId', async () => {
+      const { service, prisma } = make();
+      await service.upsertCodeOfConduct(ORG, { title: 'Novo', organizationId: 'org-2' }, 'c1');
+      expect(prisma.codeOfConduct.findFirst.mock.calls[0][0].where).toEqual({ id: 'c1', organizationId: ORG });
+      expect(prisma.codeOfConduct.update.mock.calls[0][0].data).not.toHaveProperty('organizationId');
+      prisma.codeOfConduct.findFirst.mockResolvedValue(null);
+      await expect(service.upsertCodeOfConduct(ORG, { title: 'x' }, 'foreign')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('acknowledge only works for a code of conduct of the organisation', async () => {
+      const { service, prisma } = make();
+      prisma.codeOfConduct.findFirst.mockResolvedValue(null);
+      await expect(service.acknowledgeCodeOfConduct(ORG, 'foreign', 'u1', '1.1.1.1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.codeOfConduct.findFirst.mock.calls[0][0].where).toEqual({ id: 'foreign', organizationId: ORG });
+      expect(prisma.codeOfConductAck.upsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('trainings', () => {
+    it('createTraining enrols only users of the organisation and caps the list', async () => {
+      const { service, prisma } = make();
+      await service.createTraining(ORG, { title: 'RGPC', trainingDate: '2026-12-01', attendeeIds: ['u1', 'u2', 'u1'], organizationId: 'org-2', id: 'x' });
+      expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['u1', 'u2'] }, organizationId: ORG });
+      expect(prisma.whistleblowTraining.create.mock.calls[0][0].data).toMatchObject({ organizationId: ORG, title: 'RGPC', durationMinutes: 60, mandatory: true });
+      expect(prisma.whistleblowTraining.create.mock.calls[0][0].data).not.toHaveProperty('id');
+      expect(prisma.whistleblowTrainingAttendee.createMany.mock.calls[0][0].data).toEqual([
+        { trainingId: 'tr1', userId: 'u1' }, { trainingId: 'tr1', userId: 'u2' },
+      ]);
+
+      prisma.user.findMany.mockResolvedValue([{ id: 'u1' }]); // u2 is from another org
+      await expect(service.createTraining(ORG, { title: 'x', trainingDate: '2026-12-01', attendeeIds: ['u1', 'u2'] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createTraining(ORG, { title: 'x', trainingDate: '2026-12-01', attendeeIds: Array.from({ length: 501 }, (_, i) => `u${i}`) })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createTraining(ORG, { title: 'x', trainingDate: 'bad' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createTraining(ORG, { title: 'x', trainingDate: '2026-12-01', durationMinutes: -5 })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createTraining(ORG, { title: 'x', trainingDate: '2026-12-01', materialUrl: 'javascript:alert(1)' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('updateTraining is scoped to the organisation', async () => {
+      const { service, prisma } = make();
+      prisma.whistleblowTraining.findFirst.mockResolvedValue(null);
+      await expect(service.updateTraining(ORG, 'foreign', { title: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.whistleblowTraining.findFirst.mock.calls[0][0].where).toEqual({ id: 'foreign', organizationId: ORG });
+      expect(prisma.whistleblowTraining.update).not.toHaveBeenCalled();
+    });
+
+    it('markAttendance requires both the training and the user to be in the organisation', async () => {
+      const { service, prisma } = make();
+      await service.markAttendance(ORG, 'tr1', 'u1', true, 90);
+      expect(prisma.whistleblowTraining.findFirst.mock.calls[0][0].where).toEqual({ id: 'tr1', organizationId: ORG });
+      expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'u1', organizationId: ORG });
+      expect(prisma.whistleblowTrainingAttendee.upsert).toHaveBeenCalledTimes(1);
+
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.markAttendance(ORG, 'tr1', 'stranger', true)).rejects.toBeInstanceOf(BadRequestException);
+      prisma.whistleblowTraining.findFirst.mockResolvedValue(null);
+      await expect(service.markAttendance(ORG, 'foreign', 'u1', true)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.markAttendance(ORG, 'tr1', 'u1', true, 500)).rejects.toBeInstanceOf(NotFoundException); // training check first
+      expect(prisma.whistleblowTrainingAttendee.upsert).toHaveBeenCalledTimes(1);
+    });
+  });
+});

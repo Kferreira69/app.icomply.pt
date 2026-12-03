@@ -29,12 +29,21 @@ export class UsersService {
     'SUPER_ADMIN',
   ];
 
+  // Account changes are limited to roles at or below the requester's. Skipped when the caller role is unknown.
+  private assertCanManage(target: { role?: UserRole | string | null }, requesterRole?: UserRole) {
+    if (!requesterRole) return;
+    const targetIdx = this.roleOrder.indexOf(target?.role as UserRole);
+    if (targetIdx > this.roleOrder.indexOf(requesterRole)) {
+      throw new ForbiddenException('Não pode gerir um utilizador com uma role superior à sua');
+    }
+  }
+
   async create(dto: CreateUserDto, organizationId: string, creatorRole: UserRole) {
     // Role escalation protection
     const roleOrder = this.roleOrder;
     const creatorIdx = roleOrder.indexOf(creatorRole);
     const newRoleIdx = roleOrder.indexOf(dto.role || 'VIEWER');
-    if (newRoleIdx > creatorIdx) {
+    if (newRoleIdx < 0 || newRoleIdx > creatorIdx) {
       throw new ForbiddenException('Cannot create a user with higher role than yourself');
     }
 
@@ -107,7 +116,8 @@ export class UsersService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateUserDto, requesterId: string, requesterRole: UserRole) {
-    await this.findOne(id, organizationId);
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
 
     if (dto.role && id === requesterId) {
       throw new ForbiddenException('Não pode alterar a sua própria role. Peça a outro administrador.');
@@ -120,31 +130,37 @@ export class UsersService {
       }
     }
 
-    return this.prisma.user.update({
-      where: { id },
-      data: dto,
-      select: this.safeSelect(),
-    });
+    // Only the profile fields below can be changed here - never organizationId, status, password/MFA/invite
+    // columns or anything else the body may carry.
+    const data: Prisma.UserUncheckedUpdateManyInput = {};
+    if (dto.firstName !== undefined) data.firstName = dto.firstName;
+    if (dto.lastName !== undefined) data.lastName = dto.lastName;
+    if (dto.phone !== undefined) data.phone = dto.phone;
+    if (dto.role !== undefined) data.role = dto.role;
+
+    // updateMany keeps the organisation scope inside the write itself; then read back the safe projection.
+    const { count } = await this.prisma.user.updateMany({ where: { id, organizationId }, data });
+    if (count === 0) throw new NotFoundException('User not found');
+    return this.findOne(id, organizationId);
   }
 
-  async setOrgRole(id: string, organizationId: string, orgRoleId: string | null) {
-    await this.findOne(id, organizationId);
+  async setOrgRole(id: string, organizationId: string, orgRoleId: string | null, requesterRole?: UserRole) {
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
 
     if (orgRoleId) {
       const role = await this.prisma.orgRole.findFirst({ where: { id: orgRoleId, organizationId } });
       if (!role) throw new NotFoundException('Role personalizado não encontrado');
     }
 
-    return this.prisma.user.update({
-      where: { id },
-      data: { orgRoleId },
-      select: this.safeSelect(),
-    });
+    await this.prisma.user.updateMany({ where: { id, organizationId }, data: { orgRoleId } });
+    return this.findOne(id, organizationId);
   }
 
-  async suspend(id: string, organizationId: string, requesterId: string) {
+  async suspend(id: string, organizationId: string, requesterId: string, requesterRole?: UserRole) {
     if (id === requesterId) throw new ForbiddenException('Não pode suspender a sua própria conta');
-    await this.findOne(id, organizationId);
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
     const updated = await this.prisma.user.update({
       where: { id },
       data: { status: 'SUSPENDED' },
@@ -165,8 +181,9 @@ export class UsersService {
     return updated;
   }
 
-  async reactivate(id: string, organizationId: string, requesterId?: string) {
-    await this.findOne(id, organizationId);
+  async reactivate(id: string, organizationId: string, requesterId?: string, requesterRole?: UserRole) {
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
     const updated = await this.prisma.user.update({
       where: { id },
       data: { status: 'ACTIVE' },
@@ -194,9 +211,10 @@ export class UsersService {
    * or losing audit trail for users who've done real work — suspend should
    * be used instead in that case.
    */
-  async remove(id: string, organizationId: string, requesterId: string) {
+  async remove(id: string, organizationId: string, requesterId: string, requesterRole?: UserRole) {
     if (id === requesterId) throw new ForbiddenException('Não pode eliminar a sua própria conta');
     const user = await this.findOne(id, organizationId);
+    this.assertCanManage(user, requesterRole);
 
     const [
       assignedTasks,
@@ -274,9 +292,10 @@ export class UsersService {
     return { success: true };
   }
 
-  async adminSetPassword(id: string, organizationId: string, newPassword: string) {
-    await this.findOne(id, organizationId);
-    if (newPassword.length < 8) {
+  async adminSetPassword(id: string, organizationId: string, newPassword: string, requesterRole?: UserRole) {
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
       throw new ForbiddenException('Password must be at least 8 characters');
     }
     const hashed = await bcrypt.hash(newPassword, 12);
@@ -302,8 +321,9 @@ export class UsersService {
     return { success: true };
   }
 
-  async resendInvite(id: string, organizationId: string) {
+  async resendInvite(id: string, organizationId: string, requesterRole?: UserRole) {
     const user = await this.findOne(id, organizationId);
+    this.assertCanManage(user, requesterRole);
     const inviteToken = uuid();
     const inviteExpiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
 

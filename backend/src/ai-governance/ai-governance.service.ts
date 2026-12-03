@@ -17,9 +17,18 @@ const ASSESSMENT_TEXTS = [
   'humanOversightPlan', 'fundamentalRightsImpact', 'conformityAssessment',
 ] as const;
 
-const CONTROL_FIELDS = ['status', 'applicable', 'justification', 'implementationNotes', 'owner', 'evidence', 'targetDate', 'completedAt'] as const;
-/** Only what a person fills in: never the organisation, the code or the history marks. */
-const editable = (dto: any) => Object.fromEntries(CONTROL_FIELDS.filter(f => dto?.[f] !== undefined).map(f => [f, dto[f]]));
+const CONTROL_STATUSES = ['NOT_STARTED', 'PLANNED', 'IN_PROGRESS', 'IMPLEMENTED', 'NOT_APPLICABLE'] as const;
+
+/** Only what a person fills in about a control; the code and the title come from the standard. */
+const editable = (dto: any) => {
+  const data: any = {};
+  const has = (k: string) => dto?.[k] !== undefined;
+  if (has('status')) data.status = oneOf(dto.status, CONTROL_STATUSES, 'Estado');
+  if (has('applicable')) data.applicable = boolStrict(dto.applicable, 'Aplicável');
+  for (const k of ['justification', 'implementationNotes', 'owner', 'evidence']) if (has(k)) data[k] = text(dto[k]);
+  for (const k of ['targetDate', 'completedAt']) if (has(k)) data[k] = date(dto[k], 'Data');
+  return data;
+};
 
 @Injectable()
 export class AiGovernanceService {

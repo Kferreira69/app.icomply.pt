@@ -17,8 +17,12 @@ export class CapaController {
 
   @Post()
   @RequireModule('capa', 2)
-  create(@Body() dto: CreateCapaDto, @CurrentUser('id') userId: string) {
-    return this.service.create(dto, userId);
+  create(
+    @Body() dto: CreateCapaDto,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.service.create(dto, userId, orgId);
   }
 
   @Get()

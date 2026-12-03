@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { boolStrict, text } from '../common/utils/input';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 
 @Injectable()
@@ -142,11 +143,40 @@ export class TrustCenterService {
 
   // ── Protected: update settings ────────────────────────────────
 
+  // Only these fields can be written from the request; organizationId, id and anything else are ignored.
+  // The values are rendered on a public page, so colour / e-mail / logo are validated, not just trimmed.
+  private settingsChanges(dto: any) {
+    const data: any = {};
+    for (const k of ['isPublic', 'showFrameworks', 'showEvidence', 'showAudits', 'showPolicies', 'showVendors', 'showRisks'] as const) {
+      if (dto?.[k] !== undefined) data[k] = boolStrict(dto[k], k);
+    }
+    if (dto?.customMessage !== undefined) data.customMessage = text(dto.customMessage, 2000);
+    if (dto?.customTitle !== undefined) data.customTitle = text(dto.customTitle, 200);
+    if (dto?.contactEmail !== undefined) {
+      const email = text(dto.contactEmail, 254);
+      if (email && !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(email)) throw new BadRequestException('Email de contacto inválido');
+      data.contactEmail = email;
+    }
+    if (dto?.logoUrl !== undefined) {
+      const url = text(dto.logoUrl, 2000);
+      if (url && !/^(https?:\/\/|\/)[^\s"'<>]+$/i.test(url)) throw new BadRequestException('URL do logótipo inválido');
+      data.logoUrl = url;
+    }
+    if (dto?.accentColor !== undefined) {
+      const color = text(dto.accentColor, 9);
+      if (color && !/^#[0-9a-fA-F]{3,8}$/.test(color)) throw new BadRequestException('Cor de destaque inválida (use #RRGGBB)');
+      // accentColor is a non-null column with a default: clearing it falls back to the default.
+      data.accentColor = color || '#2563eb';
+    }
+    return data;
+  }
+
   async updateSettings(organizationId: string, dto: any) {
+    const changes = this.settingsChanges(dto);
     return this.prisma.trustCenterSettings.upsert({
       where: { organizationId },
-      create: { organizationId, ...dto },
-      update: dto,
+      create: { ...changes, organizationId },
+      update: changes,
     });
   }
 }

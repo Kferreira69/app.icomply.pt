@@ -1,5 +1,32 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { boolStrict, date, oneOf, required, text, textList } from '../common/utils/input';
+
+export const GOVERNANCE_DOMAINS = [
+  'SECURITY', 'PRIVACY', 'AI_GOVERNANCE', 'ETHICS_SPEAKUP', 'WORKFORCE', 'THIRD_PARTY', 'AUDIT_ASSURANCE',
+  'REGULATORY_CHANGE', 'AML_FINANCIAL', 'ESG', 'DATA_RECORDS', 'RESILIENCE', 'QUALITY', 'CORPORATE',
+] as const;
+export const UNIFIED_CONTROL_STATUSES = ['NOT_STARTED', 'PLANNED', 'IN_PROGRESS', 'IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE', 'GAP'] as const;
+export const AUTOMATION_LEVELS = ['MANUAL', 'PARTIAL', 'AUTOMATED'] as const;
+export const TESTING_FREQUENCIES = ['CONTINUOUS', 'MONTHLY', 'QUARTERLY', 'ANNUAL'] as const;
+export const OBLIGATION_STATUSES = [
+  'MONITORING', 'IN_PROGRESS', 'COMPLIANT', 'NON_COMPLIANT', 'NOT_APPLICABLE',
+  'ACTIVE', 'PENDING', 'EXPIRED', 'ARCHIVED', // offered by the obligations page
+] as const;
+export const OBLIGATION_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+const MAX_BULK = 200;
+const MAX_SEED_DOMAINS = 20;
+
+/** Optional enum: empty/null clears the column, anything else must be one of the allowed values. */
+const enumOrNull = <T extends string>(v: unknown, allowed: readonly T[], label: string): T | null =>
+  v === undefined || v === null || v === '' ? null : oneOf(v, allowed, label);
+
+/** Query-string value as a plain string. */
+const qs = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+const qint = (v: unknown, def: number, max: number): number => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= 1 ? Math.min(n, max) : def;
+};
 
 // ── Framework mapping catalogue ───────────────────────────────────────────────
 // Each entry maps a unified control to specific clauses in regulatory frameworks.
@@ -255,11 +282,15 @@ export class UnifiedControlsService {
   // ── Controls CRUD ────────────────────────────────────────────
 
   async list(orgId: string, query: any = {}) {
-    const { domain, status, page = 1, limit = 50, search } = query;
+    const domain = qs(query.domain);
+    const status = qs(query.status);
+    const search = qs(query.search);
+    const page = qint(query.page, 1, 100000);
+    const limit = qint(query.limit, 50, 500);
     return this.prisma.unifiedControl.findMany({
       where: {
         organizationId: orgId,
-        ...(domain ? { domain } : {}),
+        ...(domain ? { domain: domain as any } : {}),
         ...(status ? { status } : {}),
         ...(search ? { OR: [
           { title: { contains: search, mode: 'insensitive' } },
@@ -271,36 +302,84 @@ export class UnifiedControlsService {
       },
       orderBy: [{ domain: 'asc' }, { controlId: 'asc' }],
       skip: (page - 1) * limit,
-      take: Number(limit),
+      take: limit,
     });
   }
 
+  /** Only these fields can be written; organisation, id and timestamps cannot. */
+  private controlFields(dto: any, isCreate: boolean) {
+    const data: any = {};
+    if (isCreate || dto?.domain !== undefined) data.domain = oneOf(dto?.domain, GOVERNANCE_DOMAINS, 'Domínio');
+    if (isCreate || dto?.controlId !== undefined) data.controlId = required(dto?.controlId, 'Código', 50);
+    if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.objective !== undefined) data.objective = text(dto.objective);
+    if (dto?.frameworkMappings !== undefined) {
+      data.frameworkMappings = dto.frameworkMappings === null ? [] : textList(dto.frameworkMappings, 'Mapeamentos', 100, 100);
+    }
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, UNIFIED_CONTROL_STATUSES, 'Estado');
+    if (dto?.implementationNotes !== undefined) data.implementationNotes = text(dto.implementationNotes);
+    if (dto?.automationLevel !== undefined) data.automationLevel = enumOrNull(dto.automationLevel, AUTOMATION_LEVELS, 'Nível de automatização');
+    if (dto?.testingFrequency !== undefined) data.testingFrequency = enumOrNull(dto.testingFrequency, TESTING_FREQUENCIES, 'Frequência de teste');
+    if (dto?.owner !== undefined) data.owner = text(dto.owner, 300);
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    if (dto?.lastTestedAt !== undefined) data.lastTestedAt = date(dto.lastTestedAt, 'Último teste');
+    if (dto?.nextReviewAt !== undefined) data.nextReviewAt = date(dto.nextReviewAt, 'Próxima revisão');
+    if (dto?.applicable !== undefined) data.applicable = boolStrict(dto.applicable, 'Aplicável');
+    if (dto?.naJustification !== undefined) data.naJustification = text(dto.naJustification);
+    return data;
+  }
+
+  /** (organizationId, controlId) is unique: report a clash as a 400 instead of a 500. */
+  private async writeControl<T>(op: () => Promise<T>): Promise<T> {
+    try {
+      return await op();
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new BadRequestException('Já existe um controlo com esse código');
+      throw e;
+    }
+  }
+
   async create(orgId: string, dto: any) {
-    return this.prisma.unifiedControl.create({
-      data: { organizationId: orgId, ...dto },
-    });
+    const data = this.controlFields(dto, true);
+    return this.writeControl(() => this.prisma.unifiedControl.create({
+      data: { ...data, organizationId: orgId },
+    }));
   }
 
   async update(orgId: string, id: string, dto: any) {
     await this.assertOwnership(orgId, id);
-    return this.prisma.unifiedControl.update({ where: { id }, data: dto });
+    const data = this.controlFields(dto, false);
+    return this.writeControl(() => this.prisma.unifiedControl.update({ where: { id }, data }));
   }
 
   async bulkUpdateStatus(orgId: string, updates: Array<{ id: string; status: string; notes?: string }>) {
-    return Promise.all(updates.map(u =>
-      this.prisma.unifiedControl.update({
-        where: { id: u.id },
-        data: { status: u.status, implementationNotes: u.notes },
-      }),
-    ));
+    if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
+    if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
+    const prepared = updates.map(u => {
+      const id = text(u?.id, 100);
+      if (!id) throw new BadRequestException('Cada alteração precisa de id');
+      const data: any = { status: oneOf(u?.status, UNIFIED_CONTROL_STATUSES, 'Estado') };
+      if (u?.notes !== undefined) data.implementationNotes = text(u.notes);
+      return { id, data };
+    });
+    const results = await Promise.all(
+      prepared.map(({ id, data }) =>
+        this.prisma.unifiedControl.updateMany({ where: { id, organizationId: orgId }, data }),
+      ),
+    );
+    return { updated: results.reduce((sum, r) => sum + r.count, 0) };
   }
 
   // ── Auto-seed from catalogue ──────────────────────────────────
 
   async seedFromCatalogue(orgId: string, domains: string[]) {
+    if (!Array.isArray(domains) || domains.length === 0) throw new BadRequestException('Indique pelo menos um domínio');
+    if (domains.length > MAX_SEED_DOMAINS) throw new BadRequestException(`No máximo ${MAX_SEED_DOMAINS} domínios por pedido`);
     const created: any[] = [];
-    for (const domain of domains) {
-      const catalogue = FRAMEWORK_CATALOGUE[domain] || [];
+    for (const domain of new Set(domains)) {
+      if (typeof domain !== 'string' || !Object.prototype.hasOwnProperty.call(FRAMEWORK_CATALOGUE, domain)) continue;
+      const catalogue = FRAMEWORK_CATALOGUE[domain];
       for (const [i, entry] of catalogue.entries()) {
         const controlId = `${domain.substring(0, 3)}-${String(i + 1).padStart(3, '0')}`;
         try {
@@ -329,14 +408,22 @@ export class UnifiedControlsService {
 
   async linkEvidence(orgId: string, controlId: string, evidenceId: string, notes?: string) {
     await this.assertOwnership(orgId, controlId);
+    // The evidence must belong to the caller's organisation too (it has no organizationId of its own).
+    const evidence = await this.prisma.evidence.findFirst({
+      where: { id: evidenceId, uploadedBy: { organizationId: orgId } },
+      select: { id: true },
+    });
+    if (!evidence) throw new NotFoundException('Evidence not found');
+    const cleanNotes = text(notes);
     return this.prisma.unifiedControlEvidence.upsert({
       where: { controlId_evidenceId: { controlId, evidenceId } },
-      create: { controlId, evidenceId, notes },
-      update: { notes },
+      create: { controlId, evidenceId, notes: cleanNotes },
+      update: { notes: cleanNotes },
     });
   }
 
-  async unlinkEvidence(controlId: string, evidenceId: string) {
+  async unlinkEvidence(orgId: string, controlId: string, evidenceId: string) {
+    await this.assertOwnership(orgId, controlId);
     return this.prisma.unifiedControlEvidence.deleteMany({
       where: { controlId, evidenceId },
     });
@@ -345,35 +432,64 @@ export class UnifiedControlsService {
   // ── Regulatory obligations ────────────────────────────────────
 
   async listObligations(orgId: string, query: any = {}) {
-    const { domain, status, priority, page = 1, limit = 30 } = query;
+    const domain = qs(query.domain);
+    const status = qs(query.status);
+    const priority = qs(query.priority);
+    const page = qint(query.page, 1, 100000);
+    const limit = qint(query.limit, 30, 500);
     return this.prisma.regulatoryObligation.findMany({
       where: {
         organizationId: orgId,
-        ...(domain ? { domain } : {}),
+        ...(domain ? { domain: domain as any } : {}),
         ...(status ? { status } : {}),
         ...(priority ? { priority } : {}),
       },
       orderBy: [{ priority: 'desc' }, { complianceDate: 'asc' }],
       skip: (page - 1) * limit,
-      take: Number(limit),
+      take: limit,
     });
   }
 
+  /** Only these fields can be written; organisation and audit columns cannot. */
+  private async obligationFields(orgId: string, dto: any, isCreate: boolean) {
+    const data: any = {};
+    if (isCreate || dto?.domain !== undefined) data.domain = oneOf(dto?.domain, GOVERNANCE_DOMAINS, 'Domínio');
+    if (isCreate || dto?.regulation !== undefined) data.regulation = required(dto?.regulation, 'Regulamento', 300);
+    if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.jurisdiction !== undefined) data.jurisdiction = text(dto.jurisdiction, 50) ?? 'EU';
+    if (dto?.obligationCode !== undefined) data.obligationCode = text(dto.obligationCode, 100);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.effectiveDate !== undefined) data.effectiveDate = date(dto.effectiveDate, 'Data de entrada em vigor');
+    if (dto?.complianceDate !== undefined) data.complianceDate = date(dto.complianceDate, 'Data de conformidade');
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, OBLIGATION_STATUSES, 'Estado');
+    if (dto?.priority !== undefined) data.priority = oneOf(dto.priority, OBLIGATION_PRIORITIES, 'Prioridade');
+    if (dto?.sourceUrl !== undefined) data.sourceUrl = text(dto.sourceUrl, 1000);
+    if (dto?.internalNotes !== undefined) data.internalNotes = text(dto.internalNotes);
+    if (dto?.ownerId !== undefined) {
+      const ownerId = text(dto.ownerId, 100);
+      if (!ownerId) {
+        data.ownerId = null;
+      } else {
+        const user = await this.prisma.user.findFirst({ where: { id: ownerId, organizationId: orgId }, select: { id: true } });
+        if (!user) throw new BadRequestException('Responsável inválido (não pertence à organização)');
+        data.ownerId = user.id;
+      }
+    }
+    return data;
+  }
+
   async createObligation(orgId: string, dto: any) {
+    const data = await this.obligationFields(orgId, dto, true);
     return this.prisma.regulatoryObligation.create({
-      data: {
-        organizationId: orgId,
-        ...dto,
-        effectiveDate:  dto.effectiveDate  ? new Date(dto.effectiveDate)  : undefined,
-        complianceDate: dto.complianceDate ? new Date(dto.complianceDate) : undefined,
-      },
+      data: { ...data, organizationId: orgId },
     });
   }
 
   async updateObligation(orgId: string, id: string, dto: any) {
-    const rec = await this.prisma.regulatoryObligation.findUnique({ where: { id } });
-    if (!rec || rec.organizationId !== orgId) throw new NotFoundException();
-    return this.prisma.regulatoryObligation.update({ where: { id }, data: dto });
+    const rec = await this.prisma.regulatoryObligation.findFirst({ where: { id, organizationId: orgId } });
+    if (!rec) throw new NotFoundException();
+    const data = await this.obligationFields(orgId, dto, false);
+    return this.prisma.regulatoryObligation.update({ where: { id }, data });
   }
 
   // ── Impact analysis: what frameworks does a control gap affect? ─
@@ -408,7 +524,7 @@ export class UnifiedControlsService {
   // ── Helper ────────────────────────────────────────────────────
 
   private async assertOwnership(orgId: string, id: string) {
-    const rec = await this.prisma.unifiedControl.findUnique({ where: { id } });
-    if (!rec || rec.organizationId !== orgId) throw new NotFoundException();
+    const rec = await this.prisma.unifiedControl.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
+    if (!rec) throw new NotFoundException();
   }
 }

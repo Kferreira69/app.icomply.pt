@@ -48,11 +48,12 @@ export class OrganizationsController {
 
   @Get(':id')
   @Roles(UserRole.ADMIN)
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.findOne(id, user);
   }
 
   @Patch('my')
+  @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Update current organization settings' })
   updateMyOrg(
     @CurrentUser('organizationId') orgId: string,
@@ -63,7 +64,7 @@ export class OrganizationsController {
 
   @Patch(':id')
   @Roles(UserRole.ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateOrganizationDto) {
-    return this.service.update(id, dto);
+  update(@Param('id') id: string, @Body() dto: UpdateOrganizationDto, @CurrentUser() user: any) {
+    return this.service.update(id, dto, user);
   }
 }

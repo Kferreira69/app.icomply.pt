@@ -5,6 +5,7 @@ import { PermissionsService } from '../permissions/permissions.service';
 import {
   DOC_ALLOWED_EXT, DOC_MAX_BYTES, isAllowedDocFile, nextMinorVersion,
 } from '../common/storage/upload-rules';
+import { text } from '../common/utils/input';
 import { DEFAULT_DOC_STANDARD, DOC_STANDARDS, DOC_STANDARD_KEYS, standardLabel } from './document-standards';
 
 export const QUALITY_DOC_TYPES = ['MANUAL', 'PROCEDURE', 'INSTRUCTION', 'FORM', 'RECORD', 'OTHER'] as const;
@@ -254,11 +255,11 @@ export class QualityDocumentsService {
       data.alsoStandards = also;
     }
     if (body.title !== undefined) {
-      data.title = String(body.title).trim();
+      data.title = text(body.title, 300);
       if (!data.title) throw new BadRequestException('Título obrigatório');
     }
-    if (body.code !== undefined) data.code = body.code ? String(body.code).trim() : null;
-    if (body.description !== undefined) data.description = body.description || null;
+    if (body.code !== undefined) data.code = text(body.code, 100);
+    if (body.description !== undefined) data.description = text(body.description, 4000);
     if (body.docType !== undefined && QUALITY_DOC_TYPES.includes(body.docType)) data.docType = body.docType;
     if (body.clause !== undefined) {
       if (!/^\d+(\.\d+)*$/.test(String(body.clause))) throw new BadRequestException('Cláusula inválida');

@@ -1,9 +1,21 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateRiskDto } from './dto/create-risk.dto';
 import { UpdateRiskDto } from './dto/update-risk.dto';
-import { RiskStatus, NotificationType } from '../generated/prisma/client';
+import { RiskStatus, RiskLikelihood, RiskImpact, NotificationType } from '../generated/prisma/client';
+import { date, intBetween, oneOf, required, text } from '../common/utils/input';
+
+const RISK_LIKELIHOODS = Object.values(RiskLikelihood) as readonly RiskLikelihood[];
+const RISK_IMPACTS = Object.values(RiskImpact) as readonly RiskImpact[];
+const RISK_STATUSES = Object.values(RiskStatus) as readonly RiskStatus[];
+const TREATMENT_TYPES = ['MITIGATE', 'ACCEPT', 'TRANSFER', 'AVOID'] as const;
+const TREATMENT_STATUSES = ['PLANNED', 'IN_PROGRESS', 'COMPLETED'] as const;
+const RISK_APPETITES = ['ABOVE', 'AT', 'BELOW'] as const;
+const MAX_FRAMEWORKS_PER_RISK = 50;
+
+// '' / null mean "not provided" for the optional treatment fields (the forms send empty strings).
+const present = (v: unknown) => v !== undefined && v !== null && v !== '';
 
 // Likelihood and impact map 1-5
 // Includes aliases for extended enum values that may appear in DTOs or imports
@@ -39,11 +51,54 @@ export class RisksService {
     private notifications: NotificationsService,
   ) {}
 
+  // The DTO classes are whitelisted by the ValidationPipe, but what reaches Prisma is built field by field:
+  // organizationId / ownerId / scores / accepted* / closedAt never come from the body, and every reference
+  // (project, frameworks) must exist in the caller's organisation.
+  private async riskChanges(dto: any, organizationId: string, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.category !== undefined) data.category = text(dto.category, 200);
+    if (creating || dto?.likelihood !== undefined) data.likelihood = oneOf(dto?.likelihood, RISK_LIKELIHOODS, 'Probabilidade');
+    if (creating || dto?.impact !== undefined) data.impact = oneOf(dto?.impact, RISK_IMPACTS, 'Impacto');
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, RISK_STATUSES, 'Estado');
+    if (dto?.mitigationPlan !== undefined) data.mitigationPlan = text(dto.mitigationPlan);
+    if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Prazo');
+    if (dto?.reviewDate !== undefined) data.reviewDate = date(dto.reviewDate, 'Data de revisão');
+    if (dto?.acceptancePlan !== undefined) data.acceptancePlan = text(dto.acceptancePlan);
+    if (!creating && dto?.residualScore !== undefined && dto.residualScore !== null) {
+      data.residualScore = intBetween(dto.residualScore, 0, 25, 'Score residual');
+    }
+    if (dto?.projectId !== undefined) {
+      const projectId = text(dto.projectId, 100);
+      if (projectId) {
+        const project = await this.prisma.project.findFirst({ where: { id: projectId, organizationId }, select: { id: true } });
+        if (!project) throw new BadRequestException('Projeto inválido');
+      }
+      data.projectId = projectId;
+    }
+    return data;
+  }
+
+  private async frameworkIdsOf(raw: unknown): Promise<string[] | undefined> {
+    if (raw === undefined || raw === null) return undefined;
+    if (!Array.isArray(raw)) throw new BadRequestException('Frameworks deve ser uma lista');
+    if (raw.length > MAX_FRAMEWORKS_PER_RISK) throw new BadRequestException(`No máximo ${MAX_FRAMEWORKS_PER_RISK} frameworks`);
+    const ids = [...new Set(raw.map(x => required(x, 'Framework', 100)))];
+    if (ids.length) {
+      const count = await this.prisma.framework.count({ where: { id: { in: ids } } });
+      if (count !== ids.length) throw new BadRequestException('Framework inválida');
+    }
+    return ids;
+  }
+
   async create(dto: CreateRiskDto, organizationId: string, ownerId: string) {
+    const riskData = await this.riskChanges(dto, organizationId, true);
+    const frameworkIds = await this.frameworkIdsOf(dto.frameworkIds);
+    dto = { ...dto, likelihood: riskData.likelihood, impact: riskData.impact };
     const inherentScore =
       (LIKELIHOOD_VALUES[dto.likelihood] ?? 1) * (IMPACT_VALUES[dto.impact] ?? 1);
     const riskLevel = calcRiskLevel(dto.likelihood, dto.impact);
-    const { frameworkIds, ...riskData } = dto;
 
     const risk = await this.prisma.risk.create({
       data: {
@@ -155,12 +210,12 @@ export class RisksService {
       },
     }).catch(() => {}); // non-blocking
 
-    const { frameworkIds, ...restDto } = dto;
-    const updateData: any = { ...restDto };
-    const effectiveLikelihood = dto.likelihood ?? existing.likelihood;
-    const effectiveImpact = dto.impact ?? existing.impact;
+    const updateData: any = await this.riskChanges(dto, organizationId, false);
+    const frameworkIds = await this.frameworkIdsOf(dto.frameworkIds);
+    const effectiveLikelihood = updateData.likelihood ?? existing.likelihood;
+    const effectiveImpact = updateData.impact ?? existing.impact;
 
-    if (dto.likelihood || dto.impact) {
+    if (updateData.likelihood || updateData.impact) {
       const l = LIKELIHOOD_VALUES[effectiveLikelihood] ?? 1;
       const i = IMPACT_VALUES[effectiveImpact] ?? 1;
       updateData.inherentScore = l * i;
@@ -201,17 +256,36 @@ export class RisksService {
 
   async updateTreatmentPlan(id: string, organizationId: string, dto: any) {
     await this.findOne(id, organizationId);
+
+    // Unknown keys the forms also send (treatmentOwner, riskOwner, residualLevel...) are ignored.
+    const treatmentType = present(dto?.treatmentType) ? oneOf(dto.treatmentType, TREATMENT_TYPES, 'Tipo de tratamento') : undefined;
+    const treatmentStatus = present(dto?.treatmentStatus) ? oneOf(dto.treatmentStatus, TREATMENT_STATUSES, 'Estado do tratamento') : undefined;
+    // '' clears these two; a missing key leaves them as they are.
+    const riskAppetite = dto?.riskAppetite === ''
+      ? null
+      : present(dto?.riskAppetite) ? oneOf(dto.riskAppetite, RISK_APPETITES, 'Apetite de risco') : undefined;
+    const treatmentPlan = dto?.treatmentPlan !== undefined ? text(dto.treatmentPlan) : undefined;
+    const treatmentDueDate = present(dto?.treatmentDueDate) ? date(dto.treatmentDueDate, 'Prazo de tratamento') ?? undefined : undefined;
+    const residualScore = present(dto?.residualScore) && Number(dto.residualScore) !== 0
+      ? intBetween(dto.residualScore, 1, 25, 'Score residual')
+      : undefined;
+    const treatmentOwnerId = present(dto?.treatmentOwnerId) ? String(dto.treatmentOwnerId) : undefined;
+    if (treatmentOwnerId) {
+      const owner = await this.prisma.user.findFirst({ where: { id: treatmentOwnerId, organizationId }, select: { id: true } });
+      if (!owner) throw new BadRequestException('Responsável inválido');
+    }
+
     return this.prisma.risk.update({
       where: { id },
       data: {
-        treatmentType:   dto.treatmentType,
-        treatmentPlan:   dto.treatmentPlan,
-        treatmentStatus: dto.treatmentStatus,
-        treatmentOwnerId: dto.treatmentOwnerId,
-        treatmentDueDate: dto.treatmentDueDate ? new Date(dto.treatmentDueDate) : undefined,
-        treatmentCompletedAt: dto.treatmentStatus === 'COMPLETED' ? new Date() : undefined,
-        residualScore:   dto.residualScore ? Number(dto.residualScore) : undefined,
-        riskAppetite:    dto.riskAppetite,
+        treatmentType,
+        treatmentPlan,
+        treatmentStatus,
+        treatmentOwnerId,
+        treatmentDueDate,
+        treatmentCompletedAt: treatmentStatus === 'COMPLETED' ? new Date() : undefined,
+        residualScore,
+        riskAppetite,
       },
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
     });
@@ -225,7 +299,7 @@ export class RisksService {
         treatmentType:        'ACCEPT',
         acceptedAt:           new Date(),
         acceptedById:         userId,
-        acceptanceRationale:  dto.rationale,
+        acceptanceRationale:  text(dto?.rationale) ?? undefined,
         treatmentStatus:      'COMPLETED',
         status:               'ACCEPTED' as any,
       },

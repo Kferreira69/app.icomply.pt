@@ -1,40 +1,80 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ActionPlanStatus, ActionTaskStatus } from '../generated/prisma/client';
+import { date, intBetween, oneOf, required, text } from '../common/utils/input';
+
+const PLAN_STATUSES = ['DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED'] as const;
+const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED'] as const;
+const MAX_TASKS_PER_PLAN = 200;
 
 @Injectable()
 export class ActionPlansService {
   constructor(private prisma: PrismaService) {}
 
-  async create(organizationId: string, ownerId: string, dto: {
-    title: string;
-    description?: string;
-    entityType?: string;
-    entityId?: string;
-    startDate?: string;
-    endDate?: string;
-    tasks?: Array<{ title: string; description?: string; assigneeId?: string; startDate?: string; dueDate?: string; sortOrder?: number }>;
-  }) {
+  // Users referenced from a request (plan owner, task assignee) must belong to the caller's organisation.
+  private async assertUsersInOrg(ids: (string | null | undefined)[], organizationId: string) {
+    const unique = [...new Set(ids.filter((x): x is string => !!x))];
+    if (!unique.length) return;
+    const count = await this.prisma.user.count({ where: { id: { in: unique }, organizationId } });
+    if (count !== unique.length) throw new BadRequestException('Responsável inválido');
+  }
+
+  // Only the fields below can be set from a request; organizationId, ownerId (on create), status
+  // (on create), completedAt and the rest of the body are ignored.
+  private taskChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.assigneeId !== undefined) data.assigneeId = text(dto.assigneeId, 100);
+    if (dto?.startDate !== undefined) data.startDate = date(dto.startDate, 'Data de início');
+    if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Prazo');
+    if (dto?.sortOrder !== undefined && dto.sortOrder !== null && dto.sortOrder !== '') {
+      data.sortOrder = intBetween(dto.sortOrder, 0, 100000, 'Ordem');
+    }
+    if (!creating) {
+      if (dto?.status !== undefined) data.status = oneOf(dto.status, TASK_STATUSES, 'Estado');
+      if (dto?.progress !== undefined) data.progress = intBetween(dto.progress, 0, 100, 'Progresso');
+    }
+    return data;
+  }
+
+  private planChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.startDate !== undefined) data.startDate = date(dto.startDate, 'Data de início');
+    if (dto?.endDate !== undefined) data.endDate = date(dto.endDate, 'Data de fim');
+    if (creating) {
+      if (dto?.entityType !== undefined) data.entityType = text(dto.entityType, 100);
+      if (dto?.entityId !== undefined) data.entityId = text(dto.entityId, 100);
+    } else {
+      if (dto?.status !== undefined) data.status = oneOf(dto.status, PLAN_STATUSES, 'Estado');
+      if (dto?.ownerId !== undefined) data.ownerId = required(dto.ownerId, 'Responsável', 100);
+    }
+    return data;
+  }
+
+  async create(organizationId: string, ownerId: string, dto: any) {
+    const plan = this.planChanges(dto, true);
+    let tasks: any[] = [];
+    if (dto?.tasks !== undefined && dto?.tasks !== null) {
+      if (!Array.isArray(dto.tasks)) throw new BadRequestException('Tarefas deve ser uma lista');
+      if (dto.tasks.length > MAX_TASKS_PER_PLAN) {
+        throw new BadRequestException(`No máximo ${MAX_TASKS_PER_PLAN} tarefas por plano`);
+      }
+      tasks = dto.tasks.map((t: any, i: number) => {
+        const changes = this.taskChanges(t, true);
+        return { ...changes, sortOrder: changes.sortOrder ?? i };
+      });
+    }
+    await this.assertUsersInOrg(tasks.map(t => t.assigneeId), organizationId);
+
     return this.prisma.actionPlan.create({
       data: {
+        ...plan,
         organizationId,
         ownerId,
-        title: dto.title,
-        description: dto.description,
-        entityType: dto.entityType,
-        entityId: dto.entityId,
-        startDate: dto.startDate ? new Date(dto.startDate) : undefined,
-        endDate: dto.endDate ? new Date(dto.endDate) : undefined,
-        tasks: dto.tasks ? {
-          create: dto.tasks.map((t, i) => ({
-            title: t.title,
-            description: t.description,
-            assigneeId: t.assigneeId,
-            startDate: t.startDate ? new Date(t.startDate) : undefined,
-            dueDate: t.dueDate ? new Date(t.dueDate) : undefined,
-            sortOrder: t.sortOrder ?? i,
-          })),
-        } : undefined,
+        tasks: tasks.length ? { create: tasks } : undefined,
       },
       include: this.fullInclude(),
     });
@@ -61,22 +101,13 @@ export class ActionPlansService {
     return plan;
   }
 
-  async update(id: string, organizationId: string, dto: {
-    title?: string;
-    description?: string;
-    status?: ActionPlanStatus;
-    startDate?: string | null;
-    endDate?: string | null;
-    ownerId?: string;
-  }) {
+  async update(id: string, organizationId: string, dto: any) {
     await this.findOne(id, organizationId);
+    const data = this.planChanges(dto, false);
+    await this.assertUsersInOrg([data.ownerId], organizationId);
     return this.prisma.actionPlan.update({
       where: { id },
-      data: {
-        ...dto,
-        startDate: dto.startDate === null ? null : dto.startDate ? new Date(dto.startDate) : undefined,
-        endDate: dto.endDate === null ? null : dto.endDate ? new Date(dto.endDate) : undefined,
-      },
+      data,
       include: this.fullInclude(),
     });
   }
@@ -87,54 +118,32 @@ export class ActionPlansService {
     return { success: true };
   }
 
-  async createTask(planId: string, organizationId: string, dto: {
-    title: string;
-    description?: string;
-    assigneeId?: string;
-    startDate?: string;
-    dueDate?: string;
-    sortOrder?: number;
-  }) {
+  async createTask(planId: string, organizationId: string, dto: any) {
     await this.findOne(planId, organizationId);
+    const data = this.taskChanges(dto, true);
+    await this.assertUsersInOrg([data.assigneeId], organizationId);
     const count = await this.prisma.actionTask.count({ where: { actionPlanId: planId } });
     return this.prisma.actionTask.create({
-      data: {
-        actionPlanId: planId,
-        title: dto.title,
-        description: dto.description,
-        assigneeId: dto.assigneeId,
-        startDate: dto.startDate ? new Date(dto.startDate) : undefined,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
-        sortOrder: dto.sortOrder ?? count,
-      },
+      data: { ...data, sortOrder: data.sortOrder ?? count, actionPlanId: planId },
       include: { assignee: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } },
     });
   }
 
-  async updateTask(taskId: string, organizationId: string, dto: {
-    title?: string;
-    description?: string;
-    assigneeId?: string | null;
-    status?: ActionTaskStatus;
-    progress?: number;
-    startDate?: string | null;
-    dueDate?: string | null;
-    sortOrder?: number;
-  }) {
+  async updateTask(taskId: string, organizationId: string, dto: any) {
     const task = await this.prisma.actionTask.findFirst({
       where: { id: taskId, plan: { organizationId } },
     });
     if (!task) throw new NotFoundException('Task not found');
 
-    const completedAt = dto.status === 'DONE' && task.status !== 'DONE' ? new Date() :
-                        dto.status && dto.status !== 'DONE' ? null : undefined;
+    const data = this.taskChanges(dto, false);
+    await this.assertUsersInOrg([data.assigneeId], organizationId);
+    const completedAt = data.status === 'DONE' && task.status !== 'DONE' ? new Date() :
+                        data.status && data.status !== 'DONE' ? null : undefined;
 
     return this.prisma.actionTask.update({
       where: { id: taskId },
       data: {
-        ...dto,
-        startDate: dto.startDate === null ? null : dto.startDate ? new Date(dto.startDate) : undefined,
-        dueDate: dto.dueDate === null ? null : dto.dueDate ? new Date(dto.dueDate) : undefined,
+        ...data,
         ...(completedAt !== undefined ? { completedAt } : {}),
       },
       include: { assignee: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } },

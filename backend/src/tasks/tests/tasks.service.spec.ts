@@ -1,0 +1,135 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { TasksService } from '../tasks.service';
+
+const ORG = 'org-1';
+
+function make() {
+  const prisma: any = {
+    project: { findFirst: jest.fn().mockResolvedValue({ id: 'p1', name: 'Proj' }) },
+    task: {
+      findFirst: jest.fn().mockResolvedValue({ id: 't1', status: 'TODO' }),
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 't-new', title: data.title, assigneeId: data.assigneeId, project: { name: 'Proj' }, ...data })),
+      update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 't1', ...data })),
+      updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+    },
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) },
+    control: { findUnique: jest.fn().mockResolvedValue({ id: 'c1' }) },
+    taskComment: { create: jest.fn().mockImplementation(async ({ data }: any) => data) },
+  };
+  const notifications: any = { create: jest.fn().mockResolvedValue({}) };
+  return { service: new TasksService(prisma, notifications), prisma, notifications };
+}
+
+describe('TasksService input handling', () => {
+  describe('create', () => {
+    it('requires the project to be in the organisation', async () => {
+      const { service, prisma } = make();
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(service.create({ projectId: 'foreign', title: 't' } as any, 'me', ORG)).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.project.findFirst.mock.calls[0][0].where).toEqual({ id: 'foreign', organizationId: ORG });
+      expect(prisma.task.create).not.toHaveBeenCalled();
+    });
+
+    it('sets createdById from the session and ignores protected columns in the body', async () => {
+      const { service, prisma } = make();
+      await service.create({
+        projectId: 'p1', title: ' Tarefa ', priority: 'HIGH', tags: ['a', ' b '], dueDate: '2026-05-01',
+        createdById: 'extra', completedAt: '2020-01-01', id: 'z', organizationId: 'extra',
+      } as any, 'me', ORG);
+      const data = prisma.task.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ projectId: 'p1', title: 'Tarefa', priority: 'HIGH', tags: ['a', 'b'], createdById: 'me' });
+      expect(data.dueDate).toBeInstanceOf(Date);
+      for (const k of ['completedAt', 'id', 'organizationId']) expect(data).not.toHaveProperty(k);
+    });
+
+    it('rejects an assignee / parent task from another organisation and bad values', async () => {
+      const { service, prisma } = make();
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.create({ projectId: 'p1', title: 't', assigneeId: 'stranger' } as any, 'me', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'stranger', organizationId: ORG });
+      prisma.task.findFirst.mockResolvedValue(null);
+      await expect(service.create({ projectId: 'p1', title: 't', parentId: 'foreign-task' } as any, 'me', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.task.findFirst.mock.calls[0][0].where).toEqual({ id: 'foreign-task', project: { organizationId: ORG } });
+      await expect(service.create({ projectId: 'p1', title: 't', priority: 'URGENT' } as any, 'me', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create({ projectId: 'p1', title: 't', dueDate: 'nope' } as any, 'me', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.task.create).not.toHaveBeenCalled();
+    });
+
+    it('still notifies a different assignee', async () => {
+      const { service, notifications } = make();
+      await service.create({ projectId: 'p1', title: 't', assigneeId: 'u2' } as any, 'me', ORG);
+      expect(notifications.create).toHaveBeenCalledTimes(1);
+      expect(notifications.create.mock.calls[0][0]).toMatchObject({ organizationId: ORG, userId: 'u2', entityType: 'Task' });
+    });
+  });
+
+  describe('update', () => {
+    it('is scoped to the organisation through the project', async () => {
+      const { service, prisma } = make();
+      prisma.task.findFirst.mockResolvedValue(null);
+      await expect(service.update('t1', ORG, { title: 'x' } as any, 'me')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.task.findFirst.mock.calls[0][0].where).toEqual({ id: 't1', project: { organizationId: ORG } });
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it('ignores createdById / id / completedAt from the body and stamps completedAt itself', async () => {
+      const { service, prisma } = make();
+      await service.update('t1', ORG, { status: 'DONE', createdById: 'extra', id: 'z', completedAt: '2000-01-01' } as any, 'me');
+      const data = prisma.task.update.mock.calls[0][0].data;
+      expect(data.status).toBe('DONE');
+      expect(data.completedAt).toBeInstanceOf(Date);
+      expect(data.completedAt.getFullYear()).toBeGreaterThan(2020);
+      for (const k of ['createdById', 'id']) expect(data).not.toHaveProperty(k);
+    });
+
+    it('clears completedAt when leaving DONE', async () => {
+      const { service, prisma } = make();
+      await service.update('t1', ORG, { status: 'IN_PROGRESS' } as any, 'me');
+      expect(prisma.task.update.mock.calls[0][0].data.completedAt).toBeNull();
+    });
+
+    it('cannot move the task to a project of another organisation, nor assign a foreign user', async () => {
+      const { service, prisma } = make();
+      prisma.project.findFirst.mockResolvedValue(null);
+      await expect(service.update('t1', ORG, { projectId: 'foreign' } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.project.findFirst.mock.calls[0][0].where).toEqual({ id: 'foreign', organizationId: ORG });
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.update('t1', ORG, { assigneeId: 'stranger' } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a task being its own parent and invalid status / hours', async () => {
+      const { service } = make();
+      await expect(service.update('t1', ORG, { parentId: 't1' } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update('t1', ORG, { status: 'WHATEVER' } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update('t1', ORG, { actualHours: 'abc' } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('bulkUpdateStatus', () => {
+    it('is org-scoped, validates the status and caps the number of ids', async () => {
+      const { service, prisma } = make();
+      await service.bulkUpdateStatus(['a', 'b'], 'DONE', ORG);
+      const call = prisma.task.updateMany.mock.calls[0][0];
+      expect(call.where).toEqual({ id: { in: ['a', 'b'] }, project: { organizationId: ORG } });
+      expect(call.data.status).toBe('DONE');
+      expect(call.data.completedAt).toBeInstanceOf(Date);
+
+      await expect(service.bulkUpdateStatus(['a'], 'NOPE' as any, ORG)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.bulkUpdateStatus([], 'DONE', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.bulkUpdateStatus('a' as any, 'DONE', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.bulkUpdateStatus(Array.from({ length: 201 }, (_, i) => `t${i}`), 'DONE', ORG)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.task.updateMany).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('addComment', () => {
+    it('requires a non-empty comment on a task of the organisation', async () => {
+      const { service, prisma } = make();
+      await expect(service.addComment('t1', ORG, 'me', '   ')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.addComment('t1', ORG, 'me', undefined as any)).rejects.toBeInstanceOf(BadRequestException);
+      await service.addComment('t1', ORG, 'me', ' olá ');
+      expect(prisma.taskComment.create.mock.calls[0][0].data).toEqual({ taskId: 't1', userId: 'me', content: 'olá' });
+    });
+  });
+});

@@ -1,6 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
+import { required, text, textList } from '../common/utils/input';
+
+const MAX_SIGNERS = 50;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 @Injectable()
 export class BoardReportsService {
@@ -17,9 +21,20 @@ export class BoardReportsService {
     });
   }
 
+  // Only these fields can be set from a request. organizationId, createdById, status (workflow:
+  // DRAFT -> PENDING_APPROVAL -> APPROVED via request-signoff / sign), approvedById/At, publishedAt
+  // and pdfUrl are never taken from the body.
+  private reportChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.period !== undefined || creating) data.period = text(dto?.period, 100) ?? '';
+    if (dto?.sections !== undefined && dto.sections !== null) data.sections = textList(dto.sections, 'Secções', 50, 100);
+    return data;
+  }
+
   async create(organizationId: string, userId: string, dto: any) {
     return (this.prisma as any).boardReport.create({
-      data: { ...dto, organizationId, createdById: userId, status: 'DRAFT' },
+      data: { ...this.reportChanges(dto, true), organizationId, createdById: userId, status: 'DRAFT' },
     });
   }
 
@@ -35,15 +50,23 @@ export class BoardReportsService {
   async update(id: string, organizationId: string, dto: any) {
     const r = await (this.prisma as any).boardReport.findFirst({ where: { id, organizationId } });
     if (!r) throw new NotFoundException();
-    return (this.prisma as any).boardReport.update({ where: { id }, data: dto });
+    return (this.prisma as any).boardReport.update({ where: { id }, data: this.reportChanges(dto, false) });
   }
 
   async requestSignoff(id: string, organizationId: string, signers: Array<{ name: string; email: string; role?: string }>) {
     const r = await (this.prisma as any).boardReport.findFirst({ where: { id, organizationId } });
     if (!r) throw new NotFoundException();
+    if (!Array.isArray(signers) || signers.length === 0) throw new BadRequestException('Indique pelo menos um signatário');
+    if (signers.length > MAX_SIGNERS) throw new BadRequestException(`No máximo ${MAX_SIGNERS} signatários`);
+    // Only name / email / role are taken from each signer (reportId, signedAt, memberId, ipAddress are ours).
+    const prepared = signers.map(s => {
+      const email = required(s?.email, 'Email do signatário', 200);
+      if (!EMAIL_RE.test(email)) throw new BadRequestException('Email do signatário inválido');
+      return { reportId: id, name: required(s?.name, 'Nome do signatário', 200), email, role: text(s?.role, 100) };
+    });
     // Create signoff records
-    const signoffs = await Promise.all(signers.map(s =>
-      (this.prisma as any).boardReportSignoff.create({ data: { reportId: id, ...s } })
+    const signoffs = await Promise.all(prepared.map(data =>
+      (this.prisma as any).boardReportSignoff.create({ data })
     ));
     await (this.prisma as any).boardReport.update({ where: { id }, data: { status: 'PENDING_APPROVAL' } });
     return { signoffs };

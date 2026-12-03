@@ -1,12 +1,25 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AML_RESULT_OF_STATUS, IdentityVerificationService } from '../identity-verification/identity-verification.service';
-import { date, oneOf, required, text } from '../common/utils/input';
+import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
 
 const SUBJECT_TYPES = ['INDIVIDUAL', 'ENTITY', 'BUSINESS'] as const;
+const CASE_TYPES = ['KYC', 'SAR', 'SANCTIONS', 'TRANSACTION', 'PEP'] as const;
+const RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH'] as const;
+const CASE_STATUSES = ['OPEN', 'UNDER_REVIEW', 'ESCALATED', 'CLOSED', 'REPORTED'] as const;
 const SCREENING_TYPES = ['KYC', 'SANCTIONS', 'PEP', 'ADVERSE_MEDIA'] as const;
 // what the AML screening list can show (see SCREENING_RESULT in the AML page)
 const SCREENING_RESULTS = ['CLEAR', 'HIT', 'POTENTIAL_MATCH', 'FALSE_POSITIVE', 'PENDING'] as const;
+const POLICY_CATEGORIES = ['AML', 'KYC', 'SANCTIONS', 'BRIBERY', 'FRAUD'] as const;
+const POLICY_STATUSES = ['DRAFT', 'ACTIVE', 'UNDER_REVIEW', 'ARCHIVED'] as const;
+const ENTITY_TYPES = ['CUSTOMER', 'SUPPLIER', 'PARTNER', 'EMPLOYEE', 'COUNTERPARTY'] as const;
+const ASSESSMENT_STATUSES = ['ACTIVE', 'DRAFT', 'ARCHIVED'] as const;
+const TRAINING_TYPES = ['AML_BASIC', 'AML_ADVANCED', 'KYC_DDC', 'SANCTIONS', 'FRAUD_PREVENTION', 'PEP'] as const;
+const TRAINING_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'EXPIRED'] as const;
+const REG_CATEGORIES = ['GUIDANCE', 'DIRECTIVE', 'REGULATION', 'CONSULTATION', 'ENFORCEMENT'] as const;
+const REG_STATUSES = ['NEW', 'REVIEWED', 'ACTION_REQUIRED', 'CLOSED'] as const;
+const AUDIT_CATEGORIES = ['GOVERNANCE', 'POLICIES', 'KYC_DDC', 'TRAINING', 'REPORTING', 'SYSTEMS', 'SANCTIONS', 'RECORDS'] as const;
+const AUDIT_STATUSES = ['PENDING', 'COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'NOT_APPLICABLE'] as const;
 
 @Injectable()
 export class AmlService {
@@ -73,34 +86,59 @@ export class AmlService {
     });
   }
 
+  // Only the fields below can be set from a request; organizationId, ids, caseId and the
+  // server-managed timestamps (closedAt, reportedAt, screenedAt…) in the body are ignored.
+  private async userInOrg(orgId: string, userId: unknown, label: string): Promise<string | null> {
+    const id = text(userId, 100);
+    if (!id) return null;
+    const user = await (this.prisma as any).user.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
+    if (!user) throw new BadRequestException(`${label} não pertence a esta organização`);
+    return id;
+  }
+
+  private async caseChanges(orgId: string, dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.subjectName !== undefined) data.subjectName = required(dto?.subjectName, 'Nome do sujeito', 300);
+    if (dto?.subjectType !== undefined) data.subjectType = oneOf(dto.subjectType, SUBJECT_TYPES, 'Tipo de sujeito');
+    if (dto?.caseType !== undefined) data.caseType = oneOf(dto.caseType, CASE_TYPES, 'Tipo de caso');
+    if (dto?.riskLevel !== undefined) data.riskLevel = oneOf(dto.riskLevel, RISK_LEVELS, 'Nível de risco');
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, CASE_STATUSES, 'Estado');
+    if (dto?.description !== undefined) data.description = text(dto.description);
+    if (dto?.findings !== undefined) data.findings = text(dto.findings);
+    if (dto?.resolution !== undefined) data.resolution = text(dto.resolution);
+    if (dto?.referenceNumber !== undefined) data.referenceNumber = text(dto.referenceNumber, 200);
+    if (dto?.reportedToFIU !== undefined) data.reportedToFIU = boolStrict(dto.reportedToFIU, 'Reportado à UIF');
+    if (dto?.assigneeId !== undefined) data.assigneeId = await this.userInOrg(orgId, dto.assigneeId, 'Responsável');
+    return data;
+  }
+
   async createCase(orgId: string, dto: any) {
     const caseId = 'AML-' + Date.now().toString().slice(-6);
+    const data = await this.caseChanges(orgId, dto, true);
+    if (data.status === 'CLOSED') data.closedAt = new Date();
+    if (data.reportedToFIU === true) data.reportedAt = new Date();
 
     return (this.prisma as any).amlCase.create({
-      data: {
-        ...dto,
-        caseId,
-        organizationId: orgId,
-      },
+      data: { ...data, caseId, organizationId: orgId },
     });
   }
 
-  async updateCase(id: string, orgId: string, data: any) {
+  async updateCase(id: string, orgId: string, dto: any) {
     const existing = await (this.prisma as any).amlCase.findFirst({
       where: { id, organizationId: orgId },
     });
 
     if (!existing) {
-      throw new Error(`AML case ${id} not found for this organization`);
+      throw new NotFoundException(`AML case ${id} not found for this organization`);
     }
 
-    const updateData: any = { ...data };
+    const updateData = await this.caseChanges(orgId, dto, false);
 
-    if (data.status === 'CLOSED') {
+    if (updateData.status === 'CLOSED') {
       updateData.closedAt = new Date();
     }
 
-    if (data.reportedToFIU === true) {
+    if (updateData.reportedToFIU === true) {
       updateData.reportedAt = new Date();
     }
 
@@ -197,27 +235,40 @@ export class AmlService {
     });
   }
 
+  private async policyChanges(orgId: string, dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (dto?.category !== undefined) data.category = oneOf(dto.category, POLICY_CATEGORIES, 'Categoria');
+    if (dto?.content !== undefined) data.content = text(dto.content, 100000);
+    if (dto?.version !== undefined) data.version = text(dto.version, 50) ?? '1.0';
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, POLICY_STATUSES, 'Estado');
+    if (dto?.effectiveDate !== undefined) data.effectiveDate = date(dto.effectiveDate, 'Data de entrada em vigor');
+    if (dto?.reviewDate !== undefined) data.reviewDate = date(dto.reviewDate, 'Data de revisão');
+    if (dto?.ownerId !== undefined) data.ownerId = await this.userInOrg(orgId, dto.ownerId, 'Responsável');
+    return data;
+  }
+
   async createPolicy(orgId: string, dto: any) {
     return (this.prisma as any).amlPolicy.create({
       data: {
-        ...dto,
+        ...(await this.policyChanges(orgId, dto, true)),
         organizationId: orgId,
       },
     });
   }
 
-  async updatePolicy(id: string, orgId: string, data: any) {
+  async updatePolicy(id: string, orgId: string, dto: any) {
     const existing = await (this.prisma as any).amlPolicy.findFirst({
       where: { id, organizationId: orgId },
     });
 
     if (!existing) {
-      throw new Error(`AML policy ${id} not found for this organization`);
+      throw new NotFoundException(`AML policy ${id} not found for this organization`);
     }
 
     return (this.prisma as any).amlPolicy.update({
       where: { id },
-      data,
+      data: await this.policyChanges(orgId, dto, false),
     });
   }
 
@@ -232,16 +283,29 @@ export class AmlService {
     });
   }
 
+  private riskChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.entityName !== undefined) data.entityName = required(dto?.entityName, 'Nome da entidade', 300);
+    if (dto?.entityType !== undefined) data.entityType = oneOf(dto.entityType, ENTITY_TYPES, 'Tipo de entidade');
+    if (dto?.overallRisk !== undefined) data.overallRisk = oneOf(dto.overallRisk, RISK_LEVELS, 'Risco global');
+    if (dto?.score !== undefined) data.score = intBetween(dto.score, 0, 100, 'Score');
+    if (dto?.factors !== undefined) data.factors = text(dto.factors);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, ASSESSMENT_STATUSES, 'Estado');
+    if (dto?.nextReviewAt !== undefined) data.nextReviewAt = date(dto.nextReviewAt, 'Próxima revisão');
+    return data;
+  }
+
   async createRiskAssessment(orgId: string, dto: any) {
     return (this.prisma as any).amlRiskAssessment.create({
-      data: { ...dto, organizationId: orgId },
+      data: { ...this.riskChanges(dto, true), organizationId: orgId },
     });
   }
 
-  async updateRiskAssessment(id: string, orgId: string, data: any) {
+  async updateRiskAssessment(id: string, orgId: string, dto: any) {
     const existing = await (this.prisma as any).amlRiskAssessment.findFirst({ where: { id, organizationId: orgId } });
-    if (!existing) throw new Error(`Risk assessment ${id} not found`);
-    return (this.prisma as any).amlRiskAssessment.update({ where: { id }, data });
+    if (!existing) throw new NotFoundException(`Risk assessment ${id} not found`);
+    return (this.prisma as any).amlRiskAssessment.update({ where: { id }, data: this.riskChanges(dto, false) });
   }
 
   // ── Training Records ──────────────────────────────────────────
@@ -255,16 +319,28 @@ export class AmlService {
     });
   }
 
+  private trainingChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.employeeName !== undefined) data.employeeName = required(dto?.employeeName, 'Colaborador', 300);
+    if (creating || dto?.trainingTitle !== undefined) data.trainingTitle = required(dto?.trainingTitle, 'Título da formação', 300);
+    if (dto?.trainingType !== undefined) data.trainingType = oneOf(dto.trainingType, TRAINING_TYPES, 'Tipo de formação');
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, TRAINING_STATUSES, 'Estado');
+    if (dto?.completedAt !== undefined) data.completedAt = date(dto.completedAt, 'Data de conclusão');
+    if (dto?.expiresAt !== undefined) data.expiresAt = date(dto.expiresAt, 'Data de expiração');
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    return data;
+  }
+
   async createTraining(orgId: string, dto: any) {
     return (this.prisma as any).amlTrainingRecord.create({
-      data: { ...dto, organizationId: orgId },
+      data: { ...this.trainingChanges(dto, true), organizationId: orgId },
     });
   }
 
-  async updateTraining(id: string, orgId: string, data: any) {
+  async updateTraining(id: string, orgId: string, dto: any) {
     const existing = await (this.prisma as any).amlTrainingRecord.findFirst({ where: { id, organizationId: orgId } });
-    if (!existing) throw new Error(`Training record ${id} not found`);
-    return (this.prisma as any).amlTrainingRecord.update({ where: { id }, data });
+    if (!existing) throw new NotFoundException(`Training record ${id} not found`);
+    return (this.prisma as any).amlTrainingRecord.update({ where: { id }, data: this.trainingChanges(dto, false) });
   }
 
   // ── Regulatory Updates ────────────────────────────────────────
@@ -278,16 +354,34 @@ export class AmlService {
     });
   }
 
+  private regulatoryChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 500);
+    if (dto?.source !== undefined) data.source = text(dto.source, 100) ?? 'FATF';
+    if (dto?.summary !== undefined) data.summary = text(dto.summary);
+    if (dto?.url !== undefined) data.url = webUrl(dto.url, 'URL');
+    if (creating || dto?.publishedAt !== undefined) {
+      const published = date(dto?.publishedAt, 'Data de publicação');
+      if (!published) throw new BadRequestException('Data de publicação é obrigatória');
+      data.publishedAt = published;
+    }
+    if (dto?.impactLevel !== undefined) data.impactLevel = oneOf(dto.impactLevel, RISK_LEVELS, 'Impacto');
+    if (dto?.category !== undefined) data.category = oneOf(dto.category, REG_CATEGORIES, 'Categoria');
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, REG_STATUSES, 'Estado');
+    if (dto?.actionNotes !== undefined) data.actionNotes = text(dto.actionNotes);
+    return data;
+  }
+
   async createRegulatoryUpdate(orgId: string, dto: any) {
     return (this.prisma as any).amlRegulatoryUpdate.create({
-      data: { ...dto, organizationId: orgId },
+      data: { ...this.regulatoryChanges(dto, true), organizationId: orgId },
     });
   }
 
-  async updateRegulatoryUpdate(id: string, orgId: string, data: any) {
+  async updateRegulatoryUpdate(id: string, orgId: string, dto: any) {
     const existing = await (this.prisma as any).amlRegulatoryUpdate.findFirst({ where: { id, organizationId: orgId } });
-    if (!existing) throw new Error(`Regulatory update ${id} not found`);
-    return (this.prisma as any).amlRegulatoryUpdate.update({ where: { id }, data });
+    if (!existing) throw new NotFoundException(`Regulatory update ${id} not found`);
+    return (this.prisma as any).amlRegulatoryUpdate.update({ where: { id }, data: this.regulatoryChanges(dto, false) });
   }
 
   // ── Audit Items ───────────────────────────────────────────────
@@ -301,15 +395,27 @@ export class AmlService {
     });
   }
 
+  private auditChanges(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.requirement !== undefined) data.requirement = required(dto?.requirement, 'Requisito', 1000);
+    if (dto?.category !== undefined) data.category = oneOf(dto.category, AUDIT_CATEGORIES, 'Categoria');
+    if (dto?.reference !== undefined) data.reference = text(dto.reference, 500);
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, AUDIT_STATUSES, 'Estado');
+    if (dto?.evidence !== undefined) data.evidence = text(dto.evidence, 2000);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Data limite');
+    return data;
+  }
+
   async createAuditItem(orgId: string, dto: any) {
     return (this.prisma as any).amlAuditItem.create({
-      data: { ...dto, organizationId: orgId },
+      data: { ...this.auditChanges(dto, true), organizationId: orgId },
     });
   }
 
-  async updateAuditItem(id: string, orgId: string, data: any) {
+  async updateAuditItem(id: string, orgId: string, dto: any) {
     const existing = await (this.prisma as any).amlAuditItem.findFirst({ where: { id, organizationId: orgId } });
-    if (!existing) throw new Error(`Audit item ${id} not found`);
-    return (this.prisma as any).amlAuditItem.update({ where: { id }, data });
+    if (!existing) throw new NotFoundException(`Audit item ${id} not found`);
+    return (this.prisma as any).amlAuditItem.update({ where: { id }, data: this.auditChanges(dto, false) });
   }
 }
