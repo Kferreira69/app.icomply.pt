@@ -365,7 +365,11 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como fazer uma DPIA (Avaliação de Impacto)',
-        body: 'Para tratamentos de dados de alto risco (videovigilância, scoring, dados sensíveis em larga escala), o RGPD exige uma DPIA antes do início do tratamento. Em Tarefas, cria uma tarefa tipo "DPIA" e usa o template incluído que guia os 9 passos obrigatórios: descrição, necessidade, proporcionalidade, riscos, medidas, consulta ao DPO, aprovação.',
+        body: 'Quando um tratamento é suscetível de criar um risco elevado (por exemplo videovigilância em grande escala, definição de perfis ou dados sensíveis), o RGPD exige uma DPIA antes de o iniciar. Em GDPR → separador "DPIAs", clica "Nova DPIA" e descreve o tratamento, a necessidade, a proporcionalidade, os riscos e as medidas. Com o lápis alteras o texto e o estado (Rascunho, Em Revisão, Concluída). Com o add-on DPIA Wizard, o botão "Avaliação guiada" de cada linha leva-te passo a passo até ao documento para assinar.',
+      },
+      {
+        title: 'Avaliação guiada de uma DPIA (add-on DPIA Wizard)',
+        body: 'Em GDPR → DPIAs, cria a avaliação e clica no botão "Avaliação guiada" da linha. São quatro passos:\n1. Obrigatoriedade: assinala os critérios que se aplicam e justifica a decisão.\n2. Tratamento: liga a atividade de tratamento e descreve o tratamento, a necessidade, a proporcionalidade e a opinião dos titulares.\n3. Riscos: para cada risco, avalia a probabilidade e a gravidade antes e depois das medidas.\n4. Parecer e resultado: regista o parecer do encarregado de proteção de dados e o resultado.\n\nA aplicação sugere, mas a decisão é da organização. Se o risco continuar elevado, o artigo 36.º obriga a consultar a autoridade de controlo antes de iniciar o tratamento. Em "Documento" imprimes ou guardas em PDF para assinar. Sem o add-on, o que já foi registado continua visível.',
       },
       {
         title: 'Como responder a um pedido de exercício de direitos (DSAR)',
