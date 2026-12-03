@@ -4,12 +4,15 @@
 
 `scripts/backup-offsite.sh` corre na VPS às 19:00 UTC e envia, cifrados, três ficheiros para um servidor
 dedicado: base de dados, ficheiros dos clientes e configuração. Esse servidor é copiado todas as noites para um
-cofre com imutabilidade. Os ficheiros com mais de 35 dias são apagados no destino.
+cofre de cópias, que as conserva 30 dias. Os ficheiros com mais de 7 dias são apagados no destino.
 
 - Cifrados na VPS com um certificado público; **a chave privada e a frase-passe estão só com o responsável**.
   Sem elas, as cópias não se recuperam.
 - O utilizador no destino só pode escrever (não lê nem apaga).
 - Instalar ou atualizar: `scripts/backup-keys.ps1` (uma vez) e o workflow **Install offsite backup on VPS**.
+- Alerta: o fluxo n8n **Copias iComply - alerta diario se faltar a copia** confirma às 07h30 as três cópias no
+  destino e a cópia para o cofre, e só envia email se houver problema.
+- Testar a reposição: `scripts/backup-restore-test.ps1 -Servidor <destino>` (só verifica, não repõe nada).
 - Registo na VPS: `~/icomply-offsite/registo.log`; último envio com sucesso: `~/icomply-offsite/ultimo-sucesso`.
 - Endereços e chaves não estão no repositório (segredos `BACKUP_*`).
 

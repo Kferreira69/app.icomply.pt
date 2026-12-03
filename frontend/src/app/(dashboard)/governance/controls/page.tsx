@@ -10,10 +10,13 @@ import { unifiedControlsApi } from '@/lib/api';
 
 // ── Status config ─────────────────────────────────────────────
 
+// One entry per status the API accepts (UNIFIED_CONTROL_STATUSES).
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  IMPLEMENTED:    { label: 'Implemented',    color: 'bg-green-900/30 text-green-400 border-green-700/30',  icon: CheckCircle2 },
-  IN_PROGRESS:    { label: 'In Progress',    color: 'bg-blue-900/30 text-blue-400 border-blue-700/30',    icon: Clock },
+  NOT_STARTED:    { label: 'Not Started',    color: 'bg-gray-800 text-gray-300 border-gray-600/40',        icon: Clock },
   PLANNED:        { label: 'Planned',        color: 'bg-yellow-900/30 text-yellow-400 border-yellow-700/30', icon: Clock },
+  IN_PROGRESS:    { label: 'In Progress',    color: 'bg-blue-900/30 text-blue-400 border-blue-700/30',    icon: Clock },
+  IMPLEMENTED:    { label: 'Implemented',    color: 'bg-green-900/30 text-green-400 border-green-700/30',  icon: CheckCircle2 },
+  VERIFIED:       { label: 'Verified',       color: 'bg-emerald-900/30 text-emerald-400 border-emerald-700/30', icon: CheckCircle2 },
   NOT_APPLICABLE: { label: 'N/A',           color: 'bg-gray-800 text-gray-500 border-gray-700/30',        icon: XCircle },
   GAP:            { label: 'Gap',            color: 'bg-red-900/30 text-red-400 border-red-700/30',        icon: AlertTriangle },
 };

@@ -67,6 +67,12 @@ describe('PoliciesService input handling', () => {
       expect(prisma.policy.update.mock.calls[0][0].data).toEqual({ title: 'Novo', version: '1.0' });
     });
 
+    it('clears the review and effective dates when they are sent empty', async () => {
+      const { service, prisma } = make();
+      await service.update('p1', ORG, { reviewDate: '', effectiveDate: '' }, 'me');
+      expect(prisma.policy.update.mock.calls[0][0].data).toEqual({ reviewDate: null, effectiveDate: null, version: '1.0' });
+    });
+
     it('bumps the version and snapshots the content when the content changes', async () => {
       const { service, prisma } = make();
       await service.update('p1', ORG, { content: 'new text', changeNote: ' revisão ', status: 'ARCHIVED' } as any, 'me');
