@@ -24,6 +24,8 @@ export const RELEASES: Release[] = [
       {
         kind: 'corrigido',
         items: [
+          'TI: os indicadores de alterações, incidentes e problemas em aberto deixam de mostrar sempre zero',
+          'TI: é possível registar uma alteração com risco crítico',
           'TI: voltar a guardar uma alteração, um incidente ou um problema já não muda as datas de aprovação, implementação, resolução e fecho',
           'Controlos unificados: um controlo «Verificado» passa a contar como implementado nas percentagens e na cobertura por norma',
           'Controlos unificados: o estado «Lacuna» passa a ter rótulo e filtro, e o formulário assinala as normas mapeadas até à cláusula',

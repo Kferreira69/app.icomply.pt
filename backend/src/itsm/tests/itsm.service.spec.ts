@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ItsmService } from '../itsm.service';
+import { CHANGE_STATUSES, INCIDENT_STATUSES, ItsmService, PROBLEM_STATUSES } from '../itsm.service';
 
 const ORG = 'org-1';
 const USER = 'user-1';
@@ -53,6 +53,24 @@ describe('ItsmService workflow dates', () => {
     await service[method]('r1', ORG, { status, title: 'edited' });
     const data = prisma[name].update.mock.calls[1][0].data;
     for (const k of dates) expect(data).not.toHaveProperty(k);
+  });
+});
+
+describe('ItsmService dashboard', () => {
+  it('counts as open every record that has not finished', async () => {
+    const stored: Record<string, readonly string[]> = {
+      itsmChangeRequest: CHANGE_STATUSES, itsmIncident: INCIDENT_STATUSES, itsmProblem: PROBLEM_STATUSES,
+    };
+    // One record in each status the API accepts.
+    const prisma: any = Object.fromEntries(Object.entries(stored).map(([name, statuses]) => [name, {
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockImplementation(async ({ where }: any) => statuses.filter(s =>
+        where.status === undefined ? true : where.status.notIn ? !where.status.notIn.includes(s) : s === where.status).length),
+    }]));
+    const dashboard = await new ItsmService(prisma).getDashboard(ORG);
+    expect(dashboard.changes.open).toBe(CHANGE_STATUSES.length - 3);
+    expect(dashboard.incidents.open).toBe(INCIDENT_STATUSES.length - 3);
+    expect(dashboard.problems.open).toBe(PROBLEM_STATUSES.length - 2);
   });
 });
 

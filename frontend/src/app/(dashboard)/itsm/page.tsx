@@ -92,7 +92,7 @@ function ChangeModal({ initial, onClose, onSave }: { initial?: any; onClose: () 
                 {['LOW','MEDIUM','HIGH','CRITICAL'].map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Risco</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.riskLevel} onChange={e => s('riskLevel', e.target.value)}>
-                {['LOW','MEDIUM','HIGH'].map(v => <option key={v} value={v}>{v}</option>)}</select></div>
+                {['LOW','MEDIUM','HIGH','CRITICAL'].map(v => <option key={v} value={v}>{v}</option>)}</select></div>
           </div>
           {initial && <div><label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>

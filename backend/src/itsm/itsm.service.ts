@@ -15,6 +15,10 @@ export const PROBLEM_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
 export const PROBLEM_STATUSES = ['NEW', 'UNDER_INVESTIGATION', 'ROOT_CAUSE_IDENTIFIED', 'KNOWN_ERROR', 'RESOLVED', 'CLOSED'] as const;
 export const PROBLEM_CATEGORIES = ['HARDWARE', 'SOFTWARE', 'NETWORK', 'PROCESS', 'OTHER'] as const;
 const MAX_LIST = 50;
+/** "Open" on the dashboard is every status that is not one of these. */
+const CHANGE_FINISHED: (typeof CHANGE_STATUSES)[number][] = ['COMPLETED', 'REJECTED', 'CANCELLED'];
+const INCIDENT_FINISHED: (typeof INCIDENT_STATUSES)[number][] = ['RESOLVED', 'CLOSED', 'CANCELLED'];
+const PROBLEM_FINISHED: (typeof PROBLEM_STATUSES)[number][] = ['RESOLVED', 'CLOSED'];
 
 /** The controllers type bodies as `any`, so the ValidationPipe cannot whitelist them. */
 const asBody = (dto: unknown): Record<string, any> => {
@@ -61,19 +65,19 @@ export class ItsmService {
       recentChanges,
     ] = await Promise.all([
       prisma.itsmChangeRequest.count({ where: { organizationId } }),
-      prisma.itsmChangeRequest.count({ where: { organizationId, status: 'OPEN' } }),
+      prisma.itsmChangeRequest.count({ where: { organizationId, status: { notIn: CHANGE_FINISHED } } }),
       prisma.itsmChangeRequest.count({ where: { organizationId, status: 'CAB_APPROVED' } }),
       prisma.itsmChangeRequest.count({ where: { organizationId, status: 'IMPLEMENTING' } }),
       prisma.itsmChangeRequest.count({ where: { organizationId, status: 'COMPLETED' } }),
 
       prisma.itsmIncident.count({ where: { organizationId } }),
-      prisma.itsmIncident.count({ where: { organizationId, status: 'OPEN' } }),
+      prisma.itsmIncident.count({ where: { organizationId, status: { notIn: INCIDENT_FINISHED } } }),
       prisma.itsmIncident.count({ where: { organizationId, priority: 'P1' } }),
       prisma.itsmIncident.count({ where: { organizationId, priority: 'P2' } }),
       prisma.itsmIncident.count({ where: { organizationId, slaBreached: true } }),
 
       prisma.itsmProblem.count({ where: { organizationId } }),
-      prisma.itsmProblem.count({ where: { organizationId, status: 'OPEN' } }),
+      prisma.itsmProblem.count({ where: { organizationId, status: { notIn: PROBLEM_FINISHED } } }),
       prisma.itsmProblem.count({ where: { organizationId, status: 'KNOWN_ERROR' } }),
       prisma.itsmProblem.count({ where: { organizationId, status: 'RESOLVED' } }),
 
