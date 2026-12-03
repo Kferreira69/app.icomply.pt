@@ -17,6 +17,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.12',
+    date: '2026-12-03',
+    title: 'Informação à pessoa que verifica a identidade',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Preparámos a informação sobre dados pessoais para quem vai verificar a identidade: no email com o link, numa página própria em português e inglês e num texto para copiar. Fica ativa depois da revisão jurídica',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.11',
     date: '2026-12-03',
     title: 'Inventário de IA completo',

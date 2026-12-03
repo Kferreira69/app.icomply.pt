@@ -141,6 +141,8 @@ services:
       DIDIT_WORKFLOW_KYC: ${DIDIT_WORKFLOW_KYC:-}
       DIDIT_WORKFLOW_KYB: ${DIDIT_WORKFLOW_KYB:-}
       DIDIT_CALLBACK_URL: ${DIDIT_CALLBACK_URL:-}
+      # aviso de privacidade à pessoa verificada: só em dev, como rascunho, até à revisão jurídica
+      KYC_PRIVACY_NOTICE: draft
       # encrypts the secrets customers store (their AI API key): 32 random bytes, base64
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
       # the platform's own AI for testing (gpt-4o-mini by default), when the server has this key

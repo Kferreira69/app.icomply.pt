@@ -1,5 +1,6 @@
 import { BadGatewayException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { AML_RESULT_OF_STATUS, IdentityVerificationService, LINK_SEND_LIMIT } from '../identity-verification.service';
+import { NOTICE_PATH, noticeMode, publicNotice } from '../privacy-notice';
 
 const ORG = 'org-1';
 const TERMS = { version: 1, currency: 'EUR', setupFee: 500, prices: { individual: 2, business: 5, sanctions: 1 }, proposedAt: '2026-11-01T00:00:00.000Z', proposedById: 'op' };
@@ -230,6 +231,41 @@ describe('sending the verification link to the person', () => {
     expect(err).toBeInstanceOf(BadGatewayException);
     expect(JSON.stringify(err.getResponse())).not.toContain('secret');
     expect(m.prisma.identityVerification.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('privacy information for the person being verified', () => {
+  const live = (over: any = {}) => ({ id: 'v1', organizationId: ORG, automated: true, status: 'PENDING', provider: 'DIDIT', actionUrl: 'https://verify.example/s/abc', linkSentCount: 0, ...over });
+  const before = process.env.KYC_PRIVACY_NOTICE;
+  afterEach(() => { if (before === undefined) delete process.env.KYC_PRIVACY_NOTICE; else process.env.KYC_PRIVACY_NOTICE = before; });
+
+  const sentBody = async (v: any) => {
+    const m = make();
+    (m.mail as any).appLink = jest.fn((p: string) => `https://app.example${p}`);
+    m.prisma.identityVerification.findFirst.mockResolvedValue(v);
+    await m.service.sendLink(ORG, 'v1', 'ana@x.pt');
+    return m.mail.sendTicketEmail.mock.calls[0][2];
+  };
+
+  it('is switched off unless the environment turns it on', async () => {
+    delete process.env.KYC_PRIVACY_NOTICE;
+    expect(noticeMode()).toBe('off');
+    expect(noticeMode('yes')).toBe('off');
+    expect(publicNotice()).toBeNull();
+    expect((await sentBody(live())).extra).toBeUndefined();
+  });
+
+  it('links the notice in the email of a Didit verification, and only there', async () => {
+    process.env.KYC_PRIVACY_NOTICE = 'draft';
+    expect((await sentBody(live())).extra).toMatchObject({ url: `https://app.example${NOTICE_PATH}` });
+    expect((await sentBody(live({ provider: 'STRIPE' }))).extra).toBeUndefined();
+  });
+
+  it('marks the text as provisional until it is approved, in Portuguese and English', () => {
+    expect(publicNotice('draft')).toMatchObject({ draft: true });
+    const approved = publicNotice('approved')!;
+    expect(approved.draft).toBe(false);
+    expect(approved.pt.sections).toHaveLength(approved.en.sections.length);
   });
 });
 

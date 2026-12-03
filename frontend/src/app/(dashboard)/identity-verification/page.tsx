@@ -113,6 +113,20 @@ function RowDetails({ v }: { v: any }) {
   );
 }
 
+/** The person must know how their data is used before opening the link; the email sent from here already says it. */
+function InformPerson({ url }: { url: string }) {
+  const [copied, setCopied] = useState(false);
+  const text = `Pedimos-lhe que confirme a sua identidade. A verificação é feita pela Didit através da plataforma iComply e trata dados biométricos (rosto e documento). Antes de começar, leia como são usados os seus dados: ${url} Se não quiser verificar a identidade por este meio, responda-nos para saber que alternativas existem.`;
+  return (
+    <p className="text-xs mt-1 flex items-center gap-1.5 flex-wrap text-gray-500">
+      <Info className="w-3.5 h-3.5" />
+      Se enviar o link pelos seus meios, informe também a pessoa sobre os dados:
+      <button className="text-blue-700 hover:underline" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? 'aviso copiado' : 'copiar aviso'}</button>
+      <a className="text-blue-700 hover:underline" href={url} target="_blank" rel="noopener noreferrer">ver aviso</a>
+    </p>
+  );
+}
+
 /** Emails the hosted link to the person (a few sends per verification). */
 function SendLink({ v, onDone }: { v: any; onDone: () => void }) {
   const [open, setOpen] = useState(false);
@@ -393,6 +407,7 @@ function IdentityInner() {
                     {canWrite && <SendLink v={v} onDone={refresh} />}
                   </p>
                 )}
+                {v.actionUrl && v.status === 'PENDING' && v.provider === 'DIDIT' && settings?.privacyNoticeUrl && <InformPerson url={settings.privacyNoticeUrl} />}
                 {notice && notice.id === v.id && <p className="text-xs text-gray-500 mt-1">{notice.text}</p>}
               </div>
               <span className={cn('text-xs font-medium rounded-full px-2.5 py-0.5 flex items-center gap-1', st.cls)}>

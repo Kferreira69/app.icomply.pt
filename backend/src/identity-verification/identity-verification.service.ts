@@ -20,6 +20,7 @@ import {
 import { DecisionDto } from './dto/decision.dto';
 import { ProposeTermsDto } from './dto/terms.dto';
 import { RoutingDto } from './dto/routing.dto';
+import { NOTICE_PATH, NOTICE_PROVIDER_ID, noticeMode } from './privacy-notice';
 import {
   monthlyBill, nextPeriodStart, planForMonth, planInEffect, priceFor, samePrice, type BilledCheck, type MonthlyPlan,
 } from './kyc-billing';
@@ -228,6 +229,8 @@ export class IdentityVerificationService {
       // without the add-on nothing can be requested: the UI shows an activation notice instead of a form that fails
       addonActive: await this.licensing.hasActiveAddon(organizationId, IDENTITY_VERIFICATION_ADDON_KEY),
       providers, selected, effective, platformDefault: this.registry.defaultId(), routing,
+      // privacy information for the person being verified (null while switched off)
+      privacyNoticeUrl: this.privacyNoticeUrl(),
       // MANUAL until a provider is configured AND there are accepted terms in force
       mode: current && anyAutomated ? 'AUTOMATED' : 'MANUAL',
       commercial: {
@@ -485,6 +488,10 @@ export class IdentityVerificationService {
     });
   }
 
+  private privacyNoticeUrl(): string | null {
+    return noticeMode() === 'off' ? null : this.mail.appLink(NOTICE_PATH);
+  }
+
   /** A provider failing must not surface its raw error (it can contain request data). */
   private async callProvider(provider: KycProvider, what: string, run: () => Promise<VerificationResult>) {
     try {
@@ -737,6 +744,7 @@ export class IdentityVerificationService {
     }
     const org = await (this.prisma as any).organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     const orgName = org?.name ?? 'Uma organização';
+    const noticeUrl = v.provider === NOTICE_PROVIDER_ID ? this.privacyNoticeUrl() : null;
     try {
       await this.mail.sendTicketEmail(to, `${orgName} pede-lhe que confirme a sua identidade`, {
         heading: 'Confirmação de identidade',
@@ -745,6 +753,13 @@ export class IdentityVerificationService {
         url: v.actionUrl,
         cta: 'Confirmar a minha identidade',
         footer: `Enviado através do iComply em nome de ${orgName}`,
+        ...(noticeUrl ? {
+          extra: {
+            text: `São tratados dados biométricos (rosto e documento). Antes de começar, leia como são usados os seus dados. Se não quiser verificar a identidade por este meio, contacte ${orgName}.`,
+            url: noticeUrl,
+            label: 'Informação sobre os seus dados',
+          },
+        } : {}),
       });
     } catch (err) {
       this.logger.warn(`Verification link email failed: ${String((err as Error).message).split(':')[0]}`);
