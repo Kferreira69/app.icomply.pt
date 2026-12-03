@@ -1,5 +1,5 @@
 import { emitDomainEvent } from '../common/events/domain-events';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateAuditDto } from './dto/create-audit.dto';
 import { CreateFindingDto } from './dto/create-finding.dto';
@@ -24,6 +24,8 @@ const scoreOrNull = (v: unknown, min: number, max: number, label: string): numbe
 
 @Injectable()
 export class AuditsService {
+  private readonly logger = new Logger(AuditsService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateAuditDto, organizationId: string) {
@@ -186,24 +188,22 @@ export class AuditsService {
       id: finding.id, auditId, title: finding.title, severity: finding.severity, dueDate: finding.dueDate,
     });
 
-    // Auto-create CAPA for HIGH and CRITICAL findings
-    if (['HIGH', 'CRITICAL'].includes(changes.severity as string) && userId) {
+    // Auto-create CAPA for MAJOR and CRITICAL findings
+    if (['MAJOR', 'CRITICAL'].includes(changes.severity as string) && userId) {
       try {
-        const capaId = `CAPA-${Date.now().toString().slice(-6)}`;
         await this.prisma.capa.create({
           data: {
-            capaId,
-            title:       `[Auto] ${finding.title || 'Finding ' + finding.id.slice(-6)}`,
+            title:       `[Auto] ${finding.title}`,
             description: `CAPA criado automaticamente a partir de finding de auditoria.\n\nFinding: ${finding.description || ''}`,
-            type:        'CORRECTIVE',
-            status:      'OPEN',
-            priority:    changes.severity === 'CRITICAL' ? 'CRITICAL' : 'HIGH',
-            source:      'AUDIT',
+            dueDate:     finding.dueDate,
             createdById: userId,
             findingId:   finding.id,
-          } as any,
+          },
         });
-      } catch { /* non-blocking — if CAPA creation fails, finding is still saved */ }
+      } catch (e) {
+        // Non-blocking: the finding is saved even if the CAPA is not.
+        this.logger.error(`CAPA automática não criada para a constatação ${finding.id}: ${(e as Error).message}`);
+      }
     }
 
     return finding;

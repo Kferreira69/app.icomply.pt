@@ -82,7 +82,7 @@ describe('QualityService input handling', () => {
       await service.updateCapa(ORG, 'c1', {
         status: 'CLOSED',
         rootCause: 'cause',
-        notes: 'not a column',
+        notAColumn: 'x',
         organizationId: 'org-extra',
         capaId: 'CAPA-HACK',
         verifiedById: 'u9',
@@ -93,7 +93,7 @@ describe('QualityService input handling', () => {
       expect(call.data.status).toBe('CLOSED');
       expect(call.data.rootCause).toBe('cause');
       expect(call.data.closedAt).toBeInstanceOf(Date);
-      for (const k of ['notes', 'organizationId', 'capaId', 'verifiedById', 'id']) expect(call.data).not.toHaveProperty(k);
+      for (const k of ['notAColumn', 'organizationId', 'capaId', 'verifiedById', 'id']) expect(call.data).not.toHaveProperty(k);
     });
 
     it('rejects an invalid status', async () => {
@@ -175,5 +175,16 @@ describe('QualityService input handling', () => {
       prisma.user.findFirst.mockResolvedValue(null);
       await expect(service.updateControl(ORG, 'k1', { responsibleId: 'foreign' })).rejects.toBeInstanceOf(BadRequestException);
     });
+  });
+});
+
+describe('QualityService CAPA notes', () => {
+  it('saves the notes and lets an empty value clear them', async () => {
+    const { service, prisma } = make();
+    prisma.capaRecord.findFirst.mockResolvedValue({ id: 'c1' });
+    await service.createCapa(ORG, 'u1', { type: 'CORRECTIVE', title: 'T', description: 'D', notes: ' n ' });
+    expect(prisma.capaRecord.create.mock.calls[0][0].data.notes).toBe('n');
+    await service.updateCapa(ORG, 'c1', { notes: '' });
+    expect(prisma.capaRecord.update.mock.calls[0][0].data).toEqual({ notes: null });
   });
 });

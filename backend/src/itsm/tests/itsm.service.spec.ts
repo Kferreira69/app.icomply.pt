@@ -130,7 +130,7 @@ describe('ItsmService input handling', () => {
       const data = prisma.itsmProblem.create.mock.calls[0][0].data;
       expect(data).toMatchObject({ organizationId: ORG, ownerId: USER, resolution: 'S', affectedSystem: 'API' });
       expect(data.problemId).toMatch(/^PRB-/);
-      expect(data).not.toHaveProperty('category'); // the page sends it, there is no column
+      expect(data.category).toBe('SOFTWARE');
       for (const k of ['id', 'resolvedAt', 'closedAt', 'createdAt']) expect(data).not.toHaveProperty(k);
     });
 
@@ -140,6 +140,7 @@ describe('ItsmService input handling', () => {
       await expect(service.createProblem(ORG, { title: 'T', description: 'D', ownerId: 'stranger' }, USER)).rejects.toBeInstanceOf(BadRequestException);
       prisma.user.findFirst.mockResolvedValue({ id: 'u2' });
       await expect(service.createProblem(ORG, { title: 'T', description: 'D', priority: 'URGENT' }, USER)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createProblem(ORG, { title: 'T', description: 'D', category: 'OTHERS' }, USER)).rejects.toBeInstanceOf(BadRequestException);
 
       prisma.itsmProblem.findFirst.mockResolvedValue({ id: 'p1' });
       await expect(service.updateProblem('p1', ORG, { status: 'OPEN' })).rejects.toBeInstanceOf(BadRequestException);

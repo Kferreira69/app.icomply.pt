@@ -13,6 +13,7 @@ const RISK_STATUSES = Object.values(RiskStatus) as readonly RiskStatus[];
 const TREATMENT_TYPES = ['MITIGATE', 'ACCEPT', 'TRANSFER', 'AVOID'] as const;
 const TREATMENT_STATUSES = ['PLANNED', 'IN_PROGRESS', 'COMPLETED'] as const;
 const RISK_APPETITES = ['ABOVE', 'AT', 'BELOW'] as const;
+const RESIDUAL_LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'NEGLIGIBLE'] as const;
 const MAX_FRAMEWORKS_PER_RISK = 50;
 
 // '' / null mean "not provided" for the optional treatment fields (the forms send empty strings).
@@ -268,13 +269,17 @@ export class RisksService {
   async updateTreatmentPlan(id: string, organizationId: string, dto: any) {
     await this.findOne(id, organizationId);
 
-    // Unknown keys the forms also send (treatmentOwner, riskOwner, residualLevel...) are ignored.
+    // Only the keys below are read; anything else in the body is ignored.
     const treatmentType = present(dto?.treatmentType) ? oneOf(dto.treatmentType, TREATMENT_TYPES, 'Tipo de tratamento') : undefined;
     const treatmentStatus = present(dto?.treatmentStatus) ? oneOf(dto.treatmentStatus, TREATMENT_STATUSES, 'Estado do tratamento') : undefined;
     // '' clears these two; a missing key leaves them as they are.
     const riskAppetite = dto?.riskAppetite === ''
       ? null
       : present(dto?.riskAppetite) ? oneOf(dto.riskAppetite, RISK_APPETITES, 'Apetite de risco') : undefined;
+    const treatmentOwnerName = dto?.treatmentOwnerName !== undefined ? text(dto.treatmentOwnerName, 200) : undefined;
+    const targetResidualLevel = dto?.targetResidualLevel === ''
+      ? null
+      : present(dto?.targetResidualLevel) ? oneOf(dto.targetResidualLevel, RESIDUAL_LEVELS, 'Nível residual esperado') : undefined;
     const treatmentPlan = dto?.treatmentPlan !== undefined ? text(dto.treatmentPlan) : undefined;
     const treatmentDueDate = present(dto?.treatmentDueDate) ? date(dto.treatmentDueDate, 'Prazo de tratamento') ?? undefined : undefined;
     const residualScore = present(dto?.residualScore) && Number(dto.residualScore) !== 0
@@ -293,7 +298,9 @@ export class RisksService {
         treatmentPlan,
         treatmentStatus,
         treatmentOwnerId,
+        treatmentOwnerName,
         treatmentDueDate,
+        targetResidualLevel,
         treatmentCompletedAt: treatmentStatus === 'COMPLETED' ? new Date() : undefined,
         residualScore,
         riskAppetite,

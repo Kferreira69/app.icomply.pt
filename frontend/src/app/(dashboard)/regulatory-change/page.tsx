@@ -311,43 +311,45 @@ export default function RegulatoryChangePage() {
   const [editEvent, setEditEvent] = useState<any>(null);
   const [showNewEvent, setShowNewEvent] = useState(false);
 
-  const { data: dashboard } = useQuery({
-    queryKey: ['regulatory-change-dashboard'],
-    queryFn: () => regulatoryChangeApi.dashboard().then((r: any) => r.data),
+  const { data: changes = [] } = useQuery<any[]>({
+    queryKey: ['regulatory-change', 'changes'],
+    queryFn: () => regulatoryChangeApi.listChanges().then((r: any) => r.data),
+  });
+
+  const { data: calendarItems = [] } = useQuery<any[]>({
+    queryKey: ['regulatory-change', 'calendar'],
+    queryFn: () => regulatoryChangeApi.listCalendar().then((r: any) => r.data),
   });
 
   const createChangeMut = useMutation({
     mutationFn: (d: any) => regulatoryChangeApi.createChange(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change-dashboard'] }); setShowNewChange(false); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change'] }); setShowNewChange(false); },
   });
 
   const updateChangeMut = useMutation({
     mutationFn: ({ id, data }: any) => regulatoryChangeApi.updateChange(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change-dashboard'] }); setEditChange(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change'] }); setEditChange(null); },
   });
 
   const removeChangeMut = useMutation({
     mutationFn: (id: string) => regulatoryChangeApi.removeChange(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change-dashboard'] }); setEditChange(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change'] }); setEditChange(null); },
   });
 
   const createEventMut = useMutation({
     mutationFn: (d: any) => regulatoryChangeApi.createCalendarItem(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change-dashboard'] }); setShowNewEvent(false); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change'] }); setShowNewEvent(false); },
   });
 
   const updateEventMut = useMutation({
     mutationFn: ({ id, data }: any) => regulatoryChangeApi.updateCalendarItem(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change-dashboard'] }); setEditEvent(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change'] }); setEditEvent(null); },
   });
 
   const removeEventMut = useMutation({
     mutationFn: (id: string) => regulatoryChangeApi.removeCalendarItem(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change-dashboard'] }); setEditEvent(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['regulatory-change'] }); setEditEvent(null); },
   });
-
-  const changes: any[] = dashboard?.changes ?? [];
-  const calendarItems: any[] = dashboard?.calendarItems ?? [];
 
   const now = new Date();
   const thirtyDaysOut = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);

@@ -171,13 +171,13 @@ function ProblemModal({ initial, onClose, onSave }: { initial?: any; onClose: ()
   const [form, setForm] = useState({
     title: initial?.title ?? '',
     description: initial?.description ?? '',
-    category: initial?.category ?? 'SOFTWARE',
+    category: initial ? initial.category ?? '' : 'SOFTWARE',
     priority: initial?.priority ?? 'MEDIUM',
     status: initial?.status ?? 'NEW',
-    affectedServices: initial?.affectedServices ?? '',
+    affectedServices: initial?.affectedSystem ?? '',
     rootCause: initial?.rootCause ?? '',
     workaround: initial?.workaround ?? '',
-    solution: initial?.solution ?? '',
+    solution: initial?.resolution ?? '',
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
@@ -193,6 +193,7 @@ function ProblemModal({ initial, onClose, onSave }: { initial?: any; onClose: ()
           <div className="grid grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Categoria *</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.category} onChange={e => s('category', e.target.value)}>
+                {initial && <option value="">—</option>}
                 {PROBLEM_CATEGORIES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Prioridade</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.priority} onChange={e => s('priority', e.target.value)}>
@@ -222,10 +223,11 @@ function ProblemModal({ initial, onClose, onSave }: { initial?: any; onClose: ()
             category: form.category,
             priority: form.priority,
             ...(initial && { status: form.status }),
-            rootCause: form.rootCause || undefined,
-            workaround: form.workaround || undefined,
-            solution: form.solution || undefined,
-            affectedServices: form.affectedServices || undefined,
+            // Sent as typed: an emptied field is cleared on the server.
+            rootCause: form.rootCause,
+            workaround: form.workaround,
+            solution: form.solution,
+            affectedServices: form.affectedServices,
           })}>Guardar</Button>
         </div>
       </div>
@@ -270,7 +272,7 @@ function ProblemRow({ item, onEdit }: { item: any; onEdit: () => void }) {
   return (
     <tr className="hover:bg-gray-50 group">
       <td className="px-4 py-3 text-xs font-mono text-gray-500">{item.problemId}</td>
-      <td className="px-4 py-3"><p className="text-sm font-medium text-gray-900">{item.title}</p>{item.affectedServices && <p className="text-xs text-gray-500">{item.affectedServices}</p>}</td>
+      <td className="px-4 py-3"><p className="text-sm font-medium text-gray-900">{item.title}</p>{item.affectedSystem && <p className="text-xs text-gray-500">{item.affectedSystem}</p>}</td>
       <td className="px-4 py-3 text-xs text-gray-500 font-medium">{item.category ?? '—'}</td>
       <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-semibold ${pr.bg} ${pr.color}`}>{pr.label}</span></td>
       <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span></td>

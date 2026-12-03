@@ -95,11 +95,19 @@ describe('AuditsService input handling', () => {
       await expect(service.createFinding('a1', { title: 'T', description: 'D', controlId: 'nope' } as any, ORG)).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('still auto-creates a CAPA for CRITICAL findings', async () => {
+    it.each(['MAJOR', 'CRITICAL'] as const)('auto-creates a CAPA for %s findings, using only Capa columns', async severity => {
       const { service, prisma } = make();
-      await service.createFinding('a1', { title: 'T', description: 'D', severity: 'CRITICAL' }, ORG, 'u1');
+      await service.createFinding('a1', { title: 'T', description: 'D', severity, dueDate: '2026-12-31' }, ORG, 'u1');
       expect(prisma.capa.create).toHaveBeenCalledTimes(1);
-      expect(prisma.capa.create.mock.calls[0][0].data).toMatchObject({ priority: 'CRITICAL', createdById: 'u1', source: 'AUDIT' });
+      const data = prisma.capa.create.mock.calls[0][0].data;
+      expect(Object.keys(data).sort()).toEqual(['createdById', 'description', 'dueDate', 'findingId', 'title']);
+      expect(data).toMatchObject({ createdById: 'u1', findingId: 'f-new' });
+    });
+
+    it('does not create a CAPA for lower severities', async () => {
+      const { service, prisma } = make();
+      await service.createFinding('a1', { title: 'T', description: 'D', severity: 'MINOR' }, ORG, 'u1');
+      expect(prisma.capa.create).not.toHaveBeenCalled();
     });
   });
 

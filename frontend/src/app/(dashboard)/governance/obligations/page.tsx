@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ScrollText, Plus, Search, AlertTriangle, Clock, CheckCircle2, X } from 'lucide-react';
 import { unifiedControlsApi } from '@/lib/api';
+import { showError } from '@/components/ui/toaster';
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   ACTIVE:   { label: 'Active',   color: 'bg-green-900/30 text-green-400 border-green-700/30' },
@@ -18,6 +19,14 @@ const IMPACT_COLOR: Record<string, string> = {
   LOW:      'text-blue-400',
 };
 
+// The values of the GovernanceDomain enum in the API.
+const DOMAINS: Record<string, string> = {
+  SECURITY: 'Security', PRIVACY: 'Privacy', AI_GOVERNANCE: 'AI Governance', ETHICS_SPEAKUP: 'Ethics & Speak-Up',
+  WORKFORCE: 'Workforce', THIRD_PARTY: 'Third-Party', AUDIT_ASSURANCE: 'Audit & Assurance',
+  REGULATORY_CHANGE: 'Regulatory Change', AML_FINANCIAL: 'AML & Financial', ESG: 'ESG', DATA_RECORDS: 'Data & Records',
+  RESILIENCE: 'Resilience', QUALITY: 'Quality', CORPORATE: 'Corporate',
+};
+
 // ── CreateModal ───────────────────────────────────────────────
 
 function CreateObligationModal({
@@ -30,11 +39,12 @@ function CreateObligationModal({
   const [form, setForm] = useState({
     title: '',
     description: '',
-    framework: '',
-    clause: '',
+    domain: 'SECURITY',
+    regulation: '',
+    obligationCode: '',
     jurisdiction: 'EU',
     effectiveDate: '',
-    impactLevel: 'MEDIUM',
+    priority: 'MEDIUM',
     status: 'PENDING',
   });
   const [saving, setSaving] = useState(false);
@@ -44,7 +54,7 @@ function CreateObligationModal({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    try { await onCreate(form); onClose(); } finally { setSaving(false); }
+    try { await onCreate(form); onClose(); } catch (err) { showError(err); } finally { setSaving(false); }
   };
 
   return (
@@ -62,17 +72,26 @@ function CreateObligationModal({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-400 mb-1">Framework</label>
-              <input value={form.framework} onChange={e => set('framework', e.target.value)}
+              <label className="block text-xs font-medium text-gray-400 mb-1">Regulation *</label>
+              <input required value={form.regulation} onChange={e => set('regulation', e.target.value)}
                 placeholder="e.g. NIS2, AI Act"
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 text-gray-100 rounded-xl text-sm focus:outline-none focus:border-blue-500" />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-400 mb-1">Clause / Article</label>
-              <input value={form.clause} onChange={e => set('clause', e.target.value)}
+              <input value={form.obligationCode} onChange={e => set('obligationCode', e.target.value)}
                 placeholder="e.g. Art. 21.2"
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 text-gray-100 rounded-xl text-sm focus:outline-none focus:border-blue-500" />
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-1">Domain *</label>
+            <select value={form.domain} onChange={e => set('domain', e.target.value)}
+              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-xl text-sm focus:outline-none">
+              {Object.entries(DOMAINS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -86,7 +105,7 @@ function CreateObligationModal({
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-400 mb-1">Impact Level</label>
-              <select value={form.impactLevel} onChange={e => set('impactLevel', e.target.value)}
+              <select value={form.priority} onChange={e => set('priority', e.target.value)}
                 className="w-full px-3 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-xl text-sm focus:outline-none">
                 {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(l => (
                   <option key={l} value={l}>{l}</option>
@@ -154,7 +173,7 @@ export default function ObligationsPage() {
   const filtered = obligations.filter(o =>
     !search ||
     o.title?.toLowerCase().includes(search.toLowerCase()) ||
-    o.framework?.toLowerCase().includes(search.toLowerCase()),
+    o.regulation?.toLowerCase().includes(search.toLowerCase()),
   );
 
   return (
@@ -230,7 +249,7 @@ export default function ObligationsPage() {
         <div className="space-y-3">
           {filtered.map(obl => {
             const statusCfg = STATUS_CONFIG[obl.status] || STATUS_CONFIG.PENDING;
-            const impactColor = IMPACT_COLOR[obl.impactLevel] || 'text-gray-400';
+            const impactColor = IMPACT_COLOR[obl.priority] || 'text-gray-400';
             return (
               <div key={obl.id} className="bg-gray-900/50 border border-gray-700/50 rounded-xl p-4 hover:bg-gray-900/70 transition-colors">
                 <div className="flex items-start gap-3">
@@ -240,9 +259,9 @@ export default function ObligationsPage() {
                       <span className={`text-xs border px-2 py-0.5 rounded-full flex-shrink-0 ${statusCfg.color}`}>
                         {statusCfg.label}
                       </span>
-                      {obl.impactLevel && (
+                      {obl.priority && (
                         <span className={`text-xs font-bold flex-shrink-0 ${impactColor}`}>
-                          {obl.impactLevel}
+                          {obl.priority}
                         </span>
                       )}
                     </div>
@@ -250,8 +269,8 @@ export default function ObligationsPage() {
                       <p className="text-xs text-gray-500 mb-2">{obl.description}</p>
                     )}
                     <div className="flex flex-wrap gap-3 text-xs text-gray-500">
-                      {obl.framework && <span className="font-mono bg-gray-800 px-2 py-0.5 rounded">{obl.framework}</span>}
-                      {obl.clause && <span>{obl.clause}</span>}
+                      {obl.regulation && <span className="font-mono bg-gray-800 px-2 py-0.5 rounded">{obl.regulation}</span>}
+                      {obl.obligationCode && <span>{obl.obligationCode}</span>}
                       {obl.jurisdiction && <span>🌍 {obl.jurisdiction}</span>}
                       {obl.effectiveDate && (
                         <span className="flex items-center gap-1">

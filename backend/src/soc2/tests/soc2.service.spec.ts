@@ -84,3 +84,14 @@ describe('Soc2Service — input handling', () => {
     });
   });
 });
+
+describe('Soc2Service — score', () => {
+  it('counts every status that means done, including the one the page saves', async () => {
+    const { service, model } = make();
+    model.findMany.mockResolvedValue(
+      ['COMPLIANT', 'IMPLEMENTED', 'VERIFIED', 'NOT_STARTED'].map((status, i) => ({ id: String(i), category: 'CC', status })),
+    );
+    const dashboard: any = await service.getDashboard(ORG);
+    expect(dashboard.score).toBe(75);
+  });
+});

@@ -17,6 +17,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.15',
+    date: '2026-12-03',
+    title: 'Correções em formulários e listas',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Políticas: todas as categorias apresentadas podem ser guardadas',
+          'Início de sessão único (SSO): o formulário mostra a configuração guardada e voltar a guardar já não a apaga',
+          'Auditorias: é possível registar uma constatação sem prazo, e as constatações maiores e críticas criam a ação corretiva automática',
+          'SOC 2: os critérios marcados como conformes passam a contar para a pontuação',
+          'Controlos unificados e obrigações regulatórias: criar um registo e atribuir um controlo em falta voltam a funcionar',
+          'Alterações regulatórias: as listas de alterações e de calendário voltam a aparecer',
+          'Passam a ser guardados o responsável e o nível residual esperado do tratamento de riscos, as notas da CAPA de qualidade, a mediana e o gap de género das bandas salariais e a categoria dos problemas de TI',
+          'Em AML, SoA, NIS2, CAPA de qualidade e problemas de TI, apagar um campo opcional passa a limpá-lo',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.14',
     date: '2026-12-03',
     title: 'Chaves de API e webhooks',

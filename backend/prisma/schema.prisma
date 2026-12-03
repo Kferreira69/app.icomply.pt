@@ -849,8 +849,10 @@ model Risk {
   mitigationPlan  String?        // kept for backward compat
   treatmentStatus String?        // PLANNED, IN_PROGRESS, COMPLETED
   treatmentOwnerId String?
+  treatmentOwnerName String?     // free-text name typed in the treatment forms
   treatmentDueDate DateTime?
   treatmentCompletedAt DateTime?
+  targetResidualLevel String?    // CRITICAL, HIGH, MEDIUM, LOW, NEGLIGIBLE (expected after treatment)
   // Acceptance
   acceptancePlan   String?
   acceptedAt       DateTime?
@@ -3439,6 +3441,7 @@ model ItsmProblem {
   workaround     String?
   resolution     String?
   affectedSystem String?
+  category       String?
   ownerId        String
   resolvedAt     DateTime?
   closedAt       DateTime?
@@ -3885,6 +3888,7 @@ model CapaRecord {
   correctiveAction String?
   preventiveAction String?
   effectivenessCheck String?
+  notes           String?
   responsibleId   String?
   dueDate         DateTime?
   closedAt        DateTime?

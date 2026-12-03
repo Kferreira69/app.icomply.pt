@@ -276,3 +276,26 @@ describe('HrComplianceService input handling', () => {
     });
   });
 });
+
+describe('HrComplianceService pay gap typed by the user', () => {
+  const run = async (dto: any) => {
+    const { service, prisma } = make();
+    prisma.hrSalaryBand.findFirst.mockResolvedValue({ id: 'b1' });
+    await service.upsertPayGap(ORG, 'b1', { year: 2026, ...dto });
+    return prisma.hrPayGapAnalysis.upsert.mock.calls[0][0];
+  };
+
+  it('stores a typed percentage and lets an empty one clear it', async () => {
+    expect((await run({ gapPercentage: '3.456' })).update).toEqual({ gapPercentage: 3.46 });
+    expect((await run({ gapPercentage: '' })).update).toEqual({ gapPercentage: null });
+  });
+
+  it('prefers the value computed from both averages and leaves the gap alone otherwise', async () => {
+    expect((await run({ maleAvgSalary: 100, femaleAvgSalary: 90, gapPercentage: 50 })).update.gapPercentage).toBe(10);
+    expect((await run({ gapCause: 'x' })).update).toEqual({ gapCause: 'x' });
+  });
+
+  it('rejects a percentage that does not fit the column', async () => {
+    await expect(run({ gapPercentage: 1000 })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

@@ -501,7 +501,8 @@ export class UnifiedControlsService {
         status: { in: ['NOT_STARTED', 'PLANNED'] },
         applicable: true,
       },
-      select: { controlId: true, title: true, domain: true, frameworkMappings: true, status: true },
+      // `id`, `owner` and `targetDate` feed the "assign" action of the gaps list.
+      select: { id: true, controlId: true, title: true, domain: true, frameworkMappings: true, status: true, owner: true, targetDate: true },
     });
 
     const frameworkImpact: Record<string, number> = {};

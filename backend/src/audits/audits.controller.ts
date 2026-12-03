@@ -74,7 +74,7 @@ export class AuditsController {
 
   @Post(':id/findings')
   @RequireModule('audits', 2)
-  @ApiOperation({ summary: 'Add a finding (HIGH/CRITICAL auto-creates CAPA)' })
+  @ApiOperation({ summary: 'Add a finding (MAJOR/CRITICAL auto-creates CAPA)' })
   createFinding(
     @Param('id') auditId: string,
     @Body() dto: CreateFindingDto,
