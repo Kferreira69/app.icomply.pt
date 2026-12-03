@@ -398,6 +398,7 @@ export const gdprApi = {
     create: (data: any) => api.post('/gdpr/dpias', data),
     update: (id: string, data: any) => api.patch(`/gdpr/dpias/${id}`, data),
     remove: (id: string) => api.delete(`/gdpr/dpias/${id}`),
+    features: () => api.get('/gdpr/dpias/features'),
   },
   // Breach Notifications
   breaches: {

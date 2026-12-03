@@ -17,6 +17,33 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.10',
+    date: '2026-12-03',
+    title: 'Avaliações de impacto (DPIA) guiadas',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Com o add-on DPIA Wizard: questionário para decidir se a avaliação é obrigatória (artigo 35.º do RGPD, lista da CNPD e critérios europeus)',
+          'Com o add-on DPIA Wizard: matriz de risco, antes e depois das medidas, com sugestão de resultado',
+          'Com o add-on DPIA Wizard: ligação à atividade de tratamento, opinião dos titulares e parecer do encarregado de proteção de dados',
+          'Com o add-on DPIA Wizard: documento completo da avaliação para imprimir ou guardar em PDF e assinar',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Mudar o estado de uma DPIA deixa de falhar: os estados são Rascunho, Em Revisão e Concluída',
+          'Mudar uma violação de dados para o estado de notificação, agora "A Notificar", deixa de falhar',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da validação dos registos de privacidade'],
+      },
+    ],
+  },
+  {
     version: '2026.12.9',
     date: '2026-12-02',
     title: 'Pedidos dos titulares do princípio ao fim',

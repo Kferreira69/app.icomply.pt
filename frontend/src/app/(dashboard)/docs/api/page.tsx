@@ -44,6 +44,20 @@ const ENDPOINT_GROUPS = [
     ],
   },
   {
+    tag: 'Avaliações de impacto (DPIA)',
+    icon: Lock,
+    color: 'text-rose-600 bg-rose-50 border-rose-100',
+    desc: 'Registo das avaliações em texto livre e avaliação guiada',
+    endpoints: [
+      { method: 'GET',    path: '/gdpr/dpias',          desc: 'Lista das avaliações' },
+      { method: 'GET',    path: '/gdpr/dpias/features', desc: 'Se o add-on DPIA Wizard está ativo' },
+      { method: 'GET',    path: '/gdpr/dpias/:id',      desc: 'Uma avaliação, com a atividade de tratamento associada' },
+      { method: 'POST',   path: '/gdpr/dpias',          desc: 'Criar: title, description, necessityTest, proportionalityTest, riskAssessment, mitigationMeasures' },
+      { method: 'PATCH',  path: '/gdpr/dpias/:id',      desc: 'Alterar o texto e o estado (DRAFT, IN_REVIEW, COMPLETED). Com o add-on: activityId, screening, risks, dpoName, dpoAdvice, dpoOpinionAt, dpoConsultation, subjectsViews, outcome, supervisoryAuthorityConsulted' },
+      { method: 'DELETE', path: '/gdpr/dpias/:id',      desc: 'Eliminar' },
+    ],
+  },
+  {
     tag: 'Pedidos dos titulares (DSAR)',
     icon: Lock,
     color: 'text-rose-600 bg-rose-50 border-rose-100',

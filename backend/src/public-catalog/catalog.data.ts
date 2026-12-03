@@ -71,6 +71,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
     capabilities: [
       'Registo de atividades de tratamento',
       'Avaliações de impacto',
+      'Add-on DPIA Wizard: questionário de obrigatoriedade, matriz de risco, parecer do encarregado de proteção de dados e documento para assinar',
       'Portal público de pedidos de titulares',
       'Add-on DSAR Workflows: responsável e avisos de prazo, prorrogação, resposta ao titular com comprovativo e dossiê para auditoria',
       'Gestão de consentimentos',

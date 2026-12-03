@@ -286,6 +286,10 @@ export const helpContent: Record<string, HelpContent> = {
       'Reúne o registo de atividades de tratamento, as avaliações de impacto, as violações de dados, os consentimentos e os pedidos dos titulares.',
     sections: [
       {
+        heading: 'Avaliações de impacto (DPIA)',
+        text: 'No separador "DPIAs" registe cada avaliação em texto livre e mude o seu estado. Com o add-on DPIA Wizard, "Avaliação guiada" acrescenta o questionário de obrigatoriedade, a matriz de risco, o parecer do encarregado de proteção de dados e o documento para assinar.',
+      },
+      {
         heading: 'Pedidos dos titulares (DSAR)',
         text: 'No separador "DSAR — Pedidos" registe os pedidos ou copie o endereço do formulário público para a sua política de privacidade. O prazo conta a partir da receção e a lista mostra os dias que faltam.',
       },

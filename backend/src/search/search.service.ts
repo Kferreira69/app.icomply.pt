@@ -416,12 +416,22 @@ export class SearchService {
         type: 'dpia', label: 'Avaliação de impacto (DPIA)', module: 'gdpr',
         find: org => p.dpia.findMany({
           where: { organizationId: org }, orderBy, take: CAP,
-          select: { id: true, title: true, description: true, riskAssessment: true, mitigationMeasures: true, status: true },
+          select: {
+            id: true, title: true, description: true, riskAssessment: true, mitigationMeasures: true,
+            dpoConsultation: true, subjectsViews: true, risks: true, status: true,
+          },
         }),
         fields: r => [
           { key: 'title', text: r.title, weight: W.TITLE, fuzzy: true },
           { key: 'description', text: r.description ?? '', weight: W.DESC },
-          { key: 'note', text: `${r.riskAssessment ?? ''} ${r.mitigationMeasures ?? ''}`, weight: W.NOTE },
+          {
+            key: 'note',
+            text: [
+              r.riskAssessment, r.mitigationMeasures, r.dpoConsultation, r.subjectsViews,
+              ...(Array.isArray(r.risks) ? r.risks.map((x: any) => `${x?.description ?? ''} ${x?.measures ?? ''}`) : []),
+            ].filter(Boolean).join(' '),
+            weight: W.NOTE,
+          },
         ],
         title: r => r.title,
         subtitle: r => st(r.status),
