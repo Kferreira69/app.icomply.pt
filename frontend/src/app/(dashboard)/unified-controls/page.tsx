@@ -26,6 +26,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; 
   IMPLEMENTED:    { label: 'Implementado',    color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
   VERIFIED:       { label: 'Verificado',      color: 'text-emerald-600',bg: 'bg-emerald-100',icon: CheckCircle2 },
   NOT_APPLICABLE: { label: 'N/A',             color: 'text-gray-400',   bg: 'bg-gray-50',    icon: MinusCircle },
+  GAP:            { label: 'Lacuna',          color: 'text-red-600',    bg: 'bg-red-100',    icon: AlertTriangle },
 };
 
 const AUTO_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
@@ -124,13 +125,18 @@ function ControlModal({
 
   const s = (k: keyof typeof form, v: any) => setForm(p => ({ ...p, [k]: v }));
 
+  // A mapping is the framework alone ("NIS2") or one of its clauses ("ISO27001:A.8.2").
+  const ofFramework = (fw: string) => (m: string) => m === fw || m.startsWith(`${fw}:`);
+
   const toggleFramework = (fw: string) => {
-    setForm(p => ({
-      ...p,
-      frameworkMappings: p.frameworkMappings.includes(fw)
-        ? p.frameworkMappings.filter((f: string) => f !== fw)
-        : [...p.frameworkMappings, fw],
-    }));
+    setForm(p => {
+      if (p.frameworkMappings.some(ofFramework(fw))) {
+        return { ...p, frameworkMappings: p.frameworkMappings.filter((m: string) => !ofFramework(fw)(m)) };
+      }
+      // Switching it back on brings back the clauses the control had when the form was opened.
+      const saved: string[] = (initial?.frameworkMappings ?? []).filter(ofFramework(fw));
+      return { ...p, frameworkMappings: [...p.frameworkMappings, ...(saved.length ? saved : [fw])] };
+    });
   };
 
   return (
@@ -196,7 +202,7 @@ function ControlModal({
             <label className="block text-sm font-medium text-gray-700 mb-2">Frameworks Mapeados</label>
             <div className="flex flex-wrap gap-2">
               {FRAMEWORKS_OPTIONS.map(fw => {
-                const active = form.frameworkMappings.includes(fw.value);
+                const active = form.frameworkMappings.some(ofFramework(fw.value));
                 return (
                   <button
                     key={fw.value}

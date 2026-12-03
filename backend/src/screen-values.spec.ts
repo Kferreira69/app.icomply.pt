@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { RISK_LEVELS } from './itsm/itsm.service';
 import { OBLIGATION_STATUSES, UNIFIED_CONTROL_STATUSES } from './unified-controls/unified-controls.service';
 
 // Values that the screens and the data must spell the same way; a mismatch shows up as an empty list or a wrong label.
@@ -28,6 +29,25 @@ const statusKeys = (source: string) =>
 
   it('the control library has a label for every status the API accepts', () => {
     expect(statusKeys(page('governance', 'controls'))).toEqual([...UNIFIED_CONTROL_STATUSES].sort());
+  });
+
+  it('the unified controls page has a label for every status the API accepts', () => {
+    expect(statusKeys(page('unified-controls'))).toEqual([...UNIFIED_CONTROL_STATUSES].sort());
+  });
+
+  it('the demo SoA controls use the codes of the SoA catalogue', () => {
+    const seed = readFileSync(join(root, 'backend', 'prisma', 'seed.ts'), 'utf8');
+    const catalogue = readFileSync(join(__dirname, 'soa', 'soa.service.ts'), 'utf8');
+    const codes = new Set([...block(catalogue, 'const ISO_CONTROLS', '];').matchAll(/code: '([^']+)'/g)].map(m => m[1]));
+    const seeded = [...block(seed, 'const soaControls', '];').matchAll(/code: '([^']+)'/g)].map(m => m[1]);
+    expect(codes.size).toBe(93);
+    expect(seeded.length).toBeGreaterThan(0);
+    for (const code of seeded) expect(codes).toContain(code);
+  });
+
+  it('the change form offers every risk level the API accepts', () => {
+    const select = block(page('itsm'), 'value={form.riskLevel}', '</select>');
+    expect([...select.matchAll(/'([A-Z]+)'/g)].map(m => m[1])).toEqual([...RISK_LEVELS]);
   });
 
   it('the obligations page has a label for every status the API accepts', () => {
