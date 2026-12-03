@@ -17,6 +17,33 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.8',
+    date: '2026-12-02',
+    title: 'Avaliação de fornecedores completa',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Em Fornecedores vê todas as respostas de cada questionário, com o que exige atenção, e pode imprimi-las',
+          'Com o add-on Vendor Security: modelos de questionário próprios, com as suas perguntas e pesos',
+          'Com o add-on Vendor Security: reavaliação periódica de cada fornecedor, com aviso aos administradores 14 dias antes e na data',
+          'Com o add-on Vendor Security: o fornecedor anexa certificados, políticas e relatórios como prova',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'A pontuação considera o sentido de cada resposta (um «Sim» a «sofreram incidentes?» deixa de contar a favor) e o que fica sem resposta não conta a favor. Nos questionários antigos, a pontuação guardada só muda se escolher aplicar a nova',
+          'O formulário do fornecedor passa a mostrar a última secção, Conformidade e Auditoria',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da validação dos dados de fornecedores e dos questionários'],
+      },
+    ],
+  },
+  {
     version: '2026.12.7',
     date: '2026-12-02',
     title: 'Pagamento da subscrição',

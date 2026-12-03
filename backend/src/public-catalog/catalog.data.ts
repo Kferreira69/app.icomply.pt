@@ -114,7 +114,12 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
       { name: 'DORA — registo de prestadores TIC', status: 'available', appPath: '/dora/register' },
       { name: 'ISO 27036', status: 'available', appPath: '/standards/ISO_27036' },
     ],
-    capabilities: ['Inventário e classificação de risco de fornecedores', 'Questionários de avaliação', 'Checklist ISO 27036'],
+    capabilities: [
+      'Inventário e classificação de risco de fornecedores',
+      'Questionários de segurança com respostas visíveis e pontuação por pergunta',
+      'Add-on Vendor Security: modelos próprios, reavaliação periódica com avisos e anexos de prova',
+      'Checklist ISO 27036',
+    ],
     modules: ['vendors'],
   },
   {

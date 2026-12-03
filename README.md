@@ -46,7 +46,7 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 | AI Governance | EU AI Act, ISO 42001, **NIST AI RMF**, **ISO 23894** (checklists) | `aiGovernance` |
 | Ethics & Speak-up | Whistleblowing channel, AML/KYC, ISO 37001 anti-bribery | `denuncias`, `aml`, `antiBribery` |
 | Workforce | HR compliance, ISO 45001 | `hrCompliance`, `workforce` |
-| Third parties | Vendor risk (TPRM), **ISO 27036** (checklist) | `vendors` |
+| Third parties | Vendor risk (TPRM): security questionnaires with per-question scoring (own templates, evidence upload and periodic reassessment with the `vendor_security` add-on); **ISO 27036** (checklist) | `vendors` |
 | ESG & Sustainability | CSRD / ESRS / GRI reporting metrics **+ ISO 14001 environmental management system** (requirements checklist, environmental aspects & impacts, objectives & targets, legal requirements) — ISO 14001 is part of this domain, not a domain of its own | `esg`, `environment` |
 | Resilience | ISO 22301 (BCP / DR) | `bcp` |
 | Quality | ISO 9001, **ISO 22000**, **ISO 13485** (checklists), CAPA, non-conformances | `quality` |

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { vendorQuestionnaireApi } from '@/lib/api';
-import { CheckCircle, Loader2, Shield, ChevronRight, ChevronLeft, AlertCircle } from 'lucide-react';
+import { CheckCircle, Loader2, Shield, ChevronRight, ChevronLeft, AlertCircle, Paperclip, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // ─────────────────────────────────────────────────────────────
@@ -15,13 +15,17 @@ export default function VendorAssessmentPage() {
   const params = useParams<{ token: string }>();
   const [form, setForm]           = useState<any>(null);
   const [loading, setLoading]     = useState(true);
-  const [error, setError]         = useState<string | null>(null);
+  const [error, setError]         = useState<string | null>(null); // the form cannot be shown
+  const [submitError, setSubmitError] = useState<string | null>(null); // keeps the answers on screen
   const [step, setStep]           = useState(0); // 0 = intro, 1..N = sections, N+1 = done
   const [answers, setAnswers]     = useState<Record<string, Record<string, string>>>({});
   const [meta, setMeta]           = useState({ vendorName: '', vendorContact: '' });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore]         = useState<number | null>(null);
+  const [files, setFiles]         = useState<{ id: string; fileName: string; size: number }[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   useEffect(() => {
     vendorQuestionnaireApi.getPublic(params.token)
@@ -30,6 +34,7 @@ export default function VendorAssessmentPage() {
           setError(data.message || 'Questionário não disponível');
         } else {
           setForm(data);
+          setFiles(data.attachments ?? []);
         }
         setLoading(false);
       })
@@ -40,12 +45,37 @@ export default function VendorAssessmentPage() {
     setAnswers(p => ({ ...p, [sectionKey]: { ...(p[sectionKey] || {}), [questionKey]: value } }));
   };
 
+  const addFiles = async (picked: File[]) => {
+    if (!picked.length) return;
+    setFileError(null);
+    setUploading(true);
+    try {
+      for (const file of picked) {
+        if (file.size > form.evidence.maxBytes) { setFileError(`${file.name}: máximo 10 MB por ficheiro.`); continue; }
+        const result: any = await vendorQuestionnaireApi.uploadPublic(params.token, file);
+        if (result?.id) setFiles(p => [...p, result]);
+        else setFileError(`${file.name}: ${result?.message || 'não foi possível anexar.'}`);
+      }
+    } catch { setFileError('Não foi possível anexar o ficheiro. Tente novamente.'); }
+    finally { setUploading(false); }
+  };
+
+  const removeFile = async (id: string) => {
+    setFileError(null);
+    try {
+      const result: any = await vendorQuestionnaireApi.removePublic(params.token, id);
+      if (result?.success) setFiles(p => p.filter(f => f.id !== id));
+      else setFileError(result?.message || 'Não foi possível retirar o ficheiro.');
+    } catch { setFileError('Não foi possível retirar o ficheiro.'); }
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
+    setSubmitError(null);
     const responses: Array<{ sectionKey: string; questionKey: string; answer: string }> = [];
     for (const [sectionKey, qs] of Object.entries(answers)) {
       for (const [questionKey, answer] of Object.entries(qs as Record<string, string>)) {
-        responses.push({ sectionKey, questionKey, answer });
+        if (answer) responses.push({ sectionKey, questionKey, answer });
       }
     }
     try {
@@ -55,8 +85,8 @@ export default function VendorAssessmentPage() {
         vendorContact: meta.vendorContact,
       });
       if (result.success) { setScore(result.score); setSubmitted(true); }
-      else setError(result.message || 'Erro ao submeter');
-    } catch { setError('Erro ao submeter o questionário. Tente novamente.'); }
+      else setSubmitError(result.message || 'Erro ao submeter');
+    } catch { setSubmitError('Erro ao submeter o questionário. Tente novamente.'); }
     finally { setSubmitting(false); }
   };
 
@@ -86,7 +116,7 @@ export default function VendorAssessmentPage() {
         <p className="text-gray-500 text-sm mb-5">
           Obrigado por preencher o questionário de segurança. As suas respostas foram registadas e serão analisadas pela equipa de compliance.
         </p>
-        {score !== null && (
+        {typeof score === 'number' && (
           <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
             <p className="text-sm text-blue-700 font-medium">Score de conformidade estimado</p>
             <p className={cn('text-3xl font-bold mt-1', score >= 70 ? 'text-green-600' : score >= 50 ? 'text-yellow-600' : 'text-red-600')}>
@@ -100,9 +130,10 @@ export default function VendorAssessmentPage() {
   );
 
   const sections: Section[] = form?.sections || [];
-  const totalSteps = sections.length + 1; // 0=intro, 1..N=sections
-  const isLastSection = step === sections.length;
+  const isReview = step === sections.length + 1; // 0 = intro, 1..N = sections, N+1 = review
   const currentSection = sections[step - 1];
+  const answeredIn = (s: Section) => s.questions.filter(q => answers[s.key]?.[q.key]).length;
+  const missing = sections.reduce((n, s) => n + s.questions.filter(q => q.type !== 'text' && q.type !== 'textarea' && !answers[s.key]?.[q.key]).length, 0);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
@@ -120,7 +151,7 @@ export default function VendorAssessmentPage() {
       </div>
 
       {/* Progress */}
-      {step > 0 && (
+      {step > 0 && !isReview && (
         <div className="bg-white border-b border-gray-100">
           <div className="max-w-2xl mx-auto px-6 py-3">
             <div className="flex items-center gap-2 mb-2">
@@ -139,6 +170,7 @@ export default function VendorAssessmentPage() {
         {step === 0 && (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
             <h2 className="text-2xl font-bold text-gray-900 mb-3">{form?.title}</h2>
+            {form?.requestedBy && <p className="text-sm text-gray-700 mb-3">Pedido por <strong>{form.requestedBy}</strong>.</p>}
             {form?.instructions && <p className="text-gray-600 text-sm mb-5">{form.instructions}</p>}
             <p className="text-gray-600 text-sm mb-5">
               Este questionário avalia as práticas de segurança e conformidade da sua organização. As respostas são confidenciais e utilizadas apenas para avaliação de risco de terceiros.
@@ -170,7 +202,7 @@ export default function VendorAssessmentPage() {
         )}
 
         {/* Section */}
-        {step > 0 && !isLastSection && currentSection && (
+        {step > 0 && !isReview && currentSection && (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="bg-blue-600 px-6 py-5">
               <p className="text-blue-200 text-xs font-medium">Secção {step} de {sections.length}</p>
@@ -254,15 +286,14 @@ export default function VendorAssessmentPage() {
         )}
 
         {/* Review + submit */}
-        {isLastSection && (
+        {isReview && (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
             <h2 className="text-xl font-bold text-gray-900 mb-2">Rever e Submeter</h2>
             <p className="text-sm text-gray-500 mb-6">Verifique as suas respostas antes de submeter o questionário.</p>
 
             <div className="space-y-3 mb-6">
               {sections.map((s, i) => {
-                const sectionAnswers = answers[s.key] || {};
-                const answered = Object.keys(sectionAnswers).length;
+                const answered = answeredIn(s);
                 return (
                   <div key={s.key} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                     <div className="flex items-center gap-3">
@@ -281,9 +312,42 @@ export default function VendorAssessmentPage() {
               })}
             </div>
 
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">
-                {error}
+            {missing > 0 && (
+              <div className="mb-4 p-3 bg-amber-50 border border-amber-100 rounded-xl text-sm text-amber-800">
+                {missing === 1 ? 'Falta responder a 1 pergunta' : `Faltam responder ${missing} perguntas`}. O que ficar sem resposta é considerado não demonstrado.
+              </div>
+            )}
+
+            {form?.evidence && (
+              <div className="mb-6">
+                <p className="text-sm font-medium text-gray-800 mb-1">Anexos de prova (opcional)</p>
+                <p className="text-xs text-gray-500 mb-3">
+                  Certificados, políticas ou relatórios. Até {form.evidence.maxFiles} ficheiros de 10 MB ({form.evidence.extensions.join(', ')}).
+                </p>
+                <ul className="space-y-1.5 mb-2">
+                  {files.map(f => (
+                    <li key={f.id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-3 py-2 text-sm">
+                      <span className="flex items-center gap-2 min-w-0"><Paperclip className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" /><span className="truncate">{f.fileName}</span></span>
+                      <button type="button" onClick={() => removeFile(f.id)} aria-label={`Retirar ${f.fileName}`} className="text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+                    </li>
+                  ))}
+                </ul>
+                {files.length < form.evidence.maxFiles && (
+                  <label className="inline-flex items-center gap-2 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer">
+                    {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
+                    {uploading ? 'A anexar…' : 'Anexar ficheiros'}
+                    <input type="file" multiple className="sr-only" disabled={uploading}
+                      accept={form.evidence.extensions.map((e: string) => `.${e}`).join(',')}
+                      onChange={e => { addFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+                  </label>
+                )}
+                {fileError && <p role="alert" className="mt-2 text-sm text-red-600">{fileError}</p>}
+              </div>
+            )}
+
+            {submitError && (
+              <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-600">
+                {submitError}
               </div>
             )}
 
@@ -292,7 +356,7 @@ export default function VendorAssessmentPage() {
                 className="flex items-center gap-1.5 border border-gray-200 text-gray-600 px-5 py-2.5 rounded-xl text-sm hover:bg-gray-50">
                 <ChevronLeft className="w-4 h-4" /> Anterior
               </button>
-              <button onClick={handleSubmit} disabled={submitting}
+              <button onClick={handleSubmit} disabled={submitting || uploading}
                 className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors">
                 {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
                 Submeter Questionário

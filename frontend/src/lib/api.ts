@@ -319,6 +319,21 @@ export const vendorQuestionnaireApi = {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   }).then(r => r.json()),
+  uploadPublic: (token: string, file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/attachments`, { method: 'POST', body }).then(r => r.json());
+  },
+  removePublic: (token: string, attachmentId: string) =>
+    fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/attachments/${attachmentId}`, { method: 'DELETE' }).then(r => r.json()),
+  applyScore:     (id: string) => api.post(`/vendor-questionnaires/${id}/apply-score`),
+  download:       (id: string, attachmentId: string) =>
+    api.get<Blob>(`/vendor-questionnaires/${id}/attachments/${attachmentId}`, { responseType: 'blob' }),
+  features:       ()                          => api.get('/vendor-questionnaires/features'),
+  templates:      ()                          => api.get('/vendor-questionnaires/templates'),
+  createTemplate: (data: any)                 => api.post('/vendor-questionnaires/templates', data),
+  updateTemplate: (id: string, data: any)     => api.patch(`/vendor-questionnaires/templates/${id}`, data),
+  removeTemplate: (id: string)                => api.delete(`/vendor-questionnaires/templates/${id}`),
 };
 
 export const policiesApi = {
