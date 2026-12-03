@@ -228,7 +228,7 @@ export default function UnifiedControlsPage() {
 
   // Stats
   const total = controls.length;
-  const implemented = controls.filter(c => c.status === 'IMPLEMENTED').length;
+  const implemented = controls.filter(c => c.status === 'IMPLEMENTED' || c.status === 'VERIFIED').length;
   const gaps = controls.filter(c => c.status === 'GAP').length;
   const inProgress = controls.filter(c => c.status === 'IN_PROGRESS').length;
   const coveragePct = total > 0 ? Math.round((implemented / total) * 100) : 0;

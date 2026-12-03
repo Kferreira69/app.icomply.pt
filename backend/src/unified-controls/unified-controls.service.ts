@@ -7,6 +7,8 @@ export const GOVERNANCE_DOMAINS = [
   'REGULATORY_CHANGE', 'AML_FINANCIAL', 'ESG', 'DATA_RECORDS', 'RESILIENCE', 'QUALITY', 'CORPORATE',
 ] as const;
 export const UNIFIED_CONTROL_STATUSES = ['NOT_STARTED', 'PLANNED', 'IN_PROGRESS', 'IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE', 'GAP'] as const;
+/** A verified control is an implemented one whose implementation was also checked. */
+const IMPLEMENTED_STATUSES: readonly string[] = ['IMPLEMENTED', 'VERIFIED'];
 export const AUTOMATION_LEVELS = ['MANUAL', 'PARTIAL', 'AUTOMATED'] as const;
 export const TESTING_FREQUENCIES = ['CONTINUOUS', 'MONTHLY', 'QUARTERLY', 'ANNUAL'] as const;
 export const OBLIGATION_STATUSES = [
@@ -227,7 +229,7 @@ export class UnifiedControlsService {
     ]);
 
     const totalControls     = controls.reduce((s, c) => s + c._count.id, 0);
-    const implementedControls = controls.filter(c => c.status === 'IMPLEMENTED').reduce((s, c) => s + c._count.id, 0);
+    const implementedControls = controls.filter(c => IMPLEMENTED_STATUSES.includes(c.status)).reduce((s, c) => s + c._count.id, 0);
     const overallCompliance = totalControls > 0 ? Math.round((implementedControls / totalControls) * 100) : 0;
 
     // By domain
@@ -235,7 +237,7 @@ export class UnifiedControlsService {
     for (const row of controls) {
       if (!domainMap[row.domain]) domainMap[row.domain] = { domain: row.domain, total: 0, implemented: 0 };
       domainMap[row.domain].total += row._count.id;
-      if (row.status === 'IMPLEMENTED') domainMap[row.domain].implemented += row._count.id;
+      if (IMPLEMENTED_STATUSES.includes(row.status)) domainMap[row.domain].implemented += row._count.id;
     }
     const byDomain = Object.values(domainMap).map((d: any) => ({
       ...d,
@@ -268,7 +270,7 @@ export class UnifiedControlsService {
         const framework = mapping.split(':')[0];
         if (!frameworkCoverage[framework]) frameworkCoverage[framework] = { total: 0, implemented: 0 };
         frameworkCoverage[framework].total++;
-        if (ctrl.status === 'IMPLEMENTED') frameworkCoverage[framework].implemented++;
+        if (IMPLEMENTED_STATUSES.includes(ctrl.status)) frameworkCoverage[framework].implemented++;
       }
     }
 

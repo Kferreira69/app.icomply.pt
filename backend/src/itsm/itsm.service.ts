@@ -15,6 +15,10 @@ export const PROBLEM_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
 export const PROBLEM_STATUSES = ['NEW', 'UNDER_INVESTIGATION', 'ROOT_CAUSE_IDENTIFIED', 'KNOWN_ERROR', 'RESOLVED', 'CLOSED'] as const;
 export const PROBLEM_CATEGORIES = ['HARDWARE', 'SOFTWARE', 'NETWORK', 'PROCESS', 'OTHER'] as const;
 const MAX_LIST = 50;
+/** "Open" on the dashboard is every status that is not one of these. */
+const CHANGE_FINISHED: (typeof CHANGE_STATUSES)[number][] = ['COMPLETED', 'REJECTED', 'CANCELLED'];
+const INCIDENT_FINISHED: (typeof INCIDENT_STATUSES)[number][] = ['RESOLVED', 'CLOSED', 'CANCELLED'];
+const PROBLEM_FINISHED: (typeof PROBLEM_STATUSES)[number][] = ['RESOLVED', 'CLOSED'];
 
 /** The controllers type bodies as `any`, so the ValidationPipe cannot whitelist them. */
 const asBody = (dto: unknown): Record<string, any> => {
@@ -22,6 +26,9 @@ const asBody = (dto: unknown): Record<string, any> => {
   return dto as Record<string, any>;
 };
 const has = (body: Record<string, any>, key: string) => body[key] !== undefined;
+/** The status the record moves to. The screens send it on every save, so a repeated one is not a transition. */
+const enteredStatus = (data: { status?: string }, existing: { status?: string }) =>
+  data.status !== existing.status ? data.status : undefined;
 const stringList = (v: unknown, label: string): string[] => {
   if (v === null || v === '') return [];
   if (!Array.isArray(v) || v.length > MAX_LIST) throw new BadRequestException(`${label} deve ser uma lista com no máximo ${MAX_LIST} itens`);
@@ -58,19 +65,19 @@ export class ItsmService {
       recentChanges,
     ] = await Promise.all([
       prisma.itsmChangeRequest.count({ where: { organizationId } }),
-      prisma.itsmChangeRequest.count({ where: { organizationId, status: 'OPEN' } }),
+      prisma.itsmChangeRequest.count({ where: { organizationId, status: { notIn: CHANGE_FINISHED } } }),
       prisma.itsmChangeRequest.count({ where: { organizationId, status: 'CAB_APPROVED' } }),
       prisma.itsmChangeRequest.count({ where: { organizationId, status: 'IMPLEMENTING' } }),
       prisma.itsmChangeRequest.count({ where: { organizationId, status: 'COMPLETED' } }),
 
       prisma.itsmIncident.count({ where: { organizationId } }),
-      prisma.itsmIncident.count({ where: { organizationId, status: 'OPEN' } }),
+      prisma.itsmIncident.count({ where: { organizationId, status: { notIn: INCIDENT_FINISHED } } }),
       prisma.itsmIncident.count({ where: { organizationId, priority: 'P1' } }),
       prisma.itsmIncident.count({ where: { organizationId, priority: 'P2' } }),
       prisma.itsmIncident.count({ where: { organizationId, slaBreached: true } }),
 
       prisma.itsmProblem.count({ where: { organizationId } }),
-      prisma.itsmProblem.count({ where: { organizationId, status: 'OPEN' } }),
+      prisma.itsmProblem.count({ where: { organizationId, status: { notIn: PROBLEM_FINISHED } } }),
       prisma.itsmProblem.count({ where: { organizationId, status: 'KNOWN_ERROR' } }),
       prisma.itsmProblem.count({ where: { organizationId, status: 'RESOLVED' } }),
 
@@ -148,11 +155,12 @@ export class ItsmService {
     }
 
     const data = this.changeFields(dto, false);
-    if (data.status === 'CAB_APPROVED') {
+    const entered = enteredStatus(data, existing);
+    if (entered === 'CAB_APPROVED') {
       data.approvedAt = new Date();
-    } else if (data.status === 'COMPLETED') {
+    } else if (entered === 'COMPLETED') {
       data.implementedAt = new Date();
-    } else if (data.status === 'CANCELLED' || data.status === 'REJECTED') {
+    } else if (entered === 'CANCELLED' || entered === 'REJECTED') {
       data.closedAt = new Date();
     }
 
@@ -220,9 +228,10 @@ export class ItsmService {
     }
 
     const data = await this.incidentFields(organizationId, dto, false);
-    if (data.status === 'RESOLVED') {
+    const entered = enteredStatus(data, existing);
+    if (entered === 'RESOLVED') {
       data.resolvedAt = new Date();
-    } else if (data.status === 'CLOSED') {
+    } else if (entered === 'CLOSED') {
       data.closedAt = new Date();
     }
 
@@ -296,9 +305,10 @@ export class ItsmService {
     }
 
     const data = await this.problemFields(organizationId, dto, false);
-    if (data.status === 'RESOLVED') {
+    const entered = enteredStatus(data, existing);
+    if (entered === 'RESOLVED') {
       data.resolvedAt = new Date();
-    } else if (data.status === 'CLOSED') {
+    } else if (entered === 'CLOSED') {
       data.closedAt = new Date();
     }
 
