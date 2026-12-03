@@ -33,6 +33,20 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.23',
+    date: '2026-12-03',
+    title: 'A sessão passa a valer em todos os separadores',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Sem «Lembrar-me», abrir a aplicação noutro separador do mesmo navegador já não pede novo início de sessão; a sessão termina ao fechar o navegador',
+          'Terminar sessão num separador termina-a também nos outros',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.22',
     date: '2026-12-03',
     title: 'Vulnerabilidades: registo, prazos e prova do tratamento',

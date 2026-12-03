@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
+import { markBrowserSession } from '@/lib/browser-session';
 import { Sidebar } from '@/components/layout/sidebar';
 import { NavRail } from '@/components/layout/nav-rail';
 import { AssistantPanel } from '@/components/assistant/assistant-panel';
@@ -44,13 +45,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (stored === 'true') { setPinned(true); setCollapsed(false); }
   }, []);
 
-  // Keep the session sentinel alive so the store knows this tab is active.
-  // This also handles users who were already logged in before the sentinel
-  // was introduced — they get the sentinel on first dashboard mount.
+  // Remember that this browser is signed in (matters without "remember me").
   useEffect(() => {
-    if (isAuthenticated && typeof window !== 'undefined') {
-      sessionStorage.setItem('icomply-auth-session', '1');
-    }
+    if (isAuthenticated) markBrowserSession();
   }, [isAuthenticated]);
 
   // On a full page load, React's hydration render reports the store's empty initial

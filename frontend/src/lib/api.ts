@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore, secondsUntilExpiry } from '@/store/auth-store';
+import { markBrowserSession } from '@/lib/browser-session';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
@@ -40,10 +41,7 @@ async function doTokenRefresh(): Promise<string | null> {
     const nextRefresh = newRefreshToken || refreshToken;
     // Preserve the rememberMe flag across refreshes
     setTokens(accessToken, nextRefresh, rememberMe);
-    // Renew the session sentinel so the tab is not evicted on next load
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('icomply-auth-session', '1');
-    }
+    markBrowserSession();
     return accessToken as string;
   } catch {
     logout();
