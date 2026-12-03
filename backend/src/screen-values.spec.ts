@@ -30,6 +30,20 @@ const statusKeys = (source: string) =>
     expect(statusKeys(page('governance', 'controls'))).toEqual([...UNIFIED_CONTROL_STATUSES].sort());
   });
 
+  it('the unified controls page has a label for every status the API accepts', () => {
+    expect(statusKeys(page('unified-controls'))).toEqual([...UNIFIED_CONTROL_STATUSES].sort());
+  });
+
+  it('the demo SoA controls use the codes of the SoA catalogue', () => {
+    const seed = readFileSync(join(root, 'backend', 'prisma', 'seed.ts'), 'utf8');
+    const catalogue = readFileSync(join(__dirname, 'soa', 'soa.service.ts'), 'utf8');
+    const codes = new Set([...block(catalogue, 'const ISO_CONTROLS', '];').matchAll(/code: '([^']+)'/g)].map(m => m[1]));
+    const seeded = [...block(seed, 'const soaControls', '];').matchAll(/code: '([^']+)'/g)].map(m => m[1]);
+    expect(codes.size).toBe(93);
+    expect(seeded.length).toBeGreaterThan(0);
+    for (const code of seeded) expect(codes).toContain(code);
+  });
+
   it('the obligations page has a label for every status the API accepts', () => {
     expect(statusKeys(page('governance', 'obligations'))).toEqual([...OBLIGATION_STATUSES].sort());
   });

@@ -210,3 +210,25 @@ describe('UnifiedControlsService gap impact', () => {
     expect(prisma.unifiedControl.findMany.mock.calls[0][0].select).toMatchObject({ id: true, owner: true, targetDate: true });
   });
 });
+
+describe('UnifiedControlsService coverage', () => {
+  it('a verified control counts as implemented in the dashboard and in the framework coverage', async () => {
+    const { service, prisma } = make();
+    prisma.unifiedControl.groupBy = jest.fn().mockResolvedValue([
+      { domain: 'SECURITY', status: 'VERIFIED', _count: { id: 1 } },
+      { domain: 'SECURITY', status: 'IMPLEMENTED', _count: { id: 1 } },
+      { domain: 'SECURITY', status: 'PLANNED', _count: { id: 2 } },
+    ]);
+    prisma.regulatoryObligation.groupBy = jest.fn().mockResolvedValue([]);
+    prisma.regulatoryObligation.count = jest.fn().mockResolvedValue(0);
+    const dashboard = await service.getDashboard(ORG);
+    expect(dashboard).toMatchObject({ totalControls: 4, implementedControls: 2, overallCompliance: 50 });
+    expect(dashboard.byDomain).toEqual([{ domain: 'SECURITY', total: 4, implemented: 2, compliance: 50 }]);
+
+    prisma.unifiedControl.findMany = jest.fn().mockResolvedValue([
+      { status: 'VERIFIED', frameworkMappings: ['ISO27001:A.8.2'] },
+      { status: 'PLANNED', frameworkMappings: ['ISO27001:A.8.8'] },
+    ]);
+    expect(await service.getCoverageMatrix(ORG)).toEqual([{ framework: 'ISO27001', total: 2, implemented: 1, coverage: 50 }]);
+  });
+});

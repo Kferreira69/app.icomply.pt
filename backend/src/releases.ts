@@ -17,6 +17,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.19',
+    date: '2026-12-03',
+    title: 'Datas de TI e estados dos controlos',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'TI: voltar a guardar uma alteração, um incidente ou um problema já não muda as datas de aprovação, implementação, resolução e fecho',
+          'Controlos unificados: um controlo «Verificado» passa a contar como implementado nas percentagens e na cobertura por norma',
+          'Controlos unificados: o estado «Lacuna» passa a ter rótulo e filtro, e o formulário assinala as normas mapeadas até à cláusula',
+          'Dados de demonstração: a Declaração de Aplicabilidade usa os códigos do catálogo (A.5.1…) e deixa de poder duplicar controlos',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.18',
     date: '2026-12-03',
     title: 'Motivo do pedido na verificação de identidade',

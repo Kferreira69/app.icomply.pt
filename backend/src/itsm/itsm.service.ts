@@ -22,6 +22,9 @@ const asBody = (dto: unknown): Record<string, any> => {
   return dto as Record<string, any>;
 };
 const has = (body: Record<string, any>, key: string) => body[key] !== undefined;
+/** The status the record moves to. The screens send it on every save, so a repeated one is not a transition. */
+const enteredStatus = (data: { status?: string }, existing: { status?: string }) =>
+  data.status !== existing.status ? data.status : undefined;
 const stringList = (v: unknown, label: string): string[] => {
   if (v === null || v === '') return [];
   if (!Array.isArray(v) || v.length > MAX_LIST) throw new BadRequestException(`${label} deve ser uma lista com no máximo ${MAX_LIST} itens`);
@@ -148,11 +151,12 @@ export class ItsmService {
     }
 
     const data = this.changeFields(dto, false);
-    if (data.status === 'CAB_APPROVED') {
+    const entered = enteredStatus(data, existing);
+    if (entered === 'CAB_APPROVED') {
       data.approvedAt = new Date();
-    } else if (data.status === 'COMPLETED') {
+    } else if (entered === 'COMPLETED') {
       data.implementedAt = new Date();
-    } else if (data.status === 'CANCELLED' || data.status === 'REJECTED') {
+    } else if (entered === 'CANCELLED' || entered === 'REJECTED') {
       data.closedAt = new Date();
     }
 
@@ -220,9 +224,10 @@ export class ItsmService {
     }
 
     const data = await this.incidentFields(organizationId, dto, false);
-    if (data.status === 'RESOLVED') {
+    const entered = enteredStatus(data, existing);
+    if (entered === 'RESOLVED') {
       data.resolvedAt = new Date();
-    } else if (data.status === 'CLOSED') {
+    } else if (entered === 'CLOSED') {
       data.closedAt = new Date();
     }
 
@@ -296,9 +301,10 @@ export class ItsmService {
     }
 
     const data = await this.problemFields(organizationId, dto, false);
-    if (data.status === 'RESOLVED') {
+    const entered = enteredStatus(data, existing);
+    if (entered === 'RESOLVED') {
       data.resolvedAt = new Date();
-    } else if (data.status === 'CLOSED') {
+    } else if (entered === 'CLOSED') {
       data.closedAt = new Date();
     }
 

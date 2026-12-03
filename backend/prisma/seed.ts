@@ -1596,19 +1596,29 @@ async function main() {
   // ── SoA Controls ─────────────────────────────────────────────
   console.log('Seeding SoA controls...');
   const soaControls = [
-    { code: '5.1', theme: 'Organizational', title: 'Políticas de segurança da informação', status: 'IMPLEMENTED' },
-    { code: '5.2', theme: 'Organizational', title: 'Funções e responsabilidades', status: 'IMPLEMENTED' },
-    { code: '5.7', theme: 'Organizational', title: 'Inteligência de ameaças', status: 'PLANNED' },
-    { code: '5.23', theme: 'Organizational', title: 'Segurança de serviços cloud', status: 'PARTIALLY_IMPLEMENTED' },
-    { code: '6.3', theme: 'People', title: 'Sensibilização e formação', status: 'PARTIALLY_IMPLEMENTED' },
-    { code: '8.1', theme: 'Technological', title: 'Segurança de endpoints', status: 'PARTIALLY_IMPLEMENTED' },
-    { code: '8.5', theme: 'Technological', title: 'Autenticação segura (MFA)', status: 'IMPLEMENTED' },
-    { code: '8.8', theme: 'Technological', title: 'Gestão de vulnerabilidades', status: 'PARTIALLY_IMPLEMENTED' },
-    { code: '8.15', theme: 'Technological', title: 'Logging centralizado', status: 'IMPLEMENTED' },
-    { code: '8.24', theme: 'Technological', title: 'Criptografia', status: 'IMPLEMENTED' },
+    { code: 'A.5.1', theme: 'Organizational', title: 'Políticas de segurança da informação', status: 'IMPLEMENTED' },
+    { code: 'A.5.2', theme: 'Organizational', title: 'Funções e responsabilidades', status: 'IMPLEMENTED' },
+    { code: 'A.5.7', theme: 'Organizational', title: 'Inteligência de ameaças', status: 'PLANNED' },
+    { code: 'A.5.23', theme: 'Organizational', title: 'Segurança de serviços cloud', status: 'PARTIALLY_IMPLEMENTED' },
+    { code: 'A.6.3', theme: 'People', title: 'Sensibilização e formação', status: 'PARTIALLY_IMPLEMENTED' },
+    { code: 'A.8.1', theme: 'Technological', title: 'Segurança de endpoints', status: 'PARTIALLY_IMPLEMENTED' },
+    { code: 'A.8.5', theme: 'Technological', title: 'Autenticação segura (MFA)', status: 'IMPLEMENTED' },
+    { code: 'A.8.8', theme: 'Technological', title: 'Gestão de vulnerabilidades', status: 'PARTIALLY_IMPLEMENTED' },
+    { code: 'A.8.15', theme: 'Technological', title: 'Logging centralizado', status: 'IMPLEMENTED' },
+    { code: 'A.8.24', theme: 'Technological', title: 'Criptografia', status: 'IMPLEMENTED' },
   ];
 
   for (const soa of soaControls) {
+    // Earlier versions of this seed wrote "5.1" where the SoA catalogue says "A.5.1": rename, so there is only one.
+    const current = await prisma.soaControl.findUnique({
+      where: { organizationId_controlCode: { organizationId: org.id, controlCode: soa.code } },
+    });
+    if (!current) {
+      await prisma.soaControl.updateMany({
+        where: { organizationId: org.id, controlCode: soa.code.slice(2) },
+        data: { controlCode: soa.code },
+      });
+    }
     await prisma.soaControl.upsert({
       where: { organizationId_controlCode: { organizationId: org.id, controlCode: soa.code } },
       update: { status: soa.status as any, theme: soa.theme },

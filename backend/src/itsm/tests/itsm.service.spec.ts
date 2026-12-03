@@ -30,6 +30,32 @@ const extra = {
 };
 const PROTECTED = Object.keys(extra);
 
+describe('ItsmService workflow dates', () => {
+  const cases = [
+    ['updateChange', 'itsmChangeRequest', 'CAB_APPROVED', 'approvedAt'],
+    ['updateChange', 'itsmChangeRequest', 'COMPLETED', 'implementedAt'],
+    ['updateChange', 'itsmChangeRequest', 'REJECTED', 'closedAt'],
+    ['updateChange', 'itsmChangeRequest', 'CANCELLED', 'closedAt'],
+    ['updateIncident', 'itsmIncident', 'RESOLVED', 'resolvedAt'],
+    ['updateIncident', 'itsmIncident', 'CLOSED', 'closedAt'],
+    ['updateProblem', 'itsmProblem', 'RESOLVED', 'resolvedAt'],
+    ['updateProblem', 'itsmProblem', 'CLOSED', 'closedAt'],
+  ] as const;
+  const dates = ['approvedAt', 'implementedAt', 'resolvedAt', 'closedAt'];
+
+  it.each(cases)('%s dates the move to %s (%s %s) and not a later save', async (method, name, status, column) => {
+    const { service, prisma } = make();
+    prisma[name].findFirst.mockResolvedValue({ id: 'r1', status: 'OTHER' });
+    await service[method]('r1', ORG, { status });
+    expect(prisma[name].update.mock.calls[0][0].data[column]).toBeInstanceOf(Date);
+
+    prisma[name].findFirst.mockResolvedValue({ id: 'r1', status });
+    await service[method]('r1', ORG, { status, title: 'edited' });
+    const data = prisma[name].update.mock.calls[1][0].data;
+    for (const k of dates) expect(data).not.toHaveProperty(k);
+  });
+});
+
 describe('ItsmService input handling', () => {
   describe('changes', () => {
     it('create: organisation and requester come from the session, protected columns are dropped', async () => {
