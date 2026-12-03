@@ -106,7 +106,7 @@ function ChangeModal({ initial, onClose, onSave }: { initial?: any; onClose: () 
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-          <Button size="sm" disabled={!form.title || !form.description} onClick={() => onSave({ ...form, scheduledAt: form.scheduledAt || undefined, rollbackPlan: form.rollbackPlan || undefined, testPlan: form.testPlan || undefined, notes: form.notes || undefined })}>Guardar</Button>
+          <Button size="sm" disabled={!form.title || !form.description} onClick={() => onSave(form)}>Guardar</Button>
         </div>
       </div>
     </div>
@@ -160,7 +160,7 @@ function IncidentModal({ initial, onClose, onSave }: { initial?: any; onClose: (
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-          <Button size="sm" disabled={!form.title || !form.description} onClick={() => onSave({ ...form, affectedSystem: form.affectedSystem || undefined, affectedUsers: form.affectedUsers ? parseInt(form.affectedUsers) : undefined, resolution: form.resolution || undefined })}>Guardar</Button>
+          <Button size="sm" disabled={!form.title || !form.description} onClick={() => onSave({ ...form, affectedUsers: form.affectedUsers === '' ? null : parseInt(form.affectedUsers, 10) })}>Guardar</Button>
         </div>
       </div>
     </div>

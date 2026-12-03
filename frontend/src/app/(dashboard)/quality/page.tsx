@@ -94,7 +94,7 @@ function ControlEditModal({ initial, onClose, onSave }: { initial: any; onClose:
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence || undefined, notes: form.notes || undefined })}>Save</Button>
+          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence, notes: form.notes })}>Save</Button>
         </div>
       </div>
     </div>

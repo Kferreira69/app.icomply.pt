@@ -17,6 +17,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.16',
+    date: '2026-12-03',
+    title: 'Acertos em listas, estados e campos opcionais',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Políticas: ao editar, o botão passa a dizer «Guardar», e as datas de revisão e de entrada em vigor podem ser apagadas',
+          'Controlos unificados: o filtro ISO 27001 volta a mostrar os controlos',
+          'Governação: a biblioteca de controlos e as obrigações regulatórias mostram o estado certo de cada registo e permitem escolher todos os estados',
+          'Em controlos ISO 9001, alterações e incidentes de TI, apagar um campo opcional passa a limpá-lo, e zero utilizadores afetados fica guardado',
+          'Dados de demonstração: os controlos da Declaração de Aplicabilidade voltam a aparecer nas listas por tema',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.15',
     date: '2026-12-03',
     title: 'Correções em formulários e listas',

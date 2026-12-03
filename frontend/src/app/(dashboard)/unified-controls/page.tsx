@@ -47,7 +47,7 @@ const FW_COLORS: Record<string, string> = {
 };
 
 const FRAMEWORKS_OPTIONS = [
-  { value: 'ISO_27001', label: 'ISO 27001' },
+  { value: 'ISO27001',  label: 'ISO 27001' },
   { value: 'NIS2',      label: 'NIS2' },
   { value: 'DORA',      label: 'DORA' },
   { value: 'SOC2',      label: 'SOC 2' },
@@ -77,6 +77,13 @@ const DOMAIN_LABELS: Record<string, string> = {
   QUALITY:        'Qualidade',
   CORPORATE:      'Governo Societário',
 };
+
+// Controls saved by an earlier version of this page spell ISO 27001 as "ISO_27001"; the catalogue uses "ISO27001".
+const listControls = () =>
+  unifiedControlsApi.list({ limit: 200 }).then(r => (r.data as any[]).map(c => ({
+    ...c,
+    frameworkMappings: (c.frameworkMappings ?? []).map((m: string) => m.replace(/^ISO_27001(?=:|$)/, 'ISO27001')),
+  })));
 
 function fwBadge(mapping: string) {
   const fw = mapping.split(':')[0];
@@ -375,7 +382,7 @@ function BibliotecaTab() {
 
   const { data: controls = [], isLoading } = useQuery({
     queryKey: ['unified-controls-list'],
-    queryFn: () => unifiedControlsApi.list({ limit: 200 }).then(r => r.data),
+    queryFn: listControls,
   });
 
   const createMut = useMutation({
@@ -582,7 +589,7 @@ function coverageColor(pct: number) {
 function MatrizTab() {
   const { data: controls = [], isLoading } = useQuery({
     queryKey: ['unified-controls-list'],
-    queryFn: () => unifiedControlsApi.list({ limit: 200 }).then(r => r.data),
+    queryFn: listControls,
   });
 
   if (isLoading) return <div className="text-center py-16 text-gray-400">A carregar…</div>;
