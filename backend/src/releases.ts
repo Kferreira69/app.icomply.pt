@@ -17,6 +17,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.14',
+    date: '2026-12-03',
+    title: 'Chaves de API e webhooks',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Com o add-on API Access: chaves de API da organização com permissões, validade, limite de pedidos, revogação e registo de utilização',
+          'Com o add-on API Access: outros sistemas podem ler riscos, tarefas, projetos, evidências e incidentes, e criar riscos, tarefas e incidentes',
+          'Com o add-on API Access: os webhooks passam a ser enviados quando as coisas acontecem, assinados e com novas tentativas',
+          'Novos eventos de incidentes e exemplos na documentação da API',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: ['A página de webhooks mostra o motivo das entregas falhadas e permite copiar o secret'],
+      },
+    ],
+  },
+  {
     version: '2026.12.13',
     date: '2026-12-03',
     title: 'Validação dos dados e mensagens de erro',

@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
@@ -200,9 +201,13 @@ export class ItsmService {
   async createIncident(organizationId: string, dto: any, reporterId: string) {
     const incidentId = 'INC-' + Date.now().toString().slice(-6);
     const data = await this.incidentFields(organizationId, dto, true);
-    return (this.prisma as any).itsmIncident.create({
+    const incident = await (this.prisma as any).itsmIncident.create({
       data: { ...data, incidentId, reporterId, organizationId },
     });
+    emitDomainEvent(organizationId, 'incident.created', {
+      id: incident?.id, incidentId, title: incident?.title, priority: incident?.priority, status: incident?.status,
+    });
+    return incident;
   }
 
   async updateIncident(id: string, organizationId: string, dto: any) {
@@ -220,10 +225,18 @@ export class ItsmService {
       data.closedAt = new Date();
     }
 
-    return (this.prisma as any).itsmIncident.update({
+    const updated = await (this.prisma as any).itsmIncident.update({
       where: { id },
       data,
     });
+    const done = ['RESOLVED', 'CLOSED'];
+    // Once, when it stops being open (closing an already resolved one is not a second resolution).
+    if (done.includes(data.status) && !done.includes(existing.status)) {
+      emitDomainEvent(organizationId, 'incident.resolved', {
+        id, incidentId: updated?.incidentId, title: updated?.title, priority: updated?.priority, status: data.status,
+      });
+    }
+    return updated;
   }
 
   private async incidentFields(organizationId: string, dto: any, creating: boolean) {

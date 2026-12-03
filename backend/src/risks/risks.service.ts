@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -117,6 +118,10 @@ export class RisksService {
         frameworks: { include: { framework: true } },
       },
     });
+
+    const summary = { id: risk.id, title: risk.title, category: risk.category, status: risk.status, inherentScore, riskLevel };
+    emitDomainEvent(organizationId, 'risk.created', summary);
+    if (inherentScore >= 12) emitDomainEvent(organizationId, 'risk.high', summary);
 
     // Alert owner when risk is HIGH or CRITICAL
     if (inherentScore >= 12) {
@@ -239,10 +244,16 @@ export class RisksService {
       },
     });
 
-    return {
-      ...updatedRisk,
-      riskLevel: calcRiskLevel(effectiveLikelihood, effectiveImpact),
-    };
+    const riskLevel = calcRiskLevel(effectiveLikelihood, effectiveImpact);
+    // Only when it becomes high, not on every later edit.
+    if (updatedRisk.inherentScore >= 12 && existing.inherentScore < 12) {
+      emitDomainEvent(organizationId, 'risk.high', {
+        id, title: updatedRisk.title, category: updatedRisk.category, status: updatedRisk.status,
+        inherentScore: updatedRisk.inherentScore, riskLevel,
+      });
+    }
+
+    return { ...updatedRisk, riskLevel };
   }
 
   async getHistory(id: string, organizationId: string) {
@@ -275,7 +286,7 @@ export class RisksService {
       if (!owner) throw new BadRequestException('Responsável inválido');
     }
 
-    return this.prisma.risk.update({
+    const treated = await this.prisma.risk.update({
       where: { id },
       data: {
         treatmentType,
@@ -289,11 +300,16 @@ export class RisksService {
       },
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
     });
+    emitDomainEvent(organizationId, 'risk.treatment_updated', {
+      id, title: treated?.title, treatmentType: treated?.treatmentType, treatmentStatus: treated?.treatmentStatus,
+      residualScore: treated?.residualScore,
+    });
+    return treated;
   }
 
   async acceptRisk(id: string, organizationId: string, userId: string, dto: any) {
     await this.findOne(id, organizationId);
-    return this.prisma.risk.update({
+    const accepted = await this.prisma.risk.update({
       where: { id },
       data: {
         treatmentType:        'ACCEPT',
@@ -304,6 +320,11 @@ export class RisksService {
         status:               'ACCEPTED' as any,
       },
     });
+    emitDomainEvent(organizationId, 'risk.treatment_updated', {
+      id, title: accepted?.title, treatmentType: accepted?.treatmentType, treatmentStatus: accepted?.treatmentStatus,
+      residualScore: accepted?.residualScore,
+    });
+    return accepted;
   }
 
   async getHeatmapData(organizationId: string) {

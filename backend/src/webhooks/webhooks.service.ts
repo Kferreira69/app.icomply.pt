@@ -1,7 +1,17 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { boolStrict, required, text } from '../common/utils/input';
+import { onDomainEvent } from '../common/events/domain-events';
+import { isInternalHost, postPublic } from '../common/net/public-http';
+import { LicensingService } from '../licensing/licensing.service';
 import * as crypto from 'crypto';
+
+export const API_ACCESS_ADDON_KEY = 'api_access';
+
+// Minutes to wait before each new attempt; after the last one the delivery is given up.
+export const RETRY_DELAYS_MIN = [1, 5, 30, 120, 720];
+const DISABLE_AFTER_FAILED_DELIVERIES = 10;
 
 export const WEBHOOK_EVENTS = [
   'risk.created',
@@ -20,6 +30,8 @@ export const WEBHOOK_EVENTS = [
   'policy.approved',
   'dsar.received',
   'breach.reported',
+  'incident.created',
+  'incident.resolved',
 ];
 
 const MAX_EVENTS = 50;
@@ -30,21 +42,31 @@ function assertPublicHttpUrl(raw: string): string {
   try { u = new URL(raw); } catch { throw new BadRequestException('URL do webhook inválido'); }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new BadRequestException('O URL do webhook tem de ser http(s)');
   if (u.username || u.password) throw new BadRequestException('O URL do webhook não pode conter credenciais');
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  const privateV4 = /^(0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
-  const isPrivateV6 = host.includes(':') && /^(::1?$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::ffff:)/.test(host);
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')
-    || privateV4.test(host) || isPrivateV6) {
+  if (isInternalHost(u.hostname)) {
     throw new BadRequestException('O URL do webhook não pode apontar para um endereço interno');
   }
   return u.toString();
 }
 
 @Injectable()
-export class WebhooksService {
+export class WebhooksService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WebhooksService.name);
+  private unsubscribe?: () => void;
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private licensing: LicensingService) {}
+
+  onModuleInit() {
+    this.unsubscribe = onDomainEvent((organizationId, event, data) => this.fire(organizationId, event, data));
+  }
+
+  onModuleDestroy() {
+    this.unsubscribe?.();
+  }
+
+  /** Setting webhooks up is open to everyone; sending requires the API Access add-on. */
+  async features(organizationId: string) {
+    return { addon: await this.licensing.hasActiveAddon(organizationId, API_ACCESS_ADDON_KEY) };
+  }
 
   // ── CRUD ──────────────────────────────────────────────────────
 
@@ -52,7 +74,11 @@ export class WebhooksService {
     return (this.prisma as any).webhook.findMany({
       where: { organizationId },
       include: {
-        deliveries: { orderBy: { deliveredAt: 'desc' }, take: 5, select: { id: true, event: true, success: true, deliveredAt: true, statusCode: true } },
+        deliveries: {
+          orderBy: { deliveredAt: 'desc' },
+          take: 5,
+          select: { id: true, event: true, success: true, deliveredAt: true, statusCode: true, errorMsg: true, attempts: true, nextAttemptAt: true },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -114,59 +140,95 @@ export class WebhooksService {
 
   // ── Delivery ──────────────────────────────────────────────────
 
-  /** Fire an event to all active webhooks subscribed to it */
-  async fire(organizationId: string, event: string, payload: Record<string, any>) {
+  /** Send an event to every active webhook of the organisation that asked for it. */
+  async fire(organizationId: string, event: string, data: Record<string, unknown>) {
     const webhooks = await (this.prisma as any).webhook.findMany({
       where: { organizationId, isActive: true, events: { has: event } },
     });
+    if (!webhooks.length || !(await this.features(organizationId)).addon) return;
 
-    for (const wh of webhooks) {
-      this.deliver(wh, event, payload).catch(e => this.logger.warn(`Webhook ${wh.id} error: ${e.message}`));
+    const payload = { event, timestamp: new Date().toISOString(), data };
+    for (const webhook of webhooks) {
+      // The next attempt is booked before sending, so a restart in the middle does not lose the event.
+      const delivery = await (this.prisma as any).webhookDelivery.create({
+        data: { webhookId: webhook.id, event, payload, success: false, attempts: 0, nextAttemptAt: this.minutesFromNow(RETRY_DELAYS_MIN[0]) },
+      });
+      await this.attempt(webhook, delivery);
     }
   }
 
-  private async deliver(wh: any, event: string, payload: Record<string, any>) {
-    const body = JSON.stringify({ event, timestamp: new Date().toISOString(), data: payload });
-    const signature = wh.secret
-      ? `sha256=${crypto.createHmac('sha256', wh.secret).update(body).digest('hex')}`
-      : undefined;
+  @Cron('* * * * *')
+  async retryDue() {
+    const due = await (this.prisma as any).webhookDelivery.findMany({
+      where: { success: false, nextAttemptAt: { lte: new Date() } },
+      include: { webhook: true },
+      orderBy: { nextAttemptAt: 'asc' },
+      take: 50,
+    });
+    for (const delivery of due) {
+      // Claim it, so that a second instance does not send the same one.
+      const claimed = await (this.prisma as any).webhookDelivery.updateMany({
+        where: { id: delivery.id, nextAttemptAt: delivery.nextAttemptAt },
+        data: { nextAttemptAt: this.minutesFromNow(10) },
+      });
+      if (!claimed.count) continue;
+      const { webhook } = delivery;
+      if (!webhook.isActive || !(await this.features(webhook.organizationId)).addon) {
+        await (this.prisma as any).webhookDelivery.update({ where: { id: delivery.id }, data: { nextAttemptAt: null } });
+        continue;
+      }
+      await this.attempt(webhook, delivery).catch((e) => this.logger.warn(`Webhook ${webhook.id}: ${e.message}`));
+    }
+  }
+
+  private minutesFromNow(minutes: number) {
+    return new Date(Date.now() + minutes * 60_000);
+  }
+
+  private async attempt(webhook: any, delivery: any) {
+    const body = JSON.stringify({ id: delivery.id, ...delivery.payload });
+    const timestamp = new Date().toISOString();
+    // The signature covers the time of sending too, so an old message cannot be replayed as new.
+    const signature = webhook.secret
+      ? `sha256=${crypto.createHmac('sha256', webhook.secret).update(`${timestamp}.${body}`).digest('hex')}`
+      : '';
 
     let statusCode: number | null = null;
-    let success = false;
-    let errorMsg: string | undefined;
-
+    let errorMsg: string | null = null;
     try {
-      const res = await fetch(wh.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-iComply-Event': event,
-          'X-iComply-Signature': signature || '',
-          'X-iComply-Timestamp': new Date().toISOString(),
-          'User-Agent': 'iComply-Webhooks/1.0',
-        },
-        body,
-        signal: AbortSignal.timeout(10000), // 10s timeout
-      });
-      statusCode = res.status;
-      success = res.status >= 200 && res.status < 300;
+      statusCode = await postPublic(webhook.url, {
+        'Content-Type': 'application/json',
+        'User-Agent': 'iComply-Webhooks/1.0',
+        'X-iComply-Event': delivery.event,
+        'X-iComply-Delivery': delivery.id,
+        'X-iComply-Timestamp': timestamp,
+        'X-iComply-Signature': signature,
+      }, body);
     } catch (err: any) {
-      errorMsg = err.message;
+      errorMsg = String(err?.message ?? err).slice(0, 300);
     }
 
-    // Log delivery
-    await (this.prisma as any).webhookDelivery.create({
-      data: { webhookId: wh.id, event, payload, statusCode, success, errorMsg },
+    const success = statusCode !== null && statusCode >= 200 && statusCode < 300;
+    const attempts = delivery.attempts + 1;
+    const wait = success ? undefined : RETRY_DELAYS_MIN[attempts - 1];
+    await (this.prisma as any).webhookDelivery.update({
+      where: { id: delivery.id },
+      data: {
+        statusCode, success, errorMsg, attempts,
+        deliveredAt: new Date(),
+        nextAttemptAt: wait === undefined ? null : this.minutesFromNow(wait),
+      },
     });
 
-    // Update failure count and lastTriggeredAt
+    const givenUp = !success && wait === undefined;
     await (this.prisma as any).webhook.update({
-      where: { id: wh.id },
+      where: { id: webhook.id },
       data: {
         lastTriggeredAt: new Date(),
-        failureCount: success ? 0 : { increment: 1 },
-        // Auto-disable after 10 consecutive failures
-        ...((!success && wh.failureCount >= 9) && { isActive: false }),
+        ...(success && { failureCount: 0 }),
+        ...(givenUp && { failureCount: { increment: 1 } }),
+        // Switched off after too many events that never got through.
+        ...(givenUp && webhook.failureCount + 1 >= DISABLE_AFTER_FAILED_DELIVERIES && { isActive: false }),
       },
     });
   }

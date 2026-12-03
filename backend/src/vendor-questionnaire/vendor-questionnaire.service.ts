@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
@@ -345,6 +346,11 @@ export class VendorQuestionnaireService {
       });
     });
 
+    if (q.vendor?.organizationId) {
+      emitDomainEvent(q.vendor.organizationId, 'vendor.assessment_completed', {
+        vendorId: q.vendorId, questionnaireId: q.id, score: evaluation.score, riskLevel: evaluation.riskLevel,
+      });
+    }
     await this.notifyCompleted(q, evaluation.score).catch((e) => this.logger.warn(`Notification not created: ${e?.message}`));
     return { success: true, score: evaluation.score };
   }

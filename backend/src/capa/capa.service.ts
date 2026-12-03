@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateCapaDto } from './dto/create-capa.dto';
@@ -95,17 +96,21 @@ export class CapaService {
   }
 
   async update(id: string, organizationId: string, body: any) {
-    await this.findOne(id, organizationId);
+    const before = await this.findOne(id, organizationId);
     const updateData = await this.fields(organizationId, body, false);
     if (updateData.status === 'CLOSED') updateData.closedAt = new Date();
     if (updateData.status === 'PENDING_VERIFICATION') updateData.verifiedAt = new Date();
 
-    return this.prisma.capa.update({
+    const updated = await this.prisma.capa.update({
       where: { id },
       data: updateData,
       include: {
         assignee: { select: { id: true, firstName: true, lastName: true } },
       },
     });
+    if (updateData.status === 'CLOSED' && before?.status !== 'CLOSED') {
+      emitDomainEvent(organizationId, 'capa.completed', { id, title: updated?.title, closedAt: updateData.closedAt });
+    }
+    return updated;
   }
 }

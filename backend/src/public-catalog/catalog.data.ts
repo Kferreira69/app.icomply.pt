@@ -191,6 +191,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
 
 /** Platform-wide capabilities that cut across domains. */
 export const CATALOG_PLATFORM_FEATURES: string[] = [
+  'Add-on API Access: chaves de API com permissões, API de integração (riscos, tarefas, evidências e incidentes) e webhooks assinados com novas tentativas',
   'Gestão Documental por norma ISO (versões, aprovação, separação de funções), com documentos partilhados entre normas',
   'Pesquisa global em todo o conteúdo',
   'Controlos unificados entre normas',

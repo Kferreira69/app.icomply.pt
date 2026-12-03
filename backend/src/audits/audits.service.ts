@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateAuditDto } from './dto/create-audit.dto';
@@ -118,11 +119,11 @@ export class AuditsService {
   }
 
   async updateStatus(id: string, status: AuditStatus, organizationId: string, summary?: string, score?: number) {
-    await this.findOne(id, organizationId);
+    const before = await this.findOne(id, organizationId);
     const newStatus = oneOf(status, AUDIT_STATUSES, 'Estado');
     const newSummary = summary !== undefined ? text(summary) : null;
     const newScore = score !== undefined ? scoreOrNull(score, 0, 100, 'Pontuação') : undefined;
-    return this.prisma.audit.update({
+    const updated = await this.prisma.audit.update({
       where: { id },
       data: {
         status: newStatus,
@@ -131,6 +132,11 @@ export class AuditsService {
         ...(newStatus === 'COMPLETED' && { completedAt: new Date() }),
       },
     });
+    const event = newStatus === 'IN_PROGRESS' ? 'audit.started' : newStatus === 'COMPLETED' ? 'audit.completed' : null;
+    if (event && before?.status !== newStatus) {
+      emitDomainEvent(organizationId, event, { id, title: updated?.title, status: newStatus, score: updated?.score });
+    }
+    return updated;
   }
 
   async listFindings(organizationId: string, auditId?: string, status?: string) {
@@ -175,6 +181,9 @@ export class AuditsService {
     const changes = await this.findingChanges(dto, true);
     const finding = await this.prisma.finding.create({
       data: { ...changes, auditId },
+    });
+    emitDomainEvent(organizationId, 'finding.created', {
+      id: finding.id, auditId, title: finding.title, severity: finding.severity, dueDate: finding.dueDate,
     });
 
     // Auto-create CAPA for HIGH and CRITICAL findings

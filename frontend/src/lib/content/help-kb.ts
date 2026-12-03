@@ -440,12 +440,12 @@ export const KB_CATEGORIES = [
     color: 'bg-yellow-100 text-yellow-700',
     articles: [
       {
-        title: 'Como obter um token de API',
-        body: 'Em Definições → API → Novo Token, cria um token de acesso com as permissões necessárias (leitura, escrita, ou ambas). O token é mostrado apenas uma vez — guarda-o em segurança. Para autenticar: adiciona o header Authorization: Bearer {token} em todos os pedidos à API.',
+        title: 'Como criar uma chave de API (add-on API Access)',
+        body: 'Um administrador abre o menu com o seu nome → API (ou Definições → Chaves de API) → "Nova chave", dá-lhe um nome, escolhe só as permissões necessárias e, se quiser, uma data de validade e um limite de pedidos por minuto. A chave é mostrada uma única vez: copia-a e guarda-a em segurança. Nos pedidos, envia-a no cabeçalho X-API-Key. Cada chave só dá acesso às rotas /integration. Podes ver os últimos pedidos e revogar a chave a qualquer momento. Sem o add-on não é possível criar chaves e as existentes deixam de funcionar.',
       },
       {
         title: 'Onde está a documentação da API REST?',
-        body: 'A documentação completa com todos os endpoints, parâmetros e exemplos está disponível em /docs/api dentro do iComply. A documentação Swagger interativa permite testar endpoints diretamente no browser com o teu token de API.',
+        body: 'A documentação completa com todos os endpoints, parâmetros e exemplos está disponível em /docs/api dentro do iComply. Os exemplos para ligar outros sistemas (chaves de API e verificação da assinatura dos webhooks) estão no topo dessa página. A documentação Swagger interativa permite testar endpoints diretamente no browser.',
       },
       {
         title: 'Como integrar evidências automaticamente (GitHub, AWS, Azure)',
@@ -453,7 +453,7 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como configurar webhooks para notificações externas',
-        body: 'Em Definições → Webhooks, regista a URL de destino e seleciona os eventos que pretendes receber (novo risco HIGH, tarefa em atraso, dispositivo não conforme, etc.). O iComply envia um POST com payload JSON para a tua URL em tempo real. Ideal para integrar com Slack, Teams, Jira ou sistemas internos.',
+        body: 'Em Definições → Webhooks, regista o endereço de destino (público, http ou https) e escolhe os eventos: riscos, tarefas, ações corretivas, evidências, auditorias, fornecedores, políticas, RGPD e incidentes. O envio requer o add-on API Access. Cada pedido é um POST em JSON, assinado com o secret do webhook (botão de copiar na lista). Se o destino falhar, voltamos a tentar ao fim de 1 min, 5 min, 30 min, 2 h e 12 h; depois de 10 eventos seguidos sem entrega o webhook fica pausado. Os eventos de atraso e de evidências a expirar são enviados uma vez por dia. A importação por Excel não gera eventos. O corpo é o formato da iComply: para o Slack, Teams ou Jira é preciso um passo intermédio que o converta.',
       },
     ],
   },

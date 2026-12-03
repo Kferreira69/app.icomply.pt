@@ -20,6 +20,13 @@ export class WebhooksController {
     return this.svc.getEventList();
   }
 
+  @Get('features')
+  @RequireModule('settings', 1)
+  @ApiOperation({ summary: 'Whether deliveries are active (API Access add-on)' })
+  features(@CurrentUser('organizationId') orgId: string) {
+    return this.svc.features(orgId);
+  }
+
   @Get()
   @RequireModule('settings', 1)
   @ApiOperation({ summary: 'List webhooks for current org' })

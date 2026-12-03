@@ -639,11 +639,22 @@ export const orgProfileApi = {
 // ── Webhooks ──────────────────────────────────────────────────
 
 export const webhooksApi = {
+  features:   ()              => api.get('/webhooks/features'),
   listEvents: ()              => api.get('/webhooks/events'),
   list:       ()              => api.get('/webhooks'),
   create:     (data: any)     => api.post('/webhooks', data),
   update:     (id: string, data: any) => api.put(`/webhooks/${id}`, data),
   remove:     (id: string)    => api.delete(`/webhooks/${id}`),
+};
+
+// ── API keys (integration API) ────────────────────────────────
+
+export const apiKeysApi = {
+  features: ()           => api.get('/api-keys/features'),
+  list:     ()           => api.get('/api-keys'),
+  create:   (data: any)  => api.post('/api-keys', data),
+  revoke:   (id: string) => api.delete(`/api-keys/${id}`),
+  requests: (id: string) => api.get(`/api-keys/${id}/requests`),
 };
 
 // ── SSO ───────────────────────────────────────────────────────

@@ -296,6 +296,7 @@ model Organization {
   orgContacts     OrgContact[]
   reportSchedules ReportSchedule[]
   webhooks        Webhook[]
+  apiKeys  ApiKey[]
   orgRoles        OrgRole[]
   aiCreditUsage   AiCreditUsage[]
   aiCredential    OrgAiCredential?
@@ -2520,9 +2521,52 @@ model WebhookDelivery {
   success     Boolean  @default(false)
   errorMsg    String?
   deliveredAt DateTime @default(now())
+  // Retries: attempts made so far and when the next one is due (empty = no more).
+  attempts      Int       @default(1)
+  nextAttemptAt DateTime?
 
   @@index([webhookId, deliveredAt])
+  @@index([nextAttemptAt])
   @@map("webhook_deliveries")
+}
+
+// ── API keys (add-on api_access) ──────────────────────────────
+// Only the SHA-256 of a key is stored; the key itself is shown once, on creation.
+model ApiKey {
+  id             String    @id @default(uuid())
+  organizationId String
+  name           String
+  prefix         String // first characters, to recognise the key in the list
+  keyHash        String    @unique
+  scopes         String[]  @default([])
+  ratePerMinute  Int       @default(60)
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  revokedById    String?
+  lastUsedAt     DateTime?
+  requestCount   Int       @default(0)
+  createdById    String
+  createdAt      DateTime  @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requests     ApiKeyRequest[]
+
+  @@index([organizationId])
+  @@map("api_keys")
+}
+
+model ApiKeyRequest {
+  id        String   @id @default(uuid())
+  apiKeyId  String
+  method    String
+  path      String
+  status    Int
+  createdAt DateTime @default(now())
+
+  apiKey ApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@index([apiKeyId, createdAt])
+  @@map("api_key_requests")
 }
 
 // ── Add-ons per license ───────────────────────────────────────
