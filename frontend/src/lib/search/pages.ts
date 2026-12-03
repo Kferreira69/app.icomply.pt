@@ -41,7 +41,7 @@ export const PAGES: PageEntry[] = [
   { href: '/soc2', title: 'SOC 2 — Trust Criteria', group: 'Segurança & Governação', keywords: 'soc2 critérios de confiança disponibilidade confidencialidade' },
   { href: '/cis', title: 'CIS Controls v8', group: 'Segurança & Governação', keywords: 'cis controls benchmark segurança técnica' },
   { href: '/tisax', title: 'TISAX — VDA ISA', group: 'Segurança & Governação', keywords: 'tisax automóvel vda isa avaliação' },
-  { href: '/gdpr', title: 'RGPD · ROPA · DPIA', group: 'Privacidade', keywords: 'gdpr privacidade proteção de dados ropa atividades de tratamento aipd dpia avaliação de impacto violação de dados pedidos dos titulares dsar consentimento' },
+  { href: '/gdpr', title: 'RGPD · ROPA · DPIA', group: 'Privacidade', keywords: 'gdpr privacidade proteção de dados ropa atividades de tratamento aipd dpia avaliação de impacto violação de dados pedidos dos titulares dsar formulário público prazo prorrogação resposta ao titular dossiê consentimento' },
   { href: '/iso27701', title: 'ISO 27701 — PIMS', group: 'Privacidade', keywords: 'gestão de privacidade pims extensão iso 27001' },
   { href: '/ai-governance', title: 'AI Act · ISO 42001', group: 'Governação de IA', keywords: 'inteligência artificial ai act sistemas de ia risco algoritmos' },
   { href: '/denuncias', title: 'Canal de Denúncias', group: 'Ética & Denúncias', keywords: 'whistleblowing denúncia irregularidades ética código de conduta formação anónimo' },

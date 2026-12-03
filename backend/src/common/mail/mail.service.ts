@@ -6,6 +6,9 @@ import * as nodemailer from 'nodemailer';
 let sgMail: any = null;
 try { sgMail = require('@sendgrid/mail'); } catch {}
 
+const escapeHtml = (s: string): string =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -93,21 +96,36 @@ export class MailService {
     }
   }
 
-  private async send(to: string, subject: string, html: string): Promise<void> {
+  private async send(
+    to: string,
+    subject: string,
+    html: string,
+    extra: { replyTo?: string; attachments?: Array<{ filename: string; content: Buffer }> } = {},
+  ): Promise<void> {
     if (this.mode === 'stub') {
       this.logger.warn(`[EMAIL STUB — NOT SENT] To: ${to} | Subject: ${subject}`);
       return;
     }
 
     if (this.mode === 'sendgrid' && sgMail) {
-      const msg = { to, from: this.from, replyTo: this.replyTo, subject, html };
+      const msg = {
+        to, from: this.from, replyTo: extra.replyTo || this.replyTo, subject, html,
+        ...(extra.attachments?.length && {
+          attachments: extra.attachments.map((a) => ({
+            filename: a.filename, content: a.content.toString('base64'), type: 'application/octet-stream', disposition: 'attachment',
+          })),
+        }),
+      };
       const res = await sgMail.send(msg);
       this.logger.log(`[SendGrid] Sent to ${to} | Status: ${res?.[0]?.statusCode} | Subject: ${subject}`);
       return;
     }
 
     if (this.mode === 'smtp' && this.transporter) {
-      const info = await this.transporter.sendMail({ from: this.from, replyTo: this.replyTo, to, subject, html });
+      const info = await this.transporter.sendMail({
+        from: this.from, replyTo: extra.replyTo || this.replyTo, to, subject, html,
+        ...(extra.attachments?.length && { attachments: extra.attachments }),
+      });
       this.logger.log(`[SMTP] Sent to ${to} | MessageId: ${info.messageId} | Subject: ${subject}`);
       return;
     }
@@ -231,11 +249,13 @@ export class MailService {
   }
 
   async sendDsarConfirmation(email: string, subjectName: string, orgName: string, requestId: string): Promise<void> {
+    const name = escapeHtml(subjectName);
+    const org = escapeHtml(orgName);
     await this.send(email, `Confirmação do seu pedido RGPD — ${orgName}`, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #1a56db;">Pedido RGPD registado</h2>
-        <p>Caro/a ${subjectName},</p>
-        <p>Confirmamos a receção do seu pedido de exercício de direitos ao abrigo do RGPD submetido à <strong>${orgName}</strong>.</p>
+        <p>Caro/a ${name},</p>
+        <p>Confirmamos a receção do seu pedido de exercício de direitos ao abrigo do RGPD submetido à <strong>${org}</strong>.</p>
         <div style="background: #f8fafc; border-left: 4px solid #1a56db; padding: 12px 16px; margin: 20px 0; border-radius: 4px;">
           <p style="margin: 0; font-size: 14px; color: #64748b;">Referência do pedido</p>
           <p style="margin: 4px 0 0; font-weight: bold; font-family: monospace;">${requestId.substring(0, 8).toUpperCase()}</p>
@@ -245,6 +265,25 @@ export class MailService {
         <p style="color: #999; font-size: 12px;">Este email foi gerado automaticamente. iComply Governance Operating System.</p>
       </div>
     `);
+  }
+
+  /** The organisation's message to a data subject. Replies go to the person who sent it. */
+  async sendDsarMessage(email: string, message: {
+    subject: string;
+    body: string;
+    orgName: string;
+    reference: string;
+    replyTo?: string;
+    attachments?: Array<{ filename: string; content: Buffer }>;
+  }): Promise<void> {
+    if (this.mode === 'stub') throw new Error('No mail provider configured');
+    await this.send(email, `${message.subject} — ${message.orgName}`, `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; font-size: 14px; line-height: 1.5;">
+        <p style="white-space: pre-wrap;">${escapeHtml(message.body)}</p>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">${escapeHtml(message.orgName)} · Pedido ${escapeHtml(message.reference)}</p>
+      </div>
+    `, { replyTo: message.replyTo, attachments: message.attachments });
   }
 
   async sendAuditorInvite(email: string, auditorName: string, orgName: string, url: string, expiresAt: Date): Promise<void> {

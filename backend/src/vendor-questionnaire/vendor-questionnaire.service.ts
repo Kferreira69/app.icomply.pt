@@ -11,6 +11,7 @@ import {
   QUESTIONNAIRE_SECTIONS, STANDARD_TEMPLATE_ID, STANDARD_TEMPLATE_NAME,
 } from './questionnaire-catalog';
 import { evaluate, SCORING_VERSION, Answer } from './scoring';
+import { safeFileName } from '../common/storage/upload-rules';
 
 export { QUESTIONNAIRE_SECTIONS };
 
@@ -23,13 +24,6 @@ export const isAllowedEvidence = (name: string): boolean =>
 
 const DAYS = 86400000;
 const ATTACHMENT_FIELDS = { id: true, fileName: true, mimeType: true, size: true, createdAt: true };
-
-/** multer hands over the name as latin1 bytes; put accents back and drop path and control characters. */
-function safeFileName(original: string): string {
-  const utf8 = Buffer.from(original, 'latin1').toString('utf8');
-  const name = utf8.includes('�') ? original : utf8;
-  return name.replace(/[\u0000-\u001f\u007f"\\/]+/g, '_').slice(-180);
-}
 
 @Injectable()
 export class VendorQuestionnaireService {

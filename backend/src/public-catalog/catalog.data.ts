@@ -68,7 +68,13 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
       { name: 'ISO 27018', status: 'available', appPath: '/standards/ISO_27018' },
       { name: 'ePrivacy', status: 'partial', note: 'Diagnóstico e mapeamento de controlos' },
     ],
-    capabilities: ['Registo de atividades de tratamento', 'Avaliações de impacto', 'Portal público de pedidos de titulares', 'Gestão de consentimentos'],
+    capabilities: [
+      'Registo de atividades de tratamento',
+      'Avaliações de impacto',
+      'Portal público de pedidos de titulares',
+      'Add-on DSAR Workflows: responsável e avisos de prazo, prorrogação, resposta ao titular com comprovativo e dossiê para auditoria',
+      'Gestão de consentimentos',
+    ],
     modules: ['gdpr', 'iso27701'],
   },
   {
