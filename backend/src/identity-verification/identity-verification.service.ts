@@ -20,7 +20,7 @@ import {
 import { DecisionDto } from './dto/decision.dto';
 import { ProposeTermsDto } from './dto/terms.dto';
 import { RoutingDto } from './dto/routing.dto';
-import { NOTICE_PATH, NOTICE_PROVIDER_ID, noticeMode } from './privacy-notice';
+import { legalBasis, NOTICE_PATH, NOTICE_PROVIDER_ID, noticeMode, publicNotice, PURPOSES_NEEDING_REFERENCE, Purpose } from './privacy-notice';
 import {
   monthlyBill, nextPeriodStart, planForMonth, planInEffect, priceFor, samePrice, type BilledCheck, type MonthlyPlan,
 } from './kyc-billing';
@@ -40,6 +40,8 @@ export const AML_RESULT_OF_STATUS: Record<VerificationStatus, string> = {
   ERROR: 'POTENTIAL_MATCH', // an expired / abandoned / failed check needs a person
 };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type WhyInput = { purpose?: Purpose; purposeReference?: string };
 const EMAIL_RE = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/;
 
 /** Accent/case-insensitive comparison of person names: every word of the shorter name must be in the longer one. */
@@ -492,6 +494,34 @@ export class IdentityVerificationService {
     return noticeMode() === 'off' ? null : this.mail.appLink(NOTICE_PATH);
   }
 
+  /**
+   * The notice for one verification, with the organisation's name, the reason and the legal basis filled in. The id is
+   * an unguessable UUID and only those three facts come out of it; anything else gets the generic text.
+   */
+  async privacyNotice(verificationId?: string) {
+    const mode = noticeMode();
+    if (mode === 'off') throw new NotFoundException();
+    const v = verificationId && UUID_RE.test(verificationId)
+      ? await (this.prisma as any).identityVerification.findFirst({
+          where: { id: verificationId, provider: NOTICE_PROVIDER_ID },
+          select: { organizationId: true, purpose: true, purposeReference: true, feature: true },
+        })
+      : null;
+    if (!v) return publicNotice(mode);
+    const org = await (this.prisma as any).organization.findUnique({ where: { id: v.organizationId }, select: { name: true } });
+    return publicNotice(mode, { organisation: org?.name, purpose: v.purpose, reference: v.purposeReference, feature: v.feature });
+  }
+
+  /** Takes the reason apart from what goes to the provider (which never receives it). Checked before anything is billed. */
+  private splitPurpose<T extends { purpose?: Purpose; purposeReference?: string }>(input: T) {
+    const { purpose, purposeReference, ...rest } = input;
+    const reference = purposeReference?.trim() || undefined;
+    if (purpose && PURPOSES_NEEDING_REFERENCE.includes(purpose) && !reference) {
+      throw new BadRequestException('Indique a norma, a lei ou o interesse em causa para este motivo.');
+    }
+    return { rest, why: { purpose, purposeReference: reference } };
+  }
+
   /** A provider failing must not surface its raw error (it can contain request data). */
   private async callProvider(provider: KycProvider, what: string, run: () => Promise<VerificationResult>) {
     try {
@@ -507,6 +537,7 @@ export class IdentityVerificationService {
     organizationId: string, requestedById: string, engine: Engine, feature: Feature,
     subject: { subjectType: 'INDIVIDUAL' | 'BUSINESS'; subjectName: string; country?: string },
     result: VerificationResult,
+    why: { purpose?: Purpose; purposeReference?: string } = {},
   ) {
     const automated = engine.mode === 'AUTOMATED';
     return (this.prisma as any).identityVerification.create({
@@ -528,6 +559,8 @@ export class IdentityVerificationService {
         unitPrice: engine.mode === 'AUTOMATED' ? engine.price : null,
         currency: engine.mode === 'AUTOMATED' ? engine.terms.currency : null,
         termsVersion: engine.mode === 'AUTOMATED' ? engine.terms.version : null,
+        purpose: why.purpose ?? null,
+        purposeReference: why.purposeReference ?? null,
       },
     });
   }
@@ -541,37 +574,40 @@ export class IdentityVerificationService {
     return { status: 'REVIEW', rawResult: { mode: 'manual', kind, input: safe, ...(capReached ? { capReached: true } : {}) } };
   }
 
-  async verifyIndividual(organizationId: string, requestedById: string, input: IndividualVerificationInput) {
+  async verifyIndividual(organizationId: string, requestedById: string, request: IndividualVerificationInput & WhyInput) {
     await this.assertAddonActive(organizationId);
+    const { rest: input, why } = this.splitPurpose(request);
     const engine = await this.pickEngine(organizationId, 'individual');
     const subject = { subjectType: 'INDIVIDUAL' as const, subjectName: input.fullName, country: input.country };
     if (engine.mode === 'MANUAL') {
-      return this.record(organizationId, requestedById, engine, 'individual', subject, this.manualResult('individual', { ...input }, engine));
+      return this.record(organizationId, requestedById, engine, 'individual', subject, this.manualResult('individual', { ...input }, engine), why);
     }
     const result = await this.callProvider(engine.provider, 'verifyIndividual', () => engine.provider.verifyIndividual(input));
-    return this.record(organizationId, requestedById, engine, 'individual', subject, result);
+    return this.record(organizationId, requestedById, engine, 'individual', subject, result, why);
   }
 
-  async verifyBusiness(organizationId: string, requestedById: string, input: BusinessVerificationInput) {
+  async verifyBusiness(organizationId: string, requestedById: string, request: BusinessVerificationInput & WhyInput) {
     await this.assertAddonActive(organizationId);
+    const { rest: input, why } = this.splitPurpose(request);
     const engine = await this.pickEngine(organizationId, 'business');
     const subject = { subjectType: 'BUSINESS' as const, subjectName: input.legalName, country: input.country };
     if (engine.mode === 'MANUAL') {
-      return this.record(organizationId, requestedById, engine, 'business', subject, this.manualResult('business', { ...input }, engine));
+      return this.record(organizationId, requestedById, engine, 'business', subject, this.manualResult('business', { ...input }, engine), why);
     }
     const result = await this.callProvider(engine.provider, 'verifyBusiness', () => engine.provider.verifyBusiness(input));
-    return this.record(organizationId, requestedById, engine, 'business', subject, result);
+    return this.record(organizationId, requestedById, engine, 'business', subject, result, why);
   }
 
-  async screenSanctions(organizationId: string, requestedById: string, input: SanctionsScreeningInput) {
+  async screenSanctions(organizationId: string, requestedById: string, request: SanctionsScreeningInput & WhyInput) {
     await this.assertAddonActive(organizationId);
+    const { rest: input, why } = this.splitPurpose(request);
     const engine = await this.pickEngine(organizationId, 'sanctions');
     const subject = { subjectType: 'INDIVIDUAL' as const, subjectName: input.name, country: input.country };
     if (engine.mode === 'MANUAL') {
-      return this.record(organizationId, requestedById, engine, 'sanctions', subject, this.manualResult('sanctions', { ...input }, engine));
+      return this.record(organizationId, requestedById, engine, 'sanctions', subject, this.manualResult('sanctions', { ...input }, engine), why);
     }
     const result = await this.callProvider(engine.provider, 'screenSanctions', () => engine.provider.screenSanctions(input));
-    return this.record(organizationId, requestedById, engine, 'sanctions', subject, result);
+    return this.record(organizationId, requestedById, engine, 'sanctions', subject, result, why);
   }
 
   // ── AML screening records follow the verification they came from ─────────────
@@ -744,7 +780,9 @@ export class IdentityVerificationService {
     }
     const org = await (this.prisma as any).organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     const orgName = org?.name ?? 'Uma organização';
-    const noticeUrl = v.provider === NOTICE_PROVIDER_ID ? this.privacyNoticeUrl() : null;
+    const base = v.provider === NOTICE_PROVIDER_ID ? this.privacyNoticeUrl() : null;
+    const noticeUrl = base ? `${base}?v=${v.id}` : null;
+    const basis = legalBasis('pt', v.purpose, v.purposeReference);
     try {
       await this.mail.sendTicketEmail(to, `${orgName} pede-lhe que confirme a sua identidade`, {
         heading: 'Confirmação de identidade',
@@ -755,7 +793,7 @@ export class IdentityVerificationService {
         footer: `Enviado através do iComply em nome de ${orgName}`,
         ...(noticeUrl ? {
           extra: {
-            text: `São tratados dados biométricos (rosto e documento). Antes de começar, leia como são usados os seus dados. Se não quiser verificar a identidade por este meio, contacte ${orgName}.`,
+            text: `${basis ? `Motivo do pedido: ${basis} ` : ''}São tratados dados biométricos (rosto e documento), só com o seu consentimento explícito. Antes de começar, leia como são usados os seus dados. Se não quiser verificar a identidade por este meio, contacte ${orgName}.`,
             url: noticeUrl,
             label: 'Informação sobre os seus dados',
           },

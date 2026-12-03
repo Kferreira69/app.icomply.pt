@@ -33,6 +33,15 @@ const errMsg = (e: any) => {
 const money = (n: number | string | null | undefined, cur = 'EUR') =>
   n == null ? '—' : new Intl.NumberFormat('pt-PT', { style: 'currency', currency: cur }).format(Number(n));
 
+/** Why the person is verified. The privacy notice they receive takes its legal basis and retention from this. */
+const PURPOSES: Record<string, { label: string; reference?: string; required?: boolean }> = {
+  AML:        { label: 'Prevenção de branqueamento de capitais (Lei n.º 83/2017)' },
+  CONTRACT:   { label: 'Contrato ou documento que a pessoa vai assinar', reference: 'Qual contrato ou documento' },
+  STANDARD:   { label: 'Norma ou sistema de gestão (ISO e semelhantes)', reference: 'Qual norma (ex.: ISO/IEC 27001)', required: true },
+  LEGAL:      { label: 'Outra obrigação legal', reference: 'Qual lei', required: true },
+  LEGITIMATE: { label: 'Outro interesse legítimo', reference: 'Qual interesse', required: true },
+};
+
 const FEATURE_LABEL: Record<string, string> = { individual: 'Verificação de pessoas', business: 'Verificação de empresas', sanctions: 'Rastreio de sanções / PEP' };
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -113,14 +122,16 @@ function RowDetails({ v }: { v: any }) {
   );
 }
 
-/** The person must know how their data is used before opening the link; the email sent from here already says it. */
-function InformPerson({ url }: { url: string }) {
+/** The person must know how their data is used: before opening the link, or when their name was searched in lists. */
+function InformPerson({ url, screening }: { url: string; screening?: boolean }) {
   const [copied, setCopied] = useState(false);
-  const text = `Pedimos-lhe que confirme a sua identidade. A verificação é feita pela Didit através da plataforma iComply e trata dados biométricos (rosto e documento). Antes de começar, leia como são usados os seus dados: ${url} Se não quiser verificar a identidade por este meio, responda-nos para saber que alternativas existem.`;
+  const text = screening
+    ? `Consultámos o seu nome em listas de sanções e de pessoas politicamente expostas. Leia como são tratados os seus dados: ${url}`
+    : `Pedimos-lhe que confirme a sua identidade. A verificação é feita pela Didit através da plataforma app.iComply.pt e trata dados biométricos (rosto e documento), só com o seu consentimento explícito. Antes de começar, leia como são usados os seus dados: ${url} Se não quiser verificar a identidade por este meio, responda-nos para saber que alternativas existem.`;
   return (
     <p className="text-xs mt-1 flex items-center gap-1.5 flex-wrap text-gray-500">
       <Info className="w-3.5 h-3.5" />
-      Se enviar o link pelos seus meios, informe também a pessoa sobre os dados:
+      {screening ? 'A pessoa consultada também tem de ser informada:' : 'Se enviar o link pelos seus meios, informe também a pessoa sobre os dados:'}
       <button className="text-blue-700 hover:underline" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? 'aviso copiado' : 'copiar aviso'}</button>
       <a className="text-blue-700 hover:underline" href={url} target="_blank" rel="noopener noreferrer">ver aviso</a>
     </p>
@@ -238,7 +249,7 @@ function ModeCard({ settings, canAccept, onAccept, busy }: { settings: any; canA
   );
 }
 
-function NewVerification({ canWrite, mode, onDone }: { canWrite: boolean; mode: string; onDone: () => void }) {
+function NewVerification({ canWrite, mode, askPurpose, onDone }: { canWrite: boolean; mode: string; askPurpose: boolean; onDone: () => void }) {
   const [kind, setKind] = useState<Kind>('individual');
   const [f, setF] = useState<Record<string, string>>({ country: 'PT' });
   const set = (k: string, v: string) => setF(p => ({ ...p, [k]: v }));
@@ -252,8 +263,10 @@ function NewVerification({ canWrite, mode, onDone }: { canWrite: boolean; mode: 
     onSuccess: () => { setF({ country: 'PT' }); onDone(); },
     onError: e => alert(errMsg(e)),
   });
-  const valid = kind === 'individual' ? !!f.fullName?.trim() && !!f.country?.trim()
+  const purpose = PURPOSES[f.purpose ?? ''];
+  const filled = kind === 'individual' ? !!f.fullName?.trim() && !!f.country?.trim()
     : kind === 'business' ? !!f.legalName?.trim() && !!f.country?.trim() : !!f.name?.trim();
+  const valid = filled && (!askPurpose || (!!purpose && (!purpose.required || !!f.purposeReference?.trim())));
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 space-y-4">
@@ -286,6 +299,19 @@ function NewVerification({ canWrite, mode, onDone }: { canWrite: boolean; mode: 
           <Field label="Nome *"><input className={input} value={f.name ?? ''} onChange={e => set('name', e.target.value)} /></Field>
           <Field label="País (ISO-2)"><input className={input} maxLength={2} value={f.country ?? ''} onChange={e => set('country', e.target.value.toUpperCase())} /></Field>
           <Field label="Data de nascimento"><input className={input} type="date" value={f.dateOfBirth ?? ''} onChange={e => set('dateOfBirth', e.target.value)} /></Field>
+        </>}
+        {askPurpose && <>
+          <Field label="Motivo do pedido *">
+            <select className={input} value={f.purpose ?? ''} onChange={e => setF(p => ({ ...p, purpose: e.target.value, purposeReference: '' }))}>
+              <option value="">Escolher…</option>
+              {Object.entries(PURPOSES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </Field>
+          {purpose?.reference && (
+            <Field label={purpose.reference + (purpose.required ? ' *' : '')}>
+              <input className={input} maxLength={200} value={f.purposeReference ?? ''} onChange={e => set('purposeReference', e.target.value)} />
+            </Field>
+          )}
         </>}
       </div>
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -370,7 +396,7 @@ function IdentityInner() {
 
       {settings && settings.addonActive === false && <AddonNotice />}
       {settings && settings.addonActive !== false && <ModeCard settings={settings} canAccept={isAdmin} busy={acceptMut.isPending} onAccept={v => acceptMut.mutate(v)} />}
-      {settings?.addonActive !== false && <NewVerification canWrite={canWrite} mode={settings?.mode ?? 'MANUAL'} onDone={refresh} />}
+      {settings?.addonActive !== false && <NewVerification canWrite={canWrite} mode={settings?.mode ?? 'MANUAL'} askPurpose={!!settings?.privacyNoticeUrl} onDone={refresh} />}
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b flex items-center justify-between flex-wrap gap-2">
@@ -393,6 +419,7 @@ function IdentityInner() {
                   {v.automated && v.unitPrice != null ? ` · ${money(v.unitPrice, v.currency ?? 'EUR')}` : ''}
                   {v.riskScore != null ? ` · risco ${v.riskScore}` : ''}
                 </p>
+                {PURPOSES[v.purpose] && <p className="text-xs text-gray-500 mt-0.5">Motivo: {PURPOSES[v.purpose].label}{v.purposeReference ? ` · ${v.purposeReference}` : ''}</p>}
                 <RowDetails v={v} />
                 {v.decisionNote && <p className="text-xs text-gray-600 mt-0.5">“{v.decisionNote}”</p>}
                 {v.actionUrl && v.status === 'PENDING' && (
@@ -407,7 +434,8 @@ function IdentityInner() {
                     {canWrite && <SendLink v={v} onDone={refresh} />}
                   </p>
                 )}
-                {v.actionUrl && v.status === 'PENDING' && v.provider === 'DIDIT' && settings?.privacyNoticeUrl && <InformPerson url={settings.privacyNoticeUrl} />}
+                {v.actionUrl && v.status === 'PENDING' && v.provider === 'DIDIT' && settings?.privacyNoticeUrl && <InformPerson url={`${settings.privacyNoticeUrl}?v=${v.id}`} />}
+                {v.feature === 'sanctions' && v.provider === 'DIDIT' && settings?.privacyNoticeUrl && <InformPerson screening url={`${settings.privacyNoticeUrl}?v=${v.id}`} />}
                 {notice && notice.id === v.id && <p className="text-xs text-gray-500 mt-1">{notice.text}</p>}
               </div>
               <span className={cn('text-xs font-medium rounded-full px-2.5 py-0.5 flex items-center gap-1', st.cls)}>
