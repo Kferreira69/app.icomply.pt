@@ -232,3 +232,19 @@ describe('UnifiedControlsService coverage', () => {
     expect(await service.getCoverageMatrix(ORG)).toEqual([{ framework: 'ISO27001', total: 2, implemented: 1, coverage: 50 }]);
   });
 });
+
+describe('UnifiedControlsService gap list', () => {
+  it('includes the controls marked GAP and lists them first, even beyond the 20 shown', async () => {
+    const { service, prisma } = make();
+    const rows = [
+      ...Array.from({ length: 22 }, (_, i) => ({ controlId: `P${i}`, status: 'PLANNED', frameworkMappings: [] })),
+      { controlId: 'G1', status: 'GAP', frameworkMappings: ['GDPR:Art33'] },
+    ];
+    prisma.unifiedControl.findMany = jest.fn().mockResolvedValue(rows);
+    const result = await service.getGapImpact(ORG);
+    expect(prisma.unifiedControl.findMany.mock.calls[0][0].where.status.in).toContain('GAP');
+    expect(result.totalGaps).toBe(23);
+    expect(result.gaps).toHaveLength(20);
+    expect(result.gaps[0].controlId).toBe('G1');
+  });
+});

@@ -75,3 +75,29 @@ describe('SoaService — input handling', () => {
     });
   });
 });
+
+describe('SoaService — first use of the register', () => {
+  /** `total` rows in the register, of which `known` have catalogue codes. */
+  const run = async (total: number, known = total) => {
+    const { service, model } = make();
+    model.count.mockImplementation(async ({ where }: any) => (where.controlCode ? known : total));
+    await service.findAll(ORG);
+    return model.createMany;
+  };
+
+  it('creates the 93 controls when there are none', async () => {
+    const createMany = await run(0);
+    expect(createMany.mock.calls[0][0].data).toHaveLength(93);
+  });
+
+  it('completes a register that only has some catalogue controls, without touching those', async () => {
+    const createMany = await run(10);
+    expect(createMany.mock.calls[0][0]).toMatchObject({ skipDuplicates: true });
+    expect(createMany.mock.calls[0][0].data).toHaveLength(93);
+  });
+
+  it('leaves alone a complete register and one with codes from elsewhere', async () => {
+    expect(await run(93)).not.toHaveBeenCalled();
+    expect(await run(12, 3)).not.toHaveBeenCalled();
+  });
+});

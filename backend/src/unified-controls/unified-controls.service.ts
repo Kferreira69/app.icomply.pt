@@ -500,7 +500,7 @@ export class UnifiedControlsService {
     const gaps = await this.prisma.unifiedControl.findMany({
       where: {
         organizationId: orgId,
-        status: { in: ['NOT_STARTED', 'PLANNED'] },
+        status: { in: ['GAP', 'NOT_STARTED', 'PLANNED'] },
         applicable: true,
       },
       // `id`, `owner` and `targetDate` feed the "assign" action of the gaps list.
@@ -517,7 +517,8 @@ export class UnifiedControlsService {
 
     return {
       totalGaps: gaps.length,
-      gaps: gaps.slice(0, 20),
+      // Only the first 20 are listed: the ones someone marked as a gap come first.
+      gaps: [...gaps].sort((a, b) => Number(b.status === 'GAP') - Number(a.status === 'GAP')).slice(0, 20),
       frameworkImpact: Object.entries(frameworkImpact)
         .sort(([, a], [, b]) => b - a)
         .map(([framework, gapCount]) => ({ framework, gapCount })),

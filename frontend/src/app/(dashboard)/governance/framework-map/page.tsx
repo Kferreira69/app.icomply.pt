@@ -8,6 +8,7 @@ import { unifiedControlsApi } from '@/lib/api';
 // Status symbol for matrix cell
 const STATUS_SYMBOL: Record<string, { symbol: string; bg: string }> = {
   IMPLEMENTED:    { symbol: '✓', bg: 'bg-green-900/70' },
+  VERIFIED:       { symbol: '✓', bg: 'bg-emerald-700' },
   IN_PROGRESS:    { symbol: '~', bg: 'bg-blue-900/70' },
   PLANNED:        { symbol: '○', bg: 'bg-yellow-900/70' },
   GAP:            { symbol: '!', bg: 'bg-red-900/70' },
