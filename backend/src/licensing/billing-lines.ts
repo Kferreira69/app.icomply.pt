@@ -42,7 +42,7 @@ const ADDON_CODES: Record<string, string> = {
   ai_copilot: 'AICOPILOT', api_access: 'API', multi_entity: 'MULTIENTIDADE', advanced_reporting: 'RELATORIOS',
   regulatory_monitoring: 'MONITORREG', dpia_wizard: 'DPIA', dsar_workflows: 'DSAR', cookie_governance: 'COOKIES',
   vulnerability_tracking: 'VULN', vendor_security: 'VENDORSEC', ai_inventory: 'AIINV', fria_engine: 'FRIA',
-  model_monitoring: 'MODMON',
+  model_monitoring: 'MODMON', signed_evidence: 'EVIDASS',
 };
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;

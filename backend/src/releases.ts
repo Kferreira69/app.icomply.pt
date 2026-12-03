@@ -17,6 +17,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.20',
+    date: '2026-12-03',
+    title: 'Aceitação assinada da política de IA e de outras políticas',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Add-on Evidência Assinada: a partir de uma política aprovada, pede-se a assinatura a quem tem conta e a quem não tem (por ligação pessoal enviada por email), com prazo opcional.',
+          'Cada pedido guarda uma cópia fixa do texto e dos anexos. Cada assinatura tem comprovativo em PDF, e a organização vê quem assinou, quem falta e se algum registo foi alterado.',
+          'Na política de IA, as assinaturas aparecem como evidência nos controlos 5.2, 7.3, A.2.2 e A.2.4 da ISO/IEC 42001.',
+          'Nova página Assinaturas, onde cada pessoa lê e assina o que lhe foi pedido. Assinar e consultar o que já foi recolhido não depende do add-on. É uma assinatura eletrónica simples.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.19',
     date: '2026-12-03',
     title: 'Datas de TI e estados dos controlos',

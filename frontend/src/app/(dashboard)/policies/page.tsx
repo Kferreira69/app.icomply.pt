@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { policiesApi } from '@/lib/api';
+import { signaturesApi } from '@/lib/signatures-api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/store/auth-store';
 import { Button } from '@/components/ui/button';
 import {
-  Plus, BookOpen, CheckCircle2, Archive,
+  Plus, BookOpen, CheckCircle2, Archive, FileSignature,
   Eye, Pencil, Trash2, ThumbsUp, Send,
   RotateCcw, FileText, Paperclip, Download, Upload, History,
 } from 'lucide-react';
@@ -290,6 +292,11 @@ function ViewPolicyModal({
     queryFn: () => policiesApi.get(listPolicy.id).then(r => r.data),
   });
   const policy = detail ?? listPolicy;
+  // signatures asked of me for this policy, and whether I can ask others (add-on)
+  const { can } = usePermissions();
+  const { data: features } = useQuery({ queryKey: ['signatures', 'features'], queryFn: signaturesApi.features });
+  const { data: mine = [] } = useQuery({ queryKey: ['signatures', 'mine'], queryFn: signaturesApi.mine });
+  const toSign = mine.some(m => m.policyId === listPolicy.id && !m.signedAt);
 
   const STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
     DRAFT:     { bg: 'bg-gray-100',   text: 'text-gray-700',   label: t('status.DRAFT') },
@@ -341,9 +348,20 @@ function ViewPolicyModal({
           )}
           {policy.status === 'APPROVED' && (
             <>
-              <Button size="sm" onClick={() => onAction('acknowledge')} className="gap-1 bg-blue-600 hover:bg-blue-700 text-white">
-                <CheckCircle2 className="w-3 h-3" /> {t('confirmReading')}
-              </Button>
+              {toSign ? (
+                <Link href="/signatures" className="inline-flex items-center gap-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3 h-8">
+                  <FileSignature className="w-3 h-3" /> Ler e assinar
+                </Link>
+              ) : (
+                <Button size="sm" onClick={() => onAction('acknowledge')} className="gap-1 bg-blue-600 hover:bg-blue-700 text-white">
+                  <CheckCircle2 className="w-3 h-3" /> {t('confirmReading')}
+                </Button>
+              )}
+              {features?.addon && can('policies', 2) && (
+                <Link href={`/signatures?policy=${policy.id}`} className="inline-flex items-center gap-1 rounded-md border bg-white hover:bg-gray-50 text-sm font-medium px-3 h-8">
+                  <FileSignature className="w-3 h-3" /> Pedir assinaturas
+                </Link>
+              )}
               <Button size="sm" variant="outline" onClick={() => onAction('archive')} className="gap-1">
                 <Archive className="w-3 h-3" /> {t('archive')}
               </Button>

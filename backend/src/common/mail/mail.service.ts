@@ -229,6 +229,42 @@ export class MailService {
     `);
   }
 
+  /**
+   * Asks someone to sign a document. `url` is the person's own link (or the application, for those with an account).
+   * Returns false when there is no mail provider, so that nobody reads "sent" about an email that did not leave.
+   */
+  async sendSignatureRequest(
+    email: string,
+    data: { name: string; organizationName: string; title: string; version: string; dueDate: Date | null; url: string; personal: boolean },
+  ): Promise<boolean> {
+    if (this.mode === 'stub') {
+      this.logger.warn(`[EMAIL STUB — NOT SENT] signature request to: ${email}`);
+      return false;
+    }
+    const due = data.dueDate ? `<p>Prazo: <b>${data.dueDate.toISOString().slice(0, 10)}</b></p>` : '';
+    const how = data.personal
+      ? 'A ligação é pessoal: não a reencaminhe. Não precisa de conta nem de palavra-passe.'
+      : 'Entre na plataforma com a sua conta para ler e assinar.';
+    await this.send(email, `Pedido de assinatura: ${data.title.slice(0, 120)} — ${data.organizationName.slice(0, 80)}`, `
+      <div style="font-family: Montserrat, Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #1a56db;">Pedido de assinatura</h2>
+        <p>Olá ${escapeHtml(data.name)},</p>
+        <p><b>${escapeHtml(data.organizationName)}</b> pede-lhe que leia e assine o documento
+        <b>${escapeHtml(data.title)}</b> (versão ${escapeHtml(data.version)}).</p>
+        ${due}
+        <p style="margin: 24px 0;">
+          <a href="${escapeHtml(data.url)}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
+            Ler e assinar
+          </a>
+        </p>
+        <p style="color: #666; font-size: 13px;">${how}</p>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+        <p style="color: #999; font-size: 12px;">iComply, em nome de ${escapeHtml(data.organizationName)}</p>
+      </div>
+    `);
+    return true;
+  }
+
   async sendWeeklyDigest(email: string, firstName: string, orgName: string, stats: { overdueTasks: number; highRisks: number; openCapas: number; expiringEvidence: number }): Promise<void> {
     const items = [
       stats.overdueTasks     > 0 ? `<li>⏰ <b>${stats.overdueTasks}</b> tarefa(s) em atraso</li>`          : '',

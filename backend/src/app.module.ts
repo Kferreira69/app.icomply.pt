@@ -41,6 +41,7 @@ import { PermissionsModule } from './permissions/permissions.module';
 import { OrgRolesModule } from './org-roles/org-roles.module';
 import { LicensingModule } from './licensing/licensing.module';
 import { LegalModule } from './legal/legal.module';
+import { SignaturesModule } from './signatures/signatures.module';
 import { HrComplianceModule } from './hr-compliance/hr-compliance.module';
 import { AiGovernanceModule } from './ai-governance/ai-governance.module';
 import { UnifiedControlsModule } from './unified-controls/unified-controls.module';
@@ -158,6 +159,7 @@ import { StandardsModule } from './standards/standards.module';
     OrgRolesModule,
     LicensingModule,
     LegalModule,
+    SignaturesModule,
     HrComplianceModule,
     AiGovernanceModule,
     UnifiedControlsModule,

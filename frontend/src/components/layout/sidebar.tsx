@@ -8,7 +8,7 @@ import {
   LayoutDashboard, ClipboardCheck, FolderOpen, CheckSquare,
   AlertTriangle, FileText, Shield, AlertCircle, BarChart2, Database,
   Settings, Upload, ChevronDown, Pin, PinOff,
-  BookOpen, ShieldCheck, Network, Building2, FileCheck2,
+  BookOpen, ShieldCheck, Network, Building2, FileCheck2, FileSignature,
   Activity, MessageSquareWarning, Bot, Brain,
   Briefcase, Scale, Users, Layers, Zap, ScrollText, Inbox, UserCheck, LifeBuoy,
   GitMerge, Eye, Leaf, ShieldAlert, Award, Car,
@@ -590,6 +590,7 @@ export function useNavModel() {
           items: [
             { href: '/policies',            label: t('policies'),         icon: BookOpen,  flagKey: 'policies' },
             { href: '/quality/documents',   label: 'Gestão Documental (ISO)', icon: FileText },
+            { href: '/signatures',          label: 'Assinaturas',             icon: FileSignature },
             { href: '/reports',            label: t('reports'),          icon: BarChart2, flagKey: 'reports' },
             { href: '/reports/time-report', label: 'Relatório de Tempo',  icon: BarChart2, flagKey: 'reports' },
           ],

@@ -172,6 +172,10 @@ export const KB_CATEGORIES = [
         body: 'Em Políticas → Nova Política, preenche título, categoria, conteúdo e versão. Guarda como Rascunho e submete para revisão quando estiver pronta. Um utilizador com papel Admin pode então aprovar. As políticas aprovadas ficam visíveis no Trust Center público (se configurado).',
       },
       {
+        title: 'Como recolher a aceitação assinada da política de IA',
+        body: 'Precisas do add-on Evidência Assinada e de permissão para gerir políticas. Aprova a política, abre-a e clica em "Pedir assinaturas". Escolhe os utilizadores da plataforma e acrescenta as pessoas sem conta (uma por linha: Nome; email; função). Quem tem conta assina com a sessão iniciada; os outros recebem por email uma ligação pessoal válida 30 dias.\n\nEm Assinaturas vês quem assinou e quem falta, envias lembretes e descarregas o comprovativo em PDF de cada pessoa. Na política de IA, a contagem aparece nos controlos 5.2, 7.3, A.2.2 e A.2.4 do separador ISO 42001.\n\nO pedido guarda uma cópia fixa da versão assinada: se a política mudar, cria um pedido novo. É uma assinatura eletrónica simples, não qualificada. Para assinar o que te pediram não é preciso o add-on.',
+      },
+      {
         title: 'Como fazer upload de evidências',
         body: 'Em Evidências → Nova Evidência, escolhe o tipo (Documento, Screenshot, Log, Relatório, Certificado, Contrato), associa a um ou mais controlos ISO 27001 e faz upload do ficheiro. Formatos suportados: PDF, DOCX, XLSX, PNG, JPG (máx 50 MB por ficheiro).',
       },
