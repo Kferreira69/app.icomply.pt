@@ -1,6 +1,7 @@
 # Website — Aceitação assinada da política de IA (versão 2026.12.20)
 
-> **Não publicar ainda.** A funcionalidade está no ambiente de desenvolvimento. Publicar só depois de estar em produção e de o preço do add-on estar confirmado (este texto não o indica).
+> **Não publicar ainda.** A funcionalidade está no ambiente de desenvolvimento. Publicar só depois de estar em produção.
+> Preço confirmado: **49 €/mês ou 490 €/ano, sem IVA**.
 > Só descreve o que a aplicação faz. É uma **assinatura eletrónica simples**: não usar «assinatura qualificada» nem «com valor legal garantido».
 
 Onde entra: domínio **Governança de IA** (cartão e página existentes — sem domínio novo), com referência em Documentos e Políticas.
@@ -27,6 +28,8 @@ Uma política aprovada só serve se as pessoas a conhecerem. Com o add-on Evidê
 - **Ligada à norma.** A contagem aparece nos controlos 5.2, 7.3, A.2.2 e A.2.4 da ISO/IEC 42001.
 
 Serve também outras políticas da organização.
+
+**Add-on Evidência Assinada: 49 €/mês ou 490 €/ano (sem IVA).**
 
 ## Notícia / LinkedIn
 
@@ -74,6 +77,8 @@ Know who read and accepted your AI policy, and show it to the auditor.
 
 It is a simple electronic signature, not a qualified one.
 
+**Signed Evidence add-on: €49/month or €490/year (excl. VAT).**
+
 ## FAQ (JSON-LD)
 
 ```json
@@ -89,6 +94,6 @@ It is a simple electronic signature, not a qualified one.
 
 ## Onde mais atualizar
 
-- [ ] Página de preços (depois de confirmado o preço do add-on)
+- [ ] Página de preços (49 €/mês ou 490 €/ano, sem IVA)
 - [ ] Cartão do domínio de Governança de IA
 - [ ] `lacunas-site-vs-app.md`
