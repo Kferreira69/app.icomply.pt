@@ -1,84 +1,104 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
+import { StorageService } from '../common/storage/storage.service';
+import { date, required, text } from '../common/utils/input';
+import { afterAssessment } from '../vendors/review-schedule';
+import { assertVendorAddon, hasVendorAddon } from '../vendors/vendor-addon';
+import { LicensingService } from '../licensing/licensing.service';
+import {
+  cleanSections, publicSections, sectionsOf, Section, Question, YES_NO,
+  QUESTIONNAIRE_SECTIONS, STANDARD_TEMPLATE_ID, STANDARD_TEMPLATE_NAME,
+} from './questionnaire-catalog';
+import { evaluate, SCORING_VERSION, Answer } from './scoring';
 
-// ── Standard questionnaire sections & questions ──────────────────
-export const QUESTIONNAIRE_SECTIONS = [
-  {
-    key: 'organization',
-    label: 'Informação sobre a Organização',
-    questions: [
-      { key: 'employees',        label: 'Número de colaboradores',                                    type: 'select', options: ['<10','10-50','51-250','251-1000','>1000'] },
-      { key: 'certifications',   label: 'Certificações de segurança (ISO 27001, SOC 2, etc.)',        type: 'multiselect', options: ['ISO 27001','SOC 2','ISO 9001','PCI DSS','NIST','Nenhuma','Outra'] },
-      { key: 'has_dpo',          label: 'Tem DPO (Data Protection Officer)?',                        type: 'yesno' },
-      { key: 'gdpr_compliant',   label: 'A sua organização está conforme com o RGPD?',               type: 'yesno' },
-    ],
-  },
-  {
-    key: 'data_security',
-    label: 'Segurança da Informação',
-    questions: [
-      { key: 'encryption_rest',       label: 'Os dados são encriptados em repouso?',                 type: 'yesno' },
-      { key: 'encryption_transit',    label: 'Os dados são encriptados em trânsito (TLS)?',          type: 'yesno' },
-      { key: 'access_control',        label: 'Existe controlo de acesso baseado em roles (RBAC)?',   type: 'yesno' },
-      { key: 'mfa_enabled',           label: 'MFA é obrigatório para sistemas críticos?',            type: 'yesno' },
-      { key: 'vulnerability_scans',   label: 'Realizam scans de vulnerabilidade regulares?',         type: 'yesno' },
-      { key: 'penetration_testing',   label: 'Realizam testes de penetração?',                       type: 'select', options: ['Nunca','Esporadicamente','Anualmente','Semestralmente','Trimestralmente'] },
-      { key: 'security_training',     label: 'Os colaboradores recebem formação de segurança?',      type: 'yesno' },
-    ],
-  },
-  {
-    key: 'data_processing',
-    label: 'Processamento de Dados',
-    questions: [
-      { key: 'data_location',         label: 'Onde são processados/armazenados os dados?',           type: 'select', options: ['Portugal','EU','EEE','USA','Outro país terceiro','Múltiplas jurisdições'] },
-      { key: 'subprocessors',         label: 'Utilizam subprocessadores para processar os nossos dados?', type: 'yesno' },
-      { key: 'subprocessors_list',    label: 'Se sim, indique os principais subprocessadores:',      type: 'text' },
-      { key: 'data_retention',        label: 'Têm política de retenção de dados documentada?',       type: 'yesno' },
-      { key: 'data_deletion',         label: 'Conseguem apagar/devolver dados no fim do contrato?',  type: 'yesno' },
-      { key: 'breach_notification',   label: 'Prazo de notificação de incidentes de segurança:',     type: 'select', options: ['24 horas','48 horas','72 horas','5 dias','Não definido'] },
-    ],
-  },
-  {
-    key: 'business_continuity',
-    label: 'Continuidade de Negócio',
-    questions: [
-      { key: 'bcp_exists',       label: 'Têm plano de continuidade de negócio documentado?',        type: 'yesno' },
-      { key: 'bcp_tested',       label: 'O plano é testado regularmente?',                          type: 'yesno' },
-      { key: 'rto',              label: 'Recovery Time Objective (RTO) para serviços críticos:',    type: 'select', options: ['<1 hora','1-4 horas','4-24 horas','1-3 dias','>3 dias','Não definido'] },
-      { key: 'rpo',              label: 'Recovery Point Objective (RPO) para dados críticos:',      type: 'select', options: ['<15 min','15-60 min','1-4 horas','4-24 horas','>24 horas','Não definido'] },
-    ],
-  },
-  {
-    key: 'compliance',
-    label: 'Conformidade e Auditoria',
-    questions: [
-      { key: 'audit_internal',   label: 'Realizam auditorias internas de segurança?',               type: 'yesno' },
-      { key: 'audit_external',   label: 'São auditados por entidades externas?',                    type: 'yesno' },
-      { key: 'incident_history', label: 'Sofreram incidentes de segurança nos últimos 2 anos?',     type: 'yesno' },
-      { key: 'incident_detail',  label: 'Se sim, descreva brevemente:',                             type: 'text' },
-      { key: 'additional_info',  label: 'Informação adicional que considere relevante:',            type: 'textarea' },
-    ],
-  },
-];
+export { QUESTIONNAIRE_SECTIONS };
 
-function calculateScore(responses: Array<{ questionKey: string; answer: string | null }>): number {
-  let positive = 0, total = 0;
-  for (const r of responses) {
-    if (r.answer === null) continue;
-    if (r.answer === 'Sim' || r.answer === 'true') { positive++; total++; }
-    else if (r.answer === 'Não' || r.answer === 'false') total++;
-    // select/text questions don't count toward score
-  }
-  return total > 0 ? Math.round((positive / total) * 100) : 50;
+// Evidence uploaded by the vendor (a third party without an account): small, few, documents and images only.
+export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
+export const EVIDENCE_MAX_FILES = 10;
+export const EVIDENCE_EXT = ['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'csv', 'txt', 'png', 'jpg', 'jpeg'];
+export const isAllowedEvidence = (name: string): boolean =>
+  EVIDENCE_EXT.includes((name.split('.').pop() || '').toLowerCase());
+
+const DAYS = 86400000;
+const ATTACHMENT_FIELDS = { id: true, fileName: true, mimeType: true, size: true, createdAt: true };
+
+/** multer hands over the name as latin1 bytes; put accents back and drop path and control characters. */
+function safeFileName(original: string): string {
+  const utf8 = Buffer.from(original, 'latin1').toString('utf8');
+  const name = utf8.includes('�') ? original : utf8;
+  return name.replace(/[\u0000-\u001f\u007f"\\/]+/g, '_').slice(-180);
 }
 
 @Injectable()
 export class VendorQuestionnaireService {
+  private readonly logger = new Logger(VendorQuestionnaireService.name);
+
   constructor(
     private prisma: PrismaService,
     private mail: MailService,
+    private storage: StorageService,
+    private licensing: LicensingService,
   ) {}
+
+  private get db() {
+    return this.prisma as any;
+  }
+
+  /** What this organisation can use, for the screens to explain instead of failing. */
+  async features(organizationId: string) {
+    return { addonActive: await hasVendorAddon(this.licensing, organizationId) };
+  }
+
+  // ── Templates ────────────────────────────────────────────────
+
+  async listTemplates(organizationId: string) {
+    const own = await this.db.vendorQuestionnaireTemplate.findMany({
+      where: { organizationId },
+      orderBy: { name: 'asc' },
+    });
+    return [
+      { id: STANDARD_TEMPLATE_ID, name: STANDARD_TEMPLATE_NAME, description: null, readOnly: true, sections: QUESTIONNAIRE_SECTIONS },
+      ...own.map((t: any) => ({ id: t.id, name: t.name, description: t.description, readOnly: false, sections: t.sections, updatedAt: t.updatedAt })),
+    ];
+  }
+
+  async createTemplate(organizationId: string, userId: string, dto: any) {
+    await assertVendorAddon(this.licensing, organizationId);
+    return this.db.vendorQuestionnaireTemplate.create({
+      data: {
+        organizationId,
+        createdById: userId,
+        name: required(dto?.name, 'Nome do modelo', 200),
+        description: text(dto?.description, 1000),
+        sections: cleanSections(dto?.sections),
+      },
+    });
+  }
+
+  private async ownTemplate(id: string, organizationId: string) {
+    const template = await this.db.vendorQuestionnaireTemplate.findFirst({ where: { id, organizationId } });
+    if (!template) throw new NotFoundException('Modelo não encontrado');
+    return template;
+  }
+
+  async updateTemplate(id: string, organizationId: string, dto: any) {
+    await assertVendorAddon(this.licensing, organizationId);
+    await this.ownTemplate(id, organizationId);
+    const data: any = {};
+    if (dto?.name !== undefined) data.name = required(dto.name, 'Nome do modelo', 200);
+    if (dto?.description !== undefined) data.description = text(dto.description, 1000);
+    if (dto?.sections !== undefined) data.sections = cleanSections(dto.sections);
+    return this.db.vendorQuestionnaireTemplate.update({ where: { id }, data });
+  }
+
+  /** Questionnaires already sent keep their own copy of the questions. */
+  async removeTemplate(id: string, organizationId: string) {
+    await this.ownTemplate(id, organizationId);
+    await this.db.vendorQuestionnaireTemplate.delete({ where: { id } });
+    return { success: true };
+  }
 
   // ── Create questionnaire ─────────────────────────────────────
 
@@ -86,98 +106,270 @@ export class VendorQuestionnaireService {
     const vendor = await this.prisma.vendor.findFirst({ where: { id: vendorId, organizationId } });
     if (!vendor) throw new NotFoundException('Vendor not found');
 
-    const q = await (this.prisma as any).vendorQuestionnaire.create({
+    const templateId = text(dto?.templateId, 100);
+    const own = !!templateId && templateId !== STANDARD_TEMPLATE_ID;
+    if (own) await assertVendorAddon(this.licensing, organizationId);
+    const template = own ? await this.ownTemplate(templateId!, organizationId) : null;
+
+    const expiresAt = date(dto?.expiresAt, 'Validade') ?? new Date(Date.now() + 30 * DAYS);
+    const q = await this.db.vendorQuestionnaire.create({
       data: {
         vendorId,
         createdById: userId,
-        title: dto.title || `Questionário de Segurança — ${vendor.name}`,
-        instructions: dto.instructions,
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : new Date(Date.now() + 30 * 86400000),
+        title: text(dto?.title, 300) || `Questionário de Segurança — ${vendor.name}`,
+        instructions: text(dto?.instructions, 4000),
+        expiresAt,
+        ...(template && { templateId: template.id, sections: template.sections }),
       },
     });
 
-    // Send email to vendor if contactEmail exists
-    if (vendor.contactEmail && dto.sendEmail !== false) {
-      const url = `${process.env.FRONTEND_URL || 'https://app.icomply.pt'}/vendor-assessment/${q.token}`;
-      await this.mail.sendVendorQuestionnaire(vendor.contactEmail, vendor.name, url, q.expiresAt);
+    let emailSent = false;
+    if (vendor.contactEmail && dto?.sendEmail !== false) {
+      const url = this.mail.appLink(`/vendor-assessment/${q.token}`);
+      const organization = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
+      try {
+        await this.mail.sendVendorQuestionnaire(vendor.contactEmail, vendor.name, url, expiresAt, organization?.name);
+        emailSent = true;
+      } catch (e: any) {
+        // The questionnaire exists and its link can be copied: do not fail the request because of the mail server.
+        this.logger.warn(`Questionnaire email not sent: ${e?.message}`);
+      }
     }
 
-    return q;
+    return { ...q, emailSent };
   }
 
-  // ── List questionnaires for a vendor ─────────────────────────
+  // ── Answers (authenticated) ──────────────────────────────────
+
+  private present(q: any) {
+    const sections = sectionsOf(q.sections);
+    const completed = q.status === 'COMPLETED';
+    const evaluation = completed
+      ? evaluate(sections, q.responses as Answer[], { countUnanswered: !!q.scoringVersion })
+      : null;
+    const expired = q.status === 'PENDING' && q.expiresAt && new Date(q.expiresAt) < new Date();
+    return {
+      id: q.id,
+      vendorId: q.vendorId,
+      token: q.token,
+      title: q.title,
+      instructions: q.instructions,
+      status: expired ? 'EXPIRED' : q.status,
+      templateId: q.templateId ?? STANDARD_TEMPLATE_ID,
+      expiresAt: q.expiresAt,
+      completedAt: q.completedAt,
+      createdAt: q.createdAt,
+      vendorName: q.vendorName,
+      vendorContact: q.vendorContact,
+      score: evaluation?.score ?? null,
+      /** true when the answers were given before per-question scoring: the vendor's stored score may be wrong. */
+      legacyScoring: completed && !q.scoringVersion,
+      evaluation,
+      attachments: q.attachments ?? [],
+    };
+  }
+
+  private readonly include = {
+    responses: true,
+    attachments: { select: ATTACHMENT_FIELDS, orderBy: { createdAt: 'asc' as const } },
+  };
 
   async list(vendorId: string, organizationId: string) {
     const vendor = await this.prisma.vendor.findFirst({ where: { id: vendorId, organizationId } });
     if (!vendor) throw new NotFoundException('Vendor not found');
-    return (this.prisma as any).vendorQuestionnaire.findMany({
+    const rows = await this.db.vendorQuestionnaire.findMany({
       where: { vendorId },
-      include: { responses: true },
+      include: this.include,
       orderBy: { createdAt: 'desc' },
     });
+    return rows.map((q: any) => this.present(q));
   }
 
-  // ── Get public form (no auth) ─────────────────────────────────
+  private async ownQuestionnaire(id: string, organizationId: string) {
+    const q = await this.db.vendorQuestionnaire.findFirst({
+      where: { id, vendor: { organizationId } },
+      include: this.include,
+    });
+    if (!q) throw new NotFoundException('Questionnaire not found');
+    return q;
+  }
 
-  async getPublicForm(token: string) {
-    const q = await (this.prisma as any).vendorQuestionnaire.findUnique({
+  /** Writes the (re)calculated score of a completed questionnaire on the vendor, on request. */
+  async applyScore(id: string, organizationId: string) {
+    const q = await this.ownQuestionnaire(id, organizationId);
+    if (q.status !== 'COMPLETED') throw new BadRequestException('O questionário ainda não foi preenchido');
+    const { score, riskLevel } = this.present(q).evaluation!;
+    if (score === null) throw new BadRequestException('As respostas não permitem calcular uma pontuação');
+    await this.db.vendorQuestionnaire.update({ where: { id }, data: { score } });
+    await this.prisma.vendor.update({
+      where: { id: q.vendorId },
+      data: { riskScore: score, riskLevel: riskLevel as any, lastAssessedAt: q.completedAt ?? new Date() },
+    });
+    return { score, riskLevel };
+  }
+
+  async getAttachment(id: string, attachmentId: string, organizationId: string) {
+    await this.ownQuestionnaire(id, organizationId);
+    const file = await this.db.vendorQuestionnaireAttachment.findFirst({ where: { id: attachmentId, questionnaireId: id } });
+    if (!file) throw new NotFoundException('Anexo não encontrado');
+    const buffer = this.storage.readLocalFile(file.storageKey) ?? (await this.storage.readS3Buffer(file.storageKey));
+    if (!buffer) throw new NotFoundException('Ficheiro não encontrado no armazenamento');
+    return { buffer, fileName: file.fileName as string };
+  }
+
+  // ── Public form (no auth: the token is the credential) ───────
+
+  private async openQuestionnaire(token: string) {
+    const q = await this.db.vendorQuestionnaire.findUnique({
       where: { token },
-      include: { vendor: { select: { name: true, organizationId: true } } },
+      include: { vendor: { select: { name: true, organizationId: true, reviewIntervalMonths: true } } },
     });
     if (!q) throw new NotFoundException('Questionnaire not found');
     if (q.status === 'COMPLETED') throw new BadRequestException('Este questionário já foi preenchido');
     if (q.expiresAt && new Date(q.expiresAt) < new Date()) {
-      await (this.prisma as any).vendorQuestionnaire.update({ where: { id: q.id }, data: { status: 'EXPIRED' } });
+      if (q.status !== 'EXPIRED') await this.db.vendorQuestionnaire.update({ where: { id: q.id }, data: { status: 'EXPIRED' } });
       throw new BadRequestException('Este questionário expirou');
     }
+    return q;
+  }
+
+  async getPublicForm(token: string) {
+    const q = await this.openQuestionnaire(token);
+    const [evidence, attachments, organization] = await Promise.all([
+      hasVendorAddon(this.licensing, q.vendor.organizationId),
+      this.db.vendorQuestionnaireAttachment.findMany({ where: { questionnaireId: q.id }, select: ATTACHMENT_FIELDS, orderBy: { createdAt: 'asc' } }),
+      this.prisma.organization.findUnique({ where: { id: q.vendor.organizationId }, select: { name: true } }),
+    ]);
     return {
       id: q.id,
       token: q.token,
       title: q.title,
       instructions: q.instructions,
       vendorName: q.vendor?.name,
+      requestedBy: organization?.name,
       expiresAt: q.expiresAt,
-      sections: QUESTIONNAIRE_SECTIONS,
+      sections: publicSections(sectionsOf(q.sections)),
+      attachments,
+      // null: this questionnaire does not take files
+      evidence: evidence ? { maxBytes: EVIDENCE_MAX_BYTES, maxFiles: EVIDENCE_MAX_FILES, extensions: EVIDENCE_EXT } : null,
     };
   }
 
-  // ── Submit public form (no auth) ──────────────────────────────
+  async addAttachment(token: string, file?: Express.Multer.File) {
+    const q = await this.openQuestionnaire(token);
+    // said to the vendor, a third party: nothing about the client's subscription
+    if (!(await hasVendorAddon(this.licensing, q.vendor.organizationId))) {
+      throw new BadRequestException('Este questionário não aceita anexos');
+    }
+    if (!file) throw new BadRequestException('Ficheiro em falta');
+    const fileName = safeFileName(file.originalname);
+    if (!isAllowedEvidence(fileName)) {
+      throw new BadRequestException(`Tipo de ficheiro não permitido. Permitidos: ${EVIDENCE_EXT.join(', ')}`);
+    }
+    if (file.size > EVIDENCE_MAX_BYTES) throw new BadRequestException('Ficheiro demasiado grande (máx. 10 MB)');
+    const count = await this.db.vendorQuestionnaireAttachment.count({ where: { questionnaireId: q.id } });
+    if (count >= EVIDENCE_MAX_FILES) throw new BadRequestException(`No máximo ${EVIDENCE_MAX_FILES} ficheiros`);
 
-  async submit(token: string, dto: { responses: Array<{ sectionKey: string; questionKey: string; answer: string }>; vendorName?: string; vendorContact?: string }) {
-    const q = await (this.prisma as any).vendorQuestionnaire.findUnique({ where: { token } });
-    if (!q) throw new NotFoundException('Questionnaire not found');
-    if (q.status === 'COMPLETED') throw new BadRequestException('Já preenchido');
-    if (q.expiresAt && new Date(q.expiresAt) < new Date()) throw new BadRequestException('Expirado');
+    const stored = await this.storage.uploadFile(file.buffer, fileName, 'application/octet-stream', 'vendor-evidence');
+    return this.db.vendorQuestionnaireAttachment.create({
+      data: { questionnaireId: q.id, fileName, mimeType: String(file.mimetype).slice(0, 150), size: file.size, storageKey: stored.key },
+      select: ATTACHMENT_FIELDS,
+    });
+  }
 
-    // Save responses
-    await (this.prisma as any).vendorQuestionnaireResponse.createMany({
-      data: dto.responses.map(r => ({
-        questionnaireId: q.id,
-        sectionKey: r.sectionKey,
-        questionKey: r.questionKey,
-        answer: r.answer,
-      })),
+  async removeAttachment(token: string, attachmentId: string) {
+    const q = await this.openQuestionnaire(token);
+    const file = await this.db.vendorQuestionnaireAttachment.findFirst({ where: { id: attachmentId, questionnaireId: q.id } });
+    if (!file) throw new NotFoundException('Anexo não encontrado');
+    await this.db.vendorQuestionnaireAttachment.delete({ where: { id: file.id } });
+    await this.storage.deleteFile(file.storageKey).catch(() => undefined);
+    return { success: true };
+  }
+
+  /** Only answers to questions of this questionnaire are stored (one per question), in the expected format. */
+  private cleanResponses(v: unknown, sections: Section[]): Array<Answer> {
+    const questions = new Map<string, Question>();
+    for (const s of sections) for (const q of s.questions) questions.set(`${s.key}/${q.key}`, q);
+
+    if (!Array.isArray(v)) throw new BadRequestException('responses deve ser uma lista');
+    if (v.length > questions.size) throw new BadRequestException(`No máximo ${questions.size} respostas`);
+    const seen = new Set<string>();
+
+    return v.map((r: any) => {
+      const sectionKey = text(r?.sectionKey, 100);
+      const questionKey = text(r?.questionKey, 100);
+      const id = `${sectionKey}/${questionKey}`;
+      const question = questions.get(id);
+      if (!sectionKey || !questionKey || !question) throw new BadRequestException('Resposta a uma pergunta inexistente');
+      if (seen.has(id)) throw new BadRequestException('Pergunta respondida mais do que uma vez');
+      seen.add(id);
+
+      let answer = typeof r?.answer === 'boolean' ? (r.answer ? 'Sim' : 'Não') : text(r?.answer, 2000);
+      if (answer) {
+        const options: string[] | undefined = question.type === 'yesno' ? YES_NO : question.options;
+        const chosen = question.type === 'multiselect' ? answer.split(',').filter(Boolean) : [answer];
+        if (options && chosen.some((c) => !options.includes(c))) {
+          throw new BadRequestException(`Resposta fora das opções: «${question.label}»`);
+        }
+        if (question.type === 'multiselect') answer = [...new Set(chosen)].join(',');
+      }
+      return { sectionKey, questionKey, answer };
+    });
+  }
+
+  async submit(token: string, dto: any) {
+    const q = await this.openQuestionnaire(token);
+    const sections = sectionsOf(q.sections);
+    const responses = this.cleanResponses(dto?.responses, sections);
+    const evaluation = evaluate(sections, responses);
+    const completedAt = new Date();
+
+    // Claim the questionnaire first so two simultaneous submissions cannot both be stored.
+    await this.db.$transaction(async (tx: any) => {
+      const claimed = await tx.vendorQuestionnaire.updateMany({
+        where: { id: q.id, status: { not: 'COMPLETED' } },
+        data: {
+          status: 'COMPLETED',
+          completedAt,
+          vendorName: text(dto?.vendorName, 200),
+          vendorContact: text(dto?.vendorContact, 200),
+          score: evaluation.score,
+          scoringVersion: SCORING_VERSION,
+        },
+      });
+      if (!claimed.count) throw new BadRequestException('Este questionário já foi preenchido');
+      await tx.vendorQuestionnaireResponse.createMany({
+        data: responses.map((r) => ({ questionnaireId: q.id, ...r })),
+      });
+      await tx.vendor.update({
+        where: { id: q.vendorId },
+        data: {
+          ...(evaluation.score !== null && { riskScore: evaluation.score, riskLevel: evaluation.riskLevel }),
+          lastAssessedAt: completedAt,
+          ...afterAssessment(q.vendor ?? {}, completedAt),
+        },
+      });
     });
 
-    // Calculate score and update questionnaire
-    const score = calculateScore(dto.responses);
-    await (this.prisma as any).vendorQuestionnaire.update({
-      where: { id: q.id },
+    await this.notifyCompleted(q, evaluation.score).catch((e) => this.logger.warn(`Notification not created: ${e?.message}`));
+    return { success: true, score: evaluation.score };
+  }
+
+  private async notifyCompleted(q: any, score: number | null) {
+    const organizationId = q.vendor?.organizationId;
+    if (!organizationId || !q.createdById) return;
+    const user = await this.prisma.user.findFirst({ where: { id: q.createdById, organizationId }, select: { id: true } });
+    if (!user) return;
+    await this.prisma.notification.create({
       data: {
-        status: 'COMPLETED',
-        completedAt: new Date(),
-        vendorName: dto.vendorName,
-        vendorContact: dto.vendorContact,
+        organizationId,
+        userId: user.id,
+        type: 'VENDOR_ASSESSMENT_COMPLETED',
+        title: 'Questionário de fornecedor preenchido',
+        message: `"${q.vendor.name}" respondeu ao questionário${score === null ? '' : ` (pontuação ${score}/100)`}.`,
+        entityType: 'Vendor',
+        entityId: q.vendorId,
       },
     });
-
-    // Update vendor risk score from questionnaire
-    const riskLevel = score >= 80 ? 'LOW' : score >= 60 ? 'MEDIUM' : score >= 40 ? 'HIGH' : 'CRITICAL';
-    await this.prisma.vendor.update({
-      where: { id: q.vendorId },
-      data: { riskScore: score, riskLevel: riskLevel as any, lastAssessedAt: new Date() },
-    });
-
-    return { success: true, score };
   }
 }

@@ -44,6 +44,23 @@ const ENDPOINT_GROUPS = [
     ],
   },
   {
+    tag: 'Questionários a fornecedores',
+    icon: Lock,
+    color: 'text-indigo-600 bg-indigo-50 border-indigo-100',
+    desc: 'Modelos, envio, respostas e anexos dos questionários de segurança',
+    endpoints: [
+      { method: 'GET',    path: '/vendor-questionnaires/features',                   desc: 'Se o add-on Vendor Security está ativo' },
+      { method: 'GET',    path: '/vendor-questionnaires/templates',                  desc: 'Questionário padrão e modelos da organização' },
+      { method: 'POST',   path: '/vendor-questionnaires/templates',                  desc: 'Criar modelo: name, description, sections (add-on)' },
+      { method: 'PATCH',  path: '/vendor-questionnaires/templates/:id',              desc: 'Alterar modelo; não muda questionários já enviados (add-on)' },
+      { method: 'DELETE', path: '/vendor-questionnaires/templates/:id',              desc: 'Apagar modelo' },
+      { method: 'POST',   path: '/vendor-questionnaires/vendors/:vendorId',          desc: 'Criar e enviar: templateId (modelo próprio: add-on), sendEmail, expiresAt' },
+      { method: 'GET',    path: '/vendor-questionnaires/vendors/:vendorId',          desc: 'Questionários do fornecedor, com respostas e pontuação' },
+      { method: 'POST',   path: '/vendor-questionnaires/:id/apply-score',            desc: 'Aplicar a pontuação ao fornecedor' },
+      { method: 'GET',    path: '/vendor-questionnaires/:id/attachments/:attachmentId', desc: 'Descarregar um anexo do fornecedor' },
+    ],
+  },
+  {
     tag: 'Auth',
     icon: Lock,
     color: 'text-red-600 bg-red-50 border-red-100',

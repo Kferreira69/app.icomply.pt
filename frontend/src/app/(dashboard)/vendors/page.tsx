@@ -3,14 +3,17 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { vendorsApi, vendorQuestionnaireApi } from '@/lib/api';
+import { vendorsApi } from '@/lib/api';
 import {
   Building2, Plus, Search, X, ChevronRight, Star,
-  ExternalLink, Trash2, Edit2, Download, ShieldCheck, AlertCircle, Send, Copy, CheckCircle2,
-  ClipboardCheck,
+  ExternalLink, Trash2, Edit2, Download, ShieldCheck, AlertCircle, ClipboardCheck, FileQuestion,
 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
+import { QuestionnaireSection } from '@/components/vendors/QuestionnaireSection';
+import { TemplatesTab } from '@/components/vendors/TemplatesTab';
+import { useVendorAddon } from '@/components/vendors/VendorAddon';
+import { HelpButton } from '@/components/help/HelpButton';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -37,8 +40,19 @@ const CATEGORIES = [
 const EMPTY_VENDOR = {
   name: '', website: '', category: 'Technology', contactName: '', contactEmail: '',
   status: 'ACTIVE', contractStart: '', contractEnd: '', dataProcessor: false,
-  dataShared: '', countries: '', notes: '',
+  dataShared: '', countries: '', notes: '', reviewIntervalMonths: '',
 };
+
+const REVIEW_INTERVALS = [3, 6, 12, 24, 36];
+
+/** Within 14 days or already past. */
+const reviewState = (date?: string | null) => {
+  if (!date) return null;
+  const diff = new Date(date).getTime() - Date.now();
+  return diff < 0 ? 'overdue' : diff <= 14 * 86400000 ? 'soon' : 'scheduled';
+};
+
+const REVIEW_STYLE = { overdue: 'text-red-600', soon: 'text-amber-600', scheduled: 'text-gray-400' };
 
 function scoreColor(score: number) {
   if (score >= 80) return 'text-green-700 bg-green-50';
@@ -98,9 +112,13 @@ function VendorModal({ vendor, onClose }: { vendor?: any; onClose: () => void })
     contractEnd: vendor.contractEnd?.slice(0, 10) ?? '',
     dataProcessor: vendor.dataProcessor, dataShared: vendor.dataShared ?? '',
     countries: vendor.countries ?? '', notes: vendor.notes ?? '',
+    reviewIntervalMonths: vendor.reviewIntervalMonths ?? '',
   } : { ...EMPTY_VENDOR });
 
   const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const addon = useVendorAddon();
+  // without the add-on a periodicity set before can only be kept or switched off
+  const intervals = addon ? REVIEW_INTERVALS : REVIEW_INTERVALS.filter(m => m === Number(vendor?.reviewIntervalMonths));
 
   const mutation = useMutation({
     mutationFn: (data: any) => isEdit
@@ -116,6 +134,7 @@ function VendorModal({ vendor, onClose }: { vendor?: any; onClose: () => void })
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const payload: any = { ...form };
+    payload.reviewIntervalMonths = payload.reviewIntervalMonths ? Number(payload.reviewIntervalMonths) : null;
     if (payload.contractStart) payload.contractStart = new Date(payload.contractStart).toISOString();
     else delete payload.contractStart;
     if (payload.contractEnd) payload.contractEnd = new Date(payload.contractEnd).toISOString();
@@ -174,6 +193,16 @@ function VendorModal({ vendor, onClose }: { vendor?: any; onClose: () => void })
           <div className="grid grid-cols-2 gap-4">
             {field(t('contractStart'), 'contractStart', 'date')}
             {field(t('contractEnd'), 'contractEnd', 'date')}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="review-interval">{t('q.reviewEvery')}</label>
+            <select id="review-interval" value={form.reviewIntervalMonths} onChange={e => set('reviewIntervalMonths', e.target.value)}
+              disabled={!addon && !vendor?.reviewIntervalMonths}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-50 disabled:text-gray-400">
+              <option value="">{t('q.reviewNone')}</option>
+              {intervals.map(m => <option key={m} value={m}>{t('q.months', { count: m })}</option>)}
+            </select>
+            <p className="text-xs text-gray-400 mt-1">{addon === false ? t('q.addonReview') : t('q.reviewHelp')}</p>
           </div>
           <div>
             <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
@@ -576,52 +605,6 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
 
 // ── Vendor Detail Panel ───────────────────────────────────────────
 
-function SendQuestionnaireButton({ vendorId, vendorEmail }: { vendorId: string; vendorEmail?: string }) {
-  const [link, setLink]     = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [sending, setSending] = useState(false);
-
-  const send = async () => {
-    setSending(true);
-    try {
-      const result: any = await vendorQuestionnaireApi.create(vendorId, { sendEmail: !!vendorEmail });
-      const token = result?.data?.token || result?.token;
-      if (token) {
-        const url = `${window.location.origin}/vendor-assessment/${token}`;
-        setLink(url);
-      }
-    } catch { /* ignore */ }
-    finally { setSending(false); }
-  };
-
-  const copy = () => {
-    if (link) { navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }
-  };
-
-  if (link) return (
-    <div className="bg-green-50 border border-green-200 rounded-lg p-3 space-y-2">
-      <p className="text-xs font-medium text-green-700 flex items-center gap-1">
-        <CheckCircle2 className="w-3.5 h-3.5" /> Link do questionário criado!
-      </p>
-      <div className="flex gap-1.5">
-        <input readOnly value={link} className="flex-1 text-xs bg-white border border-green-200 rounded px-2 py-1.5 text-gray-600 truncate" />
-        <button onClick={copy} className="flex-shrink-0 p-1.5 bg-green-600 text-white rounded hover:bg-green-700">
-          {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-        </button>
-      </div>
-      {vendorEmail && <p className="text-xs text-green-600">Email enviado para {vendorEmail}</p>}
-    </div>
-  );
-
-  return (
-    <button onClick={send} disabled={sending}
-      className="w-full py-2 border border-blue-200 text-blue-600 text-sm font-medium rounded-lg hover:bg-blue-50 transition-colors flex items-center justify-center gap-2">
-      {sending ? <><span className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" /> A criar...</>
-               : <><Send className="w-3.5 h-3.5" /> Enviar Questionário de Segurança</>}
-    </button>
-  );
-}
-
 function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
   vendor: any; onClose: () => void; onEdit: () => void; onAssess: () => void;
 }) {
@@ -629,8 +612,10 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
   const { data } = useQuery({
     queryKey: ['vendor', vendor.id],
     queryFn: () => vendorsApi.get(vendor.id).then(r => r.data),
+    refetchOnMount: 'always',
   });
-  const v = data ?? vendor;
+  const v: any = data ?? vendor;
+  const addon = useVendorAddon();
 
   return (
     <div className="fixed inset-0 z-40 flex">
@@ -652,15 +637,22 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
         </div>
         <div className="p-5 space-y-5 flex-1">
           <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-xl">
-            <ScoreRing score={v.riskScore ?? 0} />
+            {v.riskScore != null
+              ? <ScoreRing score={v.riskScore} />
+              : <div className="w-[88px] h-[88px] rounded-full border-8 border-gray-200 flex items-center justify-center text-gray-400 text-lg">—</div>}
             <div>
-              <p className="text-sm text-gray-500">{t('riskScore')}</p>
+              <p className="text-sm text-gray-500">{v.riskScore != null ? t('riskScore') : t('noAssessment')}</p>
               <span className={`text-xs font-semibold px-2 py-1 rounded-full ${RISK_COLORS[v.riskLevel]}`}>
                 {v.riskLevel && t(`riskLevels.${v.riskLevel}`)}
               </span>
               {v.lastAssessedAt && (
                 <p className="text-xs text-gray-400 mt-1">
                   {t('lastAssessment')}: {new Date(v.lastAssessedAt).toLocaleDateString()}
+                </p>
+              )}
+              {addon && reviewState(v.nextReviewAt) && (
+                <p className={`text-xs mt-1 ${REVIEW_STYLE[reviewState(v.nextReviewAt)!]}`}>
+                  {t(`q.review.${reviewState(v.nextReviewAt)}`, { date: new Date(v.nextReviewAt).toLocaleDateString() })}
                 </p>
               )}
             </div>
@@ -713,6 +705,8 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
             </div>
           )}
 
+          <QuestionnaireSection vendor={v} />
+
           {v.assessments?.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('assessmentHistory')}</h3>
@@ -754,7 +748,6 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
             className="w-full py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
             + {t('addAssessment')}
           </button>
-          <SendQuestionnaireButton vendorId={v.id} vendorEmail={v.contactEmail} />
         </div>
       </div>
     </div>
@@ -793,10 +786,11 @@ function exportCsv(vendors: any[]) {
 
 // ── Main Page ─────────────────────────────────────────────────────
 
-type Tab = 'vendors' | 'assessments';
+type Tab = 'vendors' | 'assessments' | 'templates';
 
 export default function VendorsPage() {
   const t = useTranslations('vendors');
+  const addon = useVendorAddon();
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>('vendors');
   const [search, setSearch] = useState('');
@@ -848,6 +842,7 @@ export default function VendorsPage() {
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: 'vendors', label: 'Fornecedores', icon: <Building2 className="w-4 h-4" /> },
     { id: 'assessments', label: 'Avaliações', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { id: 'templates', label: t('q.templatesTab'), icon: <FileQuestion className="w-4 h-4" /> },
   ];
 
   return (
@@ -902,12 +897,13 @@ export default function VendorsPage() {
       {activeTab === 'vendors' && (
         <>
           {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div className={`grid grid-cols-2 md:grid-cols-3 gap-4 ${addon ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
             <StatCard label={t('statTotal')} value={d.total} color="blue" />
             <StatCard label={t('statActive')} value={d.active} color="green" />
             <StatCard label={t('statHighRisk')} value={d.highRisk} color="red" sub="HIGH + CRITICAL" />
             <StatCard label={t('statExpiring')} value={d.expiring} color="yellow" sub={t('statExpiringNote')} />
             <StatCard label={t('statDataProcessors')} value={d.dataProcessors} color="blue" sub="Art. 28 RGPD" />
+            {addon && <StatCard label={t('q.statReviews')} value={d.reviewsDue ?? 0} color="orange" sub={t('q.statReviewsNote')} />}
           </div>
 
           {/* Filters */}
@@ -1028,6 +1024,11 @@ export default function VendorsPage() {
                             <span className="text-xs font-medium">{v.riskScore}</span>
                           </div>
                         ) : <span className="text-xs text-gray-400">{t('noAssessment')}</span>}
+                        {addon && (reviewState(v.nextReviewAt) === 'overdue' || reviewState(v.nextReviewAt) === 'soon') && (
+                          <p className={`text-xs mt-1 ${REVIEW_STYLE[reviewState(v.nextReviewAt)!]}`}>
+                            {t(`q.review.${reviewState(v.nextReviewAt)}`, { date: new Date(v.nextReviewAt).toLocaleDateString() })}
+                          </p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span className="text-gray-600">{v._count?.assessments ?? 0}</span>
@@ -1072,6 +1073,8 @@ export default function VendorsPage() {
         <AssessmentsTab vendors={vendors} />
       )}
 
+      {activeTab === 'templates' && <TemplatesTab />}
+
       {/* Modals */}
       {showModal && activeTab === 'vendors' && (
         <VendorModal
@@ -1090,6 +1093,7 @@ export default function VendorsPage() {
           onAssess={() => { setAssessVendor(panelVendor); setPanelVendor(null); }}
         />
       )}
+      <HelpButton page="vendors" />
     </div>
   );
 }

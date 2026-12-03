@@ -290,12 +290,20 @@ export const helpContent: Record<string, HelpContent> = {
         text: 'Classifique fornecedores por nível de risco com base no acesso a dados, criticidade do serviço e historial de conformidade. Fornecedores de alto risco requerem avaliações mais frequentes.',
       },
       {
-        heading: 'Contratos e Cláusulas',
-        text: 'Registe os contratos com fornecedores e as cláusulas de conformidade, incluindo DPA (Data Processing Agreement) para fornecedores com acesso a dados pessoais ao abrigo do RGPD.',
+        heading: 'Questionários de Segurança',
+        text: 'Abra o fornecedor, escolha o modelo e envie o questionário. O fornecedor responde por uma ligação, sem conta; com o add-on Vendor Security pode também anexar provas. Em "Ver respostas" vê cada resposta, o que exige atenção e os anexos, e a pontuação passa para o nível de risco do fornecedor.',
       },
       {
-        heading: 'Monitorização Contínua',
-        text: 'Programe avaliações periódicas de conformidade dos fornecedores. Certifique-se de que certificações como ISO 27001 e SOC 2 estão atualizadas e que os contratos são renovados atempadamente.',
+        heading: 'Modelos de Questionário',
+        text: 'Com o add-on Vendor Security: no separador Modelos crie os seus questionários ou duplique o padrão, definindo para cada pergunta a resposta favorável, os pontos e o peso.',
+      },
+      {
+        heading: 'Contratos e RGPD',
+        text: 'Registe o início e o fim do contrato e marque os subcontratantes de dados pessoais (art. 28.º do RGPD), com os dados partilhados e os países de transferência.',
+      },
+      {
+        heading: 'Reavaliação Periódica',
+        text: 'Com o add-on Vendor Security: defina de quantos em quantos meses reavaliar cada fornecedor. Os administradores são avisados 14 dias antes e quando a data passa; nada é enviado ao fornecedor sem a sua ação.',
       },
     ],
     tips: [

@@ -336,6 +336,7 @@ model Organization {
   breachNotifications BreachNotification[]
   nis2Assessments   Nis2Assessment[]
   vendors           Vendor[]
+  vendorQuestionnaireTemplates VendorQuestionnaireTemplate[]
   soaControls       SoaControl[]
   doraIncidents     DoraIncident[]
   doraTests         DoraTest[]
@@ -1626,6 +1627,10 @@ model Vendor {
   dataShared      String?
   lastAssessedAt  DateTime?
   notes           String?
+  // Periodic reassessment: every N months, with an internal reminder before and on the date
+  reviewIntervalMonths Int?
+  nextReviewAt         DateTime?
+  reviewRemindedAt     DateTime?
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -1668,7 +1673,12 @@ model VendorQuestionnaire {
   vendorName   String?   // vendor-provided name during submission
   vendorContact String?
   createdById  String?
+  templateId   String?  // template it was created from (null = standard)
+  sections     Json?    // copy of the questions sent (null = standard), so later template edits do not change it
+  score        Int?
+  scoringVersion Int?   // null = answered before per-question scoring
   responses    VendorQuestionnaireResponse[]
+  attachments  VendorQuestionnaireAttachment[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -1688,6 +1698,37 @@ model VendorQuestionnaireResponse {
 
   @@index([questionnaireId, sectionKey])
   @@map("vendor_questionnaire_responses")
+}
+
+// Evidence the vendor attaches while filling in the questionnaire
+model VendorQuestionnaireAttachment {
+  id              String   @id @default(uuid())
+  questionnaireId String
+  questionnaire   VendorQuestionnaire @relation(fields: [questionnaireId], references: [id], onDelete: Cascade)
+  fileName        String
+  mimeType        String
+  size            Int
+  storageKey      String
+  createdAt       DateTime @default(now())
+
+  @@index([questionnaireId])
+  @@map("vendor_questionnaire_attachments")
+}
+
+// The organisation's own questionnaires (the standard one lives in code)
+model VendorQuestionnaireTemplate {
+  id             String   @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  sections       Json
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId])
+  @@map("vendor_questionnaire_templates")
 }
 
 // ── Notification preferences ──────────────────────────────────
