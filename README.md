@@ -43,7 +43,7 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 |--------|------------------|------------|
 | Security & Governance | ISO 27001 (SoA), NIS2, DORA, SOC 2, CIS v8, TISAX, **ISO 20000-1** (checklist) | `soa`, `nis2`, `dora`, `soc2`, `cis`, `tisax`, `itsm` |
 | Privacy | GDPR (ROPA, DPIA; screening questionnaire, risk matrix, DPO opinion and signable document with the `dpia_wizard` add-on; DSAR with public request form; owner, deadline reminders, extension, response with proof and audit file with the `dsar_workflows` add-on), ISO 27701, **ISO 27018** (checklist) | `gdpr`, `iso27701` |
-| AI Governance | EU AI Act, ISO 42001, **NIST AI RMF**, **ISO 23894** (checklists) | `aiGovernance` |
+| AI Governance | EU AI Act, ISO 42001, **NIST AI RMF**, **ISO 23894** (checklists); editing, retirement, guided AI Act screening, ISO 42001 links and Excel/PDF export of the inventory with the `ai_inventory` add-on | `aiGovernance` |
 | Ethics & Speak-up | Whistleblowing channel, AML/KYC, ISO 37001 anti-bribery | `denuncias`, `aml`, `antiBribery` |
 | Workforce | HR compliance, ISO 45001 | `hrCompliance`, `workforce` |
 | Third parties | Vendor risk (TPRM): security questionnaires with per-question scoring (own templates, evidence upload and periodic reassessment with the `vendor_security` add-on); **ISO 27036** (checklist) | `vendors` |

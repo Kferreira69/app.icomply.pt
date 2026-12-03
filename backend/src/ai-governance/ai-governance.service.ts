@@ -1,6 +1,21 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { isUpToDate, planMigration, presentControls } from './iso42001.migration';
+import { boolStrict, date, intBetween, oneOf, required, text } from '../common/utils/input';
+import { systemFields } from './ai-inventory.rules';
+
+const RISK_CATEGORIES = [
+  'BIAS_DISCRIMINATION', 'PRIVACY_VIOLATION', 'SECURITY_VULNERABILITY', 'TRANSPARENCY_LACK', 'ACCOUNTABILITY_GAP',
+  'SAFETY_RISK', 'LEGAL_COMPLIANCE', 'REPUTATIONAL', 'OPERATIONAL', 'OTHER',
+] as const;
+const RISK_STATUSES = ['IDENTIFIED', 'MITIGATING', 'MITIGATED', 'ACCEPTED', 'CLOSED'] as const;
+const ASSESSMENT_STATUSES = ['DRAFT', 'IN_REVIEW', 'COMPLETED'] as const;
+const ASSESSMENT_LEVELS = ['MINIMAL', 'LIMITED', 'HIGH', 'UNACCEPTABLE', 'PROHIBITED'] as const;
+const ASSESSMENT_OUTCOMES = ['LOW_RISK', 'MEDIUM_RISK', 'HIGH_RISK_PROCEED', 'DO_NOT_DEPLOY'] as const;
+const ASSESSMENT_TEXTS = [
+  'scope', 'purposeDescription', 'necessityTest', 'proportionalityTest', 'riskAssessment', 'mitigationMeasures',
+  'humanOversightPlan', 'fundamentalRightsImpact', 'conformityAssessment',
+] as const;
 
 const CONTROL_FIELDS = ['status', 'applicable', 'justification', 'implementationNotes', 'owner', 'evidence', 'targetDate', 'completedAt'] as const;
 /** Only what a person fills in: never the organisation, the code or the history marks. */
@@ -18,7 +33,7 @@ export class AiGovernanceService {
     const [systems, risks, assessments, controls] = await Promise.all([
       this.prisma.aiSystem.groupBy({
         by: ['aiActRiskLevel'],
-        where: { organizationId: orgId },
+        where: { organizationId: orgId, retiredAt: null },
         _count: { id: true },
       }),
       this.prisma.aiRisk.groupBy({
@@ -48,7 +63,8 @@ export class AiGovernanceService {
   // ── AI System Inventory ──────────────────────────────────────
 
   async listSystems(orgId: string, query: any = {}) {
-    const { status, aiActRiskLevel, page = 1, limit = 20 } = query;
+    const { status, aiActRiskLevel } = query;
+    const { skip, take } = this.paging(query);
     return this.prisma.aiSystem.findMany({
       where: {
         organizationId: orgId,
@@ -57,31 +73,26 @@ export class AiGovernanceService {
       },
       include: {
         _count: { select: { risks: true, impactAssessments: true } },
+        // titles go into the printable inventory
+        impactAssessments: { select: { id: true, title: true, status: true } },
       },
       orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
-      take: Number(limit),
+      skip,
+      take,
     });
   }
 
+  /** Registering a system is open to everyone; editing it is part of the add-on (AiInventoryService). */
   async createSystem(orgId: string, dto: any) {
-    return this.prisma.aiSystem.create({ data: { organizationId: orgId, ...dto } });
-  }
-
-  async updateSystem(orgId: string, id: string, dto: any) {
-    await this.assertOwnership(orgId, 'aiSystem', id);
-    return this.prisma.aiSystem.update({ where: { id }, data: dto });
-  }
-
-  async deleteSystem(orgId: string, id: string) {
-    await this.assertOwnership(orgId, 'aiSystem', id);
-    return this.prisma.aiSystem.delete({ where: { id } });
+    const data = systemFields(dto, true) as any;
+    return this.prisma.aiSystem.create({ data: { ...data, organizationId: orgId } });
   }
 
   // ── AI Risks ────────────────────────────────────────────────
 
   async listRisks(orgId: string, query: any = {}) {
-    const { status, category, page = 1, limit = 20 } = query;
+    const { status, category } = query;
+    const { skip, take } = this.paging(query);
     return this.prisma.aiRisk.findMany({
       where: {
         organizationId: orgId,
@@ -90,25 +101,47 @@ export class AiGovernanceService {
       },
       include: { aiSystem: { select: { name: true } } },
       orderBy: [{ riskScore: 'desc' }, { createdAt: 'desc' }],
-      skip: (page - 1) * limit,
-      take: Number(limit),
+      skip,
+      take,
     });
+  }
+
+  private async riskFields(orgId: string, dto: any, creating: boolean) {
+    const data: any = {};
+    const has = (k: string) => dto?.[k] !== undefined;
+    if (creating || has('title')) data.title = required(dto?.title, 'Título', 300);
+    if (creating || has('description')) data.description = required(dto?.description, 'Descrição', 4000);
+    if (has('aiSystemId')) data.aiSystemId = await this.systemOf(orgId, dto.aiSystemId);
+    if (has('category')) data.category = oneOf(dto.category, RISK_CATEGORIES, 'Categoria');
+    if (has('likelihood')) data.likelihood = intBetween(dto.likelihood, 1, 5, 'Probabilidade');
+    if (has('impact')) data.impact = intBetween(dto.impact, 1, 5, 'Impacto');
+    if (has('residualScore')) {
+      data.residualScore = dto.residualScore === null || dto.residualScore === '' ? null : intBetween(dto.residualScore, 0, 25, 'Risco residual');
+    }
+    if (has('status')) {
+      data.status = oneOf(dto.status, RISK_STATUSES, 'Estado');
+      data.closedAt = data.status === 'CLOSED' ? new Date() : null;
+    }
+    if (has('mitigationPlan')) data.mitigationPlan = text(dto.mitigationPlan);
+    if (has('owner')) data.owner = text(dto.owner, 300);
+    if (has('dueDate')) data.dueDate = date(dto.dueDate, 'Data limite');
+    if (has('reviewDate')) data.reviewDate = date(dto.reviewDate, 'Data de revisão');
+    return data;
   }
 
   async createRisk(orgId: string, dto: any) {
-    const riskScore = (dto.likelihood || 3) * (dto.impact || 3);
-    return this.prisma.aiRisk.create({
-      data: { organizationId: orgId, ...dto, riskScore },
-    });
+    const data = await this.riskFields(orgId, dto, true);
+    const riskScore = (data.likelihood ?? 3) * (data.impact ?? 3);
+    return this.prisma.aiRisk.create({ data: { ...data, riskScore, organizationId: orgId } });
   }
 
   async updateRisk(orgId: string, id: string, dto: any) {
-    await this.assertOwnership(orgId, 'aiRisk', id);
-    const riskScore = dto.likelihood && dto.impact ? dto.likelihood * dto.impact : undefined;
-    return this.prisma.aiRisk.update({
-      where: { id },
-      data: { ...dto, ...(riskScore ? { riskScore } : {}) },
-    });
+    const existing = await this.assertOwnership(orgId, 'aiRisk', id);
+    const data = await this.riskFields(orgId, dto, false);
+    if (data.likelihood !== undefined || data.impact !== undefined) {
+      data.riskScore = (data.likelihood ?? existing.likelihood) * (data.impact ?? existing.impact);
+    }
+    return this.prisma.aiRisk.update({ where: { id }, data });
   }
 
   // ── AI Impact Assessments ────────────────────────────────────
@@ -124,15 +157,38 @@ export class AiGovernanceService {
     });
   }
 
+  private async assessmentFields(orgId: string, dto: any, creating: boolean) {
+    const data: any = {};
+    const has = (k: string) => dto?.[k] !== undefined;
+    const optional = <T extends string>(v: unknown, allowed: readonly T[], label: string) =>
+      v === null || v === '' ? null : oneOf(v, allowed, label);
+    if (creating || has('title')) data.title = required(dto?.title, 'Título', 300);
+    if (has('aiSystemId')) data.aiSystemId = await this.systemOf(orgId, dto.aiSystemId);
+    if (has('status')) data.status = oneOf(dto.status, ASSESSMENT_STATUSES, 'Estado');
+    for (const k of ASSESSMENT_TEXTS) if (has(k)) data[k] = text(dto[k]);
+    if (has('aiActClassification')) data.aiActClassification = optional(dto.aiActClassification, ASSESSMENT_LEVELS, 'Classificação');
+    if (has('outcome')) data.outcome = optional(dto.outcome, ASSESSMENT_OUTCOMES, 'Resultado');
+    if (has('euDeclaration')) data.euDeclaration = boolStrict(dto.euDeclaration, 'Declaração UE');
+    if (has('reviewDate')) data.reviewDate = date(dto.reviewDate, 'Data de revisão');
+    const ownerId = text(dto?.ownerId, 100);
+    if (ownerId) {
+      const owner = await this.prisma.user.findFirst({ where: { id: ownerId, organizationId: orgId }, select: { id: true } });
+      if (!owner) throw new BadRequestException('Responsável desconhecido.');
+      data.ownerId = ownerId;
+    }
+    return data;
+  }
+
   async createAssessment(orgId: string, dto: any, userId: string) {
+    const data = await this.assessmentFields(orgId, dto, true);
     return this.prisma.aiImpactAssessment.create({
-      data: { organizationId: orgId, ...dto, ownerId: dto.ownerId || userId },
+      data: { ...data, organizationId: orgId, ownerId: data.ownerId ?? userId },
     });
   }
 
   async updateAssessment(orgId: string, id: string, dto: any) {
     await this.assertOwnership(orgId, 'aiImpactAssessment', id);
-    return this.prisma.aiImpactAssessment.update({ where: { id }, data: dto });
+    return this.prisma.aiImpactAssessment.update({ where: { id }, data: await this.assessmentFields(orgId, dto, false) });
   }
 
   // ── ISO 42001 Controls ───────────────────────────────────────
@@ -181,5 +237,21 @@ export class AiGovernanceService {
   private async assertOwnership(orgId: string, model: string, id: string) {
     const rec = await (this.prisma as any)[model].findUnique({ where: { id } });
     if (!rec || rec.organizationId !== orgId) throw new NotFoundException();
+    return rec;
+  }
+
+  /** The system chosen in the form, or none. */
+  private async systemOf(orgId: string, systemId: unknown): Promise<string | null> {
+    const id = text(systemId, 100);
+    if (!id) return null;
+    const system = await this.prisma.aiSystem.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
+    if (!system) throw new BadRequestException('Sistema de IA desconhecido.');
+    return id;
+  }
+
+  private paging(query: any) {
+    const page = Math.max(1, parseInt(query?.page, 10) || 1);
+    const take = Math.min(500, Math.max(1, parseInt(query?.limit, 10) || 20));
+    return { skip: (page - 1) * take, take };
   }
 }

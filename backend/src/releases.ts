@@ -17,6 +17,33 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.11',
+    date: '2026-12-03',
+    title: 'Inventário de IA completo',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Com o add-on AI Inventory: ficha completa de cada sistema, com edição e retirada do inventário sem apagar o histórico',
+          'Com o add-on AI Inventory: perguntas guiadas do Regulamento de IA, com sugestão de nível de risco e justificação da decisão',
+          'Com o add-on AI Inventory: ligação de cada sistema à ISO/IEC 42001 e às avaliações de impacto',
+          'Com o add-on AI Inventory: exportação do inventário em Excel e em documento para imprimir ou guardar em PDF',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Os botões "Nova avaliação" e "Novo risco" da Governação de IA passam a funcionar',
+          'O inventário deixa de mostrar apenas os 20 sistemas mais recentes',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da validação dos registos de governação de IA'],
+      },
+    ],
+  },
+  {
     version: '2026.12.10',
     date: '2026-12-03',
     title: 'Avaliações de impacto (DPIA) guiadas',
