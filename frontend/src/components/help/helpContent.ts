@@ -280,6 +280,31 @@ export const helpContent: Record<string, HelpContent> = {
     ],
   },
 
+  gdpr: {
+    title: 'RGPD — Proteção de Dados',
+    description:
+      'Reúne o registo de atividades de tratamento, as avaliações de impacto, as violações de dados, os consentimentos e os pedidos dos titulares.',
+    sections: [
+      {
+        heading: 'Pedidos dos titulares (DSAR)',
+        text: 'No separador "DSAR — Pedidos" registe os pedidos ou copie o endereço do formulário público para a sua política de privacidade. O prazo conta a partir da receção e a lista mostra os dias que faltam.',
+      },
+      {
+        heading: 'Responsável, identidade e prazo',
+        text: 'Com o add-on DSAR Workflows: em "Tratar pedido" atribua um responsável (avisado 7 e 3 dias antes do prazo e quando passa), registe como confirmou a identidade e, se necessário, prorrogue o prazo com justificação, informando o titular.',
+      },
+      {
+        heading: 'Resposta e comprovativo',
+        text: 'Com o add-on DSAR Workflows: anexe os ficheiros, reveja e envie a resposta por email, ou registe a que seguiu por outro meio. Em "Dossiê" imprime ou guarda em PDF tudo o que ficou registado.',
+      },
+    ],
+    tips: [
+      'Confirme a identidade antes de entregar dados pessoais.',
+      'O prazo legal é de um mês; a prorrogação tem de ser comunicada dentro desse mês.',
+      'Publique o endereço do formulário na sua política de privacidade.',
+    ],
+  },
+
   vendors: {
     title: 'Fornecedores',
     description:
