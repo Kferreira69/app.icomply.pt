@@ -17,6 +17,7 @@ import { TasksModule } from './tasks/tasks.module';
 import { RisksModule } from './risks/risks.module';
 import { EvidenceModule } from './evidence/evidence.module';
 import { ApiAccessModule } from './api-access/api-access.module';
+import { VulnerabilitiesModule } from './vulnerabilities/vulnerabilities.module';
 import { ControlsModule } from './controls/controls.module';
 import { AuditsModule } from './audits/audits.module';
 import { CapaModule } from './capa/capa.module';
@@ -140,6 +141,7 @@ import { StandardsModule } from './standards/standards.module';
     RisksModule,
     EvidenceModule,
     ApiAccessModule,
+    VulnerabilitiesModule,
     ControlsModule,
     AuditsModule,
     CapaModule,

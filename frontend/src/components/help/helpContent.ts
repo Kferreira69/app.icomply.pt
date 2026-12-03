@@ -338,6 +338,19 @@ export const helpContent: Record<string, HelpContent> = {
     ],
   },
 
+  vulnerabilities: {
+    title: 'Vulnerabilidades',
+    description: 'Registo das vulnerabilidades da organização, com prazo de correção por gravidade e histórico do que foi feito.',
+    sections: [
+      { heading: 'Registar', text: 'Indique o título, o ativo afetado e a gravidade ou a pontuação CVSS. O prazo é calculado a partir da data de deteção.' },
+      { heading: 'Importar', text: 'Importe o CSV da sua ferramenta de análise. Vê o resultado antes de gravar e não são criados duplicados.' },
+      { heading: 'Fechar', text: 'Para dar como corrigida, aceitar o risco ou marcar como falso positivo é pedida uma justificação.' },
+    ],
+    tips: [
+      'Clique em "Fora de prazo" para ver só o que está atrasado.',
+      'Ligue a evidência da correção antes de fechar: o auditor vai pedi-la.',
+    ],
+  },
   vendors: {
     title: 'Fornecedores',
     description:
