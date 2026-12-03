@@ -2907,6 +2907,11 @@ model AiSystem {
   contractUrl     String?
   lastReviewAt    DateTime?
   nextReviewAt    DateTime?
+  // AI Inventory add-on: retiring keeps the record; answers of the AI Act questions; ISO/IEC 42001 codes
+  retiredAt        DateTime?
+  retiredReason    String?
+  classification   Json?
+  iso42001Controls String[]       @default([])
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 

@@ -1,11 +1,13 @@
 'use client';
 import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
+import { InventoryTab } from '@/components/ai-governance/InventoryTab';
+import { HelpButton } from '@/components/help/HelpButton';
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { aiGovernanceApi } from '@/lib/api';
 import {
-  Brain, Shield, AlertTriangle, CheckCircle, XCircle, Clock,
+  Brain, Shield, AlertTriangle, XCircle, Clock,
   Plus, Loader2, BarChart2, FileSearch, Bot, Users,
   List, ChevronRight, Edit, Zap,
 } from 'lucide-react';
@@ -126,122 +128,35 @@ function DashboardTab() {
   );
 }
 
-// ── AI Inventory ──────────────────────────────────────────────────────────────
+// ── Quick create (risks and impact assessments) ───────────────
 
-function InventoryTab() {
-  const qc = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<any>({
-    name: '', description: '', vendor: '', purpose: '', aiActRiskLevel: 'LIMITED',
-    status: 'DEPLOYED', isThirdParty: false, humanOversight: true,
-  });
+const FIELD = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white';
+const FIELD_LABEL = 'block text-xs font-medium text-gray-600 mb-1';
 
-  const { data: systems, isLoading } = useQuery({
+/** Options for the "which system" choice: the systems in use. */
+function useSystemOptions() {
+  const { data } = useQuery({
     queryKey: ['ai-systems'],
-    queryFn: () => aiGovernanceApi.listSystems().then(r => r.data),
+    queryFn: () => aiGovernanceApi.listSystems({ limit: 500 }).then(r => r.data),
   });
+  return (data || []).filter((s: any) => !s.retiredAt);
+}
 
-  const createMutation = useMutation({
-    mutationFn: (d: any) => aiGovernanceApi.createSystem(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['ai-systems'] }); setShowForm(false); },
-  });
-
-  const AI_ACT_LABELS: Record<string, string> = {
-    MINIMAL: 'Risco mínimo', LIMITED: 'Risco limitado', HIGH: 'Alto risco', UNACCEPTABLE: 'Proibido',
-  };
-
+function QuickForm({ onCancel, onSubmit, ready, busy, error, children }: {
+  onCancel: () => void; onSubmit: () => void; ready: boolean; busy: boolean; error: any; children: React.ReactNode;
+}) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-base font-semibold text-gray-900">Inventário de Sistemas IA</h3>
-          <p className="text-sm text-gray-500">Registo de todos os sistemas de IA usados na organização (requisito EU AI Act)</p>
-        </div>
-        <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Adicionar sistema
+    <form className="bg-blue-50 border border-blue-200 rounded-xl p-4 grid sm:grid-cols-2 gap-3"
+      onSubmit={e => { e.preventDefault(); if (ready) onSubmit(); }}>
+      {children}
+      {error && <p role="alert" className="sm:col-span-2 text-sm text-red-600">{error?.response?.data?.message?.toString() ?? 'Não foi possível guardar.'}</p>}
+      <div className="sm:col-span-2 flex gap-2 justify-end">
+        <button type="button" onClick={onCancel} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+        <button type="submit" disabled={!ready || busy} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
+          {busy ? 'A guardar...' : 'Guardar'}
         </button>
       </div>
-
-      {showForm && (
-        <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 grid grid-cols-2 gap-3">
-          {[
-            { label: 'Nome do sistema', field: 'name', span: 2 },
-            { label: 'Fornecedor', field: 'vendor' },
-            { label: 'Propósito', field: 'purpose' },
-          ].map(f => (
-            <div key={f.field} className={f.span === 2 ? 'col-span-2' : ''}>
-              <label className="block text-xs font-medium text-gray-600 mb-1">{f.label}</label>
-              <input value={form[f.field]} onChange={e => setForm((p: any) => ({ ...p, [f.field]: e.target.value }))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
-            </div>
-          ))}
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Classificação EU AI Act</label>
-            <select value={form.aiActRiskLevel} onChange={e => setForm((p: any) => ({ ...p, aiActRiskLevel: e.target.value }))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
-              {['MINIMAL', 'LIMITED', 'HIGH', 'UNACCEPTABLE'].map(l => <option key={l} value={l}>{AI_ACT_LABELS[l]}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Estado</label>
-            <select value={form.status} onChange={e => setForm((p: any) => ({ ...p, status: e.target.value }))} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
-              {['PLANNED', 'IN_DEVELOPMENT', 'DEPLOYED', 'DEPRECATED', 'PROHIBITED'].map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          <div className="flex items-center gap-4 col-span-2">
-            <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" checked={form.isThirdParty} onChange={e => setForm((p: any) => ({ ...p, isThirdParty: e.target.checked }))} />
-              Sistema de terceiros
-            </label>
-            <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-              <input type="checkbox" checked={form.humanOversight} onChange={e => setForm((p: any) => ({ ...p, humanOversight: e.target.checked }))} />
-              Supervisão humana activa
-            </label>
-          </div>
-          <div className="col-span-2 flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
-            <button onClick={() => createMutation.mutate(form)} disabled={createMutation.isPending} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {createMutation.isPending ? 'A guardar...' : 'Guardar'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-        <div className="grid grid-cols-1 gap-4">
-          {(systems || []).map((sys: any) => (
-            <div key={sys.id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <Bot className="w-5 h-5 text-white" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-semibold text-gray-900">{sys.name}</p>
-                    <Badge label={AI_ACT_LABELS[sys.aiActRiskLevel] || sys.aiActRiskLevel} colorClass={RISK_COLORS[sys.aiActRiskLevel]} />
-                    {sys.isThirdParty && <Badge label="3rd party" colorClass="bg-gray-100 text-gray-500" />}
-                  </div>
-                  <p className="text-xs text-gray-500 mt-0.5">{sys.vendor ? `${sys.vendor} · ` : ''}{sys.purpose}</p>
-                  <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
-                    <span>{sys._count?.risks ?? 0} riscos</span>
-                    <span>·</span>
-                    <span>{sys._count?.impactAssessments ?? 0} assessments</span>
-                    <span>·</span>
-                    {sys.humanOversight ? <span className="text-green-600 flex items-center gap-1"><CheckCircle className="w-3 h-3" /> Supervisão humana</span> : <span className="text-orange-600 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Sem supervisão</span>}
-                  </div>
-                </div>
-                <Badge label={sys.status} colorClass="bg-gray-100 text-gray-600" />
-              </div>
-            </div>
-          ))}
-          {!systems?.length && (
-            <div className="text-center py-12 text-gray-400 bg-white rounded-xl border border-gray-100">
-              <Bot className="w-10 h-10 mx-auto mb-3" />
-              <p className="text-sm">Sem sistemas IA inventariados</p>
-              <p className="text-xs mt-1">Registe todos os sistemas de IA da sua organização conforme requerido pelo EU AI Act</p>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+    </form>
   );
 }
 
@@ -252,6 +167,20 @@ function RisksTab() {
     queryKey: ['ai-risks'],
     queryFn: () => aiGovernanceApi.listRisks().then(r => r.data),
   });
+
+  const qc = useQueryClient();
+  const systems = useSystemOptions();
+  const [form, setForm] = useState<any>(null);
+  const create = useMutation({
+    mutationFn: (d: any) => aiGovernanceApi.createRisk({ ...d, aiSystemId: d.aiSystemId || null }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ai-risks'] });
+      qc.invalidateQueries({ queryKey: ['ai-systems'] });
+      qc.invalidateQueries({ queryKey: ['ai-gov-dashboard'] });
+      setForm(null);
+    },
+  });
+  const set = (field: string, value: any) => setForm((p: any) => ({ ...p, [field]: value }));
 
   const CATEGORY_LABELS: Record<string, string> = {
     BIAS_DISCRIMINATION: 'Viés/Discriminação',
@@ -275,10 +204,46 @@ function RisksTab() {
           <h3 className="text-base font-semibold text-gray-900">Registo de Riscos IA</h3>
           <p className="text-sm text-gray-500">Identificação e mitigação de riscos associados a sistemas de IA</p>
         </div>
-        <button className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+        <button type="button" onClick={() => { create.reset(); setForm({ title: '', description: '', category: 'OTHER', likelihood: 3, impact: 3, aiSystemId: '' }); }}
+          className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Novo risco
         </button>
       </div>
+
+      {form && (
+        <QuickForm onCancel={() => setForm(null)} onSubmit={() => create.mutate(form)} busy={create.isPending} error={create.error}
+          ready={!!form.title.trim() && !!form.description.trim()}>
+          <div className="sm:col-span-2">
+            <label className={FIELD_LABEL} htmlFor="risk-title">Risco *</label>
+            <input id="risk-title" className={FIELD} value={form.title} onChange={e => set('title', e.target.value)} />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={FIELD_LABEL} htmlFor="risk-description">Descrição *</label>
+            <textarea id="risk-description" rows={2} className={FIELD} value={form.description} onChange={e => set('description', e.target.value)} />
+          </div>
+          <div>
+            <label className={FIELD_LABEL} htmlFor="risk-system">Sistema de IA</label>
+            <select id="risk-system" className={FIELD} value={form.aiSystemId} onChange={e => set('aiSystemId', e.target.value)}>
+              <option value="">—</option>
+              {systems.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className={FIELD_LABEL} htmlFor="risk-category">Categoria</label>
+            <select id="risk-category" className={FIELD} value={form.category} onChange={e => set('category', e.target.value)}>
+              {Object.entries(CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+          {([['likelihood', 'Probabilidade (1 a 5)'], ['impact', 'Impacto (1 a 5)']] as const).map(([field, title]) => (
+            <div key={field}>
+              <label className={FIELD_LABEL} htmlFor={`risk-${field}`}>{title}</label>
+              <select id={`risk-${field}`} className={FIELD} value={form[field]} onChange={e => set(field, Number(e.target.value))}>
+                {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+          ))}
+        </QuickForm>
+      )}
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -420,6 +385,19 @@ function Iso42001Tab() {
 // ── Impact Assessments ────────────────────────────────────────────────────────
 
 function AssessmentsTab() {
+  const qc = useQueryClient();
+  const systems = useSystemOptions();
+  const [form, setForm] = useState<any>(null);
+  const create = useMutation({
+    mutationFn: (d: any) => aiGovernanceApi.createAssessment({ ...d, aiSystemId: d.aiSystemId || null }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ai-assessments'] });
+      qc.invalidateQueries({ queryKey: ['ai-systems'] });
+      qc.invalidateQueries({ queryKey: ['ai-gov-dashboard'] });
+      setForm(null);
+    },
+  });
+  const set = (field: string, value: string) => setForm((p: any) => ({ ...p, [field]: value }));
   const { data: assessments, isLoading } = useQuery({
     queryKey: ['ai-assessments'],
     queryFn: () => aiGovernanceApi.listAssessments().then(r => r.data),
@@ -432,10 +410,32 @@ function AssessmentsTab() {
           <h3 className="text-base font-semibold text-gray-900">AI Impact Assessments (AIIA)</h3>
           <p className="text-sm text-gray-500">Avaliações de impacto de sistemas de alto risco (EU AI Act Art. 9)</p>
         </div>
-        <button className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+        <button type="button" onClick={() => { create.reset(); setForm({ title: '', scope: '', aiSystemId: '' }); }}
+          className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Nova avaliação
         </button>
       </div>
+
+      {form && (
+        <QuickForm onCancel={() => setForm(null)} onSubmit={() => create.mutate(form)} busy={create.isPending} error={create.error}
+          ready={!!form.title.trim()}>
+          <div>
+            <label className={FIELD_LABEL} htmlFor="aiia-title">Título *</label>
+            <input id="aiia-title" className={FIELD} value={form.title} onChange={e => set('title', e.target.value)} />
+          </div>
+          <div>
+            <label className={FIELD_LABEL} htmlFor="aiia-system">Sistema de IA</label>
+            <select id="aiia-system" className={FIELD} value={form.aiSystemId} onChange={e => set('aiSystemId', e.target.value)}>
+              <option value="">—</option>
+              {systems.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className={FIELD_LABEL} htmlFor="aiia-scope">Âmbito</label>
+            <textarea id="aiia-scope" rows={2} className={FIELD} value={form.scope} onChange={e => set('scope', e.target.value)} />
+          </div>
+        </QuickForm>
+      )}
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="grid grid-cols-1 gap-4">
@@ -527,6 +527,8 @@ export default function AiGovernancePage() {
       {activeTab === 'risks'        && <RisksTab />}
       {activeTab === 'assessments'  && <AssessmentsTab />}
       {activeTab === 'iso42001'     && <Iso42001Tab />}
+
+      <HelpButton page="ai-governance" />
     </div>
   );
 }

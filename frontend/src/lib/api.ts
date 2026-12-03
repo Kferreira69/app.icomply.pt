@@ -832,6 +832,12 @@ export const aiGovernanceApi = {
   createSystem:     (data: any)             => api.post('/ai-governance/systems', data),
   updateSystem:     (id: string, data: any) => api.put(`/ai-governance/systems/${id}`, data),
   deleteSystem:     (id: string)            => api.delete(`/ai-governance/systems/${id}`),
+  getSystem:        (id: string)            => api.get(`/ai-governance/systems/${id}`),
+  inventoryFeatures: ()                     => api.get('/ai-governance/systems/features'),
+  setRetirement:    (id: string, data: { retired: boolean; reason?: string }) => api.put(`/ai-governance/systems/${id}/retirement`, data),
+  classifySystem:   (id: string, data: any) => api.put(`/ai-governance/systems/${id}/classification`, data),
+  linkSystem:       (id: string, data: { controlCodes?: string[]; assessmentIds?: string[] }) => api.put(`/ai-governance/systems/${id}/links`, data),
+  exportSystems:    ()                      => api.get<Blob>('/ai-governance/systems/export.xlsx', { responseType: 'blob' }),
   // AI Risks
   listRisks:        (params?: any)          => api.get('/ai-governance/risks', { params }),
   createRisk:       (data: any)             => api.post('/ai-governance/risks', data),

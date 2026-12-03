@@ -1,6 +1,6 @@
 // Help-centre content (FAQ + knowledge-base articles) — shared by the Help page and the global search.
 import {
-AlertTriangle, BarChart3, CheckCircle2, Database, FileText, Globe, Laptop, Recycle, Settings, Target
+AlertTriangle, BarChart3, Brain, CheckCircle2, Database, FileText, Globe, Laptop, Recycle, Settings, Target
  } from 'lucide-react';
 
 // ── FAQ ───────────────────────────────────────────────────────
@@ -382,6 +382,22 @@ export const KB_CATEGORIES = [
       {
         title: 'Como mapear os controlos NIS2 no iComply',
         body: 'O iComply tem os 10 grupos de medidas do Art. 21 da Diretiva NIS2 pré-carregados:\n1. Políticas de análise de risco\n2. Gestão de incidentes\n3. Continuidade do negócio\n4. Segurança da cadeia de fornecimento\n5. Segurança na aquisição de sistemas\n6. Avaliação de eficácia\n7. Higiene cibernética e formação\n8. Criptografia\n9. Segurança de RH e controlo de acessos\n10. Autenticação multi-fator\n\nEm Conformidade → NIS2, podes marcar o estado de cada medida e adicionar evidências.',
+      },
+    ],
+  },
+  {
+    id: 'governacao-ia',
+    label: 'Governação de IA',
+    icon: Brain,
+    color: 'bg-violet-100 text-violet-700',
+    articles: [
+      {
+        title: 'Como registar os sistemas de IA da organização',
+        body: 'Em Governação de IA → separador "Inventário IA", clica "Adicionar sistema" e indica o nome, o fornecedor, a finalidade, o nível de risco do Regulamento de IA e o estado. Nos separadores "Riscos IA" e "Impact Assessment" registas os riscos e as avaliações de impacto, com ligação ao sistema. Com "Abrir" consultas a ficha de cada sistema.',
+      },
+      {
+        title: 'Classificar um sistema de IA e manter o inventário (add-on AI Inventory)',
+        body: 'Abre a ficha do sistema:\n1. Dados: completa e corrige a informação; "Retirar" tira o sistema do inventário em uso sem apagar nada, e pode ser reposto.\n2. Classificação: responde às perguntas sobre práticas proibidas (artigo 5.º), anexo I e anexo III, perfis, exceção do artigo 6.º, n.º 3 e transparência (artigo 50.º). A aplicação sugere um nível; a decisão é da organização e, se for diferente da sugestão ou usar a exceção, tem de ser justificada.\n3. Ligações: associa cláusulas e controlos da ISO/IEC 42001 e avaliações de impacto.\n\nNo topo do inventário exportas para Excel ou geras o documento para imprimir ou guardar em PDF. Sem o add-on, o que já foi registado continua visível.',
       },
     ],
   },

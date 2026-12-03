@@ -309,6 +309,31 @@ export const helpContent: Record<string, HelpContent> = {
     ],
   },
 
+  'ai-governance': {
+    title: 'Governação de IA',
+    description:
+      'Inventário dos sistemas de IA, riscos, avaliações de impacto e requisitos da ISO/IEC 42001.',
+    sections: [
+      {
+        heading: 'Inventário de sistemas',
+        text: 'No separador "Inventário IA" registe cada sistema com o fornecedor, a finalidade, o nível de risco e o estado, e consulte a sua ficha com "Abrir".',
+      },
+      {
+        heading: 'Classificação e manutenção',
+        text: 'Com o add-on AI Inventory: edite ou retire sistemas, responda às perguntas do Regulamento de IA com justificação, ligue cada sistema à ISO/IEC 42001 e às avaliações de impacto e exporte o inventário em Excel ou PDF.',
+      },
+      {
+        heading: 'Riscos e avaliações de impacto',
+        text: 'Nos separadores "Riscos IA" e "Impact Assessment" crie registos e associe-os ao sistema a que dizem respeito.',
+      },
+    ],
+    tips: [
+      'Registe também os sistemas de terceiros que a organização usa.',
+      'A sugestão de nível de risco apoia a decisão, não a substitui.',
+      'Reveja a classificação quando a finalidade ou o uso do sistema mudar.',
+    ],
+  },
+
   vendors: {
     title: 'Fornecedores',
     description:
