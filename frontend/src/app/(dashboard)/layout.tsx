@@ -53,8 +53,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [isAuthenticated]);
 
+  // On a full page load, React's hydration render reports the store's empty initial
+  // state, even though the persisted session is already loaded. Decide from the store
+  // itself; `isAuthenticated` stays in the dependencies so a later logout still redirects.
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!useAuthStore.getState().isAuthenticated) {
       sessionStorage.setItem('redirectAfterLogin', pathname);
       router.push('/login');
     }
