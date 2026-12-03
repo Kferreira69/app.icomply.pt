@@ -1,4 +1,5 @@
-import { IsEmail, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { PURPOSES, Purpose } from '../privacy-notice';
 
 export class VerifyIndividualDto {
   @IsString()
@@ -18,4 +19,13 @@ export class VerifyIndividualDto {
   @IsOptional()
   @IsEmail()
   email?: string;
+
+  @IsOptional()
+  @IsIn([...PURPOSES])
+  purpose?: Purpose;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  purposeReference?: string;
 }

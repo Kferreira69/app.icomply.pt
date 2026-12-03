@@ -17,6 +17,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.18',
+    date: '2026-12-03',
+    title: 'Motivo do pedido na verificação de identidade',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Onde a informação sobre dados pessoais está ativa, quem pede uma verificação escolhe o motivo (lei, contrato, norma ou interesse legítimo) e a pessoa verificada recebe o aviso já preenchido com o nome da organização, o fundamento e os prazos de conservação.',
+          'A pessoa cujo nome é apenas consultado em listas de sanções também tem o seu aviso, pronto a copiar e enviar.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.17',
     date: '2026-12-03',
     title: 'Recarregar uma página mantém a sessão',

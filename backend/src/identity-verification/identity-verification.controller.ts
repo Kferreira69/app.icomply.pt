@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -9,7 +9,6 @@ import { UserRole } from '../generated/prisma/client';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { LicensingService } from '../licensing/licensing.service';
-import { publicNotice } from './privacy-notice';
 import { IdentityVerificationService } from './identity-verification.service';
 import { VerifyIndividualDto } from './dto/verify-individual.dto';
 import { VerifyBusinessDto } from './dto/verify-business.dto';
@@ -41,10 +40,8 @@ export class IdentityVerificationController {
   /** Privacy information for the person being verified. Public on purpose: they have no account. */
   @Public()
   @Get('privacy-notice')
-  privacyNotice() {
-    const notice = publicNotice();
-    if (!notice) throw new NotFoundException();
-    return notice;
+  privacyNotice(@Query('v') verificationId?: string) {
+    return this.service.privacyNotice(verificationId);
   }
 
   /** Mode (manual / automated), add-on state, providers, commercial terms, this month's usage and spending cap. */
