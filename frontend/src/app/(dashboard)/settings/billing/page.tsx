@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { licensingApi } from '@/lib/api';
 import {
   Loader2, Check, Mail, FileText, CreditCard, Package,
-  ExternalLink, TrendingUp, Users, HardDrive, Brain, Zap,
+  ExternalLink, Users, HardDrive, Brain,
   CheckCircle, ChevronDown, ChevronUp, Clock, AlertTriangle,
 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
@@ -48,19 +48,21 @@ const MODULE_LABELS: Record<string, string> = {
   excelImport: 'Importação Excel', translations: 'Traduções',
 };
 
-const PLANS_INFO: Record<string, { price: number; annualPrice: number; description: string; highlight?: string }> = {
-  FREE:         { price: 0,    annualPrice: 0,    description: 'Diagnóstico e dashboard básico' },
-  STARTER:      { price: 149,  annualPrice: 1490, description: 'Projetos, riscos e relatórios essenciais', highlight: 'Ideal para equipas pequenas' },
-  PROFESSIONAL: { price: 399,  annualPrice: 3990, description: 'Governance completo com GDPR, ISO 27001 e auditorias', highlight: 'Mais popular' },
-  ENTERPRISE:   { price: 999,  annualPrice: 9990, description: 'Todos os módulos + SSO + API + Multi-entity + suporte premium', highlight: 'Para grandes organizações' },
+const PLAN_DESCRIPTION: Record<string, string> = {
+  FREE:         'Diagnóstico e dashboard básico',
+  STARTER:      'Projetos, riscos e relatórios essenciais',
+  PROFESSIONAL: 'Governance completo com GDPR, ISO 27001 e auditorias',
+  ENTERPRISE:   'Todos os módulos + SSO + API + Multi-entity + suporte premium',
 };
 
 // ─────────────────────────────────────────────────────────────
 
 export default function BillingPage() {
   const [showDisabled, setShowDisabled] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
-  const [billingCycle, setBillingCycle] = useState('MONTHLY');
+  // how Stripe sent the customer back, when it did
+  const search = useSyncExternalStore(() => () => {}, () => window.location.search, () => '');
+  const query = new URLSearchParams(search);
+  const returned = query.get('success') ? 'success' : query.get('cancelled') ? 'cancelled' : null;
 
   const { data: license, isLoading } = useQuery({
     queryKey: ['my-license'],
@@ -84,8 +86,13 @@ export default function BillingPage() {
     queryFn: () => licensingApi.myBillingPreview().then(r => r.data),
   });
 
+  const { data: payment } = useQuery({
+    queryKey: ['my-payment'],
+    queryFn: () => licensingApi.myPayment().then(r => r.data),
+  });
+
   const checkoutMutation = useMutation({
-    mutationFn: (data: { plan: string; billingCycle: string }) => licensingApi.stripeCheckout(data).then(r => r.data),
+    mutationFn: () => licensingApi.stripeCheckout().then(r => r.data),
     onSuccess: (data) => { if (data.url) window.location.href = data.url; },
   });
 
@@ -119,10 +126,21 @@ export default function BillingPage() {
   const lines           = (preview?.lines ?? []) as { reference: string; name: string; qty: number; unitPrice: number }[];
   const subtotal        = Number(preview?.subtotal ?? 0);
   const money           = (n: number) => `${Number(n).toFixed(2).replace('.', ',')} €`;
-  const hasStripe       = !!license.stripeCustomerId;
+  const hasStripe       = !!payment?.portal;
+  const errorOf         = (e: unknown) => (e as any)?.response?.data?.message as string | undefined;
 
   return (
     <div className="max-w-2xl space-y-6">
+
+      {returned === 'success' && (
+        <div className="flex items-start gap-3 bg-green-50 border border-green-100 rounded-xl p-4 text-sm text-green-800">
+          <CheckCircle className="w-5 h-5 flex-shrink-0" />
+          <span>Pedido de pagamento entregue ao Stripe. A confirmação aparece aqui; no débito direto demora alguns dias úteis.</span>
+        </div>
+      )}
+      {returned === 'cancelled' && (
+        <div className="bg-gray-100 rounded-xl p-4 text-sm text-gray-600">O pagamento não foi concluído e nada foi cobrado.</div>
+      )}
 
       {/* ── Plan card ─────────────────────────────────────────── */}
       <div className={cn('rounded-xl p-6 text-white bg-gradient-to-br', PLAN_GRADIENT[license.plan] ?? 'from-primary to-primary/80')}>
@@ -130,8 +148,8 @@ export default function BillingPage() {
           <div>
             <p className="text-white/60 text-xs uppercase tracking-widest mb-1">Subscrição</p>
             <p className="text-3xl font-bold tracking-tight">{license.plan}</p>
-            {PLANS_INFO[license.plan]?.description && (
-              <p className="text-white/70 text-sm mt-1">{PLANS_INFO[license.plan].description}</p>
+            {PLAN_DESCRIPTION[license.plan] && (
+              <p className="text-white/70 text-sm mt-1">{PLAN_DESCRIPTION[license.plan]}</p>
             )}
           </div>
           <span className={cn('text-xs px-2.5 py-1 rounded-full font-medium', STATUS_STYLE[license.status] ?? 'text-white/80 bg-white/20')}>
@@ -172,6 +190,31 @@ export default function BillingPage() {
           </div>
         )}
       </div>
+
+      {/* ── Pagamento online ─────────────────────────────────── */}
+      {payment?.canPay && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+          <h2 className="text-base font-semibold text-gray-900">Pagar a subscrição</h2>
+          <p className="text-sm text-gray-600 mt-1">
+            Cartão ou débito direto SEPA, através do Stripe, com renovação automática {isAnnual ? 'anual' : 'mensal'}
+            {preview?.total ? `: ${money(preview.total)} com IVA` : ''}.
+          </p>
+          <button onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}
+            className="mt-4 inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
+            {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
+            Pagar com Stripe
+          </button>
+          {checkoutMutation.isError && (
+            <p className="text-sm text-red-600 mt-2">{errorOf(checkoutMutation.error) || 'Não foi possível iniciar o pagamento'}</p>
+          )}
+        </div>
+      )}
+      {payment?.reason && !payment.canPay && !payment.hasSubscription && (
+        <p className="text-sm text-gray-500 bg-gray-100 rounded-xl p-4">{payment.reason}</p>
+      )}
+      {portalMutation.isError && (
+        <p className="text-sm text-red-600">{errorOf(portalMutation.error) || 'Não foi possível abrir o portal de pagamento'}</p>
+      )}
 
       {/* ── O que é faturado ─────────────────────────────────── */}
       {lines.length > 0 && (
@@ -251,60 +294,6 @@ export default function BillingPage() {
         </div>
       )}
 
-      {/* ── Upgrade plans ─────────────────────────────────────── */}
-      {license.plan !== 'ENTERPRISE' && (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold text-gray-900">Planos disponíveis</h2>
-            <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
-              {['MONTHLY', 'ANNUAL'].map(c => (
-                <button key={c} onClick={() => setBillingCycle(c)}
-                  className={cn('px-3 py-1 rounded-md text-xs font-medium transition-colors',
-                    billingCycle === c ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700')}>
-                  {c === 'MONTHLY' ? 'Mensal' : 'Anual'}
-                  {c === 'ANNUAL' && <span className="ml-1 text-green-600">-17%</span>}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {Object.entries(PLANS_INFO).filter(([k]) => k !== 'FREE' && k !== license.plan).map(([planKey, info]) => (
-              <div key={planKey}
-                className={cn('border rounded-xl p-4 cursor-pointer transition-all',
-                  selectedPlan === planKey ? 'border-primary bg-blue-50' : 'border-gray-100 hover:border-gray-300')}>
-                <div className="flex items-start justify-between">
-                  <div onClick={() => setSelectedPlan(selectedPlan === planKey ? null : planKey)} className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-gray-900">{planKey}</span>
-                      {info.highlight && <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">{info.highlight}</span>}
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">{info.description}</p>
-                    <p className="text-lg font-bold text-gray-900 mt-2">
-                      €{billingCycle === 'ANNUAL' ? info.annualPrice : info.price}
-                      <span className="text-sm font-normal text-gray-400">/{billingCycle === 'ANNUAL' ? 'ano' : 'mês'}</span>
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => checkoutMutation.mutate({ plan: planKey, billingCycle })}
-                    disabled={checkoutMutation.isPending}
-                    className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 ml-4 flex-shrink-0 transition-colors"
-                  >
-                    {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <TrendingUp className="w-4 h-4" />}
-                    Upgrade
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-gray-400 mt-3">Preços sem IVA. No pagamento acresce o IVA aplicável e entram os add-ons ativos.</p>
-          <p className="text-xs text-gray-400">Pagamento seguro via Stripe · Cartão ou SEPA · Fatura emitida automaticamente</p>
-          {checkoutMutation.isError && (
-            <p className="text-sm text-red-600 mt-2">{(checkoutMutation.error as any)?.response?.data?.message || 'Não foi possível iniciar o pagamento'}</p>
-          )}
-        </div>
-      )}
-
       {/* ── Invoice history ───────────────────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -372,19 +361,17 @@ export default function BillingPage() {
       )}
 
       {/* ── Contact ───────────────────────────────────────────── */}
-      {!hasStripe && (
-        <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 flex items-start gap-4">
-          <Mail className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-semibold text-blue-900">Upgrade ou personalização</p>
-            <p className="text-sm text-blue-700 mt-1">Para upgrade de plano, add-ons ou proposta personalizada, contacte-nos.</p>
-            <a href="mailto:support@icomply.pt"
-              className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-blue-700 hover:text-blue-900">
-              support@icomply.pt <span aria-hidden>→</span>
-            </a>
-          </div>
+      <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 flex items-start gap-4">
+        <Mail className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-semibold text-blue-900">Mudar de plano ou personalizar</p>
+          <p className="text-sm text-blue-700 mt-1">Para mudar de plano, juntar add-ons ou pedir uma proposta, contacte-nos.</p>
+          <a href="mailto:support@icomply.pt"
+            className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-blue-700 hover:text-blue-900">
+            support@icomply.pt <span aria-hidden>→</span>
+          </a>
         </div>
-      )}
+      </div>
 
     </div>
   );

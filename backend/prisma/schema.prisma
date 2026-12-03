@@ -2334,6 +2334,10 @@ model License {
   nextBillingDate DateTime?
   autoRenew      Boolean  @default(true)
   gracePeriodDays Int     @default(7)
+  // como o cliente paga: STRIPE | BANK_TRANSFER; vazio = Stripe se houver subscrição, senão transferência
+  collectionMethod String?
+  // primeira renovação falhada ainda por regularizar: daí contam os 14 dias (só leitura) e os 30 (suspensão)
+  pastDueSince   DateTime?
   // Stripe
   stripeCustomerId      String?
   stripeSubscriptionId  String?
@@ -2420,6 +2424,19 @@ model LicenseInvoice {
 
   @@index([licenseId, status])
   @@map("license_invoices")
+}
+
+// Avisos do Stripe já recebidos: cada um é aplicado uma só vez. Só guarda identificadores.
+model StripeEvent {
+  id          String    @id // id do evento no Stripe (evt_…)
+  type        String
+  livemode    Boolean   @default(false)
+  claimedAt   DateTime  @default(now())
+  processedAt DateTime?
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now())
+
+  @@map("stripe_events")
 }
 
 // ── Webhooks ──────────────────────────────────────────────────

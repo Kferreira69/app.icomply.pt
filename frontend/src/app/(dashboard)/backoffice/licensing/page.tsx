@@ -390,9 +390,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
       contactEmail: licence?.contactEmail || '',
       notes:        licence?.notes        || '',
       autoRenew:    licence?.autoRenew    ?? true,
+      collectionMethod: licence?.collectionMethod ?? '',
       isDemoMode:   (org as any).isDemoMode ?? false,
       moloniCustomerId:  licence?.moloniCustomerId  || '',
       stripeCustomerId:  licence?.stripeCustomerId  || '',
+      stripeIdTouched:   false,
     });
     const map: Record<string, any> = {};
     for (const m of licence?.modules || []) map[m.module] = { ...m };
@@ -413,7 +415,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
   const saveMutation = useMutation({
     mutationFn: (d: any) => licensingApi.upsert(org.id, d),
     onSuccess:  () => {
-      setForm((p: any) => ({ ...p, nextDateTouched: false }));
+      setForm((p: any) => ({ ...p, nextDateTouched: false, stripeIdTouched: false }));
       qc.invalidateQueries({ queryKey: ['billing-data', org.id] }).then(() => setBillingEdits({}));
       refresh();
     },
@@ -489,13 +491,15 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
         submodules: v.submodules ?? [],
       };
     });
-    const { nextBillingDate, nextDateTouched, ...rest } = form;
+    const { nextBillingDate, nextDateTouched, stripeIdTouched, stripeCustomerId, ...rest } = form;
     saveMutation.mutate({
       ...rest,
       negotiatedMonthlyPrice: numOrNull(rest.negotiatedMonthlyPrice),
       negotiatedAnnualPrice:  numOrNull(rest.negotiatedAnnualPrice),
       commitmentYears: rest.billingCycle === 'ANNUAL' ? numOrNull(rest.commitmentYears) : null,
       ...(nextDateTouched && { nextBillingDate: nextBillingDate || null }),
+      // set by the payment itself: only sent when edited here, so that an open form never erases it
+      ...(stripeIdTouched && { stripeCustomerId }),
       ...(Object.keys(billingEdits).length > 0 && { billing: billingEdits }),
       modules,
     });
@@ -591,13 +595,26 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   </div>
                 ))}
                 <div className="col-span-2">
+                  <label className="block text-xs font-medium text-gray-500 mb-1">Forma de cobrança</label>
+                  <select value={form.collectionMethod}
+                    onChange={e => setForm((p: any) => ({ ...p, collectionMethod: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                    <option value="">Automática (Stripe se já houver subscrição, senão transferência)</option>
+                    <option value="STRIPE">Stripe: o cliente paga online (cartão ou débito direto)</option>
+                    <option value="BANK_TRANSFER">Transferência bancária</option>
+                  </select>
+                  {licence?.pastDueSince && (
+                    <p className="text-xs text-red-600 mt-1">Pagamento em falta desde {formatDate(licence.pastDueSince)}.</p>
+                  )}
+                </div>
+                <div className="col-span-2">
                   <label className="block text-xs font-medium text-gray-500 mb-1">Email de faturação</label>
                   <input value={form.contactEmail} onChange={e => setForm((p: any) => ({ ...p, contactEmail: e.target.value }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">Stripe Customer ID</label>
-                  <input value={form.stripeCustomerId} onChange={e => setForm((p: any) => ({ ...p, stripeCustomerId: e.target.value }))}
+                  <input value={form.stripeCustomerId} onChange={e => setForm((p: any) => ({ ...p, stripeCustomerId: e.target.value, stripeIdTouched: true }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono text-xs" placeholder="cus_..." />
                 </div>
                 <div>
