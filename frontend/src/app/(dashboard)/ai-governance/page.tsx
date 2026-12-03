@@ -6,6 +6,8 @@ import { HelpButton } from '@/components/help/HelpButton';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { aiGovernanceApi } from '@/lib/api';
+import { signaturesApi } from '@/lib/signatures-api';
+import Link from 'next/link';
 import {
   Brain, Shield, AlertTriangle, XCircle, Clock,
   Plus, Loader2, BarChart2, FileSearch, Bot, Users,
@@ -292,6 +294,8 @@ function Iso42001Tab() {
     queryKey: ['ai-42001'],
     queryFn: () => aiGovernanceApi.getControls().then(r => r.data),
   });
+  // signed evidence collected for each control
+  const { data: signed } = useQuery({ queryKey: ['signatures', 'coverage'], queryFn: signaturesApi.coverage });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => aiGovernanceApi.updateControl(id, data),
@@ -341,6 +345,12 @@ function Iso42001Tab() {
                         <p className="text-sm text-gray-900">{ctrl.title}</p>
                         {ctrl.implementationNotes && (
                           <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{ctrl.implementationNotes}</p>
+                        )}
+                        {signed?.[ctrl.controlCode] && (
+                          <Link href={`/signatures?request=${signed[ctrl.controlCode].requestId}`} className="inline-block text-xs text-blue-700 hover:underline mt-1">
+                            Assinaturas: {signed[ctrl.controlCode].signed} de {signed[ctrl.controlCode].total} · {signed[ctrl.controlCode].title} v{signed[ctrl.controlCode].version}
+                            {signed[ctrl.controlCode].newerPolicyVersion ? ' (há versão mais recente)' : ''}
+                          </Link>
                         )}
                       </div>
                       <select

@@ -27,6 +27,7 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 | Audits & Findings | ✅ |
 | CAPA | ✅ |
 | Policies (versions, approval, file attachments) | ✅ |
+| Signed policy acceptance (frozen copy, account or personal-link signature, receipt PDF, ISO 42001 control coverage; `backend/src/signatures`) — add-on `signed_evidence` | ✅ |
 | Document Control — controlled documents per ISO standard | ✅ |
 | Global Search (accent/typo tolerant, ranked: exact / partial / related) | ✅ |
 | Basic Reporting (PDF/Excel) | ✅ |

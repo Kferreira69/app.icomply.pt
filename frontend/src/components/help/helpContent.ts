@@ -241,6 +241,10 @@ export const helpContent: Record<string, HelpContent> = {
         heading: 'Documentos controlados',
         text: 'Manuais, procedimentos, instruções de trabalho, formulários e registos de cada norma ISO (9001, 14001, 45001, 27001…) gerem-se na Gestão Documental, organizados por cláusula.',
       },
+      {
+        heading: 'Assinaturas (add-on Evidência Assinada)',
+        text: 'Numa política aprovada, «Pedir assinaturas» envia-a a quem tem e a quem não tem conta. Fica guardada uma cópia fixa da versão pedida, e na página Assinaturas vê-se quem assinou e quem falta. Se a política mudar, é preciso um pedido novo.',
+      },
     ],
     tips: [
       'Reveja políticas pelo menos anualmente ou quando ocorram mudanças regulatórias.',
