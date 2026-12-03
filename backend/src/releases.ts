@@ -17,6 +17,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.17',
+    date: '2026-12-03',
+    title: 'Recarregar uma página mantém a sessão',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: ['Recarregar uma página com a sessão iniciada já não volta ao ecrã de início de sessão'],
+      },
+    ],
+  },
+  {
     version: '2026.12.16',
     date: '2026-12-03',
     title: 'Acertos em listas, estados e campos opcionais',
