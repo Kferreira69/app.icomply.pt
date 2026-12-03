@@ -36,6 +36,9 @@ RUN npm install --omit=dev && \
 # Compiled app
 COPY --from=builder /app/dist ./dist
 
+# Fonts of the generated PDFs
+COPY --from=builder /app/assets ./assets
+
 # @prisma/client package (runtime helpers) — the actual generated client code
 # lives under src/generated (custom `output` path, Prisma 7 no longer writes
 # it to node_modules/.prisma) and is copied separately below.

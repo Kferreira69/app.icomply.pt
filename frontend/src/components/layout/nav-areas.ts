@@ -47,7 +47,7 @@ export const AREAS_AFTER: NavAreaDef[] = [
   {
     key: 'docs', label: 'Documentos e relatórios', icon: BookOpen,
     groups: [
-      { label: 'Documentos', hrefs: ['/policies', '/quality/documents'] },
+      { label: 'Documentos', hrefs: ['/policies', '/quality/documents', '/signatures'] },
       { label: 'Relatórios', hrefs: ['/reports', '/board-reports', '/management-body'] },
     ],
   },

@@ -24,6 +24,7 @@ export const PAGES: PageEntry[] = [
   { href: '/audits', title: 'Auditorias', group: 'Auditoria & Garantia', keywords: 'audit auditoria interna externa constatações findings planeamento auditor' },
   { href: '/capa', title: 'CAPA — Ações corretivas e preventivas', group: 'Auditoria & Garantia', keywords: 'corretiva preventiva não conformidades causa raiz ações de melhoria corrective preventive' },
   { href: '/policies', title: 'Políticas', group: 'Políticas & Relatórios', keywords: 'policy procedimentos normas regulamentos documentos versões aprovação revisão anexos word manual' },
+  { href: '/signatures', title: 'Assinaturas', group: 'Políticas & Relatórios', keywords: 'assinar aceitação política de IA evidência assinada comprovativo quem falta ISO 42001 signature acknowledgment' },
   { href: '/reports', title: 'Relatórios', group: 'Políticas & Relatórios', keywords: 'reports exportar pdf excel board reports relatório de conformidade agendar' },
   { href: '/reports/time-report', title: 'Relatório de Tempo', group: 'Políticas & Relatórios', keywords: 'horas registo de tempo time tracking consultores faturação' },
   { href: '/unified-controls', title: 'Biblioteca Unificada de Controlos', group: 'Controlos Unificados', keywords: 'controlos unified controls mapeamento frameworks iso 27001 nis2 dora reutilização' },

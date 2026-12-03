@@ -191,6 +191,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
 
 /** Platform-wide capabilities that cut across domains. */
 export const CATALOG_PLATFORM_FEATURES: string[] = [
+  'Add-on Evidência Assinada: assinatura da política de IA e de outras políticas por quem tem e quem não tem conta, com comprovativo em PDF e ligação aos controlos ISO/IEC 42001 (assinatura eletrónica simples)',
   'Add-on API Access: chaves de API com permissões, API de integração (riscos, tarefas, evidências e incidentes) e webhooks assinados com novas tentativas',
   'Gestão Documental por norma ISO (versões, aprovação, separação de funções), com documentos partilhados entre normas',
   'Pesquisa global em todo o conteúdo',
