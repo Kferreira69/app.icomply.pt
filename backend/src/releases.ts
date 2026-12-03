@@ -17,6 +17,14 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.21',
+    date: '2026-12-03',
+    title: 'Preço do add-on Evidência Assinada',
+    changes: [
+      { kind: 'melhorado', items: ['Add-on Evidência Assinada: 49 € por mês ou 490 € por ano, sem IVA.'] },
+    ],
+  },
+  {
     version: '2026.12.20',
     date: '2026-12-03',
     title: 'Aceitação assinada da política de IA e de outras políticas',

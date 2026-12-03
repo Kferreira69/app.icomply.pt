@@ -120,7 +120,7 @@ export const ADDON_CATALOGUE = [
   { key: 'ai_inventory',        label: 'AI Inventory',             monthlyPrice: 29,  annualPrice: 290  },
   { key: 'fria_engine',         label: 'FRIA Engine',              monthlyPrice: 39,  annualPrice: 390  },
   { key: 'model_monitoring',    label: 'Model Monitoring',         monthlyPrice: 49,  annualPrice: 490  },
-  { key: 'signed_evidence',     label: 'Evidência Assinada',       monthlyPrice: 29,  annualPrice: 290  },
+  { key: 'signed_evidence',     label: 'Evidência Assinada',       monthlyPrice: 49,  annualPrice: 490  },
   { key: 'identity_verification', label: 'Verificação de Identidade (KYC/KYB/AML)', monthlyPrice: 0, annualPrice: 0 },
 ];
 
