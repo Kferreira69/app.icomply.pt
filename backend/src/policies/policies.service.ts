@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreatePolicyDto } from './dto/create-policy.dto';
@@ -165,11 +166,13 @@ export class PoliciesService {
     if ((await this.attachments.lastUploaderId(id)) === approverId) {
       throw new ForbiddenException('Quem carregou o último anexo não pode aprovar a política (separação de funções)');
     }
-    return this.prisma.policy.update({
+    const approved = await this.prisma.policy.update({
       where: { id },
       data: { status: PolicyStatus.APPROVED, approverId, approvedAt: new Date() },
       include: this.defaultInclude(),
     });
+    emitDomainEvent(organizationId, 'policy.approved', { id, title: policy.title, version: policy.version });
+    return approved;
   }
 
   async archive(id: string, organizationId: string) {

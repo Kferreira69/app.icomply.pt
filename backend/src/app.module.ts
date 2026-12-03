@@ -16,6 +16,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { TasksModule } from './tasks/tasks.module';
 import { RisksModule } from './risks/risks.module';
 import { EvidenceModule } from './evidence/evidence.module';
+import { ApiAccessModule } from './api-access/api-access.module';
 import { ControlsModule } from './controls/controls.module';
 import { AuditsModule } from './audits/audits.module';
 import { CapaModule } from './capa/capa.module';
@@ -137,6 +138,7 @@ import { StandardsModule } from './standards/standards.module';
     TasksModule,
     RisksModule,
     EvidenceModule,
+    ApiAccessModule,
     ControlsModule,
     AuditsModule,
     CapaModule,

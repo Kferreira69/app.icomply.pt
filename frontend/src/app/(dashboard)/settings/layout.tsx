@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Building2, Users, Lock, CreditCard, Plug, ScrollText } from 'lucide-react';
+import { Building2, Users, Lock, CreditCard, Plug, ScrollText, KeyRound, Webhook } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 
@@ -13,6 +13,8 @@ const SETTINGS_TABS = [
   { href: '/settings/security',      label: 'Segurança',      icon: Lock        },
   { href: '/settings/billing',       label: 'Faturação',      icon: CreditCard  },
   { href: '/settings/integrations',  label: 'Integrações',    icon: Plug        },
+  { href: '/settings/api',           label: 'Chaves de API',  icon: KeyRound    },
+  { href: '/settings/webhooks',      label: 'Webhooks',       icon: Webhook     },
   { href: '/settings/audit-log',     label: 'Registo de Auditoria', icon: ScrollText },
   { href: '/settings/legal',         label: 'Avisos legais',  icon: ScrollText },
 ];

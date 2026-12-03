@@ -12,7 +12,8 @@ function make(existing: any = { id: 'w1', organizationId: ORG, isActive: true })
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  return { service: new WebhooksService(prisma), prisma };
+  const licensing: any = { hasActiveAddon: jest.fn().mockResolvedValue(false) };
+  return { service: new WebhooksService(prisma, licensing), prisma };
 }
 
 describe('WebhooksService', () => {

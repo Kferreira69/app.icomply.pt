@@ -72,6 +72,7 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
     { href: '/settings/billing',       label: t('billing'),       icon: CreditCard },
     { href: '/settings/notifications', label: t('notifications'), icon: Bell },
     { href: '/settings/webhooks',      label: t('webhooks'),      icon: Webhook },
+    { href: '/settings/api',           label: 'API',              icon: KeyRound },
     { href: '/settings/roles',         label: t('roles'),         icon: ShieldCheck },
     { href: '/settings/sso',           label: 'SSO',              icon: Shield },
     { href: '/settings/ai-usage',      label: 'Utilização IA',    icon: Brain },

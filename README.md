@@ -35,6 +35,7 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 | Two-column menu, one area per governance (opt-in per user) | ✅ |
 | Side assistant (page context, shortcuts) | ✅ |
 | Customer's own AI API key (Anthropic / OpenAI), encrypted at rest (`APP_ENCRYPTION_KEY`) | ✅ |
+| API keys (scopes, expiry, rate limit, usage log), integration API (`/integration`) and signed webhooks with retries — add-on `api_access` | ✅ |
 | Calendar versioning and release notes (`frontend/src/lib/releases.ts`, `backend/src/version.ts`) | ✅ |
 
 ## Governance Domains

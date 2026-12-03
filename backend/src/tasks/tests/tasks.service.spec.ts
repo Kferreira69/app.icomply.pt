@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { TasksService } from '../tasks.service';
+import { onDomainEvent } from '../../common/events/domain-events';
 
 const ORG = 'org-1';
 
@@ -11,6 +12,7 @@ function make() {
       create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 't-new', title: data.title, assigneeId: data.assigneeId, project: { name: 'Proj' }, ...data })),
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 't1', ...data })),
       updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) },
     control: { findUnique: jest.fn().mockResolvedValue({ id: 'c1' }) },
@@ -120,6 +122,22 @@ describe('TasksService input handling', () => {
       await expect(service.bulkUpdateStatus('a' as any, 'DONE', ORG)).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.bulkUpdateStatus(Array.from({ length: 201 }, (_, i) => `t${i}`), 'DONE', ORG)).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.task.updateMany).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('completion notice', () => {
+    it('is given when a task becomes done, not when it already was', async () => {
+      const seen: any[] = [];
+      const off = onDomainEvent((org, event, data) => { seen.push([org, event, data.id]); });
+      const { service, prisma } = make();
+      await service.update('t1', ORG, { status: 'DONE' } as any, 'me');
+      prisma.task.findFirst.mockResolvedValue({ id: 't1', status: 'DONE' });
+      await service.update('t1', ORG, { status: 'DONE' } as any, 'me');
+      prisma.task.findMany.mockResolvedValue([{ id: 't2', title: 'b' }]);
+      await service.bulkUpdateStatus(['t1', 't2'], 'DONE', ORG);
+      await new Promise((resolve) => setImmediate(resolve));
+      off();
+      expect(seen).toEqual([[ORG, 'task.completed', 't1'], [ORG, 'task.completed', 't2']]);
     });
   });
 

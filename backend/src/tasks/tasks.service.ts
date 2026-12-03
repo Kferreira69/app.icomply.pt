@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -177,7 +178,7 @@ export class TasksService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateTaskDto, userId: string) {
-    await this.findOne(id, organizationId);
+    const before = await this.findOne(id, organizationId);
 
     const updateData: any = await this.taskChanges(dto, organizationId, false, id);
 
@@ -189,13 +190,17 @@ export class TasksService {
       updateData.completedAt = null;
     }
 
-    return this.prisma.task.update({
+    const updated = await this.prisma.task.update({
       where: { id },
       data: updateData,
       include: {
         assignee: { select: { id: true, firstName: true, lastName: true } },
       },
     });
+    if (updateData.status === TaskStatus.DONE && before?.status !== TaskStatus.DONE) {
+      emitDomainEvent(organizationId, 'task.completed', { id, title: updated?.title, completedAt: updateData.completedAt });
+    }
+    return updated;
   }
 
   async addComment(taskId: string, organizationId: string, userId: string, content: string) {
@@ -215,13 +220,21 @@ export class TasksService {
     if (ids.length > MAX_BULK_TASKS) throw new BadRequestException(`No máximo ${MAX_BULK_TASKS} tarefas por pedido`);
     const safeIds = ids.map(id => required(id, 'Id da tarefa', 100));
     const completedAt = newStatus === TaskStatus.DONE ? new Date() : null;
-    return this.prisma.task.updateMany({
+    const finishing = newStatus === TaskStatus.DONE
+      ? await this.prisma.task.findMany({
+        where: { id: { in: safeIds }, project: { organizationId }, status: { not: TaskStatus.DONE } },
+        select: { id: true, title: true },
+      })
+      : [];
+    const result = await this.prisma.task.updateMany({
       where: {
         id: { in: safeIds },
         project: { organizationId },
       },
       data: { status: newStatus, completedAt },
     });
+    for (const task of finishing ?? []) emitDomainEvent(organizationId, 'task.completed', { ...task, completedAt });
+    return result;
   }
 
   // ─── Dependencies ────────────────────────────────────────────

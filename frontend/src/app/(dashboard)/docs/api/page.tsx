@@ -8,6 +8,7 @@ import {
   BookOpen, BarChart3, Server, Settings, ClipboardList,
   Search, FolderKanban,
 } from 'lucide-react';
+import { IntegrationApiGuide } from '@/components/docs/IntegrationApiGuide';
 
 const SWAGGER_URL = 'https://api.icomply.pt/api/docs';
 const BASE = 'https://api.icomply.pt/api/v1';
@@ -30,6 +31,41 @@ function CopyCode({ text }: { text: string }) {
 }
 
 const ENDPOINT_GROUPS = [
+  {
+    tag: 'API de integração (chave de API)',
+    icon: Key,
+    color: 'text-violet-600 bg-violet-50 border-violet-100',
+    desc: 'Cabeçalho X-API-Key; requer o add-on API Access e a permissão indicada',
+    endpoints: [
+      { method: 'GET',  path: '/integration',           desc: 'Organização e permissões da chave' },
+      { method: 'GET',  path: '/integration/risks',     desc: 'risks:read — limit, offset, updatedSince' },
+      { method: 'POST', path: '/integration/risks',     desc: 'risks:write — title, likelihood, impact' },
+      { method: 'GET',  path: '/integration/projects',  desc: 'tasks:read' },
+      { method: 'GET',  path: '/integration/tasks',     desc: 'tasks:read' },
+      { method: 'POST', path: '/integration/tasks',     desc: 'tasks:write — projectId, title' },
+      { method: 'GET',  path: '/integration/evidences', desc: 'evidence:read — sem ficheiros' },
+      { method: 'GET',  path: '/integration/incidents', desc: 'incidents:read' },
+      { method: 'POST', path: '/integration/incidents', desc: 'incidents:write — title, description' },
+    ],
+  },
+  {
+    tag: 'Chaves de API e webhooks (gestão)',
+    icon: Settings,
+    color: 'text-gray-600 bg-gray-50 border-gray-200',
+    desc: 'Com a sessão de um administrador',
+    endpoints: [
+      { method: 'GET',    path: '/api-keys/features',     desc: 'Se o add-on está ativo e permissões existentes' },
+      { method: 'GET',    path: '/api-keys',              desc: 'Chaves da organização (nunca o valor)' },
+      { method: 'POST',   path: '/api-keys',              desc: 'name, scopes, expiresAt, ratePerMinute (add-on); devolve a chave uma única vez' },
+      { method: 'GET',    path: '/api-keys/:id/requests', desc: 'Últimos 100 pedidos da chave (guardados 90 dias)' },
+      { method: 'DELETE', path: '/api-keys/:id',          desc: 'Revogar' },
+      { method: 'GET',    path: '/webhooks',              desc: 'Webhooks e últimas entregas' },
+      { method: 'GET',    path: '/webhooks/events',       desc: 'Eventos disponíveis' },
+      { method: 'POST',   path: '/webhooks',              desc: 'name, url, events, secret (o envio requer o add-on)' },
+      { method: 'PUT',    path: '/webhooks/:id',          desc: 'Alterar ou pausar' },
+      { method: 'DELETE', path: '/webhooks/:id',          desc: 'Eliminar' },
+    ],
+  },
   {
     tag: 'Assistente de IA',
     icon: Lock,
@@ -495,6 +531,8 @@ export default function ApiDocsPage() {
   -H "Authorization: Bearer SEU_ACCESS_TOKEN"`}
         </div>
       </div>
+
+      <IntegrationApiGuide />
 
       {/* Meta cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
