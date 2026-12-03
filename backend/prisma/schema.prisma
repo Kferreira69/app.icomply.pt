@@ -1522,6 +1522,13 @@ model Dpia {
   status                          DpiaStatus   @default(DRAFT)
   ownerId                         String
   reviewedAt                      DateTime?
+  // DPIA Wizard add-on
+  screening                       Json? // { criteria: string[], rationale }
+  risks                           Json? // [{ id, description, likelihood, severity, measures, residualLikelihood, residualSeverity }]
+  dpoName                         String?
+  dpoAdvice                       String? // FAVOURABLE | CONDITIONS | UNFAVOURABLE | NO_DPO
+  dpoOpinionAt                    DateTime?
+  subjectsViews                   String?
   createdAt                       DateTime     @default(now())
   updatedAt                       DateTime     @updatedAt
 

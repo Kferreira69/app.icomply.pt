@@ -84,6 +84,13 @@ export class GdprController {
     return this.service.findAllDpias(user.organizationId, status);
   }
 
+  @Get('dpias/features')
+  @RequireModule('gdpr', 1)
+  @ApiOperation({ summary: 'DPIA add-on state' })
+  dpiaFeatures(@CurrentUser() user: any) {
+    return this.service.dpiaFeatures(user.organizationId);
+  }
+
   @Get('dpias/:id')
   @RequireModule('gdpr', 1)
   findOneDpia(@Param('id') id: string, @CurrentUser() user: any) {

@@ -12,6 +12,7 @@ import {
 import { format, differenceInDays, addDays, isAfter } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { ModuleGuard } from '@/components/module-guard';
+import { DpiaTab } from '@/components/gdpr/DpiaTab';
 import { DsarTab } from '@/components/gdpr/DsarTab';
 import { HelpButton } from '@/components/help/HelpButton';
 
@@ -167,81 +168,6 @@ function ActivityModal({ onClose, onSave, initial }: { onClose: () => void; onSa
   );
 }
 
-// ── Modal: DPIA ───────────────────────────────────────────────
-function DpiaModal({ onClose, onSave, initial }: { onClose: () => void; onSave: (d: any) => void; initial?: any }) {
-  const t = useTranslations('gdpr');
-  const tCommon = useTranslations('common');
-
-  const DPIA_STATUS_LABELS: Record<string, string> = {
-    DRAFT:       t('dpiaStatus.DRAFT'),
-    IN_PROGRESS: t('dpiaStatus.IN_PROGRESS'),
-    COMPLETED:   t('dpiaStatus.COMPLETED'),
-    APPROVED:    t('dpiaStatus.APPROVED'),
-  };
-
-  const [form, setForm] = useState({
-    title: initial?.title ?? '',
-    description: initial?.description ?? '',
-    necessityTest: initial?.necessityTest ?? '',
-    proportionalityTest: initial?.proportionalityTest ?? '',
-    riskAssessment: initial?.riskAssessment ?? '',
-    mitigationMeasures: initial?.mitigationMeasures ?? '',
-    status: initial?.status ?? 'DRAFT',
-  });
-  const set = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="p-6 border-b flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{initial ? t('editDpia') : t('newDpia')}</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
-        </div>
-        <div className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('dpiaTitle')} *</label>
-            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => set('title', e.target.value)} placeholder={t('dpiaTitlePlaceholder') as string} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('dpiaDescription2')} *</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('necessityTest')}</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={3} value={form.necessityTest} onChange={e => set('necessityTest', e.target.value)} placeholder={t('necessityTestPlaceholder') as string} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('proportionalityTest')}</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={3} value={form.proportionalityTest} onChange={e => set('proportionalityTest', e.target.value)} placeholder={t('proportionalityTestPlaceholder') as string} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('riskAssessment')}</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={3} value={form.riskAssessment} onChange={e => set('riskAssessment', e.target.value)} placeholder={t('riskAssessmentPlaceholder') as string} />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('mitigationMeasures')}</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={3} value={form.mitigationMeasures} onChange={e => set('mitigationMeasures', e.target.value)} placeholder={t('mitigationMeasuresPlaceholder') as string} />
-          </div>
-          {initial && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('statusLabel')}</label>
-              <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => set('status', e.target.value)}>
-                {Object.entries(DPIA_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </div>
-          )}
-        </div>
-        <div className="p-6 border-t flex justify-end gap-3">
-          <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button onClick={() => { if (!form.title || !form.description) return; onSave(form); }}>
-            {initial ? tCommon('save') : t('createDpia')}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ── Modal: Breach Notification ────────────────────────────────
 function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave: (d: any) => void; initial?: any }) {
   const t = useTranslations('gdpr');
@@ -250,7 +176,7 @@ function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave
   const BREACH_STATUS_LABELS: Record<string, string> = {
     IDENTIFIED: t('breachStatus.IDENTIFIED'),
     ASSESSING:  t('breachStatus.ASSESSING'),
-    NOTIFIED:   t('breachStatus.NOTIFIED'),
+    NOTIFYING:  t('breachStatus.NOTIFYING'),
     CLOSED:     t('breachStatus.CLOSED'),
   };
 
@@ -474,121 +400,6 @@ function RopaTab() {
   );
 }
 
-// ── Tab: DPIAs ────────────────────────────────────────────────
-function DpiasTab() {
-  const t = useTranslations('gdpr');
-  const qc = useQueryClient();
-  const [showCreate, setShowCreate] = useState(false);
-  const [editing, setEditing] = useState<any>(null);
-
-  const DPIA_STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
-    DRAFT:       { bg: 'bg-gray-100',   text: 'text-gray-700',   label: t('dpiaStatus.DRAFT') },
-    IN_PROGRESS: { bg: 'bg-blue-100',   text: 'text-blue-800',   label: t('dpiaStatus.IN_PROGRESS') },
-    COMPLETED:   { bg: 'bg-green-100',  text: 'text-green-800',  label: t('dpiaStatus.COMPLETED') },
-    APPROVED:    { bg: 'bg-purple-100', text: 'text-purple-800', label: t('dpiaStatus.APPROVED') },
-  };
-
-  const { data: dpias = [], isLoading } = useQuery({
-    queryKey: ['gdpr', 'dpias'],
-    queryFn: () => gdprApi.dpias.list().then(r => r.data),
-  });
-
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr', 'dpias'] });
-
-  const createMutation = useMutation({
-    mutationFn: (data: any) => gdprApi.dpias.create(data),
-    onSuccess: () => { invalidate(); setShowCreate(false); },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: any) => gdprApi.dpias.update(id, data),
-    onSuccess: () => { invalidate(); setEditing(null); },
-  });
-
-  const removeMutation = useMutation({
-    mutationFn: (id: string) => gdprApi.dpias.remove(id),
-    onSuccess: invalidate,
-  });
-
-  return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <p className="text-sm text-gray-500">{t('dpiaDescription')}</p>
-        <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
-          <Plus className="w-4 h-4" /> {t('addDpia')}
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <div className="text-center py-8 text-gray-400">{t('loading')}</div>
-      ) : dpias.length === 0 ? (
-        <div className="text-center py-12">
-          <ClipboardList className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-          <p className="text-gray-500 font-medium">{t('noDpias')}</p>
-          <p className="text-gray-400 text-sm mt-1">{t('noDpiasDesc')}</p>
-          <Button className="mt-4 gap-2" size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="w-4 h-4" /> {t('addDpia')}
-          </Button>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
-                <th className="text-left px-4 py-3 font-medium">{t('colTitle')}</th>
-                <th className="text-left px-4 py-3 font-medium">{t('colStatus')}</th>
-                <th className="text-left px-4 py-3 font-medium">{t('colOutcome')}</th>
-                <th className="text-left px-4 py-3 font-medium">{t('colOwner')}</th>
-                <th className="text-left px-4 py-3 font-medium">{t('colDate')}</th>
-                <th className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {dpias.map((d: any) => {
-                const s = DPIA_STATUS_STYLES[d.status] ?? DPIA_STATUS_STYLES.DRAFT;
-                return (
-                  <tr key={d.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-gray-900">{d.title}</div>
-                      <div className="text-xs text-gray-400 truncate max-w-xs">{d.description}</div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${s.bg} ${s.text}`}>{s.label}</span>
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">{d.outcome ?? '—'}</td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {d.owner ? `${d.owner.firstName} ${d.owner.lastName}` : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {format(new Date(d.createdAt), 'dd/MM/yyyy')}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => setEditing(d)} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => { if (confirm(t('deleteDpiaConfirm') as string)) removeMutation.mutate(d.id); }}
-                          className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {showCreate && <DpiaModal onClose={() => setShowCreate(false)} onSave={(data) => createMutation.mutate(data)} />}
-      {editing && <DpiaModal initial={editing} onClose={() => setEditing(null)} onSave={(data) => updateMutation.mutate({ id: editing.id, data })} />}
-    </div>
-  );
-}
-
 // ── Tab: Breaches ─────────────────────────────────────────────
 function BreachesTab() {
   const t = useTranslations('gdpr');
@@ -599,7 +410,7 @@ function BreachesTab() {
   const BREACH_STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
     IDENTIFIED: { bg: 'bg-red-100',    text: 'text-red-800',    label: t('breachStatus.IDENTIFIED') },
     ASSESSING:  { bg: 'bg-orange-100', text: 'text-orange-800', label: t('breachStatus.ASSESSING') },
-    NOTIFIED:   { bg: 'bg-blue-100',   text: 'text-blue-800',   label: t('breachStatus.NOTIFIED') },
+    NOTIFYING:  { bg: 'bg-blue-100',   text: 'text-blue-800',   label: t('breachStatus.NOTIFYING') },
     CLOSED:     { bg: 'bg-gray-100',   text: 'text-gray-700',   label: t('breachStatus.CLOSED') },
   };
 
@@ -670,7 +481,7 @@ function BreachesTab() {
                 const discovered = new Date(b.discoveredAt);
                 const notified = b.supervisoryAuthorityNotifiedAt ? new Date(b.supervisoryAuthorityNotifiedAt) : null;
                 const hoursElapsed = Math.round((Date.now() - discovered.getTime()) / 3_600_000);
-                const over72h = hoursElapsed > 72 && b.status !== 'NOTIFIED' && b.status !== 'CLOSED';
+                const over72h = hoursElapsed > 72 && !notified && b.status !== 'NOTIFYING' && b.status !== 'CLOSED';
                 return (
                   <tr key={b.id} className={`hover:bg-gray-50 transition-colors ${over72h ? 'bg-red-50/30' : ''}`}>
                     <td className="px-4 py-3">
@@ -1079,7 +890,7 @@ export default function GdprPage() {
         </div>
         <div className="pt-4">
           {activeTab === 'ropa'     && <RopaTab />}
-          {activeTab === 'dpias'    && <DpiasTab />}
+          {activeTab === 'dpias'    && <DpiaTab />}
           {activeTab === 'breaches' && <BreachesTab />}
           {activeTab === 'consent'  && <ConsentTab />}
           {activeTab === 'dsar'     && <DsarTab />}
