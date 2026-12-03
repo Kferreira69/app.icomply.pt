@@ -17,10 +17,11 @@ describe('webhook routes bypass the global login guard', () => {
   });
 
   it('but nothing else in those controllers is public', () => {
-    for (const [ctrl, name] of [
-      [IdentityVerificationController, 'handleWebhook'], [LicensingController, 'stripeWebhook'],
+    // privacyNotice: fixed text for the person being verified, who has no account (no data of any customer)
+    for (const [ctrl, names] of [
+      [IdentityVerificationController, ['handleWebhook', 'privacyNotice']], [LicensingController, ['stripeWebhook']],
     ] as const) {
-      const others = Object.getOwnPropertyNames(ctrl.prototype).filter(n => n !== 'constructor' && n !== name);
+      const others = Object.getOwnPropertyNames(ctrl.prototype).filter(n => n !== 'constructor' && !(names as readonly string[]).includes(n));
       for (const n of others) expect(isPublic((ctrl.prototype as any)[n])).toBe(false);
     }
   });

@@ -181,12 +181,17 @@ export class MailService {
     url: string;
     cta: string;
     footer?: string;
+    /** A short note with its own link, under the main button (e.g. privacy information). */
+    extra?: { text: string; url: string; label: string };
   }): Promise<void> {
     const esc = (s: string) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
     const rows = mail.facts.map(([k, v]) =>
       `<tr><td style="padding:4px 12px 4px 0;color:#666;white-space:nowrap">${esc(k)}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>`).join('');
     const excerpt = mail.excerpt
       ? `<blockquote style="margin:16px 0;padding:8px 16px;border-left:3px solid #1a56db;color:#333;background:#f6f8fc">${esc(mail.excerpt).replace(/\n/g, '<br>')}</blockquote>`
+      : '';
+    const extra = mail.extra
+      ? `<p style="font-size:13px;color:#444">${esc(mail.extra.text)}<br><a href="${esc(mail.extra.url)}">${esc(mail.extra.label)}</a></p>`
       : '';
     await this.send(to, subject, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -196,6 +201,7 @@ export class MailService {
         <p style="margin: 24px 0;">
           <a href="${esc(mail.url)}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">${esc(mail.cta)}</a>
         </p>
+        ${extra}
         <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
         <p style="color: #999; font-size: 12px;">${esc(mail.footer ?? 'iComply Support')}</p>
       </div>
