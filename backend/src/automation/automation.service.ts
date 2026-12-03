@@ -1,28 +1,61 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AutomationTrigger } from '../generated/prisma/client';
+import { boolStrict, oneOf, required, text } from '../common/utils/input';
+
+const AUTOMATION_TRIGGERS = [
+  'RISK_SCORE_HIGH', 'AUDIT_DUE_SOON', 'CONTROL_EXPIRING', 'CAPA_OVERDUE',
+  'TASK_OVERDUE', 'FORM_SUBMITTED', 'APPROVAL_RESOLVED', 'MANUAL',
+] as const;
+const AUTOMATION_ACTION_TYPES = ['CREATE_TASK', 'SEND_NOTIFICATION', 'UPDATE_RAG_STATUS', 'ASSIGN_USER', 'CREATE_APPROVAL'] as const;
+const MAX_CONDITIONS = 20;
+const MAX_ACTIONS = 20;
+const MAX_JSON_CHARS = 5000; // per condition / action
+
+// Plain JSON object (not an array, not null) with a size cap.
+function jsonObject(v: unknown, label: string): Record<string, any> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new BadRequestException(`${label} inválido`);
+  if (JSON.stringify(v).length > MAX_JSON_CHARS) throw new BadRequestException(`${label} demasiado grande`);
+  return v as Record<string, any>;
+}
 
 @Injectable()
 export class AutomationService {
   constructor(private prisma: PrismaService) {}
 
-  async create(organizationId: string, userId: string, dto: {
-    name: string;
-    description?: string;
-    trigger: AutomationTrigger;
-    conditions: any[];
-    actions: any[];
-  }) {
+  // Only these fields can be written from a request. organizationId, createdById, runCount, lastRunAt and the
+  // rest of the body are ignored.
+  private changes(dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.name !== undefined) data.name = required(dto?.name, 'Nome', 200);
+    if (dto?.description !== undefined) data.description = text(dto.description, 2000);
+    if (creating || dto?.trigger !== undefined) data.trigger = oneOf(dto?.trigger, AUTOMATION_TRIGGERS, 'Trigger') as AutomationTrigger;
+    if (dto?.conditions !== undefined) {
+      if (!Array.isArray(dto.conditions)) throw new BadRequestException('conditions deve ser uma lista');
+      if (dto.conditions.length > MAX_CONDITIONS) throw new BadRequestException(`No máximo ${MAX_CONDITIONS} condições`);
+      data.conditions = dto.conditions.map((c: unknown) => jsonObject(c, 'Condição'));
+    } else if (creating) {
+      data.conditions = [];
+    }
+    if (dto?.actions !== undefined) {
+      if (!Array.isArray(dto.actions)) throw new BadRequestException('actions deve ser uma lista');
+      if (dto.actions.length > MAX_ACTIONS) throw new BadRequestException(`No máximo ${MAX_ACTIONS} ações`);
+      data.actions = dto.actions.map((a: unknown) => {
+        const action = jsonObject(a, 'Ação');
+        oneOf(action.type, AUTOMATION_ACTION_TYPES, 'Tipo de ação');
+        if (action.params !== undefined && action.params !== null) jsonObject(action.params, 'Parâmetros da ação');
+        return action;
+      });
+    } else if (creating) {
+      data.actions = [];
+    }
+    if (dto?.isActive !== undefined) data.isActive = boolStrict(dto.isActive, 'isActive');
+    return data;
+  }
+
+  async create(organizationId: string, userId: string, dto: any) {
     return this.prisma.automationRule.create({
-      data: {
-        organizationId,
-        createdById: userId,
-        name: dto.name,
-        description: dto.description,
-        trigger: dto.trigger,
-        conditions: dto.conditions,
-        actions: dto.actions,
-      },
+      data: { ...this.changes(dto, true), organizationId, createdById: userId },
     });
   }
 
@@ -37,17 +70,10 @@ export class AutomationService {
     });
   }
 
-  async update(id: string, organizationId: string, dto: {
-    name?: string;
-    description?: string;
-    trigger?: AutomationTrigger;
-    conditions?: any[];
-    actions?: any[];
-    isActive?: boolean;
-  }) {
+  async update(id: string, organizationId: string, dto: any) {
     const rule = await this.prisma.automationRule.findFirst({ where: { id, organizationId } });
     if (!rule) throw new NotFoundException('Automation rule not found');
-    return this.prisma.automationRule.update({ where: { id }, data: dto });
+    return this.prisma.automationRule.update({ where: { id }, data: this.changes(dto, false) });
   }
 
   async remove(id: string, organizationId: string) {

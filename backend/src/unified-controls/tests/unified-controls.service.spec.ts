@@ -1,0 +1,203 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { UnifiedControlsService } from '../unified-controls.service';
+
+const ORG = 'org-1';
+const echo = async ({ data }: any) => ({ id: 'x', ...data });
+
+function make() {
+  const prisma: any = {
+    unifiedControl: {
+      create: jest.fn().mockImplementation(echo),
+      findFirst: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockImplementation(echo),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      upsert: jest.fn().mockResolvedValue({ id: 'u' }),
+    },
+    regulatoryObligation: {
+      create: jest.fn().mockImplementation(echo),
+      findFirst: jest.fn().mockResolvedValue(null),
+      update: jest.fn().mockImplementation(echo),
+    },
+    unifiedControlEvidence: {
+      upsert: jest.fn().mockResolvedValue({ id: 'l' }),
+      deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    evidence: { findFirst: jest.fn().mockResolvedValue({ id: 'e1' }) },
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) },
+  };
+  return { service: new UnifiedControlsService(prisma), prisma };
+}
+
+const control = { domain: 'SECURITY', controlId: 'UC-1', title: 'T' };
+
+describe('UnifiedControlsService input handling', () => {
+  describe('create', () => {
+    it('forces the organisation and ignores protected fields', async () => {
+      const { service, prisma } = make();
+      await service.create(ORG, {
+        ...control,
+        frameworkMappings: ['GDPR', 'NIS2'],
+        status: 'PLANNED',
+        automationLevel: '',
+        testingFrequency: 'MONTHLY',
+        organizationId: 'org-extra',
+        id: 'forced',
+        createdAt: '2000-01-01',
+      });
+      const data = prisma.unifiedControl.create.mock.calls[0][0].data;
+      expect(data.organizationId).toBe(ORG);
+      expect(data.frameworkMappings).toEqual(['GDPR', 'NIS2']);
+      expect(data.automationLevel).toBeNull();
+      expect(data).not.toHaveProperty('id');
+      expect(data).not.toHaveProperty('createdAt');
+    });
+
+    it('rejects invalid domain / status / enums / dates / lists and missing required fields', async () => {
+      const { service, prisma } = make();
+      await expect(service.create(ORG, { ...control, domain: 'NOPE' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(ORG, { ...control, status: 'DONE' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(ORG, { ...control, automationLevel: 'ROBOT' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(ORG, { ...control, targetDate: 'xx' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(ORG, { ...control, frameworkMappings: 'GDPR' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(ORG, { ...control, applicable: 'maybe' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create(ORG, { domain: 'SECURITY', title: 'T' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.unifiedControl.create).not.toHaveBeenCalled();
+    });
+
+    it('reports a duplicate control code as a 400', async () => {
+      const { service, prisma } = make();
+      prisma.unifiedControl.create.mockRejectedValue({ code: 'P2002' });
+      await expect(service.create(ORG, control)).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('update', () => {
+    it('is org scoped (foreign control -> 404)', async () => {
+      const { service, prisma } = make();
+      await expect(service.update(ORG, 'c1', { title: 'x' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.unifiedControl.findFirst.mock.calls[0][0].where).toEqual({ id: 'c1', organizationId: ORG });
+      expect(prisma.unifiedControl.update).not.toHaveBeenCalled();
+    });
+
+    it('moves nothing to another organisation and validates values', async () => {
+      const { service, prisma } = make();
+      prisma.unifiedControl.findFirst.mockResolvedValue({ id: 'c1' });
+      await service.update(ORG, 'c1', { status: 'IMPLEMENTED', owner: 'a@b.c', targetDate: null, organizationId: 'org-extra', id: 'other', createdAt: 'x' });
+      const call = prisma.unifiedControl.update.mock.calls[0][0];
+      expect(call.where).toEqual({ id: 'c1' });
+      expect(call.data).toEqual({ status: 'IMPLEMENTED', owner: 'a@b.c', targetDate: null });
+      await expect(service.update(ORG, 'c1', { status: 'X' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update(ORG, 'c1', { domain: 'X' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update(ORG, 'c1', { testingFrequency: 'HOURLY' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('bulkUpdateStatus', () => {
+    it('scopes every update to the organisation and only writes status / notes', async () => {
+      const { service, prisma } = make();
+      const res = await service.bulkUpdateStatus(ORG, [
+        { id: 'a', status: 'IMPLEMENTED', notes: 'n', organizationId: 'org-extra', domain: 'X' } as any,
+        { id: 'b', status: 'PLANNED' },
+      ]);
+      expect(res).toEqual({ updated: 2 });
+      const calls = prisma.unifiedControl.updateMany.mock.calls.map((c: any) => c[0]);
+      expect(calls[0]).toEqual({ where: { id: 'a', organizationId: ORG }, data: { status: 'IMPLEMENTED', implementationNotes: 'n' } });
+      expect(calls[1]).toEqual({ where: { id: 'b', organizationId: ORG }, data: { status: 'PLANNED' } });
+    });
+
+    it('rejects empty, oversized, invalid-status and id-less batches', async () => {
+      const { service, prisma } = make();
+      await expect(service.bulkUpdateStatus(ORG, [])).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.bulkUpdateStatus(ORG, undefined as any)).rejects.toBeInstanceOf(BadRequestException);
+      const many = Array.from({ length: 201 }, (_, i) => ({ id: `c${i}`, status: 'PLANNED' }));
+      await expect(service.bulkUpdateStatus(ORG, many)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.bulkUpdateStatus(ORG, [{ id: 'a', status: 'NOPE' }])).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.bulkUpdateStatus(ORG, [{ status: 'PLANNED' } as any])).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.unifiedControl.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('seedFromCatalogue', () => {
+    it('only seeds known domains, rejects non-arrays and prototype keys', async () => {
+      const { service, prisma } = make();
+      await expect(service.seedFromCatalogue(ORG, 'SECURITY' as any)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.seedFromCatalogue(ORG, [])).rejects.toBeInstanceOf(BadRequestException);
+      const res = await service.seedFromCatalogue(ORG, ['constructor', '__proto__', 'toString', 'NOPE']);
+      expect(res).toEqual({ seeded: 0 });
+      expect(prisma.unifiedControl.upsert).not.toHaveBeenCalled();
+      const ok = await service.seedFromCatalogue(ORG, ['PRIVACY']);
+      expect(ok.seeded).toBeGreaterThan(0);
+      expect(prisma.unifiedControl.upsert.mock.calls[0][0].create.organizationId).toBe(ORG);
+    });
+  });
+
+  describe('evidence links', () => {
+    it('link requires the control and the evidence to belong to the organisation', async () => {
+      const { service, prisma } = make();
+      await expect(service.linkEvidence(ORG, 'c1', 'e1')).rejects.toBeInstanceOf(NotFoundException); // foreign control
+      prisma.unifiedControl.findFirst.mockResolvedValue({ id: 'c1' });
+      prisma.evidence.findFirst.mockResolvedValue(null);
+      await expect(service.linkEvidence(ORG, 'c1', 'e-foreign')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.evidence.findFirst.mock.calls[0][0].where).toEqual({ id: 'e-foreign', uploadedBy: { organizationId: ORG } });
+      expect(prisma.unifiedControlEvidence.upsert).not.toHaveBeenCalled();
+    });
+
+    it('unlink verifies the control belongs to the organisation first', async () => {
+      const { service, prisma } = make();
+      await expect(service.unlinkEvidence(ORG, 'c-foreign', 'e1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.unifiedControlEvidence.deleteMany).not.toHaveBeenCalled();
+      prisma.unifiedControl.findFirst.mockResolvedValue({ id: 'c1' });
+      await service.unlinkEvidence(ORG, 'c1', 'e1');
+      expect(prisma.unifiedControlEvidence.deleteMany).toHaveBeenCalledWith({ where: { controlId: 'c1', evidenceId: 'e1' } });
+    });
+  });
+
+  describe('obligations', () => {
+    const ob = { domain: 'PRIVACY', regulation: 'GDPR', title: 'Art 30' };
+
+    it('create forces the organisation, parses dates and ignores protected fields', async () => {
+      const { service, prisma } = make();
+      await service.createObligation(ORG, { ...ob, complianceDate: '2030-01-01', priority: 'HIGH', organizationId: 'org-extra', lastUpdatedBy: 'x', id: 'forced' });
+      const data = prisma.regulatoryObligation.create.mock.calls[0][0].data;
+      expect(data.organizationId).toBe(ORG);
+      expect(data.complianceDate).toBeInstanceOf(Date);
+      expect(data).not.toHaveProperty('lastUpdatedBy');
+      expect(data).not.toHaveProperty('id');
+    });
+
+    it('create rejects bad enums / dates / missing fields / foreign owner', async () => {
+      const { service, prisma } = make();
+      await expect(service.createObligation(ORG, { ...ob, domain: 'X' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createObligation(ORG, { ...ob, status: 'X' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createObligation(ORG, { ...ob, priority: 'X' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createObligation(ORG, { ...ob, effectiveDate: 'nope' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createObligation(ORG, { domain: 'PRIVACY', title: 'T' })).rejects.toBeInstanceOf(BadRequestException);
+      prisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.createObligation(ORG, { ...ob, ownerId: 'foreign' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'foreign', organizationId: ORG });
+      expect(prisma.regulatoryObligation.create).not.toHaveBeenCalled();
+    });
+
+    it('update is org scoped and cannot change the organisation', async () => {
+      const { service, prisma } = make();
+      await expect(service.updateObligation(ORG, 'o1', { status: 'COMPLIANT' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.regulatoryObligation.findFirst.mock.calls[0][0].where).toEqual({ id: 'o1', organizationId: ORG });
+      prisma.regulatoryObligation.findFirst.mockResolvedValue({ id: 'o1' });
+      await service.updateObligation(ORG, 'o1', { status: 'COMPLIANT', organizationId: 'org-extra' });
+      expect(prisma.regulatoryObligation.update.mock.calls[0][0].data).toEqual({ status: 'COMPLIANT' });
+    });
+  });
+
+  describe('list query hardening', () => {
+    it('ignores non-string filters and caps the page size', async () => {
+      const { service } = make();
+      const prisma: any = (service as any).prisma;
+      prisma.unifiedControl.findMany = jest.fn().mockResolvedValue([]);
+      await service.list(ORG, { status: { not: 'X' }, limit: '100000', page: '-3' });
+      const call = prisma.unifiedControl.findMany.mock.calls[0][0];
+      expect(call.where).toEqual({ organizationId: ORG });
+      expect(call.take).toBe(500);
+      expect(call.skip).toBe(0);
+    });
+  });
+});

@@ -76,9 +76,10 @@ export class UsersController {
   setOrgRole(
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('role') requesterRole: UserRole,
     @Body() dto: SetOrgRoleDto,
   ) {
-    return this.service.setOrgRole(id, orgId, dto.orgRoleId ?? null);
+    return this.service.setOrgRole(id, orgId, dto.orgRoleId ?? null, requesterRole);
   }
 
   @Patch(':id/suspend')
@@ -88,8 +89,9 @@ export class UsersController {
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
     @CurrentUser('id') requesterId: string,
+    @CurrentUser('role') requesterRole: UserRole,
   ) {
-    return this.service.suspend(id, orgId, requesterId);
+    return this.service.suspend(id, orgId, requesterId, requesterRole);
   }
 
   @Patch(':id/reactivate')
@@ -100,8 +102,9 @@ export class UsersController {
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
     @CurrentUser('id') requesterId: string,
+    @CurrentUser('role') requesterRole: UserRole,
   ) {
-    return this.service.reactivate(id, orgId, requesterId);
+    return this.service.reactivate(id, orgId, requesterId, requesterRole);
   }
 
   @Delete(':id')
@@ -113,8 +116,9 @@ export class UsersController {
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
     @CurrentUser('id') requesterId: string,
+    @CurrentUser('role') requesterRole: UserRole,
   ) {
-    return this.service.remove(id, orgId, requesterId);
+    return this.service.remove(id, orgId, requesterId, requesterRole);
   }
 
   @Post(':id/set-password')
@@ -126,8 +130,9 @@ export class UsersController {
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
     @Body('password') password: string,
+    @CurrentUser('role') requesterRole: UserRole,
   ) {
-    return this.service.adminSetPassword(id, orgId, password);
+    return this.service.adminSetPassword(id, orgId, password, requesterRole);
   }
 
   @Post('me/change-password')
@@ -144,8 +149,12 @@ export class UsersController {
   @Post(':id/resend-invite')
   @Roles(UserRole.ADMIN)
   @RequireModule('users', 2)
-  resendInvite(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
-    return this.service.resendInvite(id, orgId);
+  resendInvite(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('role') requesterRole: UserRole,
+  ) {
+    return this.service.resendInvite(id, orgId, requesterRole);
   }
 
   @Post('me/avatar')

@@ -1,6 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { SoaImplementationStatus } from '../generated/prisma/client';
+import { boolStrict, date, oneOf, required, text } from '../common/utils/input';
+
+const SOA_STATUSES = ['NOT_STARTED', 'PLANNED', 'PARTIALLY_IMPLEMENTED', 'IMPLEMENTED', 'NOT_APPLICABLE'] as const;
+const MAX_BULK = 200;
 
 // ISO 27001:2022 — all 93 controls across 4 themes
 const ISO_CONTROLS = [
@@ -184,14 +188,26 @@ export class SoaService {
     });
   }
 
-  async update(controlCode: string, organizationId: string, data: {
-    status?: SoaImplementationStatus;
-    applicable?: boolean;
-    justification?: string;
-    implementationNotes?: string;
-    owner?: string;
-    targetDate?: Date;
-  }) {
+  /** Only these fields can be changed; everything else in the body (organizationId, controlCode, theme…) is ignored. */
+  private controlChanges(dto: any) {
+    const data: {
+      status?: SoaImplementationStatus;
+      applicable?: boolean;
+      justification?: string | null;
+      implementationNotes?: string | null;
+      owner?: string | null;
+      targetDate?: Date | null;
+    } = {};
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, SOA_STATUSES, 'Estado') as SoaImplementationStatus;
+    if (dto?.applicable !== undefined) data.applicable = boolStrict(dto.applicable, 'Aplicável');
+    if (dto?.justification !== undefined) data.justification = text(dto.justification);
+    if (dto?.implementationNotes !== undefined) data.implementationNotes = text(dto.implementationNotes);
+    if (dto?.owner !== undefined) data.owner = text(dto.owner, 200);
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    return data;
+  }
+
+  private async applyChanges(controlCode: string, organizationId: string, data: ReturnType<SoaService['controlChanges']>) {
     const control = await this.prisma.soaControl.findFirst({
       where: { controlCode, organizationId },
     });
@@ -203,6 +219,11 @@ export class SoaService {
     });
   }
 
+  async update(controlCode: string, organizationId: string, dto: any) {
+    const data = this.controlChanges(dto);
+    return this.applyChanges(required(controlCode, 'Código', 100), organizationId, data);
+  }
+
   async bulkUpdate(organizationId: string, updates: Array<{
     controlCode: string;
     status?: SoaImplementationStatus;
@@ -211,8 +232,15 @@ export class SoaService {
     implementationNotes?: string;
     owner?: string;
   }>) {
+    if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
+    if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
+    // Validate everything before touching anything.
+    const prepared = updates.map(u => ({
+      code: required(u?.controlCode, 'Código', 100),
+      data: this.controlChanges(u),
+    }));
     const results = await Promise.all(
-      updates.map(u => this.update(u.controlCode, organizationId, u))
+      prepared.map(p => this.applyChanges(p.code, organizationId, p.data)),
     );
     return results;
   }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Response } from 'express';
 import { StreamableFile } from '@nestjs/common';
@@ -8,6 +8,7 @@ import { StorageService } from '../common/storage/storage.service';
 import { MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { ReportType, ReportFormat } from '../generated/prisma/client';
+import { boolStrict, oneOf, required, text } from '../common/utils/input';
 
 const BRAND = {
   primary: '#1E40AF',
@@ -21,6 +22,12 @@ const BRAND = {
   danger:  '#DC2626',
   border:  '#E2E8F0',
 };
+
+const REPORT_TYPES = ['COMPLIANCE_SUMMARY', 'RISK_REGISTER', 'AUDIT_REPORT', 'TASK_STATUS', 'EVIDENCE_GAP', 'EXECUTIVE_DASHBOARD'] as const;
+const REPORT_FORMATS = ['PDF', 'EXCEL', 'JSON'] as const;
+const REPORT_FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY'] as const;
+const MAX_RECIPIENTS = 20;
+const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
 
 // ── Portuguese label maps ─────────────────────────────────────
 const REPORT_TYPE_PT: Record<string, string> = {
@@ -75,6 +82,10 @@ export class ReportsService {
     format: ReportFormat,
     parameters: Record<string, any> = {},
   ) {
+    type = oneOf(type, REPORT_TYPES, 'Tipo de relatório') as ReportType;
+    format = (format === undefined || format === null ? 'PDF' : oneOf(format, REPORT_FORMATS, 'Formato')) as ReportFormat;
+    parameters = await this.cleanParameters(organizationId, parameters) ?? {};
+
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       select: { name: true },
@@ -943,20 +954,54 @@ export class ReportsService {
     });
   }
 
+  // The only report parameter that is consumed is projectId, and it must be a project of the caller's organisation.
+  private async cleanParameters(organizationId: string, v: unknown): Promise<Record<string, any> | null> {
+    if (v === undefined || v === null) return null;
+    if (typeof v !== 'object' || Array.isArray(v)) throw new BadRequestException('parameters inválido');
+    const projectId = text((v as any).projectId, 100);
+    if (!projectId) return {};
+    const project = await this.prisma.project.findFirst({ where: { id: projectId, organizationId }, select: { id: true } });
+    if (!project) throw new BadRequestException('Projeto inválido');
+    return { projectId };
+  }
+
+  private cleanRecipients(v: unknown): string[] {
+    const raw = typeof v === 'string' ? v.split(',') : v;
+    if (!Array.isArray(raw)) throw new BadRequestException('recipients deve ser uma lista de emails');
+    const emails = raw.map(e => text(e, 254)).filter((e): e is string => !!e);
+    if (emails.length > MAX_RECIPIENTS) throw new BadRequestException(`No máximo ${MAX_RECIPIENTS} destinatários`);
+    const bad = emails.filter(e => !EMAIL_RE.test(e));
+    if (bad.length) throw new BadRequestException(`Email(s) inválido(s): ${bad.join(', ')}`);
+    return [...new Set(emails.map(e => e.toLowerCase()))];
+  }
+
+  // Only these fields can be written from a request; organizationId, createdById, lastRunAt/nextRunAt and the
+  // rest of the body are ignored (nextRunAt is recalculated from the frequency).
+  private async scheduleChanges(organizationId: string, dto: any, creating: boolean) {
+    const data: any = {};
+    if (creating || dto?.name !== undefined) data.name = required(dto?.name, 'Nome', 200);
+    if (dto?.type !== undefined || creating) data.type = dto?.type === undefined ? 'COMPLIANCE_SUMMARY' : oneOf(dto.type, REPORT_TYPES, 'Tipo de relatório');
+    if (dto?.format !== undefined || creating) data.format = dto?.format === undefined ? 'PDF' : oneOf(dto.format, REPORT_FORMATS, 'Formato');
+    if (dto?.frequency !== undefined || creating) data.frequency = dto?.frequency === undefined ? 'MONTHLY' : oneOf(dto.frequency, REPORT_FREQUENCIES, 'Frequência');
+    if (dto?.recipients !== undefined) data.recipients = this.cleanRecipients(dto.recipients);
+    else if (creating) data.recipients = [];
+    if (dto?.parameters !== undefined) {
+      const params = await this.cleanParameters(organizationId, dto.parameters);
+      if (params) data.parameters = params;
+    }
+    if (dto?.isActive !== undefined) data.isActive = boolStrict(dto.isActive, 'isActive');
+    return data;
+  }
+
   async createSchedule(organizationId: string, userId: string, dto: any) {
-    const nextRun = this.calcNextRun(dto.frequency || 'MONTHLY');
+    const data = await this.scheduleChanges(organizationId, dto, true);
     return (this.prisma as any).reportSchedule.create({
       data: {
+        ...data,
         organizationId,
         createdById: userId,
-        name: dto.name,
-        type: dto.type || 'COMPLIANCE_SUMMARY',
-        format: dto.format || 'PDF',
-        frequency: dto.frequency || 'MONTHLY',
-        recipients: dto.recipients || [],
-        parameters: dto.parameters,
-        isActive: true,
-        nextRunAt: nextRun,
+        isActive: data.isActive ?? true,
+        nextRunAt: this.calcNextRun(data.frequency),
       },
     });
   }
@@ -964,11 +1009,12 @@ export class ReportsService {
   async updateSchedule(id: string, organizationId: string, dto: any) {
     const schedule = await (this.prisma as any).reportSchedule.findFirst({ where: { id, organizationId } });
     if (!schedule) throw new NotFoundException('Schedule not found');
+    const data = await this.scheduleChanges(organizationId, dto, false);
     return (this.prisma as any).reportSchedule.update({
       where: { id },
       data: {
-        ...dto,
-        nextRunAt: dto.frequency ? this.calcNextRun(dto.frequency) : undefined,
+        ...data,
+        nextRunAt: data.frequency ? this.calcNextRun(data.frequency) : undefined,
       },
     });
   }
@@ -976,7 +1022,8 @@ export class ReportsService {
   async removeSchedule(id: string, organizationId: string) {
     const schedule = await (this.prisma as any).reportSchedule.findFirst({ where: { id, organizationId } });
     if (!schedule) throw new NotFoundException('Schedule not found');
-    return (this.prisma as any).reportSchedule.delete({ where: { id } });
+    await (this.prisma as any).reportSchedule.deleteMany({ where: { id, organizationId } });
+    return schedule;
   }
 
   private calcNextRun(frequency: string): Date {

@@ -886,7 +886,7 @@ export default function BoardReportsPage() {
                       </button>
                       <button
                         onClick={() => requestSignoffMutation.mutate({ id: selected.id, signers: signerForm.filter(s => s.name && s.email) })}
-                        disabled={requestSignoffMutation.isPending}
+                        disabled={requestSignoffMutation.isPending || !signerForm.some(s => s.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim()))}
                         className="ml-auto flex items-center gap-1.5 bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-semibold"
                       >
                         {requestSignoffMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}

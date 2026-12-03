@@ -270,6 +270,7 @@ export default function SubmitWhistleblowPage() {
                     </label>
                     <input
                       value={form.reporterName}
+                      maxLength={200}
                       onChange={e => update('reporterName', e.target.value)}
                       className={cn(
                         'w-full border rounded-lg px-3 py-2 text-sm',
@@ -311,6 +312,7 @@ export default function SubmitWhistleblowPage() {
                     <input
                       type="email"
                       value={form.reporterEmail}
+                      maxLength={254}
                       onChange={e => update('reporterEmail', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                       placeholder="email@exemplo.pt"
@@ -322,6 +324,7 @@ export default function SubmitWhistleblowPage() {
                     </label>
                     <input
                       value={form.reporterDept}
+                      maxLength={200}
                       onChange={e => update('reporterDept', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                       placeholder="Departamento"
@@ -361,6 +364,7 @@ export default function SubmitWhistleblowPage() {
               </label>
               <input
                 value={form.subject}
+                maxLength={300}
                 onChange={e => update('subject', e.target.value)}
                 className={cn(
                   'w-full border rounded-lg px-3 py-2 text-sm',
@@ -381,6 +385,7 @@ export default function SubmitWhistleblowPage() {
               <textarea
                 rows={6}
                 value={form.description}
+                maxLength={20000}
                 onChange={e => update('description', e.target.value)}
                 className={cn(
                   'w-full border rounded-lg px-3 py-2 text-sm resize-none',
@@ -415,6 +420,7 @@ export default function SubmitWhistleblowPage() {
                 </label>
                 <input
                   value={form.incidentLocation}
+                  maxLength={300}
                   onChange={e => update('incidentLocation', e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                   placeholder="Departamento, escritório, online..."
@@ -471,18 +477,21 @@ export default function SubmitWhistleblowPage() {
                       <div className="grid grid-cols-3 gap-2">
                         <input
                           value={p.name}
+                          maxLength={200}
                           onChange={e => updatePerson(i, 'name', e.target.value)}
                           placeholder="Nome"
                           className="border border-gray-300 rounded px-2 py-1 text-xs"
                         />
                         <input
                           value={p.jobTitle}
+                          maxLength={200}
                           onChange={e => updatePerson(i, 'jobTitle', e.target.value)}
                           placeholder="Cargo"
                           className="border border-gray-300 rounded px-2 py-1 text-xs"
                         />
                         <input
                           value={p.department}
+                          maxLength={200}
                           onChange={e => updatePerson(i, 'department', e.target.value)}
                           placeholder="Departamento"
                           className="border border-gray-300 rounded px-2 py-1 text-xs"

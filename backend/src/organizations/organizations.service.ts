@@ -3,13 +3,33 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
+import { UserRole } from '../generated/prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 
+// Only these columns can be written from a request. slug, plan, maxUsers, isActive, isDemoMode,
+// aiProvider/aiModel, parentId, id… are platform-controlled and never come from the body.
+const ORG_EDITABLE_FIELDS = ['name', 'industry', 'size', 'country', 'vatNumber', 'address', 'website', 'billingEmail'] as const;
+
+export interface OrgCaller { role?: string; organizationId?: string }
+
 @Injectable()
 export class OrganizationsService {
   constructor(private prisma: PrismaService) {}
+
+  private editable(dto: any) {
+    const data: Record<string, any> = {};
+    for (const k of ORG_EDITABLE_FIELDS) if (dto?.[k] !== undefined) data[k] = dto[k];
+    return data;
+  }
+
+  // A tenant admin may only reach their own organisation; only SUPER_ADMIN can address another one by id.
+  private assertCanAccess(id: string, caller?: OrgCaller) {
+    if (!caller) return;
+    if (caller.role === UserRole.SUPER_ADMIN) return;
+    if (!caller.organizationId || caller.organizationId !== id) throw new NotFoundException('Organization not found');
+  }
 
   async create(dto: CreateOrganizationDto) {
     const slug = this.generateSlug(dto.name);
@@ -17,7 +37,7 @@ export class OrganizationsService {
     if (exists) throw new ConflictException('Organization with this name already exists');
 
     return this.prisma.organization.create({
-      data: { ...dto, slug },
+      data: { ...this.editable(dto), slug } as any,
     });
   }
 
@@ -36,7 +56,8 @@ export class OrganizationsService {
     return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, caller?: OrgCaller) {
+    this.assertCanAccess(id, caller);
     const org = await this.prisma.organization.findUnique({
       where: { id },
       include: {
@@ -47,9 +68,9 @@ export class OrganizationsService {
     return org;
   }
 
-  async update(id: string, dto: UpdateOrganizationDto) {
-    await this.findOne(id);
-    return this.prisma.organization.update({ where: { id }, data: dto });
+  async update(id: string, dto: UpdateOrganizationDto, caller?: OrgCaller) {
+    await this.findOne(id, caller);
+    return this.prisma.organization.update({ where: { id }, data: this.editable(dto) });
   }
 
   async getDashboardStats(organizationId: string) {

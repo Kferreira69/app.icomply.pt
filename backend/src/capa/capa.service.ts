@@ -1,15 +1,59 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateCapaDto } from './dto/create-capa.dto';
 import { CapaStatus } from '../generated/prisma/client';
+import { date, oneOf, required, text } from '../common/utils/input';
+
+export const CAPA_STATUS_VALUES = ['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'CLOSED', 'OVERDUE', 'CANCELLED'] as const;
+export const CAPA_RAG_VALUES = ['RED', 'AMBER', 'GREEN'] as const;
 
 @Injectable()
 export class CapaService {
   constructor(private prisma: PrismaService) {}
 
-  async create(dto: CreateCapaDto, createdById: string) {
+  /** The assignee must be a user of the caller's organisation. */
+  private async assertAssignee(organizationId: string, userId: unknown): Promise<string | null> {
+    const id = text(userId, 100);
+    if (!id) return null;
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Responsável inválido (não pertence à organização)');
+    return user.id;
+  }
+
+  /** The finding must belong to an audit of the caller's organisation. */
+  private async assertFinding(organizationId: string, findingId: unknown): Promise<string | null> {
+    const id = text(findingId, 100);
+    if (!id) return null;
+    const finding = await this.prisma.finding.findFirst({ where: { id, audit: { organizationId } }, select: { id: true } });
+    if (!finding) throw new BadRequestException('Constatação inválida (não pertence à organização)');
+    return finding.id;
+  }
+
+  /** Only these fields can be written; createdById, closedAt and verifiedAt are set by the service. */
+  private async fields(organizationId: string, dto: any, isCreate: boolean) {
+    const data: any = {};
+    if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
+    if (isCreate || dto?.description !== undefined) data.description = required(dto?.description, 'Descrição', 4000);
+    if (dto?.rootCause !== undefined) data.rootCause = text(dto.rootCause);
+    if (dto?.correctiveAction !== undefined) data.correctiveAction = text(dto.correctiveAction);
+    if (dto?.preventiveAction !== undefined) data.preventiveAction = text(dto.preventiveAction);
+    if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
+    if (dto?.statusNarrative !== undefined) data.statusNarrative = text(dto.statusNarrative);
+    if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Data limite');
+    // New CAPAs always start OPEN; the status only moves through updates (which stamp closedAt / verifiedAt).
+    if (!isCreate && dto?.status !== undefined) data.status = oneOf(dto.status, CAPA_STATUS_VALUES, 'Estado');
+    if (dto?.ragStatus !== undefined) {
+      data.ragStatus = text(dto.ragStatus, 20) === null ? null : oneOf(dto.ragStatus, CAPA_RAG_VALUES, 'RAG');
+    }
+    if (dto?.assigneeId !== undefined) data.assigneeId = await this.assertAssignee(organizationId, dto.assigneeId);
+    if (dto?.findingId !== undefined) data.findingId = await this.assertFinding(organizationId, dto.findingId);
+    return data;
+  }
+
+  async create(dto: CreateCapaDto, createdById: string, organizationId: string) {
+    const data = await this.fields(organizationId, dto, true);
     return this.prisma.capa.create({
-      data: { ...dto, createdById },
+      data: { ...data, createdById },
       include: {
         finding: { select: { id: true, title: true, severity: true } },
         assignee: { select: { id: true, firstName: true, lastName: true } },
@@ -50,11 +94,11 @@ export class CapaService {
     return capa;
   }
 
-  async update(id: string, organizationId: string, data: Partial<CreateCapaDto> & { status?: CapaStatus }) {
+  async update(id: string, organizationId: string, body: any) {
     await this.findOne(id, organizationId);
-    const updateData: any = { ...data };
-    if (data.status === 'CLOSED') updateData.closedAt = new Date();
-    if (data.status === 'PENDING_VERIFICATION') updateData.verifiedAt = new Date();
+    const updateData = await this.fields(organizationId, body, false);
+    if (updateData.status === 'CLOSED') updateData.closedAt = new Date();
+    if (updateData.status === 'PENDING_VERIFICATION') updateData.verifiedAt = new Date();
 
     return this.prisma.capa.update({
       where: { id },

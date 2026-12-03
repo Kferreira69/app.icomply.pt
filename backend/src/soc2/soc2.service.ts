@@ -1,5 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { date, oneOf, required, text } from '../common/utils/input';
+
+// Seeded as NOT_STARTED, the score counts IMPLEMENTED, and the page edits with the NOT_ASSESSED /
+// COMPLIANT / NON_COMPLIANT / PARTIAL vocabulary — all of them are accepted, nothing else.
+export const SOC2_STATUSES = [
+  'NOT_STARTED', 'NOT_ASSESSED', 'PLANNED', 'IN_PROGRESS', 'PARTIAL',
+  'IMPLEMENTED', 'COMPLIANT', 'VERIFIED', 'NON_COMPLIANT', 'NOT_APPLICABLE',
+] as const;
+const DONE_STATUSES = ['IMPLEMENTED', 'COMPLIANT', 'VERIFIED'];
+const MAX_BULK = 200;
 
 const SOC2_CRITERIA = [
   // CC — Common Criteria (Security)
@@ -51,26 +61,15 @@ export class Soc2Service {
   async initOrganization(orgId: string) {
     const db = this.prisma as any;
 
-    for (const criterion of SOC2_CRITERIA) {
-      const existing = await db.soc2Criterion.findUnique({
-        where: {
-          organizationId_criterionCode: {
-            organizationId: orgId,
-            criterionCode: criterion.criterionCode,
-          },
-        },
-      });
-
-      if (!existing) {
-        await db.soc2Criterion.create({
-          data: {
-            ...criterion,
-            organizationId: orgId,
-            status: 'NOT_STARTED',
-          },
-        });
-      }
-    }
+    // createMany + skipDuplicates: two first visits at the same time cannot trip the unique key.
+    await db.soc2Criterion.createMany({
+      data: SOC2_CRITERIA.map((criterion) => ({
+        ...criterion,
+        organizationId: orgId,
+        status: 'NOT_STARTED',
+      })),
+      skipDuplicates: true,
+    });
   }
 
   async getDashboard(orgId: string) {
@@ -115,40 +114,55 @@ export class Soc2Service {
     };
   }
 
-  async updateCriterion(orgId: string, criterionCode: string, data: any) {
-    const db = this.prisma as any;
+  private async assertResponsible(orgId: string, userId: unknown): Promise<string | null> {
+    const id = text(userId, 100);
+    if (!id) return null;
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Responsável inválido (não pertence à organização)');
+    return user.id;
+  }
 
-    return db.soc2Criterion.update({
-      where: {
-        organizationId_criterionCode: {
-          organizationId: orgId,
-          criterionCode,
-        },
-      },
-      data,
-    });
+  /** Only these fields can be changed; everything else in the body (organizationId, code, category…) is ignored. */
+  private async criterionChanges(orgId: string, dto: any, current?: { completedAt: Date | null }) {
+    const data: any = {};
+    if (dto?.status !== undefined) {
+      data.status = oneOf(dto.status, SOC2_STATUSES, 'Estado');
+      data.completedAt = DONE_STATUSES.includes(data.status) ? current?.completedAt ?? new Date() : null;
+    }
+    if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertResponsible(orgId, dto.responsibleId);
+    return data;
+  }
+
+  private async applyChanges(orgId: string, criterionCode: string, data: any) {
+    const db = this.prisma as any;
+    const where = { organizationId_criterionCode: { organizationId: orgId, criterionCode } };
+    const existing = await db.soc2Criterion.findFirst({ where: { organizationId: orgId, criterionCode } });
+    if (!existing) throw new NotFoundException('Criterion not found');
+    if (data.status !== undefined) {
+      data.completedAt = DONE_STATUSES.includes(data.status) ? existing.completedAt ?? new Date() : null;
+    }
+    return db.soc2Criterion.update({ where, data });
+  }
+
+  async updateCriterion(orgId: string, criterionCode: string, dto: any) {
+    const data = await this.criterionChanges(orgId, dto);
+    return this.applyChanges(orgId, required(criterionCode, 'Código', 100), data);
   }
 
   async bulkUpdate(
     orgId: string,
     updates: { criterionCode: string; status: string }[],
   ) {
-    const db = this.prisma as any;
-
-    const results = await Promise.all(
-      updates.map((u) =>
-        db.soc2Criterion.update({
-          where: {
-            organizationId_criterionCode: {
-              organizationId: orgId,
-              criterionCode: u.criterionCode,
-            },
-          },
-          data: { status: u.status },
-        }),
-      ),
-    );
-
-    return results;
+    if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
+    if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
+    // Validate everything before touching anything.
+    const prepared = await Promise.all(updates.map(async (u) => ({
+      code: required(u?.criterionCode, 'Código', 100),
+      data: await this.criterionChanges(orgId, { status: u?.status }),
+    })));
+    return Promise.all(prepared.map(({ code, data }) => this.applyChanges(orgId, code, data)));
   }
 }

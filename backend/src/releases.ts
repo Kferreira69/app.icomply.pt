@@ -17,6 +17,25 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.13',
+    date: '2026-12-03',
+    title: 'Validação dos dados e mensagens de erro',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: ['Reforço da validação dos dados introduzidos em toda a aplicação'],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Quando uma alteração é recusada, a aplicação passa a mostrar o motivo',
+          'Um texto demasiado longo é recusado com aviso, em vez de ser encurtado',
+          'Um endereço escrito sem "https://" é completado automaticamente nos campos de ligação',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.12',
     date: '2026-12-03',
     title: 'Informação à pessoa que verifica a identidade',

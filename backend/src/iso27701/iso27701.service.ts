@@ -1,5 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { boolStrict, date, oneOf, required, text } from '../common/utils/input';
+
+export const ISO_27701_STATUSES = ['NOT_STARTED', 'PLANNED', 'IN_PROGRESS', 'IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE'] as const;
+const DONE_STATUSES = ['IMPLEMENTED', 'VERIFIED'];
+const MAX_BULK = 200;
 
 const ISO_27701_CONTROLS = [
   // Annex A — PIMS-specific controls for PII controllers
@@ -38,26 +43,15 @@ export class Iso27701Service {
   async initOrganization(orgId: string) {
     const db = this.prisma as any;
 
-    for (const control of ISO_27701_CONTROLS) {
-      const existing = await db.iso27701Control.findUnique({
-        where: {
-          organizationId_controlCode: {
-            organizationId: orgId,
-            controlCode: control.controlCode,
-          },
-        },
-      });
-
-      if (!existing) {
-        await db.iso27701Control.create({
-          data: {
-            ...control,
-            organizationId: orgId,
-            status: 'NOT_STARTED',
-          },
-        });
-      }
-    }
+    // createMany + skipDuplicates: two first visits at the same time cannot trip the unique key.
+    await db.iso27701Control.createMany({
+      data: ISO_27701_CONTROLS.map((control) => ({
+        ...control,
+        organizationId: orgId,
+        status: 'NOT_STARTED',
+      })),
+      skipDuplicates: true,
+    });
   }
 
   async getDashboard(orgId: string) {
@@ -98,49 +92,47 @@ export class Iso27701Service {
     };
   }
 
-  async updateControl(orgId: string, controlCode: string, data: any) {
+  /** Only these fields can be changed; everything else in the body (organizationId, code, clause…) is ignored. */
+  private controlChanges(dto: any) {
+    const data: any = {};
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, ISO_27701_STATUSES, 'Estado');
+    if (dto?.applicable !== undefined) data.applicable = boolStrict(dto.applicable, 'Aplicável');
+    if (dto?.justification !== undefined) data.justification = text(dto.justification);
+    if (dto?.implementationNotes !== undefined) data.implementationNotes = text(dto.implementationNotes);
+    if (dto?.owner !== undefined) data.owner = text(dto.owner, 200);
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    return data;
+  }
+
+  private async applyChanges(orgId: string, controlCode: string, data: any) {
     const db = this.prisma as any;
-
-    await db.iso27701Control.findUnique({
-      where: {
-        organizationId_controlCode: {
-          organizationId: orgId,
-          controlCode,
-        },
-      },
-    });
-
+    const existing = await db.iso27701Control.findFirst({ where: { organizationId: orgId, controlCode } });
+    if (!existing) throw new NotFoundException('Control not found');
+    if (data.status !== undefined) {
+      data.completedAt = DONE_STATUSES.includes(data.status) ? existing.completedAt ?? new Date() : null;
+    }
     return db.iso27701Control.update({
-      where: {
-        organizationId_controlCode: {
-          organizationId: orgId,
-          controlCode,
-        },
-      },
+      where: { organizationId_controlCode: { organizationId: orgId, controlCode } },
       data,
     });
+  }
+
+  async updateControl(orgId: string, controlCode: string, dto: any) {
+    const data = this.controlChanges(dto);
+    return this.applyChanges(orgId, required(controlCode, 'Código', 100), data);
   }
 
   async bulkUpdateStatus(
     orgId: string,
     updates: { controlCode: string; status: string }[],
   ) {
-    const db = this.prisma as any;
-
-    const results = await Promise.all(
-      updates.map((u) =>
-        db.iso27701Control.update({
-          where: {
-            organizationId_controlCode: {
-              organizationId: orgId,
-              controlCode: u.controlCode,
-            },
-          },
-          data: { status: u.status },
-        }),
-      ),
-    );
-
-    return results;
+    if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
+    if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
+    // Validate everything before touching anything.
+    const prepared = updates.map((u) => ({
+      code: required(u?.controlCode, 'Código', 100),
+      data: this.controlChanges({ status: u?.status }),
+    }));
+    return Promise.all(prepared.map(({ code, data }) => this.applyChanges(orgId, code, data)));
   }
 }

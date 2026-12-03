@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { Nis2MeasureStatus } from '../generated/prisma/client';
+import { date, oneOf, required, text } from '../common/utils/input';
+
+const NIS2_STATUSES = ['NOT_ASSESSED', 'NON_COMPLIANT', 'PARTIAL', 'COMPLIANT', 'NOT_APPLICABLE'] as const;
+const MAX_BULK = 100;
 
 // ── NIS2 Article 21 — 10 mandatory security measures ────────
 // Directive (EU) 2022/2555, Article 21(2) a-j
@@ -116,6 +120,7 @@ export class Nis2Service {
     if (toCreate.length > 0) {
       await this.prisma.nis2Assessment.createMany({
         data: toCreate.map(m => ({ ...m, organizationId })),
+        skipDuplicates: true,
       });
     }
   }
@@ -156,40 +161,64 @@ export class Nis2Service {
 
   // ── Update a measure ──────────────────────────────────────────
 
-  async updateMeasure(
-    organizationId: string,
-    measureCode: string,
-    data: {
-      status?: Nis2MeasureStatus;
-      evidence?: string;
-      notes?: string;
-      responsibleId?: string;
-      targetDate?: string;
-    },
-  ) {
-    const assessment = await this.prisma.nis2Assessment.findUnique({
-      where: { organizationId_measureCode: { organizationId, measureCode } },
-    });
+  private async assertResponsible(organizationId: string, userId: unknown): Promise<string | null> {
+    const id = text(userId, 100);
+    if (!id) return null;
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Responsável inválido (não pertence à organização)');
+    return user.id;
+  }
 
-    if (!assessment) throw new Error('Measure not found');
+  /** Only these fields can be changed; everything else in the body (organizationId, measureCode, category…) is ignored. */
+  private async measureChanges(organizationId: string, dto: any) {
+    const data: {
+      status?: Nis2MeasureStatus;
+      evidence?: string | null;
+      notes?: string | null;
+      responsibleId?: string | null;
+      targetDate?: Date | null;
+      completedAt?: Date;
+    } = {};
+    if (dto?.status !== undefined) {
+      data.status = oneOf(dto.status, NIS2_STATUSES, 'Estado') as Nis2MeasureStatus;
+      if (data.status === 'COMPLIANT') data.completedAt = new Date();
+    }
+    if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
+    if (dto?.notes !== undefined) data.notes = text(dto.notes);
+    if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertResponsible(organizationId, dto.responsibleId);
+    return data;
+  }
+
+  private async applyChanges(organizationId: string, measureCode: string, data: Awaited<ReturnType<Nis2Service['measureChanges']>>) {
+    const assessment = await this.prisma.nis2Assessment.findFirst({
+      where: { organizationId, measureCode },
+      select: { id: true },
+    });
+    if (!assessment) throw new NotFoundException('Measure not found');
 
     return this.prisma.nis2Assessment.update({
       where: { organizationId_measureCode: { organizationId, measureCode } },
-      data: {
-        ...data,
-        targetDate: data.targetDate ? new Date(data.targetDate) : undefined,
-        completedAt: data.status === 'COMPLIANT' ? new Date() : undefined,
-      },
+      data,
       include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
     });
+  }
+
+  async updateMeasure(organizationId: string, measureCode: string, dto: any) {
+    const data = await this.measureChanges(organizationId, dto);
+    return this.applyChanges(organizationId, required(measureCode, 'Código', 100), data);
   }
 
   // ── Bulk update ───────────────────────────────────────────────
 
   async bulkUpdateStatus(organizationId: string, updates: Array<{ measureCode: string; status: Nis2MeasureStatus }>) {
-    const results = await Promise.all(
-      updates.map(u => this.updateMeasure(organizationId, u.measureCode, { status: u.status })),
-    );
-    return results;
+    if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
+    if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
+    // Validate everything before touching anything.
+    const prepared = await Promise.all(updates.map(async u => ({
+      code: required(u?.measureCode, 'Código', 100),
+      data: await this.measureChanges(organizationId, { status: u?.status }),
+    })));
+    return Promise.all(prepared.map(p => this.applyChanges(organizationId, p.code, p.data)));
   }
 }
