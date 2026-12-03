@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
@@ -110,11 +111,15 @@ export class EvidenceService {
   }
 
   async updateStatus(id: string, status: EvidenceStatus, organizationId: string) {
-    await this.findOne(id, organizationId);
-    return this.prisma.evidence.update({
+    const before = await this.findOne(id, organizationId);
+    const updated = await this.prisma.evidence.update({
       where: { id },
       data: { status, reviewedAt: new Date() },
     });
+    if (status === EvidenceStatus.APPROVED && before?.status !== EvidenceStatus.APPROVED) {
+      emitDomainEvent(organizationId, 'evidence.approved', { id, title: updated?.title, expiresAt: updated?.expiresAt });
+    }
+    return updated;
   }
 
   async bulkUpdateStatus(ids: string[], status: EvidenceStatus, organizationId: string) {
@@ -124,10 +129,17 @@ export class EvidenceService {
     });
     if (count !== ids.length) throw new NotFoundException('Some evidence records not found');
 
+    const approving = status === EvidenceStatus.APPROVED
+      ? await this.prisma.evidence.findMany({
+        where: { id: { in: ids }, uploadedBy: { organizationId }, status: { not: EvidenceStatus.APPROVED } },
+        select: { id: true, title: true, expiresAt: true },
+      })
+      : [];
     await this.prisma.evidence.updateMany({
       where: { id: { in: ids } },
       data: { status, reviewedAt: new Date() },
     });
+    for (const evidence of approving ?? []) emitDomainEvent(organizationId, 'evidence.approved', evidence);
     return { updated: ids.length, status };
   }
 

@@ -2,10 +2,11 @@
 
 import { useState, Dispatch, SetStateAction } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { webhooksApi } from '@/lib/api';
 import {
   Webhook, Plus, Trash2, Edit2, CheckCircle2, XCircle, Loader2,
-  Copy, RefreshCw, Activity,
+  Copy, Activity,
 } from 'lucide-react';
 import { cn, formatDateTime } from '@/lib/utils';
 
@@ -18,6 +19,7 @@ const EVENT_GROUPS: Record<string, string[]> = {
   'Fornecedores': ['vendor.assessment_completed'],
   'Políticas':    ['policy.approved'],
   'GDPR':         ['dsar.received', 'breach.reported'],
+  'Incidentes':   ['incident.created', 'incident.resolved'],
 };
 
 const EVENT_LABELS: Record<string, string> = {
@@ -29,6 +31,7 @@ const EVENT_LABELS: Record<string, string> = {
   'vendor.assessment_completed': 'Assessment de fornecedor concluído',
   'policy.approved': 'Política aprovada',
   'dsar.received': 'DSAR recebido', 'breach.reported': 'Violação de dados reportada',
+  'incident.created': 'Incidente criado', 'incident.resolved': 'Incidente resolvido',
 };
 
 const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
@@ -103,9 +106,9 @@ export default function WebhooksPage() {
     queryFn: () => webhooksApi.list().then(r => r.data),
   });
 
-  const { data: events = [] } = useQuery({
-    queryKey: ['webhook-events'],
-    queryFn: () => webhooksApi.listEvents().then(r => r.data),
+  const { data: features } = useQuery({
+    queryKey: ['webhook-features'],
+    queryFn: () => webhooksApi.features().then(r => r.data as { addon: boolean }),
   });
 
   const createMutation = useMutation({
@@ -131,6 +134,12 @@ export default function WebhooksPage() {
 
   return (
     <div className="max-w-2xl space-y-5">
+      {features && !features.addon && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
+          Pode configurar os webhooks, mas o <strong>envio dos eventos requer o add-on API Access</strong>.
+          Enquanto não estiver ativo, nada é enviado. <Link href="/settings/api" className="underline">Pedir ativação</Link>
+        </div>
+      )}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
@@ -190,6 +199,12 @@ export default function WebhooksPage() {
                       className={cn('text-xs px-2 py-1 rounded-lg font-medium', wh.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')}>
                       {wh.isActive ? 'Ativo' : 'Pausado'}
                     </button>
+                    {wh.secret && (
+                      <button type="button" onClick={() => copySecret(wh.secret)} title="Copiar o secret (para verificar a assinatura)" aria-label="Copiar o secret"
+                        className="p-1.5 hover:bg-gray-50 rounded-lg text-gray-400 hover:text-gray-700">
+                        {copied === wh.secret.slice(0, 8) ? <CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
                     <button onClick={() => { setEditingId(editingId === wh.id ? null : wh.id); setForm({ name: wh.name, url: wh.url, events: wh.events || [] }); setShowForm(false); }}
                       className="p-1.5 hover:bg-gray-50 rounded-lg text-gray-400 hover:text-gray-700">
                       <Edit2 className="w-3.5 h-3.5" />
@@ -221,9 +236,13 @@ export default function WebhooksPage() {
                     </p>
                     <div className="flex gap-2 flex-wrap">
                       {wh.deliveries.slice(0, 5).map((d: any) => (
-                        <div key={d.id} className={cn('flex items-center gap-1 text-xs px-2 py-1 rounded-full', d.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600')}>
+                        <div key={d.id}
+                          title={[formatDateTime(d.deliveredAt), d.errorMsg, d.attempts > 1 && `${d.attempts} tentativas`,
+                            d.nextAttemptAt && !d.success && `nova tentativa: ${formatDateTime(d.nextAttemptAt)}`].filter(Boolean).join(' · ')}
+                          className={cn('flex items-center gap-1 text-xs px-2 py-1 rounded-full', d.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600')}>
                           {d.success ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                          {d.event} {d.statusCode && `(${d.statusCode})`}
+                          {d.event} {d.statusCode ? `(${d.statusCode})` : d.errorMsg ? `(${d.errorMsg})` : ''}
+                          {!d.success && d.nextAttemptAt && ' · vai repetir'}
                         </div>
                       ))}
                     </div>
@@ -236,9 +255,10 @@ export default function WebhooksPage() {
       </div>
 
       <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 text-xs text-blue-700 space-y-1">
-        <p><strong>Segurança:</strong> Cada webhook tem um secret HMAC-SHA256. Verifique o header <code>X-iComply-Signature</code> no seu endpoint.</p>
-        <p><strong>Retry:</strong> Em caso de falha, o webhook será desativado após 10 falhas consecutivas.</p>
-        <p><strong>Timeout:</strong> 10 segundos por entrega. O endpoint deve responder rapidamente (2xx).</p>
+        <p><strong>Segurança:</strong> cada pedido leva <code>X-iComply-Signature</code> = <code>sha256=</code> HMAC-SHA256, com o secret do webhook, do texto <code>X-iComply-Timestamp</code> + <code>.</code> + corpo recebido.</p>
+        <p><strong>Repetição:</strong> se falhar, voltamos a tentar ao fim de 1 min, 5 min, 30 min, 2 h e 12 h. O webhook é pausado após 10 eventos seguidos sem entrega.</p>
+        <p><strong>Resposta:</strong> o endpoint deve responder 2xx em 10 segundos. Não seguimos redirecionamentos.</p>
+        <p><strong>Exemplos:</strong> <Link href="/docs/api" className="underline">documentação da API</Link>.</p>
       </div>
     </div>
   );

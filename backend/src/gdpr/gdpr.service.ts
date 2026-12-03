@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { MailService } from '../common/mail/mail.service';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -335,10 +336,14 @@ export class GdprService {
 
   async createBreach(dto: any, ownerId: string, organizationId: string) {
     const data = this.breachFields(dto, true);
-    return this.prisma.breachNotification.create({
+    const breach = await this.prisma.breachNotification.create({
       data: { ...data, ownerId, organizationId, status: 'IDENTIFIED' },
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
     });
+    emitDomainEvent(organizationId, 'breach.reported', {
+      id: breach.id, severity: (breach as any).severity, discoveredAt: breach.discoveredAt, status: breach.status,
+    });
+    return breach;
   }
 
   async findAllBreaches(organizationId: string) {
@@ -440,6 +445,7 @@ export class GdprService {
       include: { handler: { select: { id: true, firstName: true, lastName: true } } },
     });
     await recordDsarEvent(this.prisma, created.id, 'CREATED', user, 'Registado na aplicação');
+    emitDomainEvent(organizationId, 'dsar.received', { id: created.id, requestType: created.requestType, dueAt: created.dueAt });
     return created;
   }
 
@@ -653,6 +659,7 @@ export class GdprService {
       },
     });
     await recordDsarEvent(this.prisma, dsar.id, 'CREATED', null, 'Recebido pelo formulário público');
+    emitDomainEvent(org.id, 'dsar.received', { id: dsar.id, requestType: dsar.requestType, dueAt: dsar.dueAt });
 
     // Send confirmation email to requester
     try {

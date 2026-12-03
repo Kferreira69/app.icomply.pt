@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, oneOf, required, text } from '../common/utils/input';
@@ -125,7 +126,11 @@ export class QualityService {
     const data = await this.capaFields(organizationId, dto, false);
     if (data.status === 'CLOSED' && !capa.closedAt) data.closedAt = new Date();
     if (data.status === 'PENDING_VERIFICATION' && !capa.verifiedAt) data.verifiedAt = null;
-    return (this.prisma as any).capaRecord.update({ where: { id }, data });
+    const updated = await (this.prisma as any).capaRecord.update({ where: { id }, data });
+    if (data.status === 'CLOSED' && capa.status !== 'CLOSED') {
+      emitDomainEvent(organizationId, 'capa.completed', { id, title: updated?.title, closedAt: updated?.closedAt });
+    }
+    return updated;
   }
 
   async removeCapa(organizationId: string, id: string) {
