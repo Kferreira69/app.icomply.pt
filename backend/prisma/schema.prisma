@@ -297,6 +297,8 @@ model Organization {
   reportSchedules ReportSchedule[]
   webhooks        Webhook[]
   apiKeys  ApiKey[]
+  vulnerabilities     Vulnerability[]
+  vulnerabilityPolicy VulnerabilityPolicy?
   orgRoles        OrgRole[]
   aiCreditUsage   AiCreditUsage[]
   aiCredential    OrgAiCredential?
@@ -470,6 +472,7 @@ model User {
   notifications    Notification[]
   auditParticipations AuditParticipant[]
   ownedPolicies    Policy[]     @relation("PolicyOwner")
+  ownedVulnerabilities Vulnerability[] @relation("VulnerabilityOwner")
   approvedPolicies Policy[]     @relation("PolicyApprover")
   policyVersions   PolicyVersion[]
   qualityDocumentsOwned      QualityDocument[]        @relation("QualityDocOwner")
@@ -876,6 +879,7 @@ model Risk {
   unifiedControlLinks UnifiedControlRisk[]
   snapshots    RiskSnapshot[]
   frameworks   RiskFramework[]
+  vulnerabilities Vulnerability[]
 
   @@map("risks")
 }
@@ -948,6 +952,7 @@ model Evidence {
   uploadedBy User      @relation(fields: [uploadedById], references: [id])
   unifiedControlLinks UnifiedControlEvidence[]
   versions   EvidenceVersion[]
+  vulnerabilityLinks VulnerabilityEvidence[]
 
   @@map("evidences")
 }
@@ -5170,4 +5175,91 @@ model LegalNoticeReceipt {
   @@index([userId, readAt])
   @@index([organizationId])
   @@map("legal_notice_receipts")
+}
+
+// ── Vulnerability Tracking (add-on) ───────────────────────────
+
+model Vulnerability {
+  id              String    @id @default(uuid())
+  organizationId  String
+  number          Int // shown as VUL-<number>, per organisation
+  title           String
+  description     String?   @db.Text
+  solution        String?   @db.Text
+  cve             String?
+  severity        String // CRITICAL | HIGH | MEDIUM | LOW | INFO
+  cvssScore       Float?
+  cvssVector      String?
+  asset           String
+  port            String?
+  source          String    @default("MANUAL") // MANUAL | IMPORT
+  sourceName      String?
+  externalKey     String? // recognises the same finding in a later import
+  importId        String?
+  status          String    @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | RISK_ACCEPTED | FALSE_POSITIVE
+  ownerId         String?
+  riskId          String?
+  discoveredAt    DateTime
+  lastSeenAt      DateTime?
+  dueAt           DateTime?
+  dueManual       Boolean   @default(false)
+  resolvedAt      DateTime?
+  resolution      String?   @db.Text
+  acceptedUntil   DateTime?
+  acceptedByName  String?
+  reminderStage   String?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  owner        User?                   @relation("VulnerabilityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  risk         Risk?                   @relation(fields: [riskId], references: [id], onDelete: SetNull)
+  evidences    VulnerabilityEvidence[]
+  events       VulnerabilityEvent[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([organizationId, externalKey])
+  @@index([status, dueAt])
+  @@map("vulnerabilities")
+}
+
+// How many days each severity has to be corrected
+model VulnerabilityPolicy {
+  organizationId String       @id
+  criticalDays   Int          @default(7)
+  highDays       Int          @default(30)
+  mediumDays     Int          @default(90)
+  lowDays        Int          @default(180)
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("vulnerability_policies")
+}
+
+model VulnerabilityEvidence {
+  id              String        @id @default(uuid())
+  vulnerabilityId String
+  evidenceId      String
+  createdAt       DateTime      @default(now())
+  vulnerability   Vulnerability @relation(fields: [vulnerabilityId], references: [id], onDelete: Cascade)
+  evidence        Evidence      @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+
+  @@unique([vulnerabilityId, evidenceId])
+  @@map("vulnerability_evidences")
+}
+
+// History of the treatment: what changed, when and by whom
+model VulnerabilityEvent {
+  id              String        @id @default(uuid())
+  vulnerabilityId String
+  userName        String?
+  kind            String // CREATED | IMPORTED | CHANGE | NOTE | REOPENED | EVIDENCE
+  detail          String        @db.Text
+  createdAt       DateTime      @default(now())
+  vulnerability   Vulnerability @relation(fields: [vulnerabilityId], references: [id], onDelete: Cascade)
+
+  @@index([vulnerabilityId, createdAt])
+  @@map("vulnerability_events")
 }

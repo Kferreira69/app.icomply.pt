@@ -40,6 +40,7 @@ export const PAGES: PageEntry[] = [
   { href: '/dora', title: 'DORA — Resiliência Operacional Digital', group: 'Segurança & Governação', keywords: 'dora resiliência tic testes setor financeiro' },
   { href: '/dora/register', title: 'DORA — Register of Information', group: 'Segurança & Governação', keywords: 'registo de informação prestadores tic terceiros contratos' },
   { href: '/soc2', title: 'SOC 2 — Trust Criteria', group: 'Segurança & Governação', keywords: 'soc2 critérios de confiança disponibilidade confidencialidade' },
+  { href: '/vulnerabilities', title: 'Vulnerabilidades', group: 'Segurança & Governação', keywords: 'vulnerability tracking vulnerabilidades cve cvss correção patch prazos scanner nessus qualys openvas importar csv pentest nis2 dora' },
   { href: '/cis', title: 'CIS Controls v8', group: 'Segurança & Governação', keywords: 'cis controls benchmark segurança técnica' },
   { href: '/tisax', title: 'TISAX — VDA ISA', group: 'Segurança & Governação', keywords: 'tisax automóvel vda isa avaliação' },
   { href: '/gdpr', title: 'RGPD · ROPA · DPIA', group: 'Privacidade', keywords: 'gdpr privacidade proteção de dados ropa atividades de tratamento aipd dpia avaliação de impacto matriz de risco obrigatoriedade parecer do encarregado epd dpo risco residual violação de dados pedidos dos titulares dsar formulário público prazo prorrogação resposta ao titular dossiê consentimento' },

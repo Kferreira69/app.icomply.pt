@@ -17,6 +17,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.22',
+    date: '2026-12-03',
+    title: 'Vulnerabilidades: registo, prazos e prova do tratamento',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Add-on Vulnerability Tracking: registe vulnerabilidades com gravidade (CVSS), ativo afetado, responsável e estado, e veja o que está fora de prazo.',
+          'Prazos de correção por gravidade, que a organização define, com um resumo diário de alertas a quem é responsável.',
+          'Importação do CSV de ferramentas de análise, com pré-visualização; uma importação seguinte não duplica e reabre o que voltou a aparecer.',
+          'Ligação a riscos e a evidências, histórico do tratamento, exportação em CSV e relatório em PDF para o auditor.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.21',
     date: '2026-12-03',
     title: 'Preço do add-on Evidência Assinada',

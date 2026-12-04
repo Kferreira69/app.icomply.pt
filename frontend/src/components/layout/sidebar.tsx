@@ -15,7 +15,7 @@ import {
   HardHat, ClipboardList, CalendarDays, Handshake, Rss,
   Plus, X, AlertOctagon, Grid3X3,
   GanttChart, BookTemplate, Plug2, GraduationCap,
-  Star, Clock, ChevronRight, SlidersHorizontal, GripVertical, Flag, Recycle, Columns2,
+  Star, Clock, ChevronRight, SlidersHorizontal, GripVertical, Flag, Recycle, Columns2, Bug,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { APP_VERSION } from '@/lib/releases';
@@ -622,6 +622,7 @@ export function useNavModel() {
             { href: '/dora/register',  label: '↳ Register of Information', icon: Database,     flagKey: 'dora' },
             { href: '/soc2',           label: 'SOC 2 — Trust Criteria',    icon: Award,        flagKey: 'soc2' },
             { href: '/cis',            label: 'CIS Controls v8',           icon: Shield,       flagKey: 'cis' },
+            { href: '/vulnerabilities', label: 'Vulnerabilidades',        icon: Bug },
             { href: '/tisax',          label: 'TISAX — VDA ISA',           icon: Car,          flagKey: 'tisax' },
             { href: '/standards/ISO_20000', label: 'ISO 20000-1 — Serviços de TI', icon: FileCheck2 },
           ],
