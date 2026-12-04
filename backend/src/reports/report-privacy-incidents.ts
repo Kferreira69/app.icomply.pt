@@ -1,0 +1,447 @@
+// Data protection (GDPR) and incidents. The data protection report never carries the name or contact of a data
+// subject: a request is told apart by the start of its identifier.
+import { CLOSED_STATUSES } from '../gdpr/dsar-common';
+import { Ctx, document, inPeriod, periodFilter } from './report-context';
+import { register, Tr } from './report-i18n';
+import { Bar, col, goodWhenZero, Kpi, percent, ReportDoc, Section, Tone } from './report-model';
+import { attentionBlock, countBars, groupBars } from './report-builders';
+
+const HOUR = 3_600_000;
+/** A data subject request in one of these states no longer waits for an answer. */
+export const GDPR_CLOSED = CLOSED_STATUSES;
+
+export const LEGAL_BASIS_PT: Record<string, string> = {
+  CONSENT: 'Consentimento', CONTRACT: 'Contrato', LEGAL_OBLIGATION: 'Obrigação legal', VITAL_INTERESTS: 'Interesses vitais',
+  PUBLIC_TASK: 'Interesse público', LEGITIMATE_INTERESTS: 'Interesse legítimo',
+};
+export const ACTIVITY_STATUS_PT: Record<string, string> = { ACTIVE: 'Ativo', INACTIVE: 'Inativo', UNDER_REVIEW: 'Em revisão' };
+export const DPIA_STATUS_PT: Record<string, string> = { DRAFT: 'Rascunho', IN_REVIEW: 'Em revisão', COMPLETED: 'Concluída' };
+export const DPIA_OUTCOME_PT: Record<string, string> = {
+  LOW_RISK: 'Risco baixo', MEDIUM_RISK: 'Risco médio', HIGH_RISK_PROCEED: 'Risco alto, avançar com medidas', HIGH_RISK_CONSULT_DPA: 'Risco alto, consultar a autoridade',
+};
+export const BREACH_SEVERITY_PT: Record<string, string> = { CRITICAL: 'Crítica', HIGH: 'Alta', MEDIUM: 'Média', LOW: 'Baixa' };
+export const BREACH_STATUS_PT: Record<string, string> = { IDENTIFIED: 'Identificada', ASSESSING: 'Em avaliação', NOTIFYING: 'Em notificação', CLOSED: 'Fechada' };
+export const DSAR_TYPE_PT: Record<string, string> = {
+  ACCESS: 'Acesso', RECTIFICATION: 'Retificação', ERASURE: 'Apagamento', RESTRICTION: 'Limitação', PORTABILITY: 'Portabilidade',
+  OBJECTION: 'Oposição', AUTOMATED: 'Decisões automatizadas',
+};
+export const DSAR_STATUS_PT: Record<string, string> = {
+  RECEIVED: 'Recebido', IN_REVIEW: 'Em revisão', PENDING_VERIFICATION: 'A verificar identidade', IN_PROGRESS: 'Em curso',
+  COMPLETED: 'Concluído', REJECTED: 'Recusado', ESCALATED: 'Escalado',
+};
+
+export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
+  const { prisma, organizationId, tr, today, now } = c;
+  const until = c.to && { createdAt: { lte: c.to } };
+  const [activities, dpias, breaches, requests] = await Promise.all([
+    prisma.dataProcessingActivity.findMany({ where: { organizationId, ...until }, orderBy: { name: 'asc' } }),
+    prisma.dpia.findMany({ where: { organizationId, ...until }, include: { activity: { select: { name: true } } }, orderBy: { title: 'asc' } }),
+    prisma.breachNotification.findMany({ where: { organizationId }, orderBy: { discoveredAt: 'desc' } }),
+    prisma.dataSubjectRequest.findMany({
+      where: { organizationId },
+      select: { id: true, requestType: true, status: true, receivedAt: true, dueAt: true, respondedAt: true, extendedAt: true },
+      orderBy: { receivedAt: 'desc' },
+    }),
+  ]);
+
+  const periodBreaches = breaches.filter((b) => inPeriod(c, b.discoveredAt) || b.status !== 'CLOSED');
+  const periodRequests = requests.filter((r) => inPeriod(c, r.receivedAt) || !CLOSED_STATUSES.includes(r.status));
+  const openBreaches = periodBreaches.filter((b) => b.status !== 'CLOSED');
+  const late72 = periodBreaches.filter((b) => {
+    const limit = b.discoveredAt.getTime() + 72 * HOUR;
+    return b.supervisoryAuthorityNotifiedAt ? b.supervisoryAuthorityNotifiedAt.getTime() > limit : b.status !== 'CLOSED' && now.getTime() > limit;
+  });
+  const openRequests = periodRequests.filter((r) => !CLOSED_STATUSES.includes(r.status));
+  const overdueRequests = openRequests.filter((r) => r.dueAt < now);
+  const answered = periodRequests.filter((r) => r.respondedAt);
+  const onTime = answered.filter((r) => r.respondedAt! <= r.dueAt);
+  const days = answered.length
+    ? Math.round(answered.reduce((s, r) => s + (r.respondedAt!.getTime() - r.receivedAt.getTime()), 0) / answered.length / (24 * HOUR))
+    : null;
+
+  const live = activities.filter((a) => a.status !== 'INACTIVE');
+  const unsafeTransfers = live.filter((a) => a.internationalTransfers && !a.transferSafeguards);
+  const lateReview = live.filter((a) => a.reviewDate && a.reviewDate < today);
+  const withoutDpia = dpias.filter((d) => d.status !== 'COMPLETED');
+
+  const summary = [
+    tr('Atividades de tratamento ativas no registo: {n}. Com transferências internacionais: {transfers}.', { n: live.length, transfers: live.filter((a) => a.internationalTransfers).length }),
+    tr('Avaliações de impacto: {total}, por concluir {open}.', { total: dpias.length, open: withoutDpia.length }),
+    tr('Violações de dados no âmbito: {total}, em aberto {open}. Fora do prazo de 72 horas: {late}.', { total: periodBreaches.length, open: openBreaches.length, late: late72.length }),
+    answered.length
+      ? tr('Pedidos de titulares no âmbito: {total}, em aberto {open}, em atraso {late}. Respondidos no prazo: {pct}% (média de {days} dias).', {
+          total: periodRequests.length, open: openRequests.length, late: overdueRequests.length, pct: percent(onTime.length, answered.length), days: days!,
+        })
+      : tr('Pedidos de titulares no âmbito: {total}, em aberto {open}, em atraso {late}.', { total: periodRequests.length, open: openRequests.length, late: overdueRequests.length }),
+  ];
+
+  const kpis: Kpi[] = [
+    { label: tr('Atividades de tratamento'), value: live.length },
+    { label: tr('DPIA por concluir'), value: withoutDpia.length, tone: goodWhenZero(withoutDpia.length) },
+    { label: tr('Violações em aberto'), value: openBreaches.length, tone: goodWhenZero(openBreaches.length, 'serious') },
+    { label: tr('Pedidos em aberto'), value: openRequests.length },
+    { label: tr('Pedidos em atraso'), value: overdueRequests.length, tone: goodWhenZero(overdueRequests.length, 'critical') },
+    { label: tr('Respondidos no prazo'), value: answered.length ? `${percent(onTime.length, answered.length)}%` : '—' },
+  ];
+
+  const sections: Section[] = [
+    {
+      title: tr('Pontos que pedem atenção'),
+      blocks: [attentionBlock([
+        ['Pedidos de titulares fora do prazo', overdueRequests.length, 'Responder ou prorrogar com justificação'],
+        ['Violações sem notificação dentro de 72 horas', late72.length, 'Registar a notificação ou a razão de não notificar'],
+        ['Transferências internacionais sem garantias indicadas', unsafeTransfers.length, 'Indicar a garantia aplicável'],
+        ['Atividades de tratamento com a revisão em atraso', lateReview.length, 'Rever o registo'],
+        ['Avaliações de impacto por concluir', withoutDpia.length, 'Concluir a avaliação'],
+      ], tr, 'Nada a assinalar.')],
+    },
+    {
+      title: tr('Registo das atividades de tratamento'),
+      blocks: [
+        { kind: 'bars', title: tr('Por fundamento de licitude'), bars: countBars(live, 'legalBasis', LEGAL_BASIS_PT, tr), empty: tr('Sem atividades registadas.') },
+        {
+          kind: 'table',
+          columns: [col(tr('Atividade'), 2.2), col(tr('Finalidade'), 2.6), col(tr('Fundamento'), 1.3), col(tr('Categorias de dados'), 1.8), col(tr('Conservação'), 1.2), col(tr('Transferências'), 1.2), col(tr('Estado'), 1)],
+          rows: activities.map((a) => [
+            a.name, a.purpose, tr.label(LEGAL_BASIS_PT, a.legalBasis), a.dataCategories.join(', ') || '—', a.retentionPeriod,
+            a.internationalTransfers ? a.transferCountries.join(', ') || tr('Sim') : tr('Não'), tr.label(ACTIVITY_STATUS_PT, a.status),
+          ]),
+          empty: tr('Sem atividades registadas.'),
+        },
+      ],
+    },
+    {
+      title: tr('Avaliações de impacto (DPIA)'),
+      blocks: [{
+        kind: 'table',
+        columns: [col(tr('Avaliação'), 2.6), col(tr('Atividade'), 2), col(tr('Estado'), 1.2), col(tr('Resultado'), 2), col(tr('Revista em'), 1.1)],
+        rows: dpias.map((d) => [d.title, d.activity?.name ?? '—', tr.label(DPIA_STATUS_PT, d.status), tr.label(DPIA_OUTCOME_PT, d.outcome), tr.day(d.reviewedAt)]),
+        empty: tr('Sem avaliações de impacto.'),
+      }],
+    },
+    {
+      title: tr('Violações de dados pessoais'),
+      blocks: [
+        { kind: 'bars', title: tr('Por gravidade'), bars: countBars(periodBreaches, 'severity', BREACH_SEVERITY_PT, tr), empty: tr('Sem violações registadas.') },
+        {
+          kind: 'table',
+          columns: [col(tr('Violação'), 2.6), col(tr('Descoberta em'), 1.2), col(tr('Gravidade'), 1), col(tr('Titulares afetados'), 1), col(tr('Autoridade notificada em'), 1.4), col(tr('Titulares informados em'), 1.4), col(tr('Estado'), 1.1)],
+          rows: periodBreaches.map((b) => [
+            b.title, tr.day(b.discoveredAt), tr.label(BREACH_SEVERITY_PT, b.severity), b.affectedDataSubjects ?? '—',
+            tr.day(b.supervisoryAuthorityNotifiedAt), tr.day(b.dataSubjectsNotifiedAt), tr.label(BREACH_STATUS_PT, b.status),
+          ]),
+          empty: tr('Sem violações registadas.'),
+        },
+      ],
+    },
+    {
+      title: tr('Pedidos dos titulares'),
+      blocks: [
+        { kind: 'bars', title: tr('Por tipo de pedido'), bars: countBars(periodRequests, 'requestType', DSAR_TYPE_PT, tr), empty: tr('Sem pedidos.') },
+        {
+          kind: 'table',
+          columns: [col(tr('Referência'), 1), col(tr('Tipo'), 1.4), col(tr('Recebido em'), 1.1), col(tr('Prazo'), 1.1), col(tr('Respondido em'), 1.1), col(tr('Estado'), 1.4), col(tr('Prazo cumprido'), 1)],
+          rows: periodRequests.map((r) => [
+            r.id.slice(0, 8), tr.label(DSAR_TYPE_PT, r.requestType), tr.day(r.receivedAt), `${tr.day(r.dueAt)}${r.extendedAt ? ` (${tr('prorrogado')})` : ''}`, tr.day(r.respondedAt),
+            tr.label(DSAR_STATUS_PT, r.status),
+            r.respondedAt ? tr(r.respondedAt <= r.dueAt ? 'Sim' : 'Não') : !CLOSED_STATUSES.includes(r.status) && r.dueAt < now ? tr('Não') : '—',
+          ]),
+          empty: tr('Sem pedidos.'),
+        },
+      ],
+    },
+  ];
+
+  return document(c, 'GDPR_STATUS', { summary, kpis, sections }, [periodFilter(c)], [
+    tr('O período aplica-se a violações e pedidos; os que continuam em aberto aparecem sempre.'),
+    tr('O relatório não inclui o nome nem o contacto dos titulares dos dados.'),
+  ]);
+}
+
+// ── Incidents ─────────────────────────────────────────────────
+
+export const NIS2_SEVERITY_PT: Record<string, string> = { CRITICAL: 'Crítica', MAJOR: 'Maior', SIGNIFICANT: 'Significativa' };
+export const NIS2_STATUS_PT: Record<string, string> = {
+  DRAFT: 'Rascunho', EARLY_WARNING_SENT: 'Alerta precoce enviado', INITIAL_REPORT_SENT: 'Notificação enviada',
+  FINAL_REPORT_SENT: 'Relatório final enviado', CLOSED: 'Fechado',
+};
+export const DORA_SEVERITY_PT: Record<string, string> = { MAJOR: 'Grave', SIGNIFICANT: 'Significativo', MINOR: 'Menor' };
+export const DORA_STATUS_PT: Record<string, string> = { OPEN: 'Aberto', INVESTIGATING: 'Em investigação', RESOLVED: 'Resolvido', CLOSED: 'Fechado' };
+export const ITSM_CATEGORY_PT: Record<string, string> = {
+  HARDWARE: 'Equipamento', SOFTWARE: 'Aplicações', NETWORK: 'Rede', SECURITY: 'Segurança', SERVICE: 'Serviço', OTHER: 'Outro',
+};
+export const ITSM_PRIORITY_PT: Record<string, string> = { P1: 'P1', P2: 'P2', P3: 'P3', P4: 'P4' };
+export const ITSM_STATUS_PT: Record<string, string> = {
+  NEW: 'Novo', ASSIGNED: 'Atribuído', IN_PROGRESS: 'Em curso', RESOLVED: 'Resolvido', CLOSED: 'Fechado', CANCELLED: 'Cancelado',
+};
+
+/** Where a legal notice stands against its deadline. */
+export function noticeState(sentAt: Date | null | undefined, due: Date, now: Date): 'ON_TIME' | 'LATE' | 'MISSING' | 'RUNNING' {
+  if (sentAt) return sentAt <= due ? 'ON_TIME' : 'LATE';
+  return now > due ? 'MISSING' : 'RUNNING';
+}
+const NOTICE_PT = { ON_TIME: 'No prazo', LATE: 'Fora do prazo', MISSING: 'Em falta', RUNNING: 'A decorrer' };
+
+const hours = (items: { start: Date; end: Date | null | undefined }[]) => {
+  const done = items.filter((x) => x.end);
+  return done.length ? Math.round(done.reduce((s, x) => s + (x.end!.getTime() - x.start.getTime()), 0) / done.length / HOUR) : null;
+};
+
+/** Incidents per month, oldest first, for the last twelve months with any. */
+function monthly(dates: Date[], tr: Tr): Bar[] {
+  const counts = new Map<string, number>();
+  for (const d of dates) {
+    const key = d.toISOString().slice(0, 7);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const month = new Intl.DateTimeFormat(tr.lang === 'pt' ? 'pt-PT' : tr.lang, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([key, value]) => ({ label: month.format(new Date(`${key}-01T00:00:00Z`)), value }));
+}
+
+export async function incidentReport(c: Ctx): Promise<ReportDoc> {
+  const { prisma, organizationId, tr, now } = c;
+  const [allNis2, allDora, allItsm] = await Promise.all([
+    prisma.nis2IncidentNotification.findMany({ where: { organizationId }, orderBy: { detectionDate: 'desc' } }),
+    prisma.doraIncident.findMany({ where: { organizationId }, orderBy: { detectedAt: 'desc' } }),
+    prisma.itsmIncident.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } }),
+  ]);
+  const itsmOpen = (i: { status: string }) => !['RESOLVED', 'CLOSED', 'CANCELLED'].includes(i.status);
+  const doraOpen = (i: { status: string }) => !['RESOLVED', 'CLOSED'].includes(i.status);
+  const nis2 = allNis2.filter((i) => inPeriod(c, i.detectionDate) || !['FINAL_REPORT_SENT', 'CLOSED'].includes(i.status));
+  const dora = allDora.filter((i) => inPeriod(c, i.detectedAt) || doraOpen(i));
+  const itsm = allItsm.filter((i) => inPeriod(c, i.createdAt) || itsmOpen(i));
+
+  const deadlines = nis2.map((i) => {
+    const at = i.detectionDate.getTime();
+    return {
+      incident: i,
+      early: noticeState(i.earlyWarningAt, new Date(at + 24 * HOUR), now),
+      initial: noticeState(i.initialReportAt, new Date(at + 72 * HOUR), now),
+      final: noticeState(i.finalReportAt, new Date(at + 30 * 24 * HOUR), now),
+    };
+  });
+  // A closed incident with no notice may not have needed one: only open ones count as missing.
+  const missed = deadlines.filter((d) => [d.early, d.initial, d.final].some((s) => s === 'LATE' || (s === 'MISSING' && d.incident.status !== 'CLOSED')));
+  const breached = itsm.filter((i) => i.slaBreached);
+  const mttr = hours(itsm.map((i) => ({ start: i.createdAt, end: i.resolvedAt ?? i.closedAt })));
+  const doraHours = hours(dora.map((i) => ({ start: i.detectedAt, end: i.resolvedAt })));
+  const loss = dora.reduce((s, i) => s + (i.estimatedLoss ?? 0), 0);
+  const total = nis2.length + dora.length + itsm.length;
+  const open = nis2.filter((i) => !['FINAL_REPORT_SENT', 'CLOSED'].includes(i.status)).length + dora.filter(doraOpen).length + itsm.filter(itsmOpen).length;
+
+  const summary = total
+    ? [
+        tr('Incidentes no âmbito: {total} (NIS2: {nis2}; DORA: {dora}; operação de TI: {itsm}). Em aberto: {open}.', { total, nis2: nis2.length, dora: dora.length, itsm: itsm.length, open }),
+        tr('Incidentes NIS2 com alguma notificação fora do prazo ou em falta: {n}.', { n: missed.length }),
+        tr('Incidentes de TI com o nível de serviço ultrapassado: {n}.', { n: breached.length }),
+      ]
+    : [tr('Não há incidentes registados no âmbito escolhido.')];
+
+  const kpis: Kpi[] = [
+    { label: tr('Incidentes'), value: total },
+    { label: tr('Em aberto'), value: open, tone: goodWhenZero(open) },
+    { label: tr('Prazos NIS2 falhados'), value: missed.length, tone: goodWhenZero(missed.length, 'critical') },
+    { label: tr('SLA ultrapassado'), value: breached.length, tone: goodWhenZero(breached.length, 'serious') },
+    { label: tr('Resolução média (TI)'), value: mttr === null ? '—' : tr('{n} h', { n: mttr }) },
+    { label: tr('Resolução média (DORA)'), value: doraHours === null ? '—' : tr('{n} h', { n: doraHours }) },
+  ];
+
+  const stateTone: Record<string, Tone> = { ON_TIME: 'good', LATE: 'serious', MISSING: 'critical', RUNNING: 'neutral' };
+  const sections: Section[] = [
+    {
+      title: tr('Evolução'),
+      blocks: [{
+        kind: 'bars', title: tr('Incidentes por mês de deteção'),
+        bars: monthly([...nis2.map((i) => i.detectionDate), ...dora.map((i) => i.detectedAt), ...itsm.map((i) => i.createdAt)], tr),
+        empty: tr('Sem incidentes.'),
+      }],
+    },
+    {
+      title: tr('NIS2'),
+      blocks: [
+        {
+          kind: 'bars', title: tr('Alerta precoce (24 horas)'),
+          bars: Object.entries(NOTICE_PT).map(([k, name]) => ({ label: tr(name), value: deadlines.filter((d) => d.early === k).length, tone: stateTone[k] })).filter((b) => b.value > 0),
+          empty: tr('Sem incidentes NIS2.'),
+        },
+        {
+          kind: 'table',
+          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.4), col(tr('Detetado em'), 1.1), col(tr('Gravidade'), 1.1), col(tr('Alerta precoce (24 h)'), 1.1), col(tr('Notificação (72 h)'), 1.1), col(tr('Relatório final (30 dias)'), 1.1), col(tr('Estado'), 1.4)],
+          rows: deadlines.map((d) => [
+            d.incident.incidentRef, d.incident.title, tr.day(d.incident.detectionDate), tr.label(NIS2_SEVERITY_PT, d.incident.severity),
+            tr(NOTICE_PT[d.early]), tr(NOTICE_PT[d.initial]), tr(NOTICE_PT[d.final]), tr.label(NIS2_STATUS_PT, d.incident.status),
+          ]),
+          empty: tr('Sem incidentes NIS2.'),
+        },
+      ],
+    },
+    {
+      title: tr('DORA'),
+      blocks: [
+        { kind: 'bars', title: tr('Por gravidade'), bars: countBars(dora, 'severity', DORA_SEVERITY_PT, tr), empty: tr('Sem incidentes DORA.') },
+        {
+          kind: 'table',
+          columns: [col(tr('Incidente'), 2.6), col(tr('Detetado em'), 1.1), col(tr('Gravidade'), 1.1), col(tr('Estado'), 1.2), col(tr('Reportado ao regulador'), 1.2), col(tr('Resolvido em'), 1.1), col(tr('Perda estimada (€)'), 1.1)],
+          rows: dora.map((i) => [i.title, tr.day(i.detectedAt), tr.label(DORA_SEVERITY_PT, i.severity), tr.label(DORA_STATUS_PT, i.status), tr(i.reportedToRegulator ? 'Sim' : 'Não'), tr.day(i.resolvedAt), i.estimatedLoss ?? '—']),
+          empty: tr('Sem incidentes DORA.'),
+        },
+        ...(loss ? [{ kind: 'text' as const, text: tr('Perda estimada total: {value} €.', { value: Math.round(loss) }) }] : []),
+      ],
+    },
+    {
+      title: tr('Operação de TI'),
+      blocks: [
+        { kind: 'bars', title: tr('Por prioridade'), bars: countBars(itsm, 'priority', ITSM_PRIORITY_PT, tr), empty: tr('Sem incidentes de TI.') },
+        { kind: 'bars', title: tr('Por categoria'), bars: groupBars(itsm, (i) => tr.label(ITSM_CATEGORY_PT, i.category)), empty: tr('Sem incidentes de TI.') },
+        {
+          kind: 'table',
+          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.8), col(tr('Aberto em'), 1.1), col(tr('Prioridade'), 0.8), col(tr('Estado'), 1.1), col(tr('Resolvido em'), 1.1), col(tr('SLA ultrapassado'), 1)],
+          rows: itsm.map((i) => [i.incidentId, i.title, tr.day(i.createdAt), i.priority, tr.label(ITSM_STATUS_PT, i.status), tr.day(i.resolvedAt ?? i.closedAt), tr(i.slaBreached ? 'Sim' : 'Não')]),
+          empty: tr('Sem incidentes de TI.'),
+        },
+      ],
+    },
+  ];
+
+  return document(c, 'INCIDENT_REPORT', { summary, kpis, sections }, [periodFilter(c)], [
+    tr('O período aplica-se à data de deteção; os incidentes em aberto aparecem sempre.'),
+    tr('Prazos NIS2 contados desde a deteção: alerta precoce 24 horas, notificação 72 horas, relatório final 30 dias.'),
+  ]);
+}
+
+register({
+  'Consentimento': ['Consent', 'Consentimiento', 'Consentement'],
+  'Contrato': ['Contract', 'Contrato', 'Contrat'],
+  'Obrigação legal': ['Legal obligation', 'Obligación legal', 'Obligation légale'],
+  'Interesses vitais': ['Vital interests', 'Intereses vitales', 'Intérêts vitaux'],
+  'Interesse público': ['Public task', 'Interés público', 'Mission d’intérêt public'],
+  'Interesse legítimo': ['Legitimate interests', 'Interés legítimo', 'Intérêt légitime'],
+  'Risco baixo': ['Low risk', 'Riesgo bajo', 'Risque faible'],
+  'Risco médio': ['Medium risk', 'Riesgo medio', 'Risque moyen'],
+  'Risco alto, avançar com medidas': ['High risk, proceed with measures', 'Riesgo alto, seguir con medidas', 'Risque élevé, poursuivre avec des mesures'],
+  'Risco alto, consultar a autoridade': ['High risk, consult the authority', 'Riesgo alto, consultar a la autoridad', 'Risque élevé, consulter l’autorité'],
+  'Identificada': ['Identified', 'Identificada', 'Identifiée'],
+  'Em notificação': ['Being notified', 'En notificación', 'En cours de notification'],
+  'Acesso': ['Access', 'Acceso', 'Accès'],
+  'Retificação': ['Rectification', 'Rectificación', 'Rectification'],
+  'Apagamento': ['Erasure', 'Supresión', 'Effacement'],
+  'Limitação': ['Restriction', 'Limitación', 'Limitation'],
+  'Portabilidade': ['Portability', 'Portabilidad', 'Portabilité'],
+  'Oposição': ['Objection', 'Oposición', 'Opposition'],
+  'Decisões automatizadas': ['Automated decisions', 'Decisiones automatizadas', 'Décisions automatisées'],
+  'Recebido': ['Received', 'Recibido', 'Reçu'],
+  'A verificar identidade': ['Verifying identity', 'Verificando identidad', 'Vérification d’identité'],
+  'Recusado': ['Rejected', 'Rechazado', 'Refusé'],
+  'Escalado': ['Escalated', 'Escalado', 'Remonté'],
+  'Atividades de tratamento ativas no registo: {n}. Com transferências internacionais: {transfers}.': ['Active processing activities in the record: {n}. With international transfers: {transfers}.', 'Actividades de tratamiento activas en el registro: {n}. Con transferencias internacionales: {transfers}.', 'Activités de traitement actives au registre : {n}. Avec transferts internationaux : {transfers}.'],
+  'Avaliações de impacto: {total}, por concluir {open}.': ['Impact assessments: {total}, still open {open}.', 'Evaluaciones de impacto: {total}, por completar {open}.', 'Analyses d’impact : {total}, à terminer {open}.'],
+  'Violações de dados no âmbito: {total}, em aberto {open}. Fora do prazo de 72 horas: {late}.': ['Data breaches in scope: {total}, open {open}. Beyond the 72-hour deadline: {late}.', 'Brechas de datos en el alcance: {total}, abiertas {open}. Fuera del plazo de 72 horas: {late}.', 'Violations de données dans le périmètre : {total}, ouvertes {open}. Hors du délai de 72 heures : {late}.'],
+  'Pedidos de titulares no âmbito: {total}, em aberto {open}, em atraso {late}. Respondidos no prazo: {pct}% (média de {days} dias).': ['Data subject requests in scope: {total}, open {open}, overdue {late}. Answered on time: {pct}% ({days} days on average).', 'Solicitudes de interesados en el alcance: {total}, abiertas {open}, atrasadas {late}. Respondidas en plazo: {pct}% (media de {days} días).', 'Demandes des personnes dans le périmètre : {total}, ouvertes {open}, en retard {late}. Répondues dans les délais : {pct} % ({days} jours en moyenne).'],
+  'Pedidos de titulares no âmbito: {total}, em aberto {open}, em atraso {late}.': ['Data subject requests in scope: {total}, open {open}, overdue {late}.', 'Solicitudes de interesados en el alcance: {total}, abiertas {open}, atrasadas {late}.', 'Demandes des personnes dans le périmètre : {total}, ouvertes {open}, en retard {late}.'],
+  'Atividades de tratamento': ['Processing activities', 'Actividades de tratamiento', 'Activités de traitement'],
+  'DPIA por concluir': ['DPIA to complete', 'EIPD por completar', 'AIPD à terminer'],
+  'Violações em aberto': ['Open breaches', 'Brechas abiertas', 'Violations ouvertes'],
+  'Pedidos em aberto': ['Open requests', 'Solicitudes abiertas', 'Demandes ouvertes'],
+  'Pedidos em atraso': ['Overdue requests', 'Solicitudes atrasadas', 'Demandes en retard'],
+  'Respondidos no prazo': ['Answered on time', 'Respondidas en plazo', 'Répondues dans les délais'],
+  'Pedidos de titulares fora do prazo': ['Data subject requests past the deadline', 'Solicitudes de interesados fuera de plazo', 'Demandes des personnes hors délai'],
+  'Responder ou prorrogar com justificação': ['Answer or extend with a reason', 'Responder o prorrogar con justificación', 'Répondre ou prolonger avec justification'],
+  'Violações sem notificação dentro de 72 horas': ['Breaches not notified within 72 hours', 'Brechas sin notificación en 72 horas', 'Violations non notifiées sous 72 heures'],
+  'Registar a notificação ou a razão de não notificar': ['Record the notification or why none is due', 'Registrar la notificación o el motivo de no notificar', 'Consigner la notification ou la raison de ne pas notifier'],
+  'Transferências internacionais sem garantias indicadas': ['International transfers without safeguards stated', 'Transferencias internacionales sin garantías indicadas', 'Transferts internationaux sans garanties indiquées'],
+  'Indicar a garantia aplicável': ['State the applicable safeguard', 'Indicar la garantía aplicable', 'Indiquer la garantie applicable'],
+  'Atividades de tratamento com a revisão em atraso': ['Processing activities overdue for review', 'Actividades de tratamiento con la revisión atrasada', 'Activités de traitement dont la revue est en retard'],
+  'Rever o registo': ['Review the record', 'Revisar el registro', 'Revoir le registre'],
+  'Avaliações de impacto por concluir': ['Impact assessments to complete', 'Evaluaciones de impacto por completar', 'Analyses d’impact à terminer'],
+  'Concluir a avaliação': ['Complete the assessment', 'Completar la evaluación', 'Terminer l’analyse'],
+  'Registo das atividades de tratamento': ['Record of processing activities', 'Registro de actividades de tratamiento', 'Registre des activités de traitement'],
+  'Por fundamento de licitude': ['By lawful basis', 'Por base de licitud', 'Par base légale'],
+  'Sem atividades registadas.': ['No activities recorded.', 'Sin actividades registradas.', 'Aucune activité enregistrée.'],
+  'Atividade': ['Activity', 'Actividad', 'Activité'],
+  'Finalidade': ['Purpose', 'Finalidad', 'Finalité'],
+  'Fundamento': ['Basis', 'Base', 'Base légale'],
+  'Categorias de dados': ['Data categories', 'Categorías de datos', 'Catégories de données'],
+  'Conservação': ['Retention', 'Conservación', 'Conservation'],
+  'Transferências': ['Transfers', 'Transferencias', 'Transferts'],
+  'Avaliações de impacto (DPIA)': ['Impact assessments (DPIA)', 'Evaluaciones de impacto (EIPD)', 'Analyses d’impact (AIPD)'],
+  'Avaliação': ['Assessment', 'Evaluación', 'Analyse'],
+  'Resultado': ['Outcome', 'Resultado', 'Résultat'],
+  'Revista em': ['Reviewed on', 'Revisada el', 'Revue le'],
+  'Sem avaliações de impacto.': ['No impact assessments.', 'Sin evaluaciones de impacto.', 'Aucune analyse d’impact.'],
+  'Violações de dados pessoais': ['Personal data breaches', 'Brechas de datos personales', 'Violations de données personnelles'],
+  'Por gravidade': ['By severity', 'Por gravedad', 'Par gravité'],
+  'Sem violações registadas.': ['No breaches recorded.', 'Sin brechas registradas.', 'Aucune violation enregistrée.'],
+  'Violação': ['Breach', 'Brecha', 'Violation'],
+  'Descoberta em': ['Discovered on', 'Descubierta el', 'Découverte le'],
+  'Gravidade': ['Severity', 'Gravedad', 'Gravité'],
+  'Titulares afetados': ['Data subjects affected', 'Interesados afectados', 'Personnes concernées'],
+  'Autoridade notificada em': ['Authority notified on', 'Autoridad notificada el', 'Autorité notifiée le'],
+  'Titulares informados em': ['Data subjects informed on', 'Interesados informados el', 'Personnes informées le'],
+  'Pedidos dos titulares': ['Data subject requests', 'Solicitudes de los interesados', 'Demandes des personnes concernées'],
+  'Por tipo de pedido': ['By request type', 'Por tipo de solicitud', 'Par type de demande'],
+  'Sem pedidos.': ['No requests.', 'Sin solicitudes.', 'Aucune demande.'],
+  'Referência': ['Reference', 'Referencia', 'Référence'],
+  'Recebido em': ['Received on', 'Recibida el', 'Reçue le'],
+  'Prazo cumprido': ['On time', 'En plazo', 'Dans les délais'],
+  'prorrogado': ['extended', 'prorrogado', 'prolongé'],
+  'O período aplica-se a violações e pedidos; os que continuam em aberto aparecem sempre.': ['The period applies to breaches and requests; the ones still open always appear.', 'El periodo se aplica a brechas y solicitudes; las que siguen abiertas aparecen siempre.', 'La période s’applique aux violations et aux demandes ; celles encore ouvertes apparaissent toujours.'],
+  'O relatório não inclui o nome nem o contacto dos titulares dos dados.': ['The report includes neither the name nor the contact of the data subjects.', 'El informe no incluye el nombre ni el contacto de los interesados.', 'Le rapport n’inclut ni le nom ni les coordonnées des personnes concernées.'],
+  'Significativa': ['Significant', 'Significativa', 'Significatif'],
+  'Alerta precoce enviado': ['Early warning sent', 'Alerta temprana enviada', 'Alerte précoce envoyée'],
+  'Notificação enviada': ['Notification sent', 'Notificación enviada', 'Notification envoyée'],
+  'Relatório final enviado': ['Final report sent', 'Informe final enviado', 'Rapport final envoyé'],
+  'Grave': ['Major', 'Grave', 'Majeur'],
+  'Significativo': ['Significant', 'Significativo', 'Significatif'],
+  'Aberto': ['Open', 'Abierto', 'Ouvert'],
+  'Em investigação': ['Investigating', 'En investigación', 'En cours d’analyse'],
+  'Resolvido': ['Resolved', 'Resuelto', 'Résolu'],
+  'Equipamento': ['Hardware', 'Equipos', 'Matériel'],
+  'Aplicações': ['Software', 'Aplicaciones', 'Logiciels'],
+  'Rede': ['Network', 'Red', 'Réseau'],
+  'Segurança': ['Security', 'Seguridad', 'Sécurité'],
+  'Serviço': ['Service', 'Servicio', 'Service'],
+  'Outro': ['Other', 'Otro', 'Autre'],
+  'P1': ['P1', 'P1', 'P1'],
+  'P2': ['P2', 'P2', 'P2'],
+  'P3': ['P3', 'P3', 'P3'],
+  'P4': ['P4', 'P4', 'P4'],
+  'Novo': ['New', 'Nuevo', 'Nouveau'],
+  'Atribuído': ['Assigned', 'Asignado', 'Attribué'],
+  'Cancelado': ['Cancelled', 'Cancelado', 'Annulé'],
+  'No prazo': ['On time', 'En plazo', 'Dans les délais'],
+  'Fora do prazo': ['Late', 'Fuera de plazo', 'Hors délai'],
+  'A decorrer': ['Running', 'En plazo abierto', 'Délai en cours'],
+  'Incidentes no âmbito: {total} (NIS2: {nis2}; DORA: {dora}; operação de TI: {itsm}). Em aberto: {open}.': ['Incidents in scope: {total} (NIS2: {nis2}; DORA: {dora}; IT operations: {itsm}). Open: {open}.', 'Incidentes en el alcance: {total} (NIS2: {nis2}; DORA: {dora}; operación de TI: {itsm}). Abiertos: {open}.', 'Incidents dans le périmètre : {total} (NIS2 : {nis2} ; DORA : {dora} ; exploitation informatique : {itsm}). Ouverts : {open}.'],
+  'Incidentes NIS2 com alguma notificação fora do prazo ou em falta: {n}.': ['NIS2 incidents with a late or missing notice: {n}.', 'Incidentes NIS2 con alguna notificación fuera de plazo o pendiente: {n}.', 'Incidents NIS2 avec une notification tardive ou manquante : {n}.'],
+  'Incidentes de TI com o nível de serviço ultrapassado: {n}.': ['IT incidents that breached the service level: {n}.', 'Incidentes de TI con el nivel de servicio superado: {n}.', 'Incidents informatiques ayant dépassé le niveau de service : {n}.'],
+  'Não há incidentes registados no âmbito escolhido.': ['No incidents recorded in the chosen scope.', 'No hay incidentes registrados en el alcance elegido.', 'Aucun incident enregistré dans le périmètre choisi.'],
+  'Prazos NIS2 falhados': ['Missed NIS2 deadlines', 'Plazos NIS2 incumplidos', 'Délais NIS2 manqués'],
+  'SLA ultrapassado': ['SLA breached', 'SLA superado', 'SLA dépassé'],
+  'Resolução média (TI)': ['Average resolution (IT)', 'Resolución media (TI)', 'Résolution moyenne (informatique)'],
+  'Resolução média (DORA)': ['Average resolution (DORA)', 'Resolución media (DORA)', 'Résolution moyenne (DORA)'],
+  '{n} h': ['{n} h', '{n} h', '{n} h'],
+  'Evolução': ['Trend', 'Evolución', 'Évolution'],
+  'Incidentes por mês de deteção': ['Incidents by month of detection', 'Incidentes por mes de detección', 'Incidents par mois de détection'],
+  'Sem incidentes.': ['No incidents.', 'Sin incidentes.', 'Aucun incident.'],
+  'NIS2': ['NIS2', 'NIS2', 'NIS2'],
+  'DORA': ['DORA', 'DORA', 'DORA'],
+  'Alerta precoce (24 horas)': ['Early warning (24 hours)', 'Alerta temprana (24 horas)', 'Alerte précoce (24 heures)'],
+  'Sem incidentes NIS2.': ['No NIS2 incidents.', 'Sin incidentes NIS2.', 'Aucun incident NIS2.'],
+  'Incidente': ['Incident', 'Incidente', 'Incident'],
+  'Detetado em': ['Detected on', 'Detectado el', 'Détecté le'],
+  'Alerta precoce (24 h)': ['Early warning (24 h)', 'Alerta temprana (24 h)', 'Alerte précoce (24 h)'],
+  'Notificação (72 h)': ['Notification (72 h)', 'Notificación (72 h)', 'Notification (72 h)'],
+  'Relatório final (30 dias)': ['Final report (30 days)', 'Informe final (30 días)', 'Rapport final (30 jours)'],
+  'Sem incidentes DORA.': ['No DORA incidents.', 'Sin incidentes DORA.', 'Aucun incident DORA.'],
+  'Reportado ao regulador': ['Reported to the regulator', 'Comunicado al regulador', 'Signalé au régulateur'],
+  'Resolvido em': ['Resolved on', 'Resuelto el', 'Résolu le'],
+  'Perda estimada (€)': ['Estimated loss (€)', 'Pérdida estimada (€)', 'Perte estimée (€)'],
+  'Perda estimada total: {value} €.': ['Total estimated loss: €{value}.', 'Pérdida estimada total: {value} €.', 'Perte estimée totale : {value} €.'],
+  'Operação de TI': ['IT operations', 'Operación de TI', 'Exploitation informatique'],
+  'Por prioridade': ['By priority', 'Por prioridad', 'Par priorité'],
+  'Sem incidentes de TI.': ['No IT incidents.', 'Sin incidentes de TI.', 'Aucun incident informatique.'],
+  'Por categoria': ['By category', 'Por categoría', 'Par catégorie'],
+  'Aberto em': ['Opened on', 'Abierto el', 'Ouvert le'],
+  'O período aplica-se à data de deteção; os incidentes em aberto aparecem sempre.': ['The period applies to the detection date; open incidents always appear.', 'El periodo se aplica a la fecha de detección; los incidentes abiertos aparecen siempre.', 'La période s’applique à la date de détection ; les incidents ouverts apparaissent toujours.'],
+  'Prazos NIS2 contados desde a deteção: alerta precoce 24 horas, notificação 72 horas, relatório final 30 dias.': ['NIS2 deadlines counted from detection: early warning 24 hours, notification 72 hours, final report 30 days.', 'Plazos NIS2 contados desde la detección: alerta temprana 24 horas, notificación 72 horas, informe final 30 días.', 'Délais NIS2 comptés à partir de la détection : alerte précoce 24 heures, notification 72 heures, rapport final 30 jours.'],
+});

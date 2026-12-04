@@ -449,4 +449,13 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
   'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
   'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
+  // saved reports (Advanced Reporting add-on)
+  'Disponível com o add-on Advanced Reporting.': ['Available with the Advanced Reporting add-on.', 'Disponible con el add-on Advanced Reporting.', 'Disponible avec le module Advanced Reporting.'],
+  'Não tem acesso a um dos módulos deste relatório.': ['You do not have access to one of the modules of this report.', 'No tiene acceso a uno de los módulos de este informe.', 'Vous n’avez pas accès à l’un des modules de ce rapport.'],
+  'Escolha o relatório guardado': ['Choose the saved report', 'Elija el informe guardado', 'Choisissez le rapport enregistré'],
+  'Configuração inválida': ['Invalid configuration', 'Configuración no válida', 'Configuration non valide'],
+  'Cada lista só pode entrar uma vez': ['Each list can only be added once', 'Cada lista solo puede incluirse una vez', 'Chaque liste ne peut être ajoutée qu’une fois'],
+  'O número de linhas vai de 1 a {max}': ['The number of rows goes from 1 to {max}', 'El número de filas va de 1 a {max}', 'Le nombre de lignes va de 1 à {max}'],
+  'Escolha pelo menos um indicador ou uma lista': ['Choose at least one indicator or one list', 'Elija al menos un indicador o una lista', 'Choisissez au moins un indicateur ou une liste'],
+  'No máximo {max} relatórios guardados': ['At most {max} saved reports', 'Máximo {max} informes guardados', '{max} rapports enregistrés au maximum'],
 };

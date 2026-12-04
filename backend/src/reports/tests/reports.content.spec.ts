@@ -1,10 +1,11 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ReportsService, reportName } from '../reports.service';
 import { buildReport, overview } from '../report-builders';
 import { loadDataset, ReportDataset } from '../report-data';
 import { reportPdf } from '../report-pdf';
 import { reportWorkbook } from '../report-excel';
 import { REPORT_KINDS } from '../report-model';
+import { isBasicKind } from '../report-builders';
 
 const ORG = 'org-1';
 const NOW = new Date('2026-12-04T10:00:00Z');
@@ -23,7 +24,7 @@ const risk = (over: any = {}) => ({
 });
 
 describe('report content', () => {
-  it.each(REPORT_KINDS)('%s renders with no data, saying so', async (kind) => {
+  it.each(REPORT_KINDS.filter(isBasicKind))('%s renders with no data, saying so', async (kind) => {
     const doc = buildReport(kind, dataset());
     expect(doc.summary.length).toBeGreaterThan(0);
     expect(doc.sections.length).toBeGreaterThan(0);
@@ -52,7 +53,8 @@ describe('report content', () => {
   });
 
   it('names the file with the date first', () => {
-    expect(reportName('RISK_REGISTER', NOW)).toBe('20261204_Registo_de_Riscos');
+    expect(reportName('Registo de Riscos', NOW)).toBe('20261204_Registo_de_Riscos');
+    expect(reportName('Mensal: a/b'+String.fromCharCode(13, 10), NOW)).toBe('20261204_Mensal_a_b');
   });
 });
 
@@ -86,10 +88,14 @@ describe('report filters', () => {
 });
 
 describe('download and requests', () => {
-  const service = (prisma: any, storage: any = {}) =>
-    new ReportsService(prisma, storage, {} as any, { get: jest.fn() } as any, {} as any);
+  const service = (prisma: any, storage: any = {}, addon = false, levels: Record<string, number> = {}) =>
+    new ReportsService(
+      prisma, storage, {} as any, { get: jest.fn() } as any, {} as any,
+      { hasAddon: jest.fn().mockResolvedValue(addon) } as any,
+      { getUserPermissions: jest.fn().mockResolvedValue(levels) } as any,
+    );
 
-  const ready = { id: 'r1', organizationId: ORG, status: 'READY', s3Key: 'reports/org-1/a.pdf', format: 'PDF', name: '20261204_Registo_de_Riscos' };
+  const ready = { id: 'r1', organizationId: ORG, type: 'RISK_REGISTER', status: 'READY', s3Key: 'reports/org-1/a.pdf', format: 'PDF', name: '20261204_Registo_de_Riscos' };
 
   // The storage service is only reachable inside the server's network: a redirect to it gave "Network Error".
   it('sends the file itself, also when it lives in object storage', async () => {
@@ -126,14 +132,41 @@ describe('download and requests', () => {
     const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
     const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } });
     const written = jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
-    await s.generate(ORG, type as any, 'PDF' as any);
+    await s.generate(ORG, 'u', type as any, 'PDF' as any);
     expect(create.mock.calls[0][0].data).toMatchObject({ type, name: expect.stringMatching(/_Resumo_de_Conformidade$/) });
     expect(written).toHaveBeenCalled();
   });
 
+  it.each([
+    ['EXECUTIVE_DASHBOARD', 'en', /_Executive_Dashboard$/],
+    ['AUDIT_REPORT', 'fr', /_Rapport_Consolidé_des_Audits$/],
+  ])('gives %s its own content to who has the add-on, in the language asked for', async (type, language, name) => {
+    const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
+    const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } }, {}, true, { audits: 1 });
+    jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
+    await s.generate(ORG, 'u', type as any, 'PDF' as any, {}, language);
+    expect(create.mock.calls[0][0].data.name).toMatch(name);
+    expect(create.mock.calls[0][0].data.parameters).toMatchObject({ language, content: type });
+  });
+
+  it('neither writes nor shows a report of a module the person cannot read', async () => {
+    const create = jest.fn();
+    const hidden = { ...ready, type: 'GDPR_STATUS', parameters: { modules: ['gdpr'] } };
+    const prisma = {
+      organization: { findUnique: jest.fn() },
+      report: { create, updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([hidden, ready]), findFirst: jest.fn().mockResolvedValue(hidden) },
+    };
+    const s = service(prisma, {}, false, { reports: 2, gdpr: 0 });
+    await expect(s.generate(ORG, 'u', 'GDPR_STATUS' as any, 'PDF' as any)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(s.downloadReport('r1', ORG, {} as any, 'u')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(s.remove('r1', ORG, 'u')).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await s.findAll(ORG, 'u')).map((r) => r.type)).toEqual([ready.type]);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('refuses a type it does not know and a period that ends before it starts', async () => {
     const s = service({});
-    await expect(s.generate(ORG, 'OTHER' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.generate(ORG, 'u', 'OTHER' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
     await expect(s.getComplianceSummary(ORG, { from: '2026-02-01', to: '2026-01-01' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(s.getComplianceSummary(ORG, { from: '2026-02-31' })).rejects.toBeInstanceOf(BadRequestException);
   });

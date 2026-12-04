@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Headers, Param, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Response } from 'express';
 import { StreamableFile } from '@nestjs/common';
@@ -25,15 +25,17 @@ export class ReportsController {
   @ApiOperation({ summary: 'Generate a compliance report' })
   generate(
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
     @Body() body: { type: ReportType; format: ReportFormat; parameters?: Record<string, any> },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.service.generate(orgId, body.type, body.format, body.parameters);
+    return this.service.generate(orgId, userId, body.type, body.format, body.parameters, acceptLanguage);
   }
 
   @Get()
   @RequireModule('reports', 1)
-  findAll(@CurrentUser('organizationId') orgId: string) {
-    return this.service.findAll(orgId);
+  findAll(@CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.service.findAll(orgId, userId);
   }
 
   @Get('summary')
@@ -52,8 +54,8 @@ export class ReportsController {
   @Get('options')
   @RequireModule('reports', 1)
   @ApiOperation({ summary: 'Projects and standards to filter by, and whether email is configured' })
-  getOptions(@CurrentUser('organizationId') orgId: string) {
-    return this.service.getOptions(orgId);
+  getOptions(@CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.service.getOptions(orgId, userId);
   }
 
   @Get('kpis')
@@ -69,22 +71,23 @@ export class ReportsController {
   download(
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    return this.service.downloadReport(id, orgId, res);
+    return this.service.downloadReport(id, orgId, res, userId);
   }
 
   @Delete(':id')
   @RequireModule('reports', 2)
   @ApiOperation({ summary: 'Delete a generated report and its file' })
-  remove(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
-    return this.service.remove(id, orgId);
+  remove(@Param('id') id: string, @CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.service.remove(id, orgId, userId);
   }
 
   @Get(':id')
   @RequireModule('reports', 1)
-  findOne(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
-    return this.service.findOne(id, orgId);
+  findOne(@Param('id') id: string, @CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.service.findOne(id, orgId, userId);
   }
 
   // ── Report schedules ──────────────────────────────────────────
@@ -92,8 +95,8 @@ export class ReportsController {
   @Get('schedules/list')
   @RequireModule('reports', 1)
   @ApiOperation({ summary: 'List report schedules' })
-  listSchedules(@CurrentUser('organizationId') orgId: string) {
-    return this.service.listSchedules(orgId);
+  listSchedules(@CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.service.listSchedules(orgId, userId);
   }
 
   @Post('schedules')
@@ -103,8 +106,9 @@ export class ReportsController {
     @CurrentUser('organizationId') orgId: string,
     @CurrentUser('id') userId: string,
     @Body() dto: any,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.service.createSchedule(orgId, userId, dto);
+    return this.service.createSchedule(orgId, userId, dto, acceptLanguage);
   }
 
   @Put('schedules/:id')
@@ -113,9 +117,10 @@ export class ReportsController {
   updateSchedule(
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
     @Body() dto: any,
   ) {
-    return this.service.updateSchedule(id, orgId, dto);
+    return this.service.updateSchedule(id, orgId, dto, userId);
   }
 
   @Delete('schedules/:id')
@@ -124,8 +129,9 @@ export class ReportsController {
   removeSchedule(
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
   ) {
-    return this.service.removeSchedule(id, orgId);
+    return this.service.removeSchedule(id, orgId, userId);
   }
 
   @Post('schedules/:id/run')
@@ -134,7 +140,8 @@ export class ReportsController {
   runSchedule(
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
   ) {
-    return this.service.runScheduleNow(id, orgId);
+    return this.service.runScheduleNow(id, orgId, userId);
   }
 }

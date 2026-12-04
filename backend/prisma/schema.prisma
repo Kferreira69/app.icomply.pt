@@ -184,6 +184,12 @@ enum ReportType {
   TASK_STATUS
   EVIDENCE_GAP
   EXECUTIVE_DASHBOARD
+  FRAMEWORK_STATUS
+  VENDOR_RISK
+  POLICY_STATUS
+  GDPR_STATUS
+  INCIDENT_REPORT
+  CUSTOM_REPORT
 }
 
 enum ReportFormat {
@@ -295,6 +301,8 @@ model Organization {
   orgAddresses    OrgAddress[]
   orgContacts     OrgContact[]
   reportSchedules ReportSchedule[]
+  reportDefinitions ReportDefinition[]
+  metricSnapshots   MetricSnapshot[]
   webhooks        Webhook[]
   apiKeys  ApiKey[]
   vulnerabilities     Vulnerability[]
@@ -1092,6 +1100,8 @@ model ReportSchedule {
   isActive       Boolean  @default(true)
   lastRunAt      DateTime?
   nextRunAt      DateTime?
+  attachFile     Boolean  @default(false) // add-on Advanced Reporting: the file goes with the email
+  definitionId   String?                 // add-on Advanced Reporting: a custom report instead of a type
   createdById    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -1100,6 +1110,36 @@ model ReportSchedule {
 
   @@index([organizationId, isActive])
   @@map("report_schedules")
+}
+
+// Add-on Advanced Reporting: a report the client composed (indicators, lists, filters, comparison).
+model ReportDefinition {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  config         Json
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("report_definitions")
+}
+
+// Add-on Advanced Reporting: the indicators of one day, to compare periods and draw their evolution.
+model MetricSnapshot {
+  id             String   @id @default(uuid())
+  organizationId String
+  day            DateTime @db.Date
+  values         Json
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, day])
+  @@map("metric_snapshots")
 }
 
 // ─── Excel Imports ───────────────────────────────────────────
