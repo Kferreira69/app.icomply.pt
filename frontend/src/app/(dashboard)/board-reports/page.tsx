@@ -6,20 +6,23 @@ import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import {
   boardReportsApi, risksApi, auditsApi,
-  capaApi, policiesApi, orgApi,
+  capaApi, policiesApi, reportsApi,
 } from '@/lib/api';
 import {
   FileText, Plus, CheckCircle, Clock, Users, Download,
-  Send, Loader2, Shield, X, Edit2, TrendingUp, TrendingDown,
+  Send, Loader2, Shield, X, Edit2, PenLine,
   AlertTriangle, BarChart3, Target, ChevronRight,
   Printer, Flag, ArrowUpRight,
 } from 'lucide-react';
 import {
-  LineChart, Line, BarChart, Bar, Cell,
+  BarChart, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
   ResponsiveContainer,
 } from 'recharts';
 import { cn, formatDate } from '@/lib/utils';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useAuthStore } from '@/store/auth-store';
+import type { ReportOverview } from '@/components/reports/shared';
 import Link from 'next/link';
 import { format } from 'date-fns';
 
@@ -38,21 +41,6 @@ const SECTIONS = [
   'compliance_overview', 'risk_summary', 'incident_overview', 'audit_results', 'vendor_risk',
   'policy_status', 'nis2_compliance', 'dora_compliance', 'gdpr_summary', 'management_actions',
 ];
-
-// Sample series; the position in the list is the 0-based month index.
-const SCORE_TREND_6M = [
-  { iso27001: 62, gdpr: 58, nis2: 54 },
-  { iso27001: 67, gdpr: 61, nis2: 59 },
-  { iso27001: 71, gdpr: 66, nis2: 63 },
-  { iso27001: 75, gdpr: 70, nis2: 68 },
-  { iso27001: 80, gdpr: 74, nis2: 72 },
-  { iso27001: 87, gdpr: 78, nis2: 76 },
-];
-
-const monthLabel = (index: number, locale: string) => {
-  const month = new Date(2026, index, 1).toLocaleDateString(intlLocale(locale), { month: 'short' }).replace('.', '');
-  return month.charAt(0).toUpperCase() + month.slice(1);
-};
 
 const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none';
 
@@ -113,7 +101,10 @@ function ScoreGauge({ score, label }: { score: number; label: string }) {
 }
 
 /** Tab bar */
-type Tab = 'sumario' | 'score' | 'riscos' | 'frameworks' | 'acoes' | 'relatorios';
+type Tab = 'sumario' | 'riscos' | 'frameworks' | 'acoes' | 'relatorios';
+
+/** How far along the projects of a standard are. It is progress of the work, not a statement of conformity. */
+const stage = (score: number) => (score >= 80 ? 'advanced' : score >= 50 ? 'ongoing' : 'initial');
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main page
@@ -122,12 +113,15 @@ type Tab = 'sumario' | 'score' | 'riscos' | 'frameworks' | 'acoes' | 'relatorios
 export default function BoardReportsPage() {
   const t = useTranslations('boardReports');
   const tc = useTranslations('common');
+  const tr = useTranslations('reports');
   const locale = useLocale();
   const qc = useQueryClient();
+  const { can } = usePermissions();
+  const canWrite = can('reports', 2);
+  const myEmail = useAuthStore((state) => state.user?.email?.toLowerCase());
 
   const TABS: { key: Tab; label: string }[] = [
     { key: 'sumario',    label: t('tabs.summary')    },
-    { key: 'score',      label: t('tabs.trend')      },
     { key: 'riscos',     label: t('tabs.risks')      },
     { key: 'frameworks', label: t('tabs.frameworks') },
     { key: 'acoes',      label: t('tabs.actions')    },
@@ -139,7 +133,7 @@ export default function BoardReportsPage() {
 
   // Board packs modal state
   const [showNew,     setShowNew]     = useState(false);
-  const [selected,    setSelected]    = useState<any>(null);
+  const [selectedId,  setSelectedId]  = useState<string | null>(null);
   const [newForm,     setNewForm]     = useState({ title: '', period: '', sections: SECTIONS });
   const [signerForm,  setSignerForm]  = useState([{ name: '', email: '', role: '' }]);
   const [showEdit,    setShowEdit]    = useState(false);
@@ -151,20 +145,24 @@ export default function BoardReportsPage() {
     queryFn: () => boardReportsApi.list().then(r => r.data),
   });
 
+  // Always the pack as the server has it now, so a signature or a change shows at once.
+  const selected: any = (reports as any[]).find((r) => r.id === selectedId) ?? null;
+
   const { data: packData } = useQuery({
     queryKey: ['board-pack', selected?.id],
     queryFn: () => selected ? boardReportsApi.packData(selected.id).then(r => r.data) : null,
     enabled: !!selected?.id,
   });
 
-  const { data: dashData } = useQuery({
-    queryKey: ['org-dashboard'],
-    queryFn: () => orgApi.dashboard().then(r => r.data),
+  // The same numbers as the Reports page and its files.
+  const { data: summary } = useQuery<ReportOverview>({
+    queryKey: ['reports', 'summary', {}],
+    queryFn: () => reportsApi.summary().then(r => r.data),
   });
 
   const { data: risksData } = useQuery({
     queryKey: ['risks', 'board'],
-    queryFn: () => risksApi.list({ limit: 100 }).then(r => r.data),
+    queryFn: () => risksApi.list({ limit: 200 }).then(r => r.data),
   });
 
   const { data: capaData } = useQuery({
@@ -187,35 +185,37 @@ export default function BoardReportsPage() {
   const capaList:  any[]   = capaData?.data  ?? capaData ?? [];
   const auditsList: any[]  = auditsData?.data ?? auditsData ?? [];
 
-  const overallScore      = dashData?.complianceScore ?? dashData?.score ?? 0;
-  const prevScore         = dashData?.previousScore   ?? overallScore - 5;
-  const scoreDelta        = overallScore - prevScore;
-  const activeFrameworks  = dashData?.activeFrameworks ?? dashData?.frameworkCount ?? 0;
-  const compliantFw       = dashData?.compliantFrameworks ?? Math.round(activeFrameworks * 0.7);
+  const overallScore      = Math.round(summary?.complianceScore ?? 0);
 
-  const criticalRisks     = risksList.filter((r: any) => r.level === 'CRITICAL' || r.riskLevel === 'CRITICAL');
-  const highRisks         = risksList.filter((r: any) => r.level === 'HIGH'     || r.riskLevel === 'HIGH');
+  const openRisks         = risksList.filter((r: any) => !['CLOSED', 'ACCEPTED'].includes(r.status));
+  const criticalRisks     = openRisks.filter((r: any) => r.riskLevel === 'CRITICAL');
+  const highRisks         = openRisks.filter((r: any) => r.riskLevel === 'HIGH');
+  const criticalCount     = summary?.risks.CRITICAL ?? 0;
+  const highCount         = summary?.risks.HIGH ?? 0;
   const topRisks          = [...criticalRisks, ...highRisks].slice(0, 5);
+  const hasPlan           = (r: any) => Boolean(r.treatmentPlan || r.mitigationPlan);
 
   const now               = new Date();
-  const overdueCapas      = capaList.filter((c: any) => c.dueDate && new Date(c.dueDate) < now && c.status !== 'CLOSED' && c.status !== 'DONE');
+  const today             = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const overdueCapas      = capaList.filter((c: any) => c.dueDate && new Date(c.dueDate) < today && !['CLOSED', 'CANCELLED'].includes(c.status));
 
   const quarterStart      = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
-  const quarterEnd        = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 0);
+  const nextQuarter       = new Date(quarterStart.getFullYear(), quarterStart.getMonth() + 3, 1);
   const thisQtrAudits     = auditsList.filter((a: any) => {
-    const d = a.scheduledAt ? new Date(a.scheduledAt) : null;
-    return d && d >= quarterStart && d <= quarterEnd;
+    const d = a.startDate ? new Date(a.startDate) : null;
+    return a.status !== 'CANCELLED' && d && d >= quarterStart && d < nextQuarter;
   });
 
-  // Framework bar chart data — from dashData.domainScores or fallback
-  const frameworkScores: any[] = (dashData?.domainScores ?? []).length > 0
-    ? dashData.domainScores.map((d: any) => ({ name: d.domain, score: d.score }))
-    : [
-        { name: 'ISO 27001', score: 87 },
-        { name: 'GDPR',      score: 78 },
-        { name: 'NIS2',      score: 76 },
-        { name: 'DORA',      score: 68 },
-      ];
+  // Average progress of the projects of each standard.
+  const byStandard = new Map<string, number[]>();
+  for (const p of summary?.projects.list ?? []) {
+    if (p.framework) byStandard.set(p.framework, [...(byStandard.get(p.framework) ?? []), p.complianceScore]);
+  }
+  const frameworkScores = [...byStandard].map(([name, scores]) => ({
+    name,
+    score: Math.round(scores.reduce((a, b) => a + b, 0) / scores.length),
+  }));
+  const advancedStandards = frameworkScores.filter((f) => f.score >= 80).length;
 
   // Action items for board
   const actionItems: Array<{ priority: 'critical' | 'high' | 'medium'; description: string; owner?: string; deadline?: string; href: string }> = [
@@ -226,17 +226,24 @@ export default function BoardReportsPage() {
       deadline: c.dueDate,
       href: '/capa',
     })),
+    ...[...criticalRisks, ...highRisks].filter((r: any) => !hasPlan(r)).slice(0, 3).map((r: any) => ({
+      priority: r.riskLevel === 'CRITICAL' ? 'critical' as const : 'high' as const,
+      description: t(r.riskLevel === 'CRITICAL' ? 'action.unplannedCritical' : 'action.unplannedHigh', { title: r.title }),
+      owner: resolveOwner(r) ?? undefined,
+      deadline: undefined,
+      href: '/risks',
+    })),
     ...criticalRisks.filter((r: any) => !resolveOwner(r)).slice(0, 2).map((r: any) => ({
       priority: 'high' as const,
-      description: t('action.unownedRisk', { title: r.title ?? r.name }),
+      description: t('action.unownedRisk', { title: r.title }),
       deadline: undefined,
       href: '/risks',
     })),
     ...thisQtrAudits.filter((a: any) => a.status !== 'COMPLETED').slice(0, 2).map((a: any) => ({
       priority: 'medium' as const,
-      description: t('action.pendingAudit', { title: a.title ?? a.name }),
-      owner: a.auditor?.firstName ?? undefined,
-      deadline: a.scheduledAt,
+      description: t('action.pendingAudit', { title: a.title }),
+      owner: a.leadAuditor ?? undefined,
+      deadline: a.endDate ?? undefined,
       href: '/audits',
     })),
   ];
@@ -247,10 +254,25 @@ export default function BoardReportsPage() {
     medium:   'bg-amber-100 text-amber-700 border border-amber-300',
   };
 
+  const packStats = packData?.stats
+    ? [
+        { label: t('stats.highRisks'), value: (packData.stats.riskCounts?.critical ?? 0) + (packData.stats.riskCounts?.high ?? 0), color: 'text-red-600', bg: 'bg-red-50' },
+        { label: t('stats.openCapas'), value: packData.stats.openCapas ?? 0, color: 'text-orange-600', bg: 'bg-orange-50' },
+        { label: t('stats.expiringEvidence'), value: packData.stats.evidenceExpiring ?? 0, color: 'text-amber-600', bg: 'bg-amber-50' },
+        { label: t('stats.completedAudits'), value: packData.stats.completedAudits ?? 0, color: 'text-green-600', bg: 'bg-green-50' },
+      ]
+    : [];
+
   // ── Mutations ──────────────────────────────────────────────────
   const createMutation = useMutation({
     mutationFn: (d: any) => boardReportsApi.create(d),
-    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['board-reports'] }); setShowNew(false); },
+    onSuccess:  (res: any) => {
+      qc.invalidateQueries({ queryKey: ['board-reports'] });
+      setShowNew(false);
+      setNewForm({ title: '', period: '', sections: SECTIONS });
+      setSelectedId(res.data?.id ?? null);
+      setActiveTab('relatorios');
+    },
   });
   const updateMutation = useMutation({
     mutationFn: (d: any) => boardReportsApi.update(selected!.id, d),
@@ -258,6 +280,10 @@ export default function BoardReportsPage() {
   });
   const requestSignoffMutation = useMutation({
     mutationFn: ({ id, signers }: any) => boardReportsApi.requestSignoff(id, signers),
+    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['board-reports'] }); setSignerForm([{ name: '', email: '', role: '' }]); },
+  });
+  const signMutation = useMutation({
+    mutationFn: (id: string) => boardReportsApi.sign(id),
     onSuccess:  () => qc.invalidateQueries({ queryKey: ['board-reports'] }),
   });
 
@@ -289,12 +315,14 @@ export default function BoardReportsPage() {
             >
               <Printer className="w-4 h-4" /> {t('header.print')}
             </button>
-            <button
-              onClick={() => setShowNew(true)}
-              className="flex items-center gap-2 bg-white text-indigo-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-indigo-50"
-            >
-              <Plus className="w-4 h-4" /> {t('header.newReport')}
-            </button>
+            {canWrite && (
+              <button
+                onClick={() => setShowNew(true)}
+                className="flex items-center gap-2 bg-white text-indigo-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-indigo-50"
+              >
+                <Plus className="w-4 h-4" /> {t('header.newReport')}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -336,15 +364,6 @@ export default function BoardReportsPage() {
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col md:flex-row items-center gap-8">
             <div className="flex flex-col items-center gap-2">
               <ScoreGauge score={overallScore} label={t('kpi.overallScore')} />
-              <div className={cn(
-                'flex items-center gap-1.5 text-sm font-semibold',
-                scoreDelta >= 0 ? 'text-green-600' : 'text-red-500',
-              )}>
-                {scoreDelta >= 0
-                  ? <TrendingUp className="w-4 h-4" />
-                  : <TrendingDown className="w-4 h-4" />}
-                {t('vsLastMonth', { value: `${scoreDelta >= 0 ? '+' : ''}${scoreDelta}` })}
-              </div>
             </div>
 
             {/* Top-line KPIs */}
@@ -352,22 +371,22 @@ export default function BoardReportsPage() {
               {[
                 {
                   label: t('kpi.activeFrameworks'),
-                  value: `${compliantFw} / ${activeFrameworks}`,
-                  sub: t('compliantSub'),
+                  value: frameworkScores.length,
+                  sub: t('advancedCount', { count: advancedStandards }),
                   icon: Shield,
                   color: 'bg-indigo-50 text-indigo-600',
                 },
                 {
                   label: t('kpi.criticalRisks'),
-                  value: criticalRisks.length,
-                  sub: t('highCount', { count: highRisks.length }),
+                  value: criticalCount,
+                  sub: t('highCount', { count: highCount }),
                   icon: AlertTriangle,
                   color: 'bg-red-50 text-red-600',
                 },
                 {
                   label: t('kpi.overdueCapas'),
-                  value: overdueCapas.length,
-                  sub: t('totalCount', { count: capaList.length }),
+                  value: summary?.overdueCapas ?? 0,
+                  sub: t('totalCount', { count: summary?.totalCapas ?? 0 }),
                   icon: Clock,
                   color: 'bg-orange-50 text-orange-600',
                 },
@@ -396,23 +415,6 @@ export default function BoardReportsPage() {
             </div>
           </div>
 
-          {/* Quick stats from pack data */}
-          {(packData) && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {[
-                { label: t('stats.highRisks'), value: packData.stats?.risks ?? 0, color: 'text-red-600', bg: 'bg-red-50' },
-                { label: t('stats.openCapas'), value: packData.stats?.openCapas ?? 0, color: 'text-orange-600', bg: 'bg-orange-50' },
-                { label: t('stats.expiringEvidence'), value: packData.stats?.evidenceExpiring ?? 0, color: 'text-amber-600', bg: 'bg-amber-50' },
-                { label: t('stats.completedAudits'), value: packData.stats?.completedAudits ?? 0, color: 'text-green-600', bg: 'bg-green-50' },
-              ].map(s => (
-                <div key={s.label} className={cn('rounded-xl p-4 text-center', s.bg)}>
-                  <p className={cn('text-3xl font-black', s.color)}>{s.value}</p>
-                  <p className="text-xs text-gray-500 mt-1">{s.label}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
           {/* Policy stats */}
           {policyData && (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
@@ -438,94 +440,6 @@ export default function BoardReportsPage() {
       )}
 
       {/* ════════════════════════════════════════════════════════
-          TAB: Evolução do Score
-      ════════════════════════════════════════════════════════ */}
-      {(activeTab === 'score') && (
-        <div className="space-y-5">
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-blue-600" />
-                  {t('trendTitle')}
-                </h3>
-                <p className="text-xs text-gray-500 mt-0.5">{t('trendSubtitle')}</p>
-              </div>
-              <div className="flex items-center gap-3 flex-wrap justify-end">
-                {[
-                  { key: 'iso27001', label: 'ISO 27001', color: '#2563eb' },
-                  { key: 'gdpr',     label: 'GDPR',      color: '#16a34a' },
-                  { key: 'nis2',     label: 'NIS2',       color: '#7c3aed' },
-                ].map(fw => (
-                  <div key={fw.key} className="flex items-center gap-1.5">
-                    <div className="w-3 h-0.5 rounded" style={{ backgroundColor: fw.color }} />
-                    <span className="text-xs text-gray-500">{fw.label}</span>
-                  </div>
-                ))}
-                <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-0.5 rounded border-t-2 border-dashed border-red-400" />
-                  <span className="text-xs text-gray-500">{t('threshold')}</span>
-                </div>
-              </div>
-            </div>
-            <div className="min-w-0">
-            <ResponsiveContainer width="100%" height={280} className="md:!h-[280px] !h-[192px]">
-              <LineChart data={SCORE_TREND_6M.map((point, i) => ({ month: monthLabel(i, locale), ...point }))} margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
-                <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#6b7280' }} tickLine={false} axisLine={false} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#6b7280' }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
-                <Tooltip
-                  contentStyle={{ borderRadius: '10px', border: '1px solid #e5e7eb', fontSize: '12px', boxShadow: '0 4px 6px -1px rgba(0,0,0,.1)' }}
-                  formatter={(v: number, name: string) => [`${v}%`, name === 'iso27001' ? 'ISO 27001' : name.toUpperCase()]}
-                />
-                <ReferenceLine y={80} stroke="#ef4444" strokeDasharray="6 3" strokeWidth={1.5} label={{ value: '80%', position: 'right', fontSize: 10, fill: '#ef4444' }} />
-                <Line type="monotone" dataKey="iso27001" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 4, fill: '#2563eb', strokeWidth: 0 }} activeDot={{ r: 5 }} />
-                <Line type="monotone" dataKey="gdpr"     stroke="#16a34a" strokeWidth={2.5} dot={{ r: 4, fill: '#16a34a', strokeWidth: 0 }} activeDot={{ r: 5 }} />
-                <Line type="monotone" dataKey="nis2"     stroke="#7c3aed" strokeWidth={2.5} dot={{ r: 4, fill: '#7c3aed', strokeWidth: 0 }} activeDot={{ r: 5 }} />
-              </LineChart>
-            </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Domain scores horizontal bars */}
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-            <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-indigo-500" /> {t('currentByFramework')}
-            </h3>
-            <div className="space-y-4">
-              {frameworkScores.map((fw: any) => {
-                const { text, stroke } = scoreColor(fw.score);
-                return (
-                  <div key={fw.name}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-sm font-medium text-gray-700">{fw.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className={cn('text-sm font-bold', text)}>{fw.score}%</span>
-                        <span className={cn(
-                          'text-xs px-2 py-0.5 rounded-full font-medium border',
-                          fw.score >= 80 ? 'bg-green-50 text-green-700 border-green-200'
-                            : fw.score >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200'
-                            : 'bg-red-50 text-red-700 border-red-200',
-                        )}>
-                          {t(`conformity.${fw.score >= 80 ? 'yes' : fw.score >= 50 ? 'partial' : 'no'}`)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{ width: `${Math.min(fw.score, 100)}%`, backgroundColor: stroke }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════════════════════════════════════
           TAB: Top Riscos
       ════════════════════════════════════════════════════════ */}
       {(activeTab === 'riscos') && (
@@ -536,9 +450,9 @@ export default function BoardReportsPage() {
                 <h3 className="font-bold text-gray-900 flex items-center gap-2">
                   <AlertTriangle className="w-5 h-5 text-red-500" /> {t('topRisksTitle')}
                 </h3>
-                {(criticalRisks.length + highRisks.length) > 0 && (
+                {(criticalCount + highCount) > 0 && (
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {t('topRisksSubtitle', { count: criticalRisks.length + highRisks.length })}
+                    {t('topRisksSubtitle', { count: criticalCount + highCount })}
                   </p>
                 )}
               </div>
@@ -564,12 +478,12 @@ export default function BoardReportsPage() {
                   <div className="col-span-2">{t('riskLevel.estado')}</div>
                 </div>
                 {topRisks.map((risk: any, i: number) => {
-                  const level = risk.level ?? risk.riskLevel ?? 'HIGH';
+                  const level = risk.riskLevel ?? 'HIGH';
                   return (
                     <div key={risk.id ?? i} className="grid grid-cols-12 gap-3 px-6 py-4 items-center hover:bg-gray-50 transition-colors">
                       <div className="col-span-1">
                         <span className={cn('inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border', heatColor(level))}>
-                          {level === 'CRITICAL' ? '🔴' : '🟠'}
+                          {t(`level.${level}`)}
                         </span>
                       </div>
                       <div className="col-span-4">
@@ -577,10 +491,10 @@ export default function BoardReportsPage() {
                         {risk.category && <p className="text-xs text-gray-400 mt-0.5">{risk.category}</p>}
                       </div>
                       <div className="col-span-1 text-center hidden md:block">
-                        <span className="text-sm font-bold text-gray-700">{risk.likelihood ?? '—'}</span>
+                        <span className="text-sm font-bold text-gray-700">{risk.likelihood ? tr(`likelihood.${risk.likelihood}`) : '—'}</span>
                       </div>
                       <div className="col-span-1 text-center hidden md:block">
-                        <span className="text-sm font-bold text-gray-700">{risk.impact ?? '—'}</span>
+                        <span className="text-sm font-bold text-gray-700">{risk.impact ? tr(`impact.${risk.impact}`) : '—'}</span>
                       </div>
                       <div className="col-span-4 md:col-span-3">
                         <span className="text-xs text-gray-600">
@@ -590,11 +504,12 @@ export default function BoardReportsPage() {
                       <div className="col-span-2">
                         <span className={cn(
                           'text-xs px-2 py-0.5 rounded-full font-medium',
-                          risk.treatmentStatus === 'MITIGATED' ? 'bg-green-100 text-green-700' :
-                          risk.treatmentStatus === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-700' :
-                          'bg-red-100 text-red-700',
+                          risk.status === 'MITIGATED' ? 'bg-green-100 text-green-700'
+                            : hasPlan(risk) ? 'bg-blue-100 text-blue-700'
+                            : 'bg-red-100 text-red-700',
                         )}>
-                          {t(`treatment.${['MITIGATED', 'IN_PROGRESS'].includes(risk.treatmentStatus) ? risk.treatmentStatus : 'PENDING'}`)}
+                          {t(`riskStatus.${risk.status}`)}
+                          {risk.status !== 'MITIGATED' && !hasPlan(risk) && ` · ${t('noPlan')}`}
                         </span>
                       </div>
                     </div>
@@ -615,7 +530,11 @@ export default function BoardReportsPage() {
             <h3 className="text-base font-bold text-gray-900 mb-6 flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-indigo-500" /> {t('conformFramework')}
             </h3>
-            <div className="min-w-0">
+            <p className="-mt-4 mb-4 text-xs text-gray-500">{t('progressHint')}</p>
+            {frameworkScores.length === 0 && (
+              <p className="py-10 text-center text-sm text-gray-400">{t('noStandards')}</p>
+            )}
+            <div className={cn('min-w-0', frameworkScores.length === 0 && 'hidden')}>
             <ResponsiveContainer width="100%" height={240} className="md:!h-[240px] !h-[192px]">
               <BarChart
                 data={frameworkScores}
@@ -627,14 +546,14 @@ export default function BoardReportsPage() {
                 <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: '#374151' }} tickLine={false} axisLine={false} width={80} />
                 <Tooltip
                   contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb', fontSize: '12px' }}
-                  formatter={(v: number) => [`${v}%`, 'Score']}
+                  formatter={(v: number) => [`${v}%`, t('progress')]}
                 />
-                <ReferenceLine x={80} stroke="#ef4444" strokeDasharray="4 2" strokeWidth={1.5} />
+                <ReferenceLine x={80} stroke="#9ca3af" strokeDasharray="4 2" strokeWidth={1.5} />
                 <Bar dataKey="score" radius={[0, 4, 4, 0]} maxBarSize={28}>
                   {frameworkScores.map((fw: any, i: number) => (
                     <Cell
                       key={i}
-                      fill={fw.score >= 80 ? '#16a34a' : fw.score >= 50 ? '#ca8a04' : '#dc2626'}
+                      fill={scoreColor(fw.score).stroke}
                     />
                   ))}
                 </Bar>
@@ -656,7 +575,7 @@ export default function BoardReportsPage() {
                           <div className="h-full rounded-full" style={{ width: `${fw.score}%`, backgroundColor: stroke }} />
                         </div>
                         <span className={cn('text-xs font-bold', text)}>
-                          {t(`conformity.${fw.score >= 80 ? 'yes' : fw.score >= 50 ? 'partial' : 'no'}`)}
+                          {t(`stage.${stage(fw.score)}`)}
                         </span>
                       </div>
                     </div>
@@ -738,12 +657,14 @@ export default function BoardReportsPage() {
                 {t('packCta')}
               </p>
             </div>
-            <button
-              onClick={() => { setActiveTab('relatorios'); setShowNew(true); }}
-              className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-indigo-700 shrink-0"
-            >
-              <Plus className="w-4 h-4" /> {t('newBoardPack')}
-            </button>
+            {canWrite && (
+              <button
+                onClick={() => { setActiveTab('relatorios'); setShowNew(true); }}
+                className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-indigo-700 shrink-0"
+              >
+                <Plus className="w-4 h-4" /> {t('newBoardPack')}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -764,7 +685,7 @@ export default function BoardReportsPage() {
             ) : (reports as any[]).map((r: any) => (
               <button
                 key={r.id}
-                onClick={() => setSelected(r)}
+                onClick={() => setSelectedId(r.id)}
                 className={cn(
                   'w-full text-left bg-white rounded-2xl border shadow-sm p-4 transition-all hover:shadow-md',
                   selected?.id === r.id ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-gray-100',
@@ -803,7 +724,7 @@ export default function BoardReportsPage() {
                   <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold', STATUS_CONFIG[selected.status]?.color || '')}>
                     {STATUS_CONFIG[selected.status] ? t(`status.${selected.status}`) : null}
                   </span>
-                  {selected.status === 'DRAFT' && (
+                  {canWrite && selected.status === 'DRAFT' && (
                     <button
                       onClick={() => { setEditForm({ title: selected.title, period: selected.period, sections: selected.sections ?? [] }); setShowEdit(true); }}
                       className="flex items-center gap-1.5 text-xs text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-xl font-medium"
@@ -816,16 +737,11 @@ export default function BoardReportsPage() {
 
               <div className="p-5 space-y-5">
                 {/* Pack data stats */}
-                {packData && (
-                  <div className="grid grid-cols-4 gap-3">
-                    {[
-                      { label: t('stats.highRisks'),          value: packData.stats?.risks ?? 0,             color: 'text-red-600 bg-red-50'     },
-                      { label: t('stats.openCapas'),         value: packData.stats?.openCapas ?? 0,         color: 'text-orange-600 bg-orange-50' },
-                      { label: t('stats.expiringEvidence'),  value: packData.stats?.evidenceExpiring ?? 0,  color: 'text-amber-600 bg-amber-50'  },
-                      { label: t('stats.completedAudits'), value: packData.stats?.completedAudits ?? 0,   color: 'text-green-600 bg-green-50'  },
-                    ].map(s => (
-                      <div key={s.label} className={cn('rounded-xl p-3 text-center', s.color.split(' ')[1])}>
-                        <p className={cn('text-2xl font-black', s.color.split(' ')[0])}>{s.value}</p>
+                {packStats.length > 0 && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {packStats.map(s => (
+                      <div key={s.label} className={cn('rounded-xl p-3 text-center', s.bg)}>
+                        <p className={cn('text-2xl font-black', s.color)}>{s.value}</p>
                         <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
                       </div>
                     ))}
@@ -855,17 +771,32 @@ export default function BoardReportsPage() {
                             <p className="text-sm font-semibold text-gray-900">{s.name}</p>
                             <p className="text-xs text-gray-500">{s.role} · {s.email}</p>
                           </div>
-                          {s.signedAt
-                            ? <span className="text-xs text-green-600 font-medium">{formatDate(s.signedAt)}</span>
-                            : <span className="text-xs text-gray-400">{t('pending')}</span>}
+                          {s.signedAt ? (
+                            <span className="text-xs text-green-600 font-medium">{formatDate(s.signedAt)}</span>
+                          ) : s.email?.toLowerCase() === myEmail ? (
+                            <button
+                              onClick={() => signMutation.mutate(selected.id)}
+                              disabled={signMutation.isPending}
+                              className="flex items-center gap-1.5 bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+                            >
+                              {signMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PenLine className="w-3.5 h-3.5" />}
+                              {t('sign')}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-gray-400">{t('pending')}</span>
+                          )}
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
+                {selected.signoffs?.some((s: any) => !s.signedAt) && (
+                  <p className="text-xs text-gray-500">{t('noSignerEmail')}</p>
+                )}
+
                 {/* Request signoff */}
-                {selected.status === 'DRAFT' && (
+                {canWrite && selected.status === 'DRAFT' && (
                   <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 space-y-3">
                     <p className="text-sm font-semibold text-indigo-900">{t('requestSignoffTitle')}</p>
                     {signerForm.map((signer, i) => (
@@ -928,10 +859,10 @@ export default function BoardReportsPage() {
               <tbody>
                 {topRisks.map((risk: any, i: number) => (
                   <tr key={i} className="border-b">
-                    <td className="py-2 px-3">{t.has(`level.${risk.level ?? risk.riskLevel}`) ? t(`level.${risk.level ?? risk.riskLevel}`) : risk.level ?? risk.riskLevel}</td>
+                    <td className="py-2 px-3">{t(`level.${risk.riskLevel}`)}</td>
                     <td className="py-2 px-3 font-medium">{risk.title ?? risk.name}</td>
-                    <td className="py-2 px-3 text-center">{risk.likelihood ?? '—'}</td>
-                    <td className="py-2 px-3 text-center">{risk.impact ?? '—'}</td>
+                    <td className="py-2 px-3 text-center">{risk.likelihood ? tr(`likelihood.${risk.likelihood}`) : '—'}</td>
+                    <td className="py-2 px-3 text-center">{risk.impact ? tr(`impact.${risk.impact}`) : '—'}</td>
                     <td className="py-2 px-3 text-gray-500">{resolveOwner(risk) ?? t('noOwner')}</td>
                   </tr>
                 ))}
@@ -946,8 +877,8 @@ export default function BoardReportsPage() {
             <thead>
               <tr className="border-b bg-gray-50">
                 <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('framework')}</th>
-                <th className="text-right py-2 px-3 font-semibold text-gray-600">{t('score')}</th>
-                <th className="text-right py-2 px-3 font-semibold text-gray-600">{t('riskLevel.estado')}</th>
+                <th className="text-right py-2 px-3 font-semibold text-gray-600">{t('progress')}</th>
+                <th className="text-right py-2 px-3 font-semibold text-gray-600">{t('phase')}</th>
               </tr>
             </thead>
             <tbody>
@@ -956,7 +887,7 @@ export default function BoardReportsPage() {
                   <td className="py-2 px-3 font-medium">{fw.name}</td>
                   <td className="py-2 px-3 text-right">{fw.score}%</td>
                   <td className="py-2 px-3 text-right">
-                    {t(`conformity.${fw.score >= 80 ? 'yes' : fw.score >= 50 ? 'partial' : 'no'}`)}
+                    {t(`stage.${stage(fw.score)}`)}
                   </td>
                 </tr>
               ))}

@@ -17,7 +17,7 @@ const text: HelpKbText = {
     },
     {
       q: '¿Cómo exporto informes para la dirección?',
-      a: 'En Informes → Board Reports puede generar PDF ejecutivos con la puntuación de cumplimiento, los riesgos y el avance por marco normativo.',
+      a: 'En Informes elija el tipo, los filtros (proyecto, norma, periodo) y el formato: PDF, Excel o JSON. En Board Reports se prepara el board pack para la aprobación del órgano de dirección; para guardarlo en PDF use «Imprimir».',
     },
     {
       q: '¿Están seguros mis datos?',
@@ -282,15 +282,15 @@ const text: HelpKbText = {
       articles: [
         {
           title: 'Cómo generar un Board Report para la dirección',
-          body: 'En Informes → Board Reports, seleccione el periodo y haga clic en "Generar Pack". El informe incluye: puntuación de cumplimiento, evolución histórica, principales riesgos HIGH/CRITICAL, avance por marco normativo, acciones pendientes y referencias normativas (NIS2 art. 20, DORA art. 5). Expórtelo en PDF para imprimirlo o presentarlo en digital.',
+          body: 'En Informes → Board Reports haga clic en «Nuevo informe», indique el título y el periodo y guarde. En la pestaña «Board Packs», abra el pack, añada los firmantes (nombre, correo y cargo) y haga clic en «Pedir aprobación». No se envía correo: cada firmante entra en la aplicación, abre el pack y hace clic en «Firmar». Las cifras son las actuales de la organización (cumplimiento, riesgos, CAPA, evidencias y auditorías). Para guardarlo en PDF use «Imprimir».',
         },
         {
           title: 'Cómo programar informes automáticos',
-          body: 'En Informes → Programaciones → Nueva programación, defina: tipo de informe, frecuencia (diaria/semanal/mensual), formato (PDF o Excel) y destinatarios de correo. Los informes se generan automáticamente y se envían a la hora configurada sin necesidad de ninguna acción manual.',
+          body: 'En Informes → Informes programados haga clic en «Nueva programación» y defina el nombre, el tipo, el formato (PDF, Excel o JSON), la frecuencia (diaria, semanal, mensual o trimestral), los destinatarios y, si quiere, el proyecto y la norma. Cada envío refleja la situación del día en que se genera. Con «Generar ahora» lo prueba sin esperar. Si el entorno no tiene el correo configurado, la pantalla lo avisa y el informe queda solo en el historial.',
         },
         {
           title: '¿Dónde veo el historial de informes generados?',
-          body: 'En Informes → Historial encontrará todos los informes generados con fecha, tipo y formato. Haga clic en cualquier informe para descargarlo. Los informes se conservan durante 12 meses.',
+          body: 'En Informes → Historial de informes verá los informes generados con el tipo, el formato, la fecha y los filtros usados. Puede filtrar por tipo, descargar y borrar. Los nombres de archivo empiezan por la fecha (AAAAMMDD) y los documentos se redactan en portugués.',
         },
         {
           title: 'Cómo usar el endpoint GET /reports/kpis',

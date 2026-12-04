@@ -134,26 +134,26 @@ const content: Record<string, HelpContent> = {
   reports: {
     title: 'Reports',
     description:
-      'The reports module produces formal compliance documentation in PDF and Excel. Configure automatic reports to be sent periodically to stakeholders.',
+      'Compliance reports in PDF, Excel or JSON, with the indicators on screen, filters, history and scheduled sending.',
     sections: [
       {
-        heading: 'Generating Reports',
-        text: 'Generate Compliance Summary, Risk Register, Task Status and Evidence Gap reports at any time. Reports remain available in the history for later download.',
+        heading: 'Filters and indicators',
+        text: 'Choose the project, the standard and the period: they apply to the indicators, the charts and the files you generate.',
       },
       {
-        heading: 'Automatic Scheduling',
-        text: 'Configure automatic reports with Daily, Weekly, Monthly or Quarterly frequency. Add email recipients so that they receive the reports automatically, with no manual work.',
+        heading: 'Generate and download',
+        text: 'Compliance Summary, Risk Register, Task Status and Evidence Gaps. The file downloads when ready and stays in the history. The report of an audit is generated on the audit’s page.',
       },
       {
-        heading: 'Visual Indicators',
-        text: 'The reports dashboard includes compliance, risk distribution and task status charts. Use these indicators in presentations to managers and compliance committees.',
+        heading: 'Scheduled reports',
+        text: 'Daily, weekly, monthly or quarterly, with email recipients. “Generate now” lets you try a schedule without waiting.',
       },
     ],
     tips: [
-      'Set up a monthly Compliance Summary report for top management.',
-      'The Evidence Gap report identifies controls without enough documentation.',
-      'Excel reports are ideal for detailed analysis and data handling.',
-      'Keep the report history as evidence of continuous monitoring.',
+      'Schedule a monthly Compliance Summary for top management.',
+      'The Evidence Gaps report shows tasks without evidence and evidence that is expired or about to expire.',
+      'Use Excel to work with the data and PDF to present it.',
+      'The documents are written in Portuguese.',
     ],
   },
 

@@ -1,0 +1,148 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { ReportsService, reportName } from '../reports.service';
+import { buildReport, overview } from '../report-builders';
+import { loadDataset, ReportDataset } from '../report-data';
+import { reportPdf } from '../report-pdf';
+import { reportWorkbook } from '../report-excel';
+import { REPORT_KINDS } from '../report-model';
+
+const ORG = 'org-1';
+const NOW = new Date('2026-12-04T10:00:00Z');
+
+function dataset(extra: Partial<ReportDataset> = {}): ReportDataset {
+  return {
+    organization: 'Org', filters: {}, now: NOW, complianceScore: 70, scoreIsOfProjects: false,
+    projects: [], tasks: [], risks: [], evidence: [], audits: [], capas: [],
+    ...extra,
+  };
+}
+
+const risk = (over: any = {}) => ({
+  id: 'r', title: 'Risco', category: 'Cibersegurança', status: 'ASSESSED', inherentScore: 20, residualScore: null,
+  likelihood: 'LIKELY', impact: 'CATASTROPHIC', owner: null, treatmentPlan: null, createdAt: NOW, closedAt: null, ...over,
+});
+
+describe('report content', () => {
+  it.each(REPORT_KINDS)('%s renders with no data, saying so', async (kind) => {
+    const doc = buildReport(kind, dataset());
+    expect(doc.summary.length).toBeGreaterThan(0);
+    expect(doc.sections.length).toBeGreaterThan(0);
+    expect((await reportPdf(doc)).subarray(0, 4).toString()).toBe('%PDF');
+    expect((await reportWorkbook(doc)).subarray(0, 2).toString()).toBe('PK');
+  });
+
+  it('counts open risks only, by level and in the probability × impact matrix', () => {
+    const data = overview(dataset({
+      risks: [risk(), risk({ status: 'CLOSED' }), risk({ inherentScore: 4, likelihood: 'RARE', impact: 'MINOR' })],
+    }));
+    expect(data.risks).toEqual({ CRITICAL: 1, HIGH: 0, MEDIUM: 0, LOW: 1 });
+    expect(data.riskMatrix[3][4]).toBe(1);
+    expect(data.riskMatrix[0][1]).toBe(1);
+    expect(data.totals).toMatchObject({ risks: 3, openRisks: 2 });
+  });
+
+  it('treats an approved evidence past its expiry date as expired, not as valid', () => {
+    const data = overview(dataset({
+      evidence: [
+        { status: 'APPROVED', expiresAt: new Date('2026-01-01') },
+        { status: 'APPROVED', expiresAt: new Date('2027-01-01') },
+      ],
+    }));
+    expect(data.evidence).toMatchObject({ APPROVED: 1, EXPIRED: 1 });
+  });
+
+  it('names the file with the date first', () => {
+    expect(reportName('RISK_REGISTER', NOW)).toBe('20261204_Registo_de_Riscos');
+  });
+});
+
+describe('report filters', () => {
+  const prismaFor = () => {
+    const many = () => jest.fn().mockResolvedValue([]);
+    return {
+      organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) },
+      framework: { findUnique: jest.fn().mockResolvedValue({ name: 'ISO' }) },
+      project: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', name: 'P', complianceScore: 40 }]) },
+      task: { findMany: many() }, risk: { findMany: many() }, evidence: { findMany: many() },
+      audit: { findMany: many() }, capa: { findMany: many() },
+    } as any;
+  };
+
+  it('applies the project to every kind of record, tasks and risks included', async () => {
+    const prisma = prismaFor();
+    const data = await loadDataset(prisma, ORG, { projectId: 'p1' }, async () => 99, NOW);
+    expect(prisma.task.findMany.mock.calls[0][0].where.projectId).toEqual({ in: ['p1'] });
+    expect(JSON.stringify(prisma.risk.findMany.mock.calls[0][0].where)).toContain('"projectId":{"in":["p1"]}');
+    expect(prisma.evidence.findMany.mock.calls[0][0].where.AND[0].projectId).toEqual({ in: ['p1'] });
+    expect(data).toMatchObject({ complianceScore: 40, scoreIsOfProjects: true, projectName: 'P' });
+  });
+
+  it('without filters uses the index of the organisation and keeps audits with no project', async () => {
+    const prisma = prismaFor();
+    const data = await loadDataset(prisma, ORG, {}, async () => 99, NOW);
+    expect(data.complianceScore).toBe(99);
+    expect(prisma.audit.findMany.mock.calls[0][0].where.AND[0]).toEqual({ OR: [{ organizationId: ORG }, { project: { organizationId: ORG } }] });
+  });
+});
+
+describe('download and requests', () => {
+  const service = (prisma: any, storage: any = {}) =>
+    new ReportsService(prisma, storage, {} as any, { get: jest.fn() } as any, {} as any);
+
+  const ready = { id: 'r1', organizationId: ORG, status: 'READY', s3Key: 'reports/org-1/a.pdf', format: 'PDF', name: '20261204_Registo_de_Riscos' };
+
+  // The storage service is only reachable inside the server's network: a redirect to it gave "Network Error".
+  it('sends the file itself, also when it lives in object storage', async () => {
+    const res: any = { set: jest.fn(), redirect: jest.fn() };
+    const storage = { readLocalFile: jest.fn().mockReturnValue(null), readS3Buffer: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.7')) };
+    const file = await service({ report: { findFirst: jest.fn().mockResolvedValue(ready) } }, storage).downloadReport('r1', ORG, res);
+    expect(file.getStream().read().toString()).toBe('%PDF-1.7');
+    expect(res.redirect).not.toHaveBeenCalled();
+    expect(res.set).toHaveBeenCalledWith('Content-Disposition', expect.stringContaining('filename="20261204_Registo_de_Riscos.pdf"'));
+  });
+
+  it('says so when the file is gone, and never reads another organisation', async () => {
+    const findFirst = jest.fn().mockResolvedValue(ready);
+    const storage = { readLocalFile: () => null, readS3Buffer: async () => null };
+    await expect(service({ report: { findFirst } }, storage).downloadReport('r1', ORG, {} as any)).rejects.toBeInstanceOf(NotFoundException);
+    expect(findFirst.mock.calls[0][0].where).toEqual({ id: 'r1', organizationId: ORG });
+  });
+
+  it('does not expose the storage key or address in the history', async () => {
+    const prisma = {
+      report: {
+        updateMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([{ ...ready, s3Url: 'http://minio:9000/x', parameters: { labels: [{ label: 'Projeto', value: 'P' }] } }]),
+      },
+    };
+    const [item] = await service(prisma).findAll(ORG);
+    expect(item).not.toHaveProperty('s3Key');
+    expect(item).not.toHaveProperty('s3Url');
+    expect(item.filters).toEqual([{ label: 'Projeto', value: 'P' }]);
+  });
+
+  // Both were accepted before there was content of their own for them: whoever uses them keeps the compliance summary.
+  it.each(['AUDIT_REPORT', 'EXECUTIVE_DASHBOARD'])('still accepts %s with no audit, as a compliance summary', async (type) => {
+    const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
+    const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } });
+    const written = jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
+    await s.generate(ORG, type as any, 'PDF' as any);
+    expect(create.mock.calls[0][0].data).toMatchObject({ type, name: expect.stringMatching(/_Resumo_de_Conformidade$/) });
+    expect(written).toHaveBeenCalled();
+  });
+
+  it('refuses a type it does not know and a period that ends before it starts', async () => {
+    const s = service({});
+    await expect(s.generate(ORG, 'OTHER' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.getComplianceSummary(ORG, { from: '2026-02-01', to: '2026-01-01' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.getComplianceSummary(ORG, { from: '2026-02-31' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  // With the time of day kept, a daily schedule was due seconds after the 06:00 job and ran every other day.
+  it('makes a daily schedule due before the next morning job, and months follow the calendar', () => {
+    const next = (frequency: string, now: string) => (service({}) as any).calcNextRun(frequency, new Date(now)).toISOString();
+    expect(next('DAILY', '2026-12-04T06:00:03Z')).toBe('2026-12-05T00:00:00.000Z');
+    expect(next('MONTHLY', '2027-01-31T06:00:00Z')).toBe('2027-02-28T00:00:00.000Z');
+    expect(next('QUARTERLY', '2026-12-04T06:00:00Z')).toBe('2027-03-04T00:00:00.000Z');
+  });
+});

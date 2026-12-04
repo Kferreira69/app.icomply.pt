@@ -10,6 +10,25 @@ export const RELEASES_FR: ReleaseTexts = {
       "Les incidents critiques ouverts sont désormais comptés (RGPD, NIS2, DORA et ITSM).",
     ]],
   },
+  '2026.12.28': {
+    title: 'Des rapports plus complets et le téléchargement corrigé',
+    items: [
+      [
+        'Dans Rapports, filtrez par projet, norme et période : le filtre vaut pour les indicateurs à l’écran et pour les fichiers que vous générez.',
+        'Carte de chaleur des risques ouverts, graphiques des risques, des tâches et des preuves, et avancement des projets.',
+        'Les rapports planifiés peuvent être générés immédiatement et limités à un projet et à une norme ; l’historique se filtre par type et permet de supprimer.',
+      ],
+      [
+        'Les fichiers comportent une synthèse, les points d’attention et le détail, et leur nom commence par la date. Les documents sont rédigés en portugais.',
+        'Dans Board Reports, chaque signataire signe le board pack dans l’application.',
+      ],
+      [
+        'Le téléchargement d’un rapport ne provoque plus d’erreur réseau, y compris depuis la page d’un audit.',
+        'Les planifications quotidiennes s’exécutent désormais tous les jours.',
+        'Board Reports n’affiche plus de chiffres d’exemple ; l’onglet d’évolution du score a été retiré, faute d’historique réel.',
+      ],
+    ],
+  },
   '2026.12.27': {
     title: "Écrans de gouvernance lisibles",
     items: [[

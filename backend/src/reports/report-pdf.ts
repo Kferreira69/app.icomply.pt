@@ -1,0 +1,273 @@
+// A4 drawing of a ReportDoc: cover band, executive summary, indicators, charts, tables that wrap and repeat
+// their header on a new page, and numbered pages. Montserrat from assets/fonts.
+import * as fs from 'fs';
+import * as path from 'path';
+import type { Block, Column, ReportDoc, Tone } from './report-model';
+
+const FONT_DIR = path.join(process.cwd(), 'assets', 'fonts');
+const INK = '#0F172A';
+const MUTED = '#64748B';
+const LINE = '#E2E8F0';
+const PANEL = '#F1F5F9';
+const BRAND = '#1E3A8A';
+const SERIES = '#2563EB';
+
+// Status steps: always next to a label or number, never colour alone.
+const TONE: Record<Tone, string> = { neutral: SERIES, good: '#15803D', warning: '#B45309', serious: '#C2410C', critical: '#B91C1C' };
+const TINT: Record<Tone, string> = { neutral: '#DBEAFE', good: '#DCFCE7', warning: '#FEF3C7', serious: '#FFEDD5', critical: '#FEE2E2' };
+
+const MARGIN = 44;
+const FOOTER = 52;
+// Without ligatures "fi" stays two letters when the text of the PDF is searched or copied
+const PLAIN: any = { features: { liga: false, clig: false } };
+
+export async function reportPdf(report: ReportDoc): Promise<Buffer> {
+  const pdfkit = await import('pdfkit');
+  const PDFDocument = (pdfkit as any).default ?? pdfkit;
+  const doc = new PDFDocument({
+    size: 'A4', margin: MARGIN, bufferPages: true,
+    info: { Title: `${report.title} · ${report.organization}`, Author: 'iComply' },
+  });
+  const chunks: Buffer[] = [];
+  const done = new Promise<Buffer>((resolve, reject) => {
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+
+  // The PDF is still produced if the image lacks the font files
+  const regular = path.join(FONT_DIR, 'Montserrat-Regular.ttf');
+  const bold = path.join(FONT_DIR, 'Montserrat-Bold.ttf');
+  const own = fs.existsSync(regular) && fs.existsSync(bold);
+  const R = own ? 'regular' : 'Helvetica';
+  const B = own ? 'bold' : 'Helvetica-Bold';
+  if (own) {
+    doc.registerFont('regular', regular);
+    doc.registerFont('bold', bold);
+  }
+
+  const width = doc.page.width - MARGIN * 2;
+  const bottom = () => doc.page.height - FOOTER;
+  const newPage = () => { doc.addPage(); doc.x = MARGIN; doc.y = MARGIN; };
+  const room = (h: number) => { if (doc.y + h > bottom()) newPage(); };
+  const text = (value: string, size: number, font = R, color = INK, options: any = {}) =>
+    doc.font(font).fontSize(size).fillColor(color).text(value, MARGIN, doc.y, { width, ...PLAIN, ...options });
+  /** One line that never wraps: cut with "…" when it does not fit. */
+  const fit = (value: string, max: number) => {
+    if (doc.widthOfString(value) <= max) return value;
+    let cut = value;
+    while (cut.length > 1 && doc.widthOfString(`${cut}…`) > max) cut = cut.slice(0, -1);
+    return `${cut}…`;
+  };
+  const oneLine = (value: string, x: number, y: number, w: number, align: 'left' | 'right' | 'center' = 'left') =>
+    doc.text(fit(value, w), x, y, { width: w, align, lineBreak: false, ...PLAIN });
+
+  // ── Cover band ──
+  const issued = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'long', timeStyle: 'short' })
+    .format(new Date(report.generatedAt));
+  doc.rect(0, 0, doc.page.width, 104).fill(BRAND);
+  doc.font(B).fontSize(9).fillColor('#BFDBFE');
+  oneLine('iComply', MARGIN, 22, width);
+  doc.font(B).fontSize(20).fillColor('#FFFFFF');
+  oneLine(report.title, MARGIN, 40, width);
+  doc.font(R).fontSize(9).fillColor('#DBEAFE');
+  oneLine(report.organization, MARGIN, 70, width);
+  oneLine(`Emitido em ${issued} (hora de Lisboa)`, MARGIN, 84, width);
+  doc.x = MARGIN;
+  doc.y = 118;
+  text(report.filters.map((f) => `${f.label}: ${f.value}`).join('   ·   '), 8.5, R, MUTED);
+
+  const heading = (value: string, space = 70) => {
+    room(space);
+    doc.y += 14;
+    text(value, 13, B, BRAND);
+    const y = doc.y + 3;
+    doc.moveTo(MARGIN, y).lineTo(MARGIN + width, y).lineWidth(0.8).strokeColor(LINE).stroke();
+    doc.y = y + 9;
+  };
+  const subheading = (value: string, space = 50) => {
+    room(space);
+    doc.y += 6;
+    text(value, 10, B);
+    doc.y += 4;
+  };
+
+  // ── Executive summary and indicators ──
+  heading('Resumo executivo');
+  for (const line of report.summary) {
+    text(line, 10, R, INK, { lineGap: 2 });
+    doc.y += 3;
+  }
+
+  const perRow = 3;
+  const gap = 8;
+  const boxW = (width - gap * (perRow - 1)) / perRow;
+  doc.y += 6;
+  for (let i = 0; i < report.kpis.length; i += perRow) {
+    room(54);
+    const y = doc.y;
+    report.kpis.slice(i, i + perRow).forEach((kpi, j) => {
+      const x = MARGIN + j * (boxW + gap);
+      doc.roundedRect(x, y, boxW, 48, 4).fill(PANEL);
+      doc.rect(x, y, 3, 48).fill(TONE[kpi.tone ?? 'neutral']);
+      doc.font(B).fontSize(18).fillColor(INK);
+      oneLine(String(kpi.value), x + 12, y + 8, boxW - 20);
+      doc.font(R).fontSize(8).fillColor(MUTED);
+      oneLine(kpi.label, x + 12, y + 32, boxW - 20);
+    });
+    doc.y = y + 48 + gap;
+  }
+
+  // ── Blocks ──
+  const bars = (block: Extract<Block, { kind: 'bars' }>) => {
+    const total = block.bars.reduce((sum, b) => sum + b.value, 0);
+    if (block.title) subheading(block.title, 40 + Math.min(block.bars.length, 6) * 17);
+    if (!block.bars.length || (!total && block.max === undefined)) {
+      text(block.empty, 9, R, MUTED);
+      return;
+    }
+    const labelW = 150;
+    const valueW = 40;
+    const track = width - labelW - valueW - 12;
+    const max = block.max ?? Math.max(...block.bars.map((b) => b.value), 1);
+    for (const bar of block.bars) {
+      room(17);
+      const y = doc.y;
+      doc.font(R).fontSize(8.5).fillColor(INK);
+      oneLine(bar.label, MARGIN, y + 2, labelW - 8);
+      const w = bar.value > 0 ? Math.max((Math.min(bar.value, max) / max) * track, 3) : 0;
+      doc.rect(MARGIN + labelW, y + 1, 0.8, 12).fill(LINE);
+      if (w) doc.roundedRect(MARGIN + labelW + 1, y + 2, w, 10, 2).fill(TONE[bar.tone ?? 'neutral']);
+      doc.font(B).fontSize(8.5).fillColor(INK);
+      oneLine(`${bar.value}${block.suffix ?? ''}`, MARGIN + labelW + w + 6, y + 2, valueW);
+      doc.y = y + 17;
+    }
+  };
+
+  const matrix = (block: Extract<Block, { kind: 'matrix' }>) => {
+    const labelW = 96;
+    const cellW = (width - labelW) / block.cols.length;
+    const cellH = 24;
+    const height = 30 + cellH * block.rows.length;
+    if (block.title) subheading(block.title, height + 30);
+    const top = doc.y;
+    doc.font(B).fontSize(7.5).fillColor(MUTED);
+    oneLine(`${block.rowAxis} / ${block.colAxis}`, MARGIN, top + 4, labelW - 4);
+    block.cols.forEach((c, i) => oneLine(c, MARGIN + labelW + i * cellW, top + 4, cellW - 2, 'center'));
+    block.rows.forEach((row, r) => {
+      const y = top + 18 + r * cellH;
+      doc.font(R).fontSize(8).fillColor(INK);
+      oneLine(row, MARGIN, y + 8, labelW - 6);
+      block.cells[r].forEach((cell, c) => {
+        const x = MARGIN + labelW + c * cellW;
+        doc.rect(x + 1, y + 1, cellW - 2, cellH - 2).fill(TINT[cell.tone]);
+        doc.font(cell.value ? B : R).fontSize(cell.value ? 10 : 8).fillColor(cell.value ? INK : MUTED);
+        oneLine(cell.value ? String(cell.value) : '·', x, y + 7, cellW, 'center');
+      });
+    });
+    doc.x = MARGIN;
+    doc.y = top + height - 4;
+  };
+
+  /**
+   * The relative widths of the builder, except that no column gets less than its longest word needs (up to a limit):
+   * otherwise "Tratamento" or "Cibersegurança" were broken in the middle.
+   */
+  const columnWidths = (columns: Column[], cells: string[][]) => {
+    const total = columns.reduce((sum, c) => sum + c.width, 0);
+    const wanted = columns.map((c) => (c.width / total) * width);
+    const needed = columns.map((c, i) => {
+      const longest = (value: string, font: string) => {
+        doc.font(font).fontSize(8);
+        return Math.max(0, ...value.split(/\s+/).map((word) => doc.widthOfString(word, PLAIN)));
+      };
+      return Math.min(110, Math.max(longest(c.label, B), ...cells.slice(0, 300).map((row) => longest(row[i], R))) + 9);
+    });
+    const widths = wanted.map((w, i) => Math.max(w, needed[i]));
+    const excess = widths.reduce((sum, w) => sum + w, 0) - width;
+    if (excess <= 0) return widths;
+    const spare = widths.map((w, i) => w - needed[i]);
+    const totalSpare = spare.reduce((sum, w) => sum + w, 0);
+    return totalSpare >= excess ? widths.map((w, i) => w - (spare[i] / totalSpare) * excess) : wanted;
+  };
+
+  // A cell longer than a few lines is cut: the full text is in the Excel file.
+  const table = (columns: Column[], rows: (string | number)[][], empty: string, title?: string) => {
+    if (title) subheading(title, 80);
+    if (!rows.length) {
+      room(18);
+      text(empty, 9, R, MUTED);
+      return;
+    }
+    const cut = (v: string) => (v.length > 420 ? `${v.slice(0, 419)}…` : v);
+    const all = rows.map((r) => r.map((c) => cut(String(c === '' || c === null || c === undefined ? '—' : c))));
+    const widths = columnWidths(columns, all);
+    const height = (cells: string[], font: string) => {
+      doc.font(font).fontSize(8);
+      return Math.max(...cells.map((c, i) => doc.heightOfString(c, { width: widths[i] - 8, ...PLAIN }))) + 8;
+    };
+    const draw = (cells: string[], font: string, fill: string | null, h: number) => {
+      const y = doc.y;
+      if (fill) doc.rect(MARGIN, y, width, h).fill(fill);
+      let x = MARGIN;
+      cells.forEach((c, i) => {
+        doc.font(font).fontSize(8).fillColor(INK).text(c, x + 4, y + 4, { width: widths[i] - 8, height: h - 4, ...PLAIN });
+        x += widths[i];
+      });
+      doc.moveTo(MARGIN, y + h).lineTo(MARGIN + width, y + h).lineWidth(0.4).strokeColor(LINE).stroke();
+      doc.x = MARGIN;
+      doc.y = y + h;
+    };
+    const header = columns.map((c) => c.label);
+    const headerH = height(header, B);
+    room(headerH + height(all[0], R));
+    draw(header, B, PANEL, headerH);
+    for (const row of all) {
+      const h = height(row, R);
+      if (doc.y + h > bottom()) {
+        newPage();
+        draw(header, B, PANEL, headerH);
+      }
+      draw(row, R, null, h);
+    }
+  };
+
+  const startOf = (block: Block | undefined) => {
+    if (!block || block.kind === 'text') return 60;
+    const title = block.title ? 24 : 0;
+    if (block.kind === 'matrix') return title + 60 + block.rows.length * 24;
+    if (block.kind === 'bars') return title + 20 + Math.min(block.bars.length || 1, 6) * 17;
+    return title + 70;
+  };
+
+  for (const section of report.sections) {
+    heading(section.title, 45 + startOf(section.blocks[0]));
+    for (const block of section.blocks) {
+      if (block.kind === 'text') text(block.text, 9.5);
+      else if (block.kind === 'bars') bars(block);
+      else if (block.kind === 'matrix') matrix(block);
+      else table(block.columns, block.rows, block.empty, block.title);
+      doc.y += 6;
+    }
+  }
+
+  if (report.notes.length) {
+    heading('Como ler este relatório');
+    for (const note of report.notes) text(note, 8, R, MUTED, { lineGap: 1 });
+  }
+
+  // ── Footers ── (the bottom margin is lifted, otherwise writing there would add a page)
+  const pages = doc.bufferedPageRange();
+  for (let i = 0; i < pages.count; i++) {
+    doc.switchToPage(pages.start + i);
+    doc.page.margins.bottom = 0;
+    const y = doc.page.height - 30;
+    doc.moveTo(MARGIN, y - 8).lineTo(MARGIN + width, y - 8).lineWidth(0.4).strokeColor(LINE).stroke();
+    doc.font(R).fontSize(7.5).fillColor(MUTED);
+    oneLine(`${report.organization} · ${report.title} · Confidencial`, MARGIN, y, width - 80);
+    oneLine(`Página ${i + 1} de ${pages.count}`, MARGIN + width - 80, y, 80, 'right');
+  }
+
+  doc.end();
+  return done;
+}

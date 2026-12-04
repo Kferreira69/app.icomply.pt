@@ -33,6 +33,36 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.28',
+    date: '2026-12-04',
+    title: 'Relatórios mais completos e descarga corrigida',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Em Relatórios, filtre por projeto, norma e período: vale para os indicadores no ecrã e para os ficheiros que gerar.',
+          'Mapa de calor dos riscos em aberto, gráficos de riscos, tarefas e evidências e progresso dos projetos.',
+          'Nos relatórios agendados pode gerar na hora e escolher projeto e norma; no histórico pode filtrar por tipo e apagar.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Os ficheiros trazem resumo executivo, pontos que pedem atenção e detalhe, com o nome a começar pela data. Os documentos são escritos em português.',
+          'Em Board Reports, cada signatário assina o board pack na própria aplicação.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Descarregar um relatório deixa de dar erro de rede, também a partir da página de uma auditoria.',
+          'Os agendamentos diários passam a correr todos os dias.',
+          'Board Reports deixa de mostrar valores de exemplo; o separador de evolução da pontuação saiu, por não haver histórico real.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.27',
     date: '2026-12-04',
     title: 'Leitura dos ecrãs de Governação',

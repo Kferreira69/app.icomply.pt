@@ -439,4 +439,14 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'attendeeIds deve ser uma lista': ['attendeeIds must be a list', 'attendeeIds debe ser una lista', 'attendeeIds doit être une liste'],
   'Participante inválido': ['Invalid participant', 'Participante no válido', 'Participant non valide'],
   'Formação não encontrada.': ['Training not found.', 'Formación no encontrada.', 'Formation introuvable.'],
+  // ── Reports ────────────────────────────────────────────────
+  'Auditoria não encontrada': ['Audit not found', 'Auditoría no encontrada', 'Audit introuvable'],
+  'Relatório não encontrado': ['Report not found', 'Informe no encontrado', 'Rapport introuvable'],
+  'O relatório ainda não está pronto': ['The report is not ready yet', 'El informe todavía no está listo', 'Le rapport n’est pas encore prêt'],
+  'O ficheiro deste relatório já não está disponível. Gere-o de novo.': ['The file of this report is no longer available. Generate it again.', 'El archivo de este informe ya no está disponible. Vuelva a generarlo.', 'Le fichier de ce rapport n’est plus disponible. Générez-le à nouveau.'],
+  'Norma inválida': ['Invalid standard', 'Norma no válida', 'Norme non valide'],
+  'Auditoria inválida': ['Invalid audit', 'Auditoría no válida', 'Audit non valide'],
+  'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
+  'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
+  'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
 };

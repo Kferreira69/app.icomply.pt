@@ -24,7 +24,7 @@ export const FAQ = [
   },
   {
     q: 'Como exporto relatórios para a administração?',
-    a: 'Em Relatórios → Board Reports podes gerar PDFs executivos com o score de conformidade, riscos e progresso por framework.',
+    a: 'Em Relatórios escolhe o tipo, os filtros (projeto, norma, período) e o formato PDF, Excel ou JSON. Em Board Reports preparas o board pack para aprovação do órgão de gestão; para o guardar em PDF usa «Imprimir».',
   },
   {
     q: 'Os meus dados estão seguros?',
@@ -318,15 +318,15 @@ export const KB_CATEGORIES = [
     articles: [
       {
         title: 'Como gerar um Board Report para a administração',
-        body: 'Em Relatórios → Board Reports, seleciona o período e clica "Gerar Pack". O relatório inclui: score de conformidade, evolução histórica, top riscos HIGH/CRITICAL, progresso por framework, itens de ação pendentes e referências normativas (NIS2 Art.20, DORA Art.5). Exporta em PDF para impressão ou apresentação digital.',
+        body: 'Em Relatórios → Board Reports clica em «Novo Relatório», indica o título e o período e guarda. No separador «Board Packs», abre o pack, junta os signatários (nome, email e cargo) e clica em «Pedir aprovação». Não é enviado email: cada signatário entra na aplicação, abre o pack e clica em «Assinar». Os números são os atuais da organização (conformidade, riscos, CAPA, evidências e auditorias). Para guardar em PDF usa «Imprimir».',
       },
       {
         title: 'Como agendar relatórios automáticos',
-        body: 'Em Relatórios → Agendamentos → Novo Agendamento, define: tipo de relatório, frequência (diário/semanal/mensal), formato (PDF ou Excel) e destinatários por email. Os relatórios são gerados automaticamente e enviados no horário configurado sem necessitar de acção manual.',
+        body: 'Em Relatórios → Relatórios Automáticos clica em «Novo agendamento» e define o nome, o tipo, o formato (PDF, Excel ou JSON), a frequência (diária, semanal, mensal ou trimestral), os destinatários e, se quiseres, o projeto e a norma. Cada envio retrata o dia em que é gerado. Com «Gerar agora» experimentas sem esperar. Se o ambiente não tiver o envio de email configurado, o ecrã avisa e o relatório fica só no histórico.',
       },
       {
         title: 'Onde vejo o histórico de relatórios gerados?',
-        body: 'Em Relatórios → Histórico encontras todos os relatórios gerados com data, tipo e formato. Clica em qualquer relatório para fazer o download. Os relatórios são mantidos por 12 meses.',
+        body: 'Em Relatórios → Histórico de Relatórios vês os relatórios gerados, com o tipo, o formato, a data e os filtros usados. Podes filtrar por tipo, descarregar e apagar. Os ficheiros começam pela data (AAAAMMDD) e o conteúdo é escrito em português.',
       },
       {
         title: 'Como usar o endpoint GET /reports/kpis',
