@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.27': {
+    title: "Écrans de gouvernance lisibles",
+    items: [[
+      "Gouvernance : l’analyse des écarts, la matrice de couverture et l’horizon réglementaire sont de nouveau lisibles.",
+    ]],
+  },
   '2026.12.26': {
     title: "Écrans en portugais, anglais, espagnol et français",
     items: [

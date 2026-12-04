@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.27': {
+    title: "Readable Governance screens",
+    items: [[
+      "Governance: the gap analysis, the coverage matrix and the regulatory horizon are readable again.",
+    ]],
+  },
   '2026.12.26': {
     title: "Screens in Portuguese, English, Spanish and French",
     items: [
