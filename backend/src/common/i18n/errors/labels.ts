@@ -314,4 +314,10 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Relações com Fornecedores': ['Supplier Relationships', 'Relaciones con Proveedores', 'Relations avec les fournisseurs'],
   'Risco de IA': ['AI Risk', 'Riesgo de IA', 'Risques liés à l’IA'],
   'Geral (outros sistemas)': ['General (other systems)', 'General (otros sistemas)', 'Général (autres systèmes)'],
+  'Identificador': ['Identifier', 'Identificador', 'Identifiant'],
+  'Agenda': ['Agenda', 'Orden del día', 'Ordre du jour'],
+  'Convidados': ['Invitees', 'Invitados', 'Invités'],
+  'Decisões': ['Decisions', 'Decisiones', 'Décisions'],
+  'Nome do convidado': ['Invitee name', 'Nombre del invitado', 'Nom de l’invité'],
+  'Data da ata': ['Minutes date', 'Fecha del acta', 'Date du procès-verbal'],
 };

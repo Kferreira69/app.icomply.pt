@@ -4253,6 +4253,7 @@ model ManagementBodyMember {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actions      ManagementBodyAction[]
+  attendances  MeetingAttendance[]
 
   @@index([organizationId, isActive])
   @@map("management_body_members")
@@ -4812,11 +4813,13 @@ model Meeting {
   location       String?
   videoUrl       String?
   agenda         String?       // newline-separated agenda items
+  agendaItems    Json?         // [{ text, discussed }]; `agenda` keeps the texts
   minutes        String?       // full meeting minutes text
   minutesSavedAt DateTime?
   notes          String?
   quorumRequired Int           @default(0)
   createdById    String
+  importKey      String?       // id of a meeting brought over from the browser, so it is never imported twice
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -4827,18 +4830,21 @@ model Meeting {
 
   @@index([organizationId, status])
   @@index([organizationId, scheduledAt])
+  @@unique([organizationId, importKey])
   @@map("meetings")
 }
 
 model MeetingAttendance {
   id        String           @id @default(cuid())
   meetingId String
-  userId    String
+  userId    String?
+  memberId  String?          // management body member, who need not have a user account
   name      String           // denormalized in case user is external
   status    AttendanceStatus @default(ABSENT)
 
-  meeting   Meeting          @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  meeting   Meeting               @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user      User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  member    ManagementBodyMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
 
   @@unique([meetingId, userId])
   @@map("meeting_attendances")

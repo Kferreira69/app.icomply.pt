@@ -46,6 +46,21 @@ export const RELEASES_FR: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.39': {
+    title: "Organe de direction : réunions et décisions enregistrées pour toute l’organisation",
+    items: [
+      [
+        "Les réunions, procès-verbaux, présences et décisions sont enregistrés dans la plateforme : ils sont les mêmes sur tout ordinateur et pour tous les utilisateurs de l’organisation. Auparavant, ils restaient uniquement dans le navigateur de la personne qui les avait écrits.",
+        "Les réunions encore présentes dans un navigateur apparaissent sur la page Organe de direction, avec un bouton pour les importer et un autre pour en télécharger une copie.",
+        "Modifier une réunion ne change plus l’heure prévue.",
+      ],
+      [
+        "Les décisions peuvent être modifiées et supprimées, et la suppression demande une confirmation.",
+        "Si une autre personne enregistre le procès-verbal pendant que vous le rédigez, vous êtes averti avant de le remplacer.",
+        "Chaque réunion peut être marquée en cours ou terminée, puis rouverte ; le quorum s’affiche sur les réunions terminées.",
+      ],
+    ],
+  },
   '2026.12.38': {
     title: 'Téléchargement des preuves et des pièces jointes',
     items: [
