@@ -57,6 +57,7 @@ export const RELEASES_ES: ReleaseTexts = {
       [
         "Las decisiones se pueden editar y eliminar, y al eliminar se pide confirmación.",
         "Si otra persona guarda el acta mientras usted la escribe, se le avisa antes de sustituirla.",
+        "Cada reunión puede marcarse como en curso o completada, y reabrirse; el quórum aparece en las reuniones completadas.",
       ],
     ],
   },

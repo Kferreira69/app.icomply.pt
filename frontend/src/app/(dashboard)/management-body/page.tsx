@@ -80,6 +80,13 @@ const STATUS_COLORS: Record<MeetingStatus, string> = {
   CANCELLED: 'bg-red-100 text-red-700',
 };
 
+/** Where a meeting can be taken by hand. Cancelling has its own action, on the card. */
+const STATUS_ACTIONS: Record<MeetingStatus, { to: MeetingStatus; label: 'markInProgress' | 'markCompleted' | 'reopen' }[]> = {
+  SCHEDULED: [{ to: 'IN_PROGRESS', label: 'markInProgress' }, { to: 'COMPLETED', label: 'markCompleted' }],
+  IN_PROGRESS: [{ to: 'COMPLETED', label: 'markCompleted' }],
+  COMPLETED: [{ to: 'IN_PROGRESS', label: 'reopen' }],
+  CANCELLED: [],
+};
 const DEC_STATUSES: DecisionStatus[] = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
 
 const DEC_STATUS_COLORS: Record<DecisionStatus, string> = {
@@ -372,6 +379,17 @@ function MeetingDetailDrawer({ meeting, canWrite, saving, save, onClose }: Meeti
                   className="text-xs text-purple-600 hover:underline mt-1 flex items-center gap-1">
                   <Video className="w-3 h-3" />{tMgmt('meeting.join')}
                 </a>
+              )}
+              {canWrite && STATUS_ACTIONS[meeting.status].length > 0 && (
+                <div className="flex gap-2 flex-wrap mt-3">
+                  {STATUS_ACTIONS[meeting.status].map(action => (
+                    <button key={action.to} disabled={saving}
+                      onClick={() => save(() => managementBodyApi.updateMeeting(meeting.id, { status: action.to }))}
+                      className="px-3 py-1.5 rounded-lg border border-purple-200 text-xs font-semibold text-purple-700 hover:bg-purple-50 disabled:opacity-50">
+                      {tMgmt(`meeting.${action.label}`)}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
             <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-xl flex-shrink-0"><X className="w-5 h-5" /></button>

@@ -116,6 +116,7 @@ export const RELEASES: Release[] = [
         items: [
           'As decisões podem ser editadas e eliminadas, e eliminar pede confirmação.',
           'Se outra pessoa guardar a ata enquanto a está a escrever, é avisado antes de a substituir.',
+          'Cada reunião pode ser marcada como «Em curso» ou «Concluída», e reaberta; o quórum aparece nas reuniões concluídas.',
         ],
       },
     ],

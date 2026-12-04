@@ -57,6 +57,7 @@ export const RELEASES_FR: ReleaseTexts = {
       [
         "Les décisions peuvent être modifiées et supprimées, et la suppression demande une confirmation.",
         "Si une autre personne enregistre le procès-verbal pendant que vous le rédigez, vous êtes averti avant de le remplacer.",
+        "Chaque réunion peut être marquée en cours ou terminée, puis rouverte ; le quorum s’affiche sur les réunions terminées.",
       ],
     ],
   },

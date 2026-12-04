@@ -57,6 +57,7 @@ export const RELEASES_EN: ReleaseTexts = {
       [
         "Decisions can be edited and deleted, and deleting asks for confirmation.",
         "If someone else saves the minutes while you are writing them, you are warned before replacing them.",
+        "Each meeting can be marked as in progress or completed, and reopened; quorum shows on completed meetings.",
       ],
     ],
   },
