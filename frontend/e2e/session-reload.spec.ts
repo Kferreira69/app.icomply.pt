@@ -1,8 +1,8 @@
 /**
  * session-reload.spec.ts
  *
- * A full page load of a dashboard route must keep a valid persisted session,
- * and must still send everyone else to /login.
+ * A full page load of a dashboard route (reload or new tab) must keep a valid
+ * persisted session, and must still send everyone else to /login.
  *
  * The API is stubbed, so no backend or test account is needed:
  *   npm run build && npm run test:session
@@ -34,19 +34,19 @@ async function stubApi(page: Page, status = 200) {
   });
 }
 
-/** Writes what the auth store persists, as a previous login in this tab would have. */
+/** Writes what a previous login leaves behind; without `sameBrowser`, as if the browser had been closed since. */
 async function storeSession(
   page: Page,
-  { rememberMe, sameTab = true, storedDaysAgo = 0 }: { rememberMe: boolean; sameTab?: boolean; storedDaysAgo?: number },
+  { rememberMe, sameBrowser = true, storedDaysAgo = 0 }: { rememberMe: boolean; sameBrowser?: boolean; storedDaysAgo?: number },
 ) {
   await page.goto('/login');
   await page.evaluate(
-    ({ state, sameTab }) => {
+    ({ state, sameBrowser }) => {
       localStorage.setItem('icomply-auth', JSON.stringify({ state, version: 0 }));
-      if (sameTab) sessionStorage.setItem('icomply-auth-session', '1');
+      if (sameBrowser) document.cookie = 'icomply-auth-session=1; path=/; SameSite=Lax';
     },
     {
-      sameTab,
+      sameBrowser,
       state: {
         user: { id: 'u1', email: 'user@example.test', firstName: 'Test', lastName: 'User', role: 'ADMIN', organizationId: 'o1' },
         accessToken: 'test-access-token',
@@ -85,7 +85,35 @@ test.describe('Full page load with a persisted session', () => {
       await page.reload();
       await expectToStayOn(page, '/policies');
     });
+
+    test(`opens in a new tab with the same session (remember me: ${rememberMe})`, async ({ context, page }) => {
+      test.slow();
+      await stubApi(page);
+      await storeSession(page, { rememberMe });
+
+      const tab = await context.newPage();
+      await stubApi(tab);
+      await tab.goto('/policies');
+      await expectToStayOn(tab, '/policies');
+    });
   }
+});
+
+test('signing out in one tab signs out the others', async ({ context, page }) => {
+  test.slow();
+  await stubApi(page);
+  await storeSession(page, { rememberMe: false });
+  await page.goto('/policies');
+  const tab = await context.newPage();
+  await stubApi(tab);
+  await tab.goto('/policies');
+  await expectToStayOn(tab, '/policies');
+
+  await page.locator('header button', { hasText: 'Test' }).first().click();
+  await page.getByRole('button', { name: /terminar sess|logout|sair/i }).click();
+
+  await expectLogin(page);
+  await expectLogin(tab);
 });
 
 test.describe('The dashboard guard still applies', () => {
@@ -99,7 +127,7 @@ test.describe('The dashboard guard still applies', () => {
 
   test('without "remember me", a reopened browser goes to /login', async ({ page }) => {
     await stubApi(page);
-    await storeSession(page, { rememberMe: false, sameTab: false });
+    await storeSession(page, { rememberMe: false, sameBrowser: false });
 
     await page.goto('/policies');
     await expectLogin(page);

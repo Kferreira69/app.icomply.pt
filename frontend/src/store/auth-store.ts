@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { clearBrowserSession, hasBrowserSession, markBrowserSession } from '@/lib/browser-session';
 
 interface User {
   id: string;
@@ -87,10 +88,7 @@ export const useAuthStore = create<AuthState>()(
       /** Silent local-only logout (used by interceptor on 401). */
       logout: () => {
         set(clearAuth);
-        // Also clear sessionStorage in case it was used
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem('icomply-auth-session');
-        }
+        clearBrowserSession();
       },
 
       /**
@@ -106,9 +104,7 @@ export const useAuthStore = create<AuthState>()(
           // Best-effort — clear local state regardless
         } finally {
           set(clearAuth);
-          if (typeof window !== 'undefined') {
-            sessionStorage.removeItem('icomply-auth-session');
-          }
+          clearBrowserSession();
         }
       },
     }),
@@ -132,19 +128,12 @@ export const useAuthStore = create<AuthState>()(
         if (!state) return;
         const { rememberMe, rememberMeStoredAt, accessToken } = state;
 
-        // If the user did NOT check "remember me", treat localStorage like
-        // sessionStorage: only keep the session alive if the page hasn't been
-        // fully closed (detected by sessionStorage sentinel).
-        if (!rememberMe) {
-          const sentinel =
-            typeof window !== 'undefined'
-              ? sessionStorage.getItem('icomply-auth-session')
-              : null;
-          if (!sentinel && accessToken) {
-            // Page was fully closed and reopened without "remember me" — log out.
-            state.logout();
-            return;
-          }
+        // Without "remember me" the session lasts while the browser stays open,
+        // in any of its tabs (see lib/browser-session).
+        if (!rememberMe && accessToken && !hasBrowserSession()) {
+          // The browser was closed since the user signed in.
+          state.logout();
+          return;
         }
 
         // If rememberMe=true but TTL has elapsed (30 days), force logout.
@@ -155,25 +144,21 @@ export const useAuthStore = create<AuthState>()(
           }
         }
 
-        // Set the session sentinel for this browser session.
-        if (typeof window !== 'undefined' && state.isAuthenticated) {
-          sessionStorage.setItem('icomply-auth-session', '1');
-        }
+        if (state.isAuthenticated) markBrowserSession();
       },
     },
   ),
 );
 
 /**
- * Cross-tab logout: when another tab clears localStorage 'icomply-auth',
- * this tab will also log out and redirect to /login.
+ * Cross-tab logout: when another tab signs out, this tab does too.
+ * Signing out keeps the 'icomply-auth' key and writes an empty session into it.
  */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key === 'icomply-auth' && event.newValue === null) {
-      // Another tab logged out — clear state in this tab too
-      useAuthStore.getState().logout();
-      window.location.href = '/login';
-    }
+    if (event.key !== 'icomply-auth' || !useAuthStore.getState().isAuthenticated) return;
+    if (event.newValue && JSON.parse(event.newValue).state?.isAuthenticated) return;
+    useAuthStore.getState().logout();
+    window.location.href = '/login';
   });
 }

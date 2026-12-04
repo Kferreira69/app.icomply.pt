@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore, secondsUntilExpiry } from '@/store/auth-store';
+import { markBrowserSession } from '@/lib/browser-session';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
@@ -40,10 +41,7 @@ async function doTokenRefresh(): Promise<string | null> {
     const nextRefresh = newRefreshToken || refreshToken;
     // Preserve the rememberMe flag across refreshes
     setTokens(accessToken, nextRefresh, rememberMe);
-    // Renew the session sentinel so the tab is not evicted on next load
-    if (typeof window !== 'undefined') {
-      sessionStorage.setItem('icomply-auth-session', '1');
-    }
+    markBrowserSession();
     return accessToken as string;
   } catch {
     logout();
@@ -1235,6 +1233,20 @@ const csvForm = (file: File, options: { mapping?: Record<string, string> | null;
   return form;
 };
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 };
+
+export const friaApi = {
+  features: () => api.get('/fria/features'),
+  options:  () => api.get('/fria/options'),
+  list:     () => api.get('/fria'),
+  get:      (id: string) => api.get(`/fria/${id}`),
+  create:   (data: { title: string; aiSystemId?: string }) => api.post('/fria', data),
+  update:   (id: string, data: Record<string, unknown>) => api.patch(`/fria/${id}`, data),
+  remove:   (id: string) => api.delete(`/fria/${id}`),
+  approve:  (id: string) => api.post(`/fria/${id}/approve`, {}),
+  revise:   (id: string, reason: string) => api.post(`/fria/${id}/revise`, { reason }),
+  notification: (id: string, data: Record<string, string>) => api.put(`/fria/${id}/notification`, data),
+  report:   (id: string, version: number) => api.get(`/fria/${id}/report.pdf`, { params: { version }, responseType: 'blob' }),
+};
 
 export const vulnerabilitiesApi = {
   features: () => api.get('/vulnerabilities/features'),

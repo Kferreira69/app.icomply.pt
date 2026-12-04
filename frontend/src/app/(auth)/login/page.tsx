@@ -10,6 +10,7 @@ import { Loader2, Mail, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { authApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
+import { markBrowserSession } from '@/lib/browser-session';
 
 export default function LoginPage() {
   const t = useTranslations('auth');
@@ -36,8 +37,7 @@ export default function LoginPage() {
       // Pass rememberMe flag so auth-store knows whether to enforce TTL
       setTokens(accessToken, refreshToken, rememberMe);
       setUser(user);
-      // Set session sentinel so this tab is not evicted on next hydration
-      sessionStorage.setItem('icomply-auth-session', '1');
+      markBrowserSession();
       const redirect = sessionStorage.getItem('redirectAfterLogin') || '/dashboard';
       sessionStorage.removeItem('redirectAfterLogin');
       router.push(redirect);

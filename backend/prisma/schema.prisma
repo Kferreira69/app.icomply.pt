@@ -404,6 +404,7 @@ model Organization {
   platformIntegrations PlatformIntegration[]
   supportTickets      SupportTicket[]
   ticketAttachments   TicketAttachment[]
+  frias Fria[]
 
   @@map("organizations")
 }
@@ -538,6 +539,7 @@ model User {
   supportTickets           SupportTicket[] @relation("TicketAuthor")
   assignedTickets          SupportTicket[] @relation("TicketAssignee")
   ticketReplies            TicketReply[]   @relation("TicketReplies")
+  frias Fria[] @relation("FriaOwner")
 
   @@map("users")
 }
@@ -1621,6 +1623,7 @@ model Dpia {
   organization Organization             @relation(fields: [organizationId], references: [id])
   activity     DataProcessingActivity?  @relation(fields: [activityId], references: [id])
   owner        User                     @relation("DpiaOwner", fields: [ownerId], references: [id])
+  frias        Fria[]
 
   @@index([organizationId, status])
   @@map("dpias")
@@ -3046,6 +3049,7 @@ model AiSystem {
 
   risks              AiRisk[]
   impactAssessments  AiImpactAssessment[]
+  frias              Fria[]
 
   @@index([organizationId, status])
   @@index([organizationId, aiActRiskLevel])
@@ -5262,4 +5266,56 @@ model VulnerabilityEvent {
 
   @@index([vulnerabilityId, createdAt])
   @@map("vulnerability_events")
+}
+
+// ── FRIA Engine: fundamental rights impact assessment (AI Act art. 27) ──
+
+model Fria {
+  id                    String    @id @default(uuid())
+  organizationId        String
+  number                Int
+  title                 String
+  status                String    @default("DRAFT") // DRAFT, APPROVED
+  version               Int       @default(1)
+  aiSystemId            String?
+  dpiaId                String?
+  ownerId               String?
+  content               Json // answers to the elements of art. 27(1) and the conclusion
+  nextReviewAt          DateTime?
+  reminderStage         String?
+  approvedAt            DateTime?
+  approvedByName        String?
+  createdById           String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  aiSystem     AiSystem?     @relation(fields: [aiSystemId], references: [id], onDelete: SetNull)
+  dpia         Dpia?         @relation(fields: [dpiaId], references: [id], onDelete: SetNull)
+  owner        User?         @relation("FriaOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  versions     FriaVersion[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@map("frias")
+}
+
+// what was approved stays as it was, whatever changes later
+model FriaVersion {
+  id             String   @id @default(uuid())
+  friaId         String
+  version        Int
+  snapshot       Json
+  approvedAt     DateTime
+  approvedByName String
+  // notification of this version to the market surveillance authority (art. 27(3))
+  authorityName         String?
+  notifiedAt            DateTime?
+  notificationReference String?
+  notificationExempt    String? // reason, when exempt (art. 46(1))
+
+  fria Fria @relation(fields: [friaId], references: [id], onDelete: Cascade)
+
+  @@unique([friaId, version])
+  @@map("fria_versions")
 }
