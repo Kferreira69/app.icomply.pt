@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.31': {
+    title: 'Descarga de evidencias y adjuntos',
+    items: [
+      ['En la pantalla Evidencias, se puede descargar cada archivo.'],
+      [
+        'Portal del auditor: la descarga de las evidencias ya funciona.',
+        'Los adjuntos de las solicitudes de soporte vuelven a poder descargarse.',
+        'Los nombres de archivo con acentos se conservan tal como se cargaron.',
+      ],
+      ['Mayor protección en el acceso a los archivos guardados.'],
+    ],
+  },
   '2026.12.26': {
     title: "Pantallas en portugués, inglés, español y francés",
     items: [

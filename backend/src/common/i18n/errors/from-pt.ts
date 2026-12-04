@@ -234,6 +234,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Anexo não encontrado': ['Attachment not found', 'Anexo no encontrado', 'Pièce jointe introuvable'],
   'Este ficheiro foi enviado ao titular e fica como comprovativo': ['This file was sent to the data subject and is kept as proof', 'Este archivo se envió al interesado y se conserva como justificante', 'Ce fichier a été envoyé à la personne concernée et est conservé comme justificatif'],
   'Ficheiro não encontrado no armazenamento': ['File not found in storage', 'Archivo no encontrado en el almacenamiento', 'Fichier introuvable dans le stockage'],
+  'O ficheiro desta evidência já não está disponível.': ['The file of this evidence is no longer available.', 'El archivo de esta evidencia ya no está disponible.', 'Le fichier de cette preuve n’est plus disponible.'],
   'Há anexos que não pertencem a este pedido': ['Some attachments do not belong to this request', 'Hay anexos que no pertenecen a esta solicitud', 'Certaines pièces jointes n’appartiennent pas à cette demande'],
   'Os anexos do email não podem passar 10 MB no total': ['Email attachments cannot exceed 10 MB in total', 'Los anexos del correo no pueden superar 10 MB en total', 'Les pièces jointes de l’e-mail ne peuvent pas dépasser 10 Mo au total'],
   'Indique a data de envio': ['Provide the date sent', 'Indique la fecha de envío', 'Indiquez la date d’envoi'],

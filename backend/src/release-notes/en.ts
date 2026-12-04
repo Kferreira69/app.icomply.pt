@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.31': {
+    title: 'Downloading evidence and attachments',
+    items: [
+      ['On the Evidence screen, every file can be downloaded.'],
+      [
+        'Auditor portal: downloading evidence now works.',
+        'Attachments of support requests can be downloaded again.',
+        'File names with accented characters are kept as they were uploaded.',
+      ],
+      ['Stronger protection of access to stored files.'],
+    ],
+  },
   '2026.12.26': {
     title: "Screens in Portuguese, English, Spanish and French",
     items: [

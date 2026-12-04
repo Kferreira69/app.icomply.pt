@@ -4,7 +4,8 @@ import {
   UseInterceptors, UploadedFile, Res,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
+import type { Response } from 'express';
+import { sendAttachment } from '../common/storage/attachment';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { SupportTicketsService } from './support-tickets.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
@@ -32,9 +33,10 @@ export class SupportTicketsController {
   async downloadAttachment(
     @Request() req: any,
     @Param('attachmentId') attachmentId: string,
-    @Res() res: Response,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.service.downloadAttachment(attachmentId, req.user.userId, res);
+    const file = await this.service.downloadAttachment(attachmentId, req.user.userId);
+    return sendAttachment(res, file.buffer, file.fileName);
   }
 
   @Get()

@@ -14,6 +14,7 @@ import {
   AlertCircle, Paperclip, FileSpreadsheet,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { AttachmentDownload } from '@/components/support/AttachmentDownload';
 import { getFaq, getKbCategories } from '@/lib/content/help-kb';
 import { intlLocale } from '@/i18n/format';
 
@@ -171,20 +172,12 @@ function AttachmentZone({ attachments, onAdd, onRemove }: {
   );
 }
 
-function AttachmentList({ attachments, ticketId }: { attachments?: TicketAttachment[]; ticketId: string }) {
+function AttachmentList({ attachments }: { attachments?: TicketAttachment[] }) {
   if (!attachments || attachments.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-1 mt-2">
       {attachments.map(att => (
-        <a
-          key={att.id}
-          href={`/api/v1/support-tickets/attachments/${att.id}/download`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline bg-blue-50 px-2 py-1 rounded"
-        >
-          <Paperclip className="w-3 h-3" /> {att.fileName}
-        </a>
+        <AttachmentDownload key={att.id} id={att.id} fileName={att.fileName} className="py-1" />
       ))}
     </div>
   );
@@ -280,7 +273,7 @@ function TicketDetailView({
           <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed bg-gray-50 rounded-lg p-3">
             {detail.description}
           </p>
-          <AttachmentList attachments={detail.attachments} ticketId={detail.id} />
+          <AttachmentList attachments={detail.attachments} />
         </div>
       </div>
 
@@ -314,7 +307,7 @@ function TicketDetailView({
                   <span className="text-xs text-gray-400 ml-auto">{fmtDate(r.createdAt, locale)}</span>
                 </div>
                 <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{r.body}</p>
-                <AttachmentList attachments={r.attachments} ticketId={detail.id} />
+                <AttachmentList attachments={r.attachments} />
               </div>
             );
           })}

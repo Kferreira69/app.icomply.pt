@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.31': {
+    title: 'Téléchargement des preuves et des pièces jointes',
+    items: [
+      ['Sur l’écran Preuves, chaque fichier peut être téléchargé.'],
+      [
+        'Portail de l’auditeur : le téléchargement des preuves fonctionne désormais.',
+        'Les pièces jointes des demandes d’assistance peuvent de nouveau être téléchargées.',
+        'Les noms de fichiers accentués sont conservés tels qu’ils ont été envoyés.',
+      ],
+      ['Protection renforcée de l’accès aux fichiers enregistrés.'],
+    ],
+  },
   '2026.12.26': {
     title: "Écrans en portugais, anglais, espagnol et français",
     items: [

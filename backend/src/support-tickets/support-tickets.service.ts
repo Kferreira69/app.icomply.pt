@@ -4,6 +4,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
+import { safeFileName } from '../common/storage/upload-rules';
 import { MailService } from '../common/mail/mail.service';
 import { UserRole, TicketStatus } from '../generated/prisma/client';
 import { CreateTicketDto } from './dto/create-ticket.dto';
@@ -342,14 +343,14 @@ export class SupportTicketsService {
         replyId: replyId || null,
         organizationId,
         s3Key: key,
-        fileName: file.originalname,
+        fileName: safeFileName(file.originalname),
         fileSize: file.size,
         mimeType: file.mimetype,
       },
     });
   }
 
-  async downloadAttachment(attachmentId: string, userId: string, res: any) {
+  async downloadAttachment(attachmentId: string, userId: string) {
     const attachment = await this.prisma.ticketAttachment.findUnique({
       where: { id: attachmentId },
       include: { ticket: { select: { userId: true } }, reply: { select: { isInternal: true } } },
@@ -360,7 +361,8 @@ export class SupportTicketsService {
     const isAuthor = attachment.ticket?.userId === userId;
     if (!staff && (!isAuthor || attachment.reply?.isInternal)) throw new NotFoundException('Attachment not found');
 
-    const url = await this.storage.getPresignedUrl(attachment.s3Key);
-    return res.redirect(url);
+    const buffer = await this.storage.readFile(attachment.s3Key);
+    if (!buffer) throw new NotFoundException('Attachment not found');
+    return { buffer, fileName: attachment.fileName };
   }
 }

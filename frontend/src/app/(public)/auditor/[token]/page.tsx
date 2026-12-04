@@ -6,11 +6,13 @@ import { useTranslations } from 'next-intl';
 import { auditorPortalApi } from '@/lib/api';
 import { Shield, FileText, Loader2, AlertCircle, CheckCircle, MessageSquare, Download, Search, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
+import { saveBlobResponse } from '@/lib/download';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
 export default function AuditorPortalPage() {
   const t = useTranslations('auditorPublic');
+  const tc = useTranslations('common');
   // codes from the server: shown with their name when there is one, as they come otherwise
   const label = (group: string, code: string) => (t.has(`${group}.${code}`) ? t(`${group}.${code}`) : code);
   const params = useParams<{ token: string }>();
@@ -20,6 +22,7 @@ export default function AuditorPortalPage() {
   const [activeTab, setActiveTab] = useState<'evidence' | 'controls' | 'findings' | 'policies' | 'requests'>('evidence');
   const [search, setSearch]     = useState('');
   const [showRequestForm, setShowRequestForm] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
   const [requestForm, setRequestForm] = useState({ subject: '', message: '', type: 'CLARIFICATION' });
 
   useEffect(() => {
@@ -40,6 +43,15 @@ export default function AuditorPortalPage() {
     // Refresh
     const d: any = await auditorPortalApi.getPortal(params.token);
     setData(d);
+  };
+
+  const download = async (id: string, fileName: string) => {
+    setDownloadFailed(false);
+    try {
+      saveBlobResponse(await auditorPortalApi.downloadEvidence(params.token, id), fileName);
+    } catch {
+      setDownloadFailed(true);
+    }
   };
 
   if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
@@ -123,6 +135,8 @@ export default function AuditorPortalPage() {
           ))}
         </div>
 
+        {downloadFailed && <p role="alert" className="text-sm text-red-600">{tc('downloadFailed')}</p>}
+
         {/* Content */}
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
           {activeTab === 'evidence' && (
@@ -134,7 +148,7 @@ export default function AuditorPortalPage() {
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{e.title}</td>
                     <td className="px-4 py-3"><span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', STATUS_COLORS[e.status] || 'bg-gray-100 text-gray-600')}>{label('evidenceStatus', e.status)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDate(e.createdAt)}</td>
-                    <td className="px-4 py-3">{e.s3Url && <a href={e.s3Url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-blue-600 hover:underline"><Download className="w-3.5 h-3.5" /> {t('view')}</a>}</td>
+                    <td className="px-4 py-3"><button type="button" onClick={() => download(e.id, e.fileName)} className="flex items-center gap-1 text-xs text-blue-600 hover:underline"><Download className="w-3.5 h-3.5" /> {tc('download')}</button></td>
                   </tr>
                 ))}
               </tbody>

@@ -10,6 +10,7 @@ import {
   Paperclip, FileSpreadsheet,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { AttachmentDownload } from '@/components/support/AttachmentDownload';
 import { useAuthStore } from '@/store/auth-store';
 
 // ── Labels & colours ──────────────────────────────────────────
@@ -149,15 +150,7 @@ function AttachmentList({ attachments }: { attachments?: TicketAttachment[] }) {
   return (
     <div className="flex flex-wrap gap-1 mt-1.5">
       {attachments.map(att => (
-        <a
-          key={att.id}
-          href={`/api/v1/support-tickets/attachments/${att.id}/download`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline bg-blue-50 px-2 py-0.5 rounded"
-        >
-          <Paperclip className="w-3 h-3" /> {att.fileName}
-        </a>
+        <AttachmentDownload key={att.id} id={att.id} fileName={att.fileName} className="py-0.5" />
       ))}
     </div>
   );

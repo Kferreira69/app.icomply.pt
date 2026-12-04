@@ -4,12 +4,13 @@ import { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { evidenceApi, projectsApi } from '@/lib/api';
-import { Upload, FileText, X, CheckCircle, Clock, XCircle, Loader2, CheckCheck, Square, CheckSquare, Database } from 'lucide-react';
+import { Upload, FileText, X, CheckCircle, Clock, XCircle, Loader2, CheckCheck, Square, CheckSquare, Database, Download } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { HelpButton } from '@/components/help/HelpButton';
 import { cn, formatDate, formatBytes, formatRelative, getStatusColor } from '@/lib/utils';
 import { ModuleGuard } from '@/components/module-guard';
+import { saveBlobResponse } from '@/lib/download';
 
 function StatusIcon({ status }: { status: string }) {
   if (status === 'APPROVED') return <CheckCircle className="w-4 h-4 text-green-500" />;
@@ -116,7 +117,9 @@ function UploadModal({ onClose }: { onClose: () => void }) {
 
 export default function EvidencePage() {
   const t = useTranslations('evidence');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
+  const [downloadFailed, setDownloadFailed] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -137,6 +140,15 @@ export default function EvidencePage() {
       qc.invalidateQueries({ queryKey: ['evidence'] });
       setSelected(new Set());
     } finally { setBulking(false); }
+  };
+
+  const download = async (id: string, fileName: string) => {
+    setDownloadFailed(false);
+    try {
+      saveBlobResponse(await evidenceApi.download(id), fileName);
+    } catch {
+      setDownloadFailed(true);
+    }
   };
 
   const toggleSelect = (id: string) => setSelected(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -202,8 +214,10 @@ export default function EvidencePage() {
         </div>
       )}
 
+      {downloadFailed && <p role="alert" className="text-sm text-red-600">{tCommon('downloadFailed')}</p>}
+
       {isLoading ? (
-        <TableSkeleton rows={6} cols={6} />
+        <TableSkeleton rows={6} cols={7} />
       ) : evidences.length === 0 ? (
         <EmptyState
           icon={Database}
@@ -221,6 +235,7 @@ export default function EvidencePage() {
                 {[t('colFile'), t('colLinkedTo'), t('colStatus'), t('colUploadedBy'), t('colDate'), t('colSize')].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
+                <th className="px-4 py-3 w-12"><span className="sr-only">{tCommon('download')}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -254,6 +269,11 @@ export default function EvidencePage() {
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">{formatRelative(e.createdAt)}</td>
                   <td className="px-4 py-3 text-xs text-gray-500">{formatBytes(e.fileSize)}</td>
+                  <td className="px-4 py-3">
+                    <button type="button" onClick={() => download(e.id, e.fileName)} title={tCommon('download')} aria-label={`${tCommon('download')}: ${e.fileName}`} className="p-1.5 rounded text-gray-500 hover:text-primary hover:bg-gray-100">
+                      <Download className="w-4 h-4" />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

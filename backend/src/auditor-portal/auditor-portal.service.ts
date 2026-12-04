@@ -1,10 +1,12 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
+import { StorageService } from '../common/storage/storage.service';
+import { EVIDENCE_FILE_GONE } from '../evidence/evidence.service';
 
 @Injectable()
 export class AuditorPortalService {
-  constructor(private prisma: PrismaService, private mail: MailService) {}
+  constructor(private prisma: PrismaService, private mail: MailService, private storage: StorageService) {}
 
   // ── Management (authenticated) ────────────────────────────────
 
@@ -56,13 +58,33 @@ export class AuditorPortalService {
 
   // ── Public portal (no auth — token-based) ────────────────────
 
-  async getPortal(token: string) {
+  /** The session behind a portal link, only while it is active and within its validity. */
+  private async openSession(token: string) {
     const session = await (this.prisma as any).auditorSession.findUnique({ where: { token } });
     if (!session || !session.isActive) throw new ForbiddenException('Invalid or expired session');
     if (new Date(session.expiresAt) < new Date()) {
       await (this.prisma as any).auditorSession.update({ where: { token }, data: { isActive: false } });
       throw new ForbiddenException('Session expired');
     }
+    return session;
+  }
+
+  /** An evidence file for the auditor: same scope as the list in getPortal. */
+  async getEvidenceFile(token: string, evidenceId: string) {
+    const session = await this.openSession(token);
+    if (!(session.permissions || []).includes('EVIDENCE')) throw new NotFoundException('Evidence not found');
+    const evidence = await this.prisma.evidence.findFirst({
+      where: { id: evidenceId, project: { organizationId: session.organizationId } },
+      select: { s3Key: true, fileName: true },
+    });
+    if (!evidence) throw new NotFoundException('Evidence not found');
+    const buffer = await this.storage.readFile(evidence.s3Key);
+    if (!buffer) throw new NotFoundException(EVIDENCE_FILE_GONE);
+    return { buffer, fileName: evidence.fileName };
+  }
+
+  async getPortal(token: string) {
+    const session = await this.openSession(token);
 
     // Update last access
     await (this.prisma as any).auditorSession.update({ where: { token }, data: { lastAccessAt: new Date() } });
@@ -74,7 +96,7 @@ export class AuditorPortalService {
     const [evidence, controls, findings, policies, risks] = await Promise.all([
       perms.includes('EVIDENCE') ? this.prisma.evidence.findMany({
         where: { project: { organizationId: orgId } },
-        select: { id: true, title: true, status: true, createdAt: true, expiresAt: true, mimeType: true, s3Url: true },
+        select: { id: true, title: true, status: true, createdAt: true, expiresAt: true, mimeType: true, fileName: true },
         orderBy: { createdAt: 'desc' },
         take: 200,
       }) : Promise.resolve([]),
