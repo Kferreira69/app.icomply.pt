@@ -32,6 +32,9 @@ export interface Tr {
   moment: (d: Date | string) => string;
 }
 
+/** “Label: value”. French leaves a space that does not break before the colon. */
+export const pair = (lang: Lang, label: string, value: unknown) => `${label}${lang === 'fr' ? ' ' : ''}: ${value}`;
+
 export function translator(lang: Lang = 'pt'): Tr {
   const fill = (text: string, vars?: Vars) =>
     vars ? text.replace(/\{(\w+)\}/g, (all, name) => (name in vars ? String(vars[name]) : all)) : text;

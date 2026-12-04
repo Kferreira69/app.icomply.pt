@@ -3,7 +3,7 @@
 import { CLOSED_STATUSES } from '../gdpr/dsar-common';
 import { finalReportDue } from '../nis2-incidents/nis2-deadlines';
 import { Ctx, document, inPeriod, notAfter, periodFilter } from './report-context';
-import { register, Tr } from './report-i18n';
+import { pair, register, Tr } from './report-i18n';
 import { Bar, col, goodWhenZero, Kpi, percent, ReportDoc, Section, Tone } from './report-model';
 import { attentionBlock, countBars, groupBars } from './report-builders';
 
@@ -242,7 +242,7 @@ export async function incidentReport(c: Ctx, parts: readonly string[] = INCIDENT
   const open = nis2.filter((i) => !['FINAL_REPORT_SENT', 'CLOSED'].includes(i.status)).length + dora.filter(doraOpen).length + itsm.filter(itsmOpen).length;
 
   const counted = { nis2: nis2.length, dora: dora.length, itsm: itsm.length };
-  const perPart = INCIDENT_PARTS.filter(has).map((p) => `${tr(PART_PT[p])}: ${counted[p]}`).join('; ');
+  const perPart = INCIDENT_PARTS.filter(has).map((p) => pair(tr.lang, tr(PART_PT[p]), counted[p])).join('; ');
   const summary = total
     ? [
         tr('Incidentes no âmbito: {total} ({parts}). Em aberto: {open}.', { total, parts: perPart, open }),

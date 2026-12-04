@@ -1,7 +1,7 @@
 // The Excel file of a ReportDoc: a summary sheet (filters, executive summary, indicators, chart numbers) and one
 // sheet per table, with filters and a frozen header, so the data can be worked on.
 import type { Block, ReportDoc, Tone } from './report-model';
-import { register, translator } from './report-i18n';
+import { pair, register, translator } from './report-i18n';
 
 const FONT = 'Montserrat';
 const BRAND = 'FF1E3A8A';
@@ -54,9 +54,9 @@ export async function reportWorkbook(report: ReportDoc): Promise<Buffer> {
   };
 
   line([report.title], { bold: true, size: 16, color: { argb: BRAND } });
-  line([`${tr('Organização')}: ${report.organization}`]);
-  line([`${tr('Emitido em')}: ${tr.moment(report.generatedAt)}`]);
-  for (const f of report.filters) line([`${f.label}: ${f.value}`]);
+  line([pair(tr.lang, tr('Organização'), report.organization)]);
+  line([pair(tr.lang, tr('Emitido em'), tr.moment(report.generatedAt))]);
+  for (const f of report.filters) line([pair(tr.lang, f.label, f.value)]);
 
   section(tr('Resumo executivo'));
   report.summary.forEach((s) => paragraph(s));

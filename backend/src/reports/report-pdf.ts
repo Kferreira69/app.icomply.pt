@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Block, Column, ReportDoc, Tone } from './report-model';
-import { register, translator } from './report-i18n';
+import { pair, register, translator } from './report-i18n';
 
 const FONT_DIR = path.join(process.cwd(), 'assets', 'fonts');
 const INK = '#0F172A';
@@ -96,7 +96,7 @@ export async function reportPdf(source: ReportDoc): Promise<Buffer> {
   oneLine(tr('Emitido em {when} (hora de Lisboa)', { when: tr.moment(report.generatedAt) }), MARGIN, 84 + more, width);
   doc.x = MARGIN;
   doc.y = 118 + more;
-  text(report.filters.map((f) => `${f.label}: ${f.value}`).join('   ·   '), 8.5, R, MUTED);
+  text(report.filters.map((f) => pair(tr.lang, f.label, f.value)).join('   ·   '), 8.5, R, MUTED);
 
   const heading = (value: string, space = 70) => {
     room(space);
@@ -288,8 +288,8 @@ export async function reportPdf(source: ReportDoc): Promise<Buffer> {
     const first = block.points[0];
     const last = block.points[block.points.length - 1];
     doc.font(R).fontSize(7.5).fillColor(INK);
-    oneLine(`${first.label}: ${first.value}${block.suffix ?? ''}`, left, top + plotH + 5, plotW / 2);
-    oneLine(`${last.label}: ${last.value}${block.suffix ?? ''}`, left + plotW / 2, top + plotH + 5, plotW / 2, 'right');
+    oneLine(pair(tr.lang, first.label, `${first.value}${block.suffix ?? ''}`), left, top + plotH + 5, plotW / 2);
+    oneLine(pair(tr.lang, last.label, `${last.value}${block.suffix ?? ''}`), left + plotW / 2, top + plotH + 5, plotW / 2, 'right');
     doc.x = MARGIN;
     doc.y = top + plotH + 18;
   };

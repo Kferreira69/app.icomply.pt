@@ -11,6 +11,7 @@ import { gdprStatus, incidentReport } from '../report-privacy-incidents';
 import { finalReportDue } from '../../nis2-incidents/nis2-deadlines';
 import { buildAuditReport } from '../report-audit';
 import { printable } from '../report-pdf';
+import { pair } from '../report-i18n';
 import { isBasicKind } from '../report-builders';
 
 const ORG = 'org-1';
@@ -247,6 +248,11 @@ describe('what the reports count', () => {
 });
 
 describe('text written in the PDF', () => {
+  it('puts the French space before the colon', () => {
+    expect(pair('fr', 'Période', 'Q4')).toBe('Période : Q4');
+    expect(pair('pt', 'Período', 'Q4')).toBe('Período: Q4');
+  });
+
   it('has no character the font cannot draw', () => {
     expect(printable({ a: ['Perte : 125\u202F500 \u{1F600}'], n: 3 })).toEqual({ a: ['Perte : 125\u00A0500 '], n: 3 });
     // flag, joined emoji with skin tone and keycap: nothing of the sequence is left behind
