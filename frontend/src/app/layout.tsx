@@ -5,8 +5,9 @@ import './globals.css';
 import { Providers } from './providers';
 import { I18nProvider } from '@/i18n/provider';
 import type { Locale } from '@/i18n/config';
-import { defaultLocale } from '@/i18n/config';
+import { defaultLocale, locales } from '@/i18n/config';
 import { serverTranslator } from '@/i18n/server-translator';
+import { loadMessages } from '@/i18n/overrides';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -24,11 +25,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
-  const locale = (cookieStore.get('locale')?.value || defaultLocale) as Locale;
+  const cookie = cookieStore.get('locale')?.value as Locale | undefined;
+  const locale = cookie && locales.includes(cookie) ? cookie : defaultLocale;
 
-  // Load messages server-side — bundled as static JSON, zero round-trip
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const messages = (await import(`../../messages/${locale}.json`)).default;
+  // The bundled JSON of the language, plus the corrections made in the back office
+  const messages = await loadMessages(locale);
 
   return (
     <html lang={locale} suppressHydrationWarning>

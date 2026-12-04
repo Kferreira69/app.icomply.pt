@@ -18,6 +18,24 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.34',
+    date: '2026-12-04',
+    title: 'Correção de textos sem esperar por uma nova versão',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'A equipa do iComply passa a poder corrigir um texto da aplicação, em qualquer idioma, sem publicar uma versão nova.',
+          'O ecrã «Traduções» deixa de aparecer no menu das organizações clientes, onde as alterações não tinham efeito.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforçado o controlo de quem pode alterar os textos da aplicação.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.30',
     date: '2026-12-04',
     title: 'Centro de Confiança público: só os dados da sua organização',

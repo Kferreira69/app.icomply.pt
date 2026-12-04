@@ -74,6 +74,13 @@ Every push runs `.github/workflows/ci.yml`: backend `prisma validate`, `tsc --no
 
 **After every deploy** run `TEST_ACCOUNT_PASSWORD=... node scripts/e2e-smoke.mjs <dev|staging|prod>` (health, login, multipart uploads, support ticket, search; it cleans up after itself). `scripts/test-accounts.mjs` switches the automated-test accounts on/off and `scripts/didit-smoke.mjs` checks a Didit sandbox account.
 
+## Texts and languages (PT, EN, ES, FR)
+
+- **Source:** Git. Screens read `frontend/messages/<locale>.json`; long contents (help, documentation) are modules per language; release notes are in `backend/src/release-notes`, server error messages in `backend/src/common/i18n/errors`.
+- **Check:** `npm run check:i18n` (in `frontend/`) compares the keys of the four languages and lists text left in the code. The backend tests fail when a new release or a new error message has no translation.
+- **Corrections without a release:** `/settings/translations`, for the platform administrators only, since a correction applies to every customer. It is stored in the database, applied on top of the files within about a minute, kept in the audit log, and ignored if it does not keep the variables of the text it replaces.
+- **Back to Git:** `npm run i18n:pull -- https://api.icomply.pt/api/v1` shows the corrections against the files; add `--write` to apply them, then review and commit.
+
 ## Tech Stack
 
 ### Backend

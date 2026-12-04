@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.34': {
+    title: "Texts can be corrected without waiting for a new version",
+    items: [
+      [
+        "The iComply team can now correct a text of the application, in any language, without publishing a new version.",
+        "The Translations screen no longer appears in the menu of customer organisations, where changes had no effect.",
+      ],
+      [
+        "Tighter control over who can change the texts of the application.",
+      ],
+    ],
+  },
   '2026.12.30': {
     title: "Public Trust Center: only your organisation’s data",
     items: [

@@ -574,8 +574,10 @@ export const translationsApi = {
     api.put(`/translations/${locale}/${encodeURIComponent(key)}`, { value }),
   deleteOverride: (locale: string, key: string) =>
     api.delete(`/translations/${locale}/${encodeURIComponent(key)}`),
-  translate: (key: string, text: string, targetLang: string, save = false) =>
-    api.post('/translations/translate', { key, text, targetLang, save }),
+  history: (locale: string, key: string) =>
+    api.get(`/translations/${locale}/${encodeURIComponent(key)}/history`),
+  translate: (text: string, targetLang: string) =>
+    api.post('/translations/translate', { text, targetLang }),
   translateBatch: (texts: string[], targetLang: string, sourceLang = 'PT') =>
     api.post('/translations/translate/batch', { texts, targetLang, sourceLang }),
 };
