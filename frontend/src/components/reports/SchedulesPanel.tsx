@@ -60,7 +60,8 @@ function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, 
         <label className="block text-xs text-gray-500">
           {t('reportType')}
           <select className={cn(INPUT, 'mt-1')} value={form.type} onChange={set('type')}>
-            {REPORT_KINDS.map((k) => <option key={k} value={k}>{t(`type.${k}`)}</option>)}
+            {/* A schedule created through the API can be of a type that is not offered here: it keeps it. */}
+            {[...new Set<string>([...REPORT_KINDS, form.type])].map((k) => <option key={k} value={k}>{t(`type.${k}`)}</option>)}
           </select>
         </label>
         <label className="block text-xs text-gray-500">

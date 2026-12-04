@@ -522,7 +522,8 @@
       "RISK_REGISTER": "Registre des Risques",
       "TASK_STATUS": "État des Tâches",
       "EVIDENCE_GAP": "Lacunes de Preuves",
-      "AUDIT_REPORT": "Rapport d’Audit"
+      "AUDIT_REPORT": "Rapport d’Audit",
+      "EXECUTIVE_DASHBOARD": "Tableau de bord exécutif"
     },
     "typeDescription": {
       "COMPLIANCE_SUMMARY": "Vue de direction : indice, synthèse, points d’attention, projets, risques, tâches, preuves, audits et CAPA.",

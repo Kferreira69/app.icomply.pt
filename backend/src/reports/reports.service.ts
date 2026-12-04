@@ -8,7 +8,7 @@ import { MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { ReportFormat, ReportType } from '../generated/prisma/client';
 import { boolStrict, oneOf, required, text } from '../common/utils/input';
-import { ALL_KINDS, REPORT_KINDS, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
+import { ALL_KINDS, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
 import { loadDataset, ReportFilters } from './report-data';
 import { buildReport, overview } from './report-builders';
 import { buildAuditReport, loadAudit } from './report-audit';
@@ -39,6 +39,13 @@ export interface ScheduleRun {
   sent: number;
   emailConfigured: boolean;
 }
+
+/** Everything the API accepts. EXECUTIVE_DASHBOARD has no screen of its own. */
+const ACCEPTED_TYPES = [...ALL_KINDS, 'EXECUTIVE_DASHBOARD'] as const;
+
+/** What is written for a type: without content of its own, a type gets the compliance summary. */
+const contentKind = (type: string, params: ReportParameters): ReportKind =>
+  type === 'EXECUTIVE_DASHBOARD' || (type === 'AUDIT_REPORT' && !params.auditId) ? 'COMPLIANCE_SUMMARY' : (type as ReportKind);
 
 /** AAAAMMDD_Nome, the date first. */
 export const reportName = (type: ReportKind, now = new Date()) => {
@@ -72,18 +79,17 @@ export class ReportsService {
   }
 
   private async createReport(organizationId: string, type: unknown, format: unknown, parameters: unknown) {
-    const kind = oneOf(type, ALL_KINDS, 'Tipo de relatório') as ReportKind;
+    const kind = oneOf(type, ACCEPTED_TYPES, 'Tipo de relatório') as ReportType;
     const fileFormat = (format === undefined || format === null ? 'PDF' : oneOf(format, REPORT_FORMATS, 'Formato')) as ReportFormat;
     const params: ReportParameters = (await this.cleanParameters(organizationId, parameters)) ?? {};
-    if (kind === 'AUDIT_REPORT' && !params.auditId) throw new BadRequestException('Indique a auditoria do relatório');
 
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     const report = await this.prisma.report.create({
       data: {
         organizationId,
-        type: kind as ReportType,
+        type: kind,
         format: fileFormat,
-        name: reportName(kind),
+        name: reportName(contentKind(kind, params)),
         parameters: params as any,
         status: 'PENDING',
         projectId: params.projectId || null,
@@ -92,13 +98,14 @@ export class ReportsService {
     return { report, orgName: org?.name ?? 'Organização', params };
   }
 
-  private async buildDocument(organizationId: string, orgName: string, type: ReportKind, params: ReportParameters): Promise<ReportDoc> {
-    if (type === 'AUDIT_REPORT') {
+  private async buildDocument(organizationId: string, orgName: string, type: ReportType, params: ReportParameters): Promise<ReportDoc> {
+    const kind = contentKind(type, params);
+    if (kind === 'AUDIT_REPORT') {
       const audit = await loadAudit(this.prisma, organizationId, params.auditId!);
       if (!audit) throw new NotFoundException('Auditoria não encontrada');
       return buildAuditReport(audit, orgName);
     }
-    return buildReport(type, await this.dataset(organizationId, params));
+    return buildReport(kind, await this.dataset(organizationId, params));
   }
 
   private dataset(organizationId: string, filters: ReportFilters) {
@@ -114,12 +121,12 @@ export class ReportsService {
     params: ReportParameters,
   ) {
     try {
-      const doc = await this.buildDocument(organizationId, orgName, type as ReportKind, params);
+      const doc = await this.buildDocument(organizationId, orgName, type, params);
       const buffer = format === 'JSON'
         ? Buffer.from(JSON.stringify(doc, null, 2))
         : format === 'EXCEL' ? await reportWorkbook(doc) : await reportPdf(doc);
       const { mime, ext } = FILE[format];
-      const { key } = await this.storage.uploadFile(buffer, `${reportName(type as ReportKind)}.${ext}`, mime, `reports/${organizationId}`);
+      const { key } = await this.storage.uploadFile(buffer, `${reportName(contentKind(type, params))}.${ext}`, mime, `reports/${organizationId}`);
 
       await this.prisma.report.update({
         where: { id: reportId },
@@ -291,7 +298,7 @@ export class ReportsService {
   private async scheduleChanges(organizationId: string, dto: any, creating: boolean) {
     const data: any = {};
     if (creating || dto?.name !== undefined) data.name = required(dto?.name, 'Nome', 200);
-    if (dto?.type !== undefined || creating) data.type = dto?.type === undefined ? 'COMPLIANCE_SUMMARY' : oneOf(dto.type, REPORT_KINDS, 'Tipo de relatório');
+    if (dto?.type !== undefined || creating) data.type = dto?.type === undefined ? 'COMPLIANCE_SUMMARY' : oneOf(dto.type, ACCEPTED_TYPES, 'Tipo de relatório');
     if (dto?.format !== undefined || creating) data.format = dto?.format === undefined ? 'PDF' : oneOf(dto.format, REPORT_FORMATS, 'Formato');
     if (dto?.frequency !== undefined || creating) data.frequency = dto?.frequency === undefined ? 'MONTHLY' : oneOf(dto.frequency, REPORT_FREQUENCIES, 'Frequência');
     if (dto?.recipients !== undefined) data.recipients = this.cleanRecipients(dto.recipients);

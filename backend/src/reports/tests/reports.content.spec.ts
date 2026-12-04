@@ -121,9 +121,19 @@ describe('download and requests', () => {
     expect(item.filters).toEqual([{ label: 'Projeto', value: 'P' }]);
   });
 
-  it('refuses an audit report without an audit and a period that ends before it starts', async () => {
+  // Both were accepted before there was content of their own for them: whoever uses them keeps the compliance summary.
+  it.each(['AUDIT_REPORT', 'EXECUTIVE_DASHBOARD'])('still accepts %s with no audit, as a compliance summary', async (type) => {
+    const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
+    const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } });
+    const written = jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
+    await s.generate(ORG, type as any, 'PDF' as any);
+    expect(create.mock.calls[0][0].data).toMatchObject({ type, name: expect.stringMatching(/_Resumo_de_Conformidade$/) });
+    expect(written).toHaveBeenCalled();
+  });
+
+  it('refuses a type it does not know and a period that ends before it starts', async () => {
     const s = service({});
-    await expect(s.generate(ORG, 'AUDIT_REPORT' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.generate(ORG, 'OTHER' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
     await expect(s.getComplianceSummary(ORG, { from: '2026-02-01', to: '2026-01-01' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(s.getComplianceSummary(ORG, { from: '2026-02-31' })).rejects.toBeInstanceOf(BadRequestException);
   });

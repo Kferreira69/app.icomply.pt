@@ -55,7 +55,7 @@ export function HistoryPanel({ reports, options, loading, failed, canWrite, onEr
   const describe = (r: ReportItem) => {
     const p = r.parameters ?? {};
     // The report of an audit is told apart by the title of the audit.
-    if (r.type === 'AUDIT_REPORT') return r.filters[0]?.value ?? '';
+    if (p.auditId) return r.filters[0]?.value ?? '';
     const period = p.from && p.to ? `${formatDate(p.from)} – ${formatDate(p.to)}`
       : p.from ? `${t('from')} ${formatDate(p.from)}`
       : p.to ? `${t('to')} ${formatDate(p.to)}` : '';

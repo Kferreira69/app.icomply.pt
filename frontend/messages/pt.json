@@ -522,7 +522,8 @@
       "RISK_REGISTER": "Registo de Riscos",
       "TASK_STATUS": "Estado das Tarefas",
       "EVIDENCE_GAP": "Lacunas de Evidência",
-      "AUDIT_REPORT": "Relatório de Auditoria"
+      "AUDIT_REPORT": "Relatório de Auditoria",
+      "EXECUTIVE_DASHBOARD": "Painel Executivo"
     },
     "typeDescription": {
       "COMPLIANCE_SUMMARY": "Visão de gestão: índice, resumo executivo, pontos que pedem atenção, projetos, riscos, tarefas, evidências, auditorias e CAPA.",

@@ -522,7 +522,8 @@
       "RISK_REGISTER": "Risk Register",
       "TASK_STATUS": "Task Status",
       "EVIDENCE_GAP": "Evidence Gaps",
-      "AUDIT_REPORT": "Audit Report"
+      "AUDIT_REPORT": "Audit Report",
+      "EXECUTIVE_DASHBOARD": "Executive Dashboard"
     },
     "typeDescription": {
       "COMPLIANCE_SUMMARY": "Management view: index, executive summary, points needing attention, projects, risks, tasks, evidence, audits and CAPA.",
