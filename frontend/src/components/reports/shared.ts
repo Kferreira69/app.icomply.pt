@@ -1,13 +1,19 @@
 import { reportsApi } from '@/lib/api';
 import { saveBlobResponse } from '@/lib/download';
 
-export const REPORT_KINDS = ['COMPLIANCE_SUMMARY', 'RISK_REGISTER', 'TASK_STATUS', 'EVIDENCE_GAP'] as const;
+/** Included for everyone. Each person is offered the ones whose module they can see. */
+export const REPORT_KINDS = [
+  'COMPLIANCE_SUMMARY', 'RISK_REGISTER', 'TASK_STATUS', 'EVIDENCE_GAP',
+  'FRAMEWORK_STATUS', 'VENDOR_RISK', 'POLICY_STATUS', 'GDPR_STATUS', 'INCIDENT_REPORT',
+] as const;
+/** Their own content comes with the Advanced Reporting add-on. */
+export const ADDON_KINDS = ['EXECUTIVE_DASHBOARD', 'AUDIT_REPORT'] as const;
 export const FORMATS = ['PDF', 'EXCEL', 'JSON'] as const;
 export const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY'] as const;
 export const EXTENSION: Record<string, string> = { PDF: 'pdf', EXCEL: 'xlsx', JSON: 'json' };
 export const FORMAT_LABEL: Record<string, string> = { PDF: 'PDF', EXCEL: 'Excel', JSON: 'JSON' };
 
-export type ReportKind = (typeof REPORT_KINDS)[number];
+export type ReportKind = (typeof REPORT_KINDS)[number] | (typeof ADDON_KINDS)[number];
 export type ReportFormat = (typeof FORMATS)[number];
 
 export interface ReportFilters {
@@ -35,6 +41,8 @@ export interface ReportItem {
   filters: { label: string; value: string }[];
   /** What was asked for when the report was generated. */
   parameters?: Record<string, string | undefined>;
+  /** What the file holds, when it is not what the type says. */
+  content?: string;
   error: string | null;
 }
 
@@ -42,6 +50,12 @@ export interface ReportOptions {
   projects: { id: string; name: string; frameworkId: string | null }[];
   frameworks: { id: string; name: string }[];
   emailConfigured: boolean;
+  /** Whether the account has the Advanced Reporting add-on. */
+  addon: boolean;
+  /** The kinds of report this person may ask for. */
+  kinds: string[];
+  /** Whether this person may ask for the consolidated audit report. */
+  consolidated: boolean;
 }
 
 export interface ReportOverview {
