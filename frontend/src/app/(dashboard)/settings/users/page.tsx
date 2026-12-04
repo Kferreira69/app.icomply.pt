@@ -3,15 +3,19 @@ import { useAuthStore } from '@/store/auth-store';
 
 import { useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { formatDistanceToNow } from 'date-fns';
+import { enGB, es, fr, pt } from 'date-fns/locale';
 import { usersApi, permissionsApi, orgRolesApi } from '@/lib/api';
 import {
   UserPlus, Search, Loader2, Mail, Shield, SlidersHorizontal,
   X, KeyRound, UserCheck, UserX, MoreVertical, Eye, EyeOff, Copy, Trash2, AlertTriangle,
 } from 'lucide-react';
-import { cn, formatRelative, getStatusColor, getInitials } from '@/lib/utils';
+import { cn, getStatusColor, getInitials } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { UserPermissionsPanel } from '@/components/permissions/user-permissions-panel';
+
+const DATE_LOCALES: Record<string, typeof pt> = { pt, en: enGB, es, fr };
 
 /* ── Invite Modal ─────────────────────────────────────────────── */
 function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicateFrom?: any }) {
@@ -73,7 +77,7 @@ function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicat
             <h3 className="text-lg font-bold text-gray-900">{t('inviteUser')}</h3>
             {duplicateFrom && (
               <p className="text-sm text-gray-500 mt-0.5">
-                A duplicar perfil e permissões de {duplicateFrom.firstName} {duplicateFrom.lastName}
+                {t('duplicating', { name: `${duplicateFrom.firstName} ${duplicateFrom.lastName}` })}
               </p>
             )}
           </div>
@@ -86,7 +90,7 @@ function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicat
               {...register('email', { required: true })}
               type="email"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-              placeholder="nome@empresa.pt"
+              placeholder={t('emailPlaceholder')}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -136,6 +140,7 @@ function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicat
 
 /* ── Set Password Modal ───────────────────────────────────────── */
 function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void }) {
+  const t = useTranslations('usersPage');
   const qc = useQueryClient();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -145,13 +150,13 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
   const mutation = useMutation({
     mutationFn: () => usersApi.setPassword(user.id, password),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose(); },
-    onError: (e: any) => setError(e?.response?.data?.message || 'Erro ao definir password'),
+    onError: (e: any) => setError(e?.response?.data?.message || t('setPasswordError')),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 8) return setError('Mínimo 8 caracteres');
-    if (password !== confirm) return setError('As passwords não coincidem');
+    if (password.length < 8) return setError(t('minChars'));
+    if (password !== confirm) return setError(t('passwordMismatch'));
     setError('');
     mutation.mutate();
   };
@@ -161,7 +166,7 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-lg font-bold text-gray-900">Definir Password</h3>
+            <h3 className="text-lg font-bold text-gray-900">{t('setPassword')}</h3>
             <p className="text-sm text-gray-500 mt-0.5">{user.firstName} {user.lastName} — {user.email}</p>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4" /></button>
@@ -169,14 +174,14 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nova password *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('newPassword')}</label>
             <div className="relative">
               <input
                 type={show ? 'text' : 'password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 pr-10 text-sm focus:ring-2 focus:ring-primary outline-none"
-                placeholder="Mínimo 8 caracteres"
+                placeholder={t('minChars')}
               />
               <button type="button" onClick={() => setShow(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
                 {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -184,13 +189,13 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Confirmar password *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('confirmPassword')}</label>
             <input
               type={show ? 'text' : 'password'}
               value={confirm}
               onChange={e => setConfirm(e.target.value)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-              placeholder="Repetir password"
+              placeholder={t('repeatPassword')}
             />
           </div>
 
@@ -199,14 +204,14 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
             {[8, 12, 16].map((len, i) => (
               <div key={i} className={cn('h-1 flex-1 rounded', password.length >= len ? ['bg-red-400', 'bg-yellow-400', 'bg-green-500'][i] : 'bg-gray-200')} />
             ))}
-            <span className="text-xs text-gray-400 ml-1">{password.length < 8 ? 'Fraca' : password.length < 12 ? 'Razoável' : password.length < 16 ? 'Boa' : 'Forte'}</span>
+            <span className="text-xs text-gray-400 ml-1">{password.length < 8 ? t('strengthWeak') : password.length < 12 ? t('strengthFair') : password.length < 16 ? t('strengthGood') : t('strengthStrong')}</span>
           </div>
 
           {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
-              Cancelar
+              {t('cancel')}
             </button>
             <button
               type="submit"
@@ -214,7 +219,7 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
               className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              <KeyRound className="w-4 h-4" /> Guardar Password
+              <KeyRound className="w-4 h-4" /> {t('savePassword')}
             </button>
           </div>
         </form>
@@ -242,6 +247,7 @@ function PermissionsDrawer({ user, onClose }: { user: any; onClose: () => void }
 
 /* ── Delete Confirmation Modal ────────────────────────────────── */
 function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) {
+  const t = useTranslations('usersPage');
   const qc = useQueryClient();
   const [error, setError] = useState('');
 
@@ -249,7 +255,7 @@ function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) 
     mutationFn: () => usersApi.remove(user.id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose(); },
     onError: (e: any) => {
-      setError(e?.response?.data?.message || 'Erro ao eliminar utilizador');
+      setError(e?.response?.data?.message || t('deleteError'));
     },
   });
 
@@ -261,18 +267,16 @@ function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) 
             <div className="w-9 h-9 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
               <AlertTriangle className="w-4.5 h-4.5 text-red-600" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900">Eliminar Utilizador</h3>
+            <h3 className="text-lg font-bold text-gray-900">{t('deleteUser')}</h3>
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4" /></button>
         </div>
 
         <p className="text-sm text-gray-600 mb-1">
-          Tem a certeza que pretende eliminar permanentemente <strong>{user.firstName} {user.lastName}</strong> ({user.email})?
+          {t.rich('deleteConfirm', { name: `${user.firstName} ${user.lastName}`, email: user.email, strong: c => <strong>{c}</strong> })}
         </p>
         <p className="text-sm text-gray-500 mb-4">
-          Esta ação é irreversível. Só é possível eliminar utilizadores sem atividade registada
-          (sem tarefas, riscos, evidências, CAPAs ou políticas associadas). Se o utilizador tiver
-          atividade, considere suspendê-lo em vez de eliminar.
+          {t('deleteWarning')}
         </p>
 
         {error && (
@@ -283,7 +287,7 @@ function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) 
 
         <div className="flex gap-3">
           <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
-            Cancelar
+            {t('cancel')}
           </button>
           <button
             type="button"
@@ -292,7 +296,7 @@ function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) 
             className="flex-1 bg-red-600 text-white rounded-lg py-2 text-sm font-medium hover:bg-red-700 disabled:opacity-60 flex items-center justify-center gap-2"
           >
             {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-            Eliminar
+            {t('delete')}
           </button>
         </div>
       </div>
@@ -308,6 +312,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const t = useTranslations('usersPage');
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -342,6 +347,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
       <button
         ref={btnRef}
         onClick={handleOpen}
+        aria-label={t('userActions')}
         className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600 transition-colors"
       >
         <MoreVertical className="w-4 h-4" />
@@ -359,7 +365,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
               className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
             >
               <SlidersHorizontal className="w-4 h-4 text-gray-400" />
-              Gerir Permissões
+              {t('managePermissions')}
             </button>
 
             <button
@@ -367,7 +373,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
               className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
             >
               <KeyRound className="w-4 h-4 text-gray-400" />
-              Definir Password
+              {t('setPassword')}
             </button>
 
             <button
@@ -375,7 +381,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
               className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
             >
               <Copy className="w-4 h-4 text-gray-400" />
-              Duplicar Utilizador
+              {t('duplicateUser')}
             </button>
 
             {user.status === 'INVITED' && (
@@ -385,7 +391,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
                 className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 <Mail className="w-4 h-4 text-gray-400" />
-                Reenviar Convite
+                {t('resendInvite')}
               </button>
             )}
 
@@ -397,7 +403,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
                   className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-green-600 hover:bg-green-50 disabled:opacity-50"
                 >
                   {reactivateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
-                  Reativar Utilizador
+                  {t('reactivateUser')}
                 </button>
               ) : user.status === 'ACTIVE' ? (
                 <button
@@ -406,7 +412,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
                   className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
                 >
                   {suspendMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserX className="w-4 h-4" />}
-                  Suspender
+                  {t('suspend')}
                 </button>
               ) : null}
 
@@ -415,7 +421,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
                 className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-red-600 hover:bg-red-50"
               >
                 <Trash2 className="w-4 h-4" />
-                Eliminar Utilizador
+                {t('deleteUser')}
               </button>
             </div>
           </div>
@@ -427,6 +433,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
 
 /* ── Custom Org Role Select ───────────────────────────────────── */
 function OrgRoleSelect({ user }: { user: any }) {
+  const t = useTranslations('usersPage');
   const qc = useQueryClient();
   const { data: orgRoles = [] } = useQuery({
     queryKey: ['org-roles'],
@@ -447,7 +454,7 @@ function OrgRoleSelect({ user }: { user: any }) {
       disabled={mutation.isPending}
       className="mt-1 text-xs border border-gray-200 rounded-lg px-1.5 py-0.5 text-gray-600 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none disabled:opacity-50"
     >
-      <option value="">Sem role personalizado</option>
+      <option value="">{t('noCustomRole')}</option>
       {(orgRoles as any[]).map(r => (
         <option key={r.id} value={r.id}>{r.name}</option>
       ))}
@@ -456,16 +463,12 @@ function OrgRoleSelect({ user }: { user: any }) {
 }
 
 /* ── Status badge ─────────────────────────────────────────────── */
-const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: 'Ativo',
-  SUSPENDED: 'Suspenso',
-  INVITED: 'Convidado',
-  DELETED: 'Eliminado',
-};
+const STATUSES = ['ACTIVE', 'SUSPENDED', 'INVITED', 'DELETED'];
 
 /* ── Main Page ────────────────────────────────────────────────── */
 export default function UsersSettingsPage() {
   const t = useTranslations('usersPage');
+  const dateLocale = DATE_LOCALES[useLocale()] ?? pt;
   const [search, setSearch] = useState('');
   const [showInvite, setShowInvite] = useState(false);
   const [passwordUser, setPasswordUser] = useState<any>(null);
@@ -524,7 +527,7 @@ export default function UsersSettingsPage() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Utilizador', 'Perfil', 'Estado', 'Último Acesso', ''].map(h => (
+                {[t('colUser'), t('colProfile'), t('colStatus'), t('colLastAccess'), ''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -558,11 +561,11 @@ export default function UsersSettingsPage() {
                       u.status === 'INVITED' ? 'bg-blue-100 text-blue-700' :
                       'bg-gray-100 text-gray-600',
                     )}>
-                      {STATUS_LABELS[u.status] || u.status}
+                      {STATUSES.includes(u.status) ? t(`status.${u.status}`) : u.status}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">
-                    {u.lastLoginAt ? formatRelative(u.lastLoginAt) : 'Nunca'}
+                    {u.lastLoginAt ? formatDistanceToNow(new Date(u.lastLoginAt), { addSuffix: true, locale: dateLocale }) : t('never')}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <UserActionsMenu
@@ -579,14 +582,14 @@ export default function UsersSettingsPage() {
               {users.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-12 text-center text-gray-400 text-sm">
-                    Nenhum utilizador encontrado
+                    {t('noUsers')}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
           <div className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
-            {users.length} de {data?.total ?? 0} utilizadores
+            {t('shownOfTotal', { shown: users.length, total: data?.total ?? 0 })}
           </div>
         </div>
       )}

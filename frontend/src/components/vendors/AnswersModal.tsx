@@ -3,7 +3,8 @@
 // The vendor's answers, with what scored well, what deserves attention and the evidence attached.
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, Info, Paperclip, Printer, X } from 'lucide-react';
 import { vendorQuestionnaireApi } from '@/lib/api';
 import type { Questionnaire } from './QuestionnaireSection';
@@ -19,6 +20,7 @@ const MARK = {
 export function AnswersModal({ questionnaire: q, vendor, onClose }: { questionnaire: Questionnaire; vendor: any; onClose: () => void }) {
   const t = useTranslations('vendors.q');
   const tv = useTranslations('vendors');
+  const locale = intlLocale(useLocale());
   const qc = useQueryClient();
   const [onlyAttention, setOnlyAttention] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function AnswersModal({ questionnaire: q, vendor, onClose }: { questionna
             <p className="text-sm text-gray-500">
               {t('answeredBy', {
                 who: [q.vendorName, q.vendorContact].filter(Boolean).join(' · ') || vendor.name,
-                date: q.completedAt ? new Date(q.completedAt).toLocaleDateString() : '—',
+                date: q.completedAt ? new Date(q.completedAt).toLocaleDateString(locale) : '—',
               })}
             </p>
           </div>
@@ -143,6 +145,7 @@ export function AnswersModal({ questionnaire: q, vendor, onClose }: { questionna
                   <li key={f.id}>
                     <button type="button" onClick={() => download(f.id, f.fileName)} className="inline-flex items-center gap-2 text-sm text-blue-600 hover:underline">
                       <Paperclip className="w-3.5 h-3.5" /> {f.fileName}
+                      {/* i18n-ignore */}
                       <span className="text-xs text-gray-400">{Math.max(1, Math.round(f.size / 1024))} KB</span>
                     </button>
                   </li>

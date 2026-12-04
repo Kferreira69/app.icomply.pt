@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { evidenceIntegrationsApi } from '@/lib/api';
 import {
   Plus, RefreshCw, Loader2, Pencil, Trash2, ChevronDown, ChevronUp,
@@ -36,41 +38,36 @@ interface SyncLog {
 
 // ── Provider metadata ──────────────────────────────────────────
 
-const PROVIDER_META: Record<Provider, { label: string; abbr: string; color: string; bg: string; description: string }> = {
+const PROVIDER_META: Record<Provider, { label: string; abbr: string; color: string; bg: string }> = {
   GITHUB: {
     label: 'GitHub',
     abbr: 'GH',
     color: 'text-purple-700',
     bg: 'bg-purple-100',
-    description: 'Recolhe eventos do audit log da organização GitHub',
   },
   AWS_CLOUDTRAIL: {
     label: 'AWS CloudTrail',
     abbr: 'AWS',
     color: 'text-orange-700',
     bg: 'bg-orange-100',
-    description: 'Importa eventos de CloudTrail para registo de conformidade',
   },
   AZURE_AD: {
     label: 'Azure AD',
     abbr: 'AZ',
     color: 'text-blue-700',
     bg: 'bg-blue-100',
-    description: 'Sincroniza logs de auditoria do Azure Active Directory',
   },
   GCP_AUDIT: {
     label: 'GCP Audit',
     abbr: 'GCP',
     color: 'text-green-700',
     bg: 'bg-green-100',
-    description: 'Importa atividade de auditoria do Google Cloud Platform',
   },
   MANUAL_API: {
     label: 'API Manual',
     abbr: 'API',
     color: 'text-gray-700',
     bg: 'bg-gray-100',
-    description: 'Endpoint HTTP personalizado para ingestão de evidências',
   },
 };
 
@@ -78,13 +75,18 @@ const AWS_REGIONS = ['eu-west-1', 'eu-central-1', 'us-east-1', 'us-east-2', 'us-
 
 // ── Utility helpers ────────────────────────────────────────────
 
-function timeAgo(iso?: string): string {
-  if (!iso) return 'Nunca sincronizado';
+function timeAgo(t: ReturnType<typeof useTranslations>, iso?: string): string {
+  if (!iso) return t('neverSynced');
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (diff < 60) return `há ${diff}s`;
-  if (diff < 3600) return `há ${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `há ${Math.floor(diff / 3600)}h`;
-  return `há ${Math.floor(diff / 86400)}d`;
+  if (diff < 60) return t('secondsAgo', { n: diff });
+  if (diff < 3600) return t('minutesAgo', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t('hoursAgo', { n: Math.floor(diff / 3600) });
+  return t('daysAgo', { n: Math.floor(diff / 86400) });
+}
+
+/** The name shown for a source: product names stay as they are, the manual API is translated. */
+function providerName(t: ReturnType<typeof useTranslations>, provider: Provider): string {
+  return provider === 'MANUAL_API' ? t('manualApi') : PROVIDER_META[provider].label;
 }
 
 function syncDuration(log: SyncLog): string {
@@ -157,11 +159,12 @@ function LogStatusIcon({ status }: { status: SyncLog['status'] }) {
 
 // ── Toggle switch ──────────────────────────────────────────────
 
-function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: () => void; disabled?: boolean }) {
+function ToggleSwitch({ checked, onChange, disabled, label }: { checked: boolean; onChange: () => void; disabled?: boolean; label: string }) {
   return (
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={checked}
       onClick={onChange}
       disabled={disabled}
@@ -182,6 +185,8 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
 // ── Inline logs panel ──────────────────────────────────────────
 
 function LogsPanel({ integrationId }: { integrationId: string }) {
+  const t = useTranslations('integrationsPage');
+  const dateLocale = intlLocale(useLocale());
   const { data: logs = [], isLoading } = useQuery<SyncLog[]>({
     queryKey: ['integration-logs', integrationId],
     queryFn: () => evidenceIntegrationsApi.logs(integrationId).then(r => r.data),
@@ -190,7 +195,7 @@ function LogsPanel({ integrationId }: { integrationId: string }) {
   if (isLoading) {
     return (
       <div className="border-t border-gray-100 px-4 py-3 flex items-center gap-2 text-xs text-gray-400">
-        <Loader2 className="w-3.5 h-3.5 animate-spin" /> A carregar logs...
+        <Loader2 className="w-3.5 h-3.5 animate-spin" /> {t('loadingLogs')}
       </div>
     );
   }
@@ -199,9 +204,9 @@ function LogsPanel({ integrationId }: { integrationId: string }) {
 
   return (
     <div className="border-t border-gray-100 px-4 py-3">
-      <p className="text-xs font-semibold text-gray-500 mb-2">Últimas sincronizações</p>
+      <p className="text-xs font-semibold text-gray-500 mb-2">{t('lastSyncs')}</p>
       {recent.length === 0 ? (
-        <p className="text-xs text-gray-400 italic">Sem logs disponíveis.</p>
+        <p className="text-xs text-gray-400 italic">{t('noLogs')}</p>
       ) : (
         <div className="space-y-1.5">
           {recent.map(log => (
@@ -209,8 +214,8 @@ function LogsPanel({ integrationId }: { integrationId: string }) {
               <LogStatusIcon status={log.status} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-medium">{new Date(log.startedAt).toLocaleString('pt-PT')}</span>
-                  <span className="text-gray-400">{log.evidencesAdded} evidências adicionadas</span>
+                  <span className="font-medium">{new Date(log.startedAt).toLocaleString(dateLocale)}</span>
+                  <span className="text-gray-400">{t('evidenceAdded', { count: log.evidencesAdded })}</span>
                   {log.completedAt && <span className="text-gray-400">{syncDuration(log)}</span>}
                 </div>
                 {log.error && <p className="text-red-500 mt-0.5 truncate">{log.error}</p>}
@@ -225,7 +230,7 @@ function LogsPanel({ integrationId }: { integrationId: string }) {
 
 // ── Config field rendering ─────────────────────────────────────
 
-function configSummary(provider: Provider, config: Record<string, any>): React.ReactNode {
+function configSummary(t: ReturnType<typeof useTranslations>, provider: Provider, config: Record<string, any>): React.ReactNode {
   const items: { label: string; value: string }[] = [];
 
   switch (provider) {
@@ -234,7 +239,7 @@ function configSummary(provider: Provider, config: Record<string, any>): React.R
       if (config.token) items.push({ label: 'Token', value: maskValue(config.token) });
       break;
     case 'AWS_CLOUDTRAIL':
-      if (config.region) items.push({ label: 'Região', value: config.region });
+      if (config.region) items.push({ label: t('region'), value: config.region });
       if (config.accessKeyId) items.push({ label: 'Access Key', value: maskValue(config.accessKeyId) });
       break;
     case 'AZURE_AD':
@@ -288,17 +293,20 @@ function ProviderConfigFields({ provider, config, onChange }: {
 }) {
   const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
   const lbl = 'block text-xs font-medium text-gray-600 mb-1';
+  const t = useTranslations('integrationsPage');
 
   switch (provider) {
     case 'GITHUB':
       return (
         <>
           <div>
-            <label className={lbl}>Organização (slug) *</label>
+            <label className={lbl}>{t('orgSlug')}</label>
+            {/* i18n-ignore */}
             <input className={inp} value={config.org || ''} onChange={e => onChange('org', e.target.value)} placeholder="my-org" />
           </div>
           <div>
-            <label className={lbl}>Token de acesso *</label>
+            <label className={lbl}>{t('accessToken')}</label>
+            {/* i18n-ignore */}
             <input className={inp} type="password" value={config.token || ''} onChange={e => onChange('token', e.target.value)} placeholder="ghp_••••••••" autoComplete="new-password" />
           </div>
         </>
@@ -308,22 +316,27 @@ function ProviderConfigFields({ provider, config, onChange }: {
       return (
         <>
           <div>
-            <label className={lbl}>Região AWS *</label>
+            <label className={lbl}>{t('awsRegion')}</label>
             <select className={inp} value={config.region || ''} onChange={e => onChange('region', e.target.value)}>
-              <option value="">Selecionar região...</option>
+              <option value="">{t('selectRegion')}</option>
               {AWS_REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
           </div>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Access Key ID *</label>
+            {/* i18n-ignore */}
             <input className={inp} value={config.accessKeyId || ''} onChange={e => onChange('accessKeyId', e.target.value)} placeholder="AKIAIOSFODNN7EXAMPLE" />
           </div>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Secret Access Key *</label>
+            {/* i18n-ignore */}
             <input className={inp} type="password" value={config.secretAccessKey || ''} onChange={e => onChange('secretAccessKey', e.target.value)} placeholder="wJalrXUtnFEMI/..." autoComplete="new-password" />
           </div>
           <div>
-            <label className={lbl}>Trail ARN (opcional)</label>
+            <label className={lbl}>{t('trailArn')}</label>
+            {/* i18n-ignore */}
             <input className={inp} value={config.trailArn || ''} onChange={e => onChange('trailArn', e.target.value)} placeholder="arn:aws:cloudtrail:..." />
           </div>
         </>
@@ -333,14 +346,19 @@ function ProviderConfigFields({ provider, config, onChange }: {
       return (
         <>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Tenant ID *</label>
+            {/* i18n-ignore */}
             <input className={inp} value={config.tenantId || ''} onChange={e => onChange('tenantId', e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
           </div>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Client ID *</label>
+            {/* i18n-ignore */}
             <input className={inp} value={config.clientId || ''} onChange={e => onChange('clientId', e.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" />
           </div>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Client Secret *</label>
             <input className={inp} type="password" value={config.clientSecret || ''} onChange={e => onChange('clientSecret', e.target.value)} placeholder="••••••••" autoComplete="new-password" />
           </div>
@@ -351,15 +369,19 @@ function ProviderConfigFields({ provider, config, onChange }: {
       return (
         <>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Project ID *</label>
+            {/* i18n-ignore */}
             <input className={inp} value={config.projectId || ''} onChange={e => onChange('projectId', e.target.value)} placeholder="my-gcp-project" />
           </div>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>Service Account JSON *</label>
             <textarea
               className={cn(inp, 'font-mono text-xs resize-none h-24')}
               value={config.serviceAccountJson || ''}
               onChange={e => onChange('serviceAccountJson', e.target.value)}
+              // i18n-ignore
               placeholder='{"type":"service_account",...}'
               autoComplete="off"
             />
@@ -371,19 +393,21 @@ function ProviderConfigFields({ provider, config, onChange }: {
       return (
         <>
           <div>
-            <label className={lbl}>URL do endpoint *</label>
-            <input className={inp} value={config.url || ''} onChange={e => onChange('url', e.target.value)} placeholder="https://api.exemplo.com/events" />
+            <label className={lbl}>{t('endpointUrl')}</label>
+            <input className={inp} value={config.url || ''} onChange={e => onChange('url', e.target.value)} placeholder={t('endpointPlaceholder')} />
           </div>
           <div>
+            {/* i18n-ignore */}
             <label className={lbl}>API Key *</label>
             <input className={inp} type="password" value={config.apiKey || ''} onChange={e => onChange('apiKey', e.target.value)} placeholder="••••••••" autoComplete="new-password" />
           </div>
           <div>
-            <label className={lbl}>Headers adicionais (JSON, opcional)</label>
+            <label className={lbl}>{t('extraHeaders')}</label>
             <textarea
               className={cn(inp, 'font-mono text-xs resize-none h-16')}
               value={config.headers || ''}
               onChange={e => onChange('headers', e.target.value)}
+              // i18n-ignore
               placeholder='{"X-Custom-Header":"value"}'
             />
           </div>
@@ -400,6 +424,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
   onClose: () => void;
   onSuccess: (msg: string) => void;
 }) {
+  const t = useTranslations('integrationsPage');
   const qc = useQueryClient();
   const isEdit = !!initial;
   const [form, setForm] = useState<FormData>(() =>
@@ -415,7 +440,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
     mutationFn: (dto: any) => evidenceIntegrationsApi.create(dto),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['evidence-integrations'] });
-      onSuccess('Integração criada com sucesso');
+      onSuccess(t('created'));
       onClose();
     },
   });
@@ -424,7 +449,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
     mutationFn: (dto: any) => evidenceIntegrationsApi.update(initial!.id, dto),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['evidence-integrations'] });
-      onSuccess('Integração atualizada com sucesso');
+      onSuccess(t('updated'));
       onClose();
     },
   });
@@ -460,9 +485,9 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="text-base font-semibold text-gray-900">
-            {isEdit ? 'Editar integração' : 'Nova integração'}
+            {isEdit ? t('editTitle') : t('newTitle')}
           </h2>
-          <button onClick={onClose} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} aria-label={t('close')} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -471,7 +496,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
         <div className="overflow-y-auto flex-1 px-6 py-5 space-y-4">
           {/* Provider */}
           <div>
-            <label className={lbl}>Fornecedor *</label>
+            <label className={lbl}>{t('vendor')}</label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {(Object.keys(PROVIDER_META) as Provider[]).map(p => {
                 const m = PROVIDER_META[p];
@@ -489,7 +514,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
                     <span className={cn('w-6 h-6 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0', m.bg, m.color)}>
                       {m.abbr}
                     </span>
-                    {m.label}
+                    {providerName(t, p)}
                   </button>
                 );
               })}
@@ -498,37 +523,37 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
 
           {/* Name */}
           <div>
-            <label className={lbl}>Nome *</label>
-            <input className={inp} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder="Ex: GitHub Prod" />
+            <label className={lbl}>{t('name')}</label>
+            <input className={inp} value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} placeholder={t('namePlaceholder')} />
           </div>
 
           {/* Description */}
           <div>
-            <label className={lbl}>Descrição (opcional)</label>
-            <input className={inp} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder="Breve descrição da integração" />
+            <label className={lbl}>{t('descriptionOptional')}</label>
+            <input className={inp} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder={t('descriptionPlaceholder')} />
           </div>
 
           {/* Active */}
           <div className="flex items-center justify-between py-2 border-y border-gray-100">
-            <span className="text-sm font-medium text-gray-700">Integração ativa</span>
-            <ToggleSwitch checked={form.isActive} onChange={() => setForm(p => ({ ...p, isActive: !p.isActive }))} />
+            <span className="text-sm font-medium text-gray-700">{t('integrationActive')}</span>
+            <ToggleSwitch label={t('integrationActive')} checked={form.isActive} onChange={() => setForm(p => ({ ...p, isActive: !p.isActive }))} />
           </div>
 
           {/* Provider-specific config */}
           <div className="space-y-3">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Configuração — {PROVIDER_META[form.provider].label}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('configurationFor', { provider: providerName(t, form.provider) })}</p>
             <ProviderConfigFields provider={form.provider} config={form.config} onChange={setConfig} />
           </div>
 
           {/* Security notice */}
           <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5 text-xs text-amber-700">
             <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-            As credenciais são armazenadas de forma encriptada
+            {t('encrypted')}
           </div>
 
           {error && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-              {(error as any)?.response?.data?.message || 'Ocorreu um erro. Tente novamente.'}
+              {(error as any)?.response?.data?.message || t('genericError')}
             </p>
           )}
         </div>
@@ -536,7 +561,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
         {/* Footer */}
         <div className="flex gap-2 px-6 py-4 border-t border-gray-100">
           <button onClick={onClose} className="flex-1 py-2 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
-            Cancelar
+            {t('cancel')}
           </button>
           <button
             onClick={handleSubmit}
@@ -544,7 +569,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
             className="flex-1 py-2 bg-primary text-white rounded-xl text-sm font-medium hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-            {isEdit ? 'Guardar' : 'Criar integração'}
+            {isEdit ? t('save') : t('create')}
           </button>
         </div>
       </div>
@@ -560,6 +585,7 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
   onDeleted: () => void;
   onToast: (msg: string, type: 'success' | 'error') => void;
 }) {
+  const t = useTranslations('integrationsPage');
   const qc = useQueryClient();
   const [logsOpen, setLogsOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -568,9 +594,9 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
     mutationFn: () => evidenceIntegrationsApi.toggle(integration.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['evidence-integrations'] });
-      onToast(integration.isActive ? 'Integração desativada' : 'Integração ativada', 'success');
+      onToast(integration.isActive ? t('disabled') : t('enabled'), 'success');
     },
-    onError: () => onToast('Erro ao alterar estado', 'error'),
+    onError: () => onToast(t('toggleError'), 'error'),
   });
 
   const removeMutation = useMutation({
@@ -578,9 +604,9 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['evidence-integrations'] });
       onDeleted();
-      onToast('Integração removida', 'success');
+      onToast(t('removed'), 'success');
     },
-    onError: () => onToast('Erro ao remover integração', 'error'),
+    onError: () => onToast(t('removeError'), 'error'),
   });
 
   const syncMutation = useMutation({
@@ -590,15 +616,15 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['evidence-integrations'] });
       qc.invalidateQueries({ queryKey: ['integration-logs', integration.id] });
-      onToast('Sincronização iniciada', 'success');
+      onToast(t('syncStarted'), 'success');
     },
-    onError: () => onToast('Erro ao sincronizar', 'error'),
+    onError: () => onToast(t('syncError'), 'error'),
   });
 
   const m = PROVIDER_META[integration.provider];
 
   const handleDelete = () => {
-    if (confirm(`Remover integração "${integration.name}"? Esta ação não pode ser revertida.`)) {
+    if (confirm(t('confirmRemove', { name: integration.name }))) {
       removeMutation.mutate();
     }
   };
@@ -613,16 +639,16 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-gray-900 truncate">{integration.name}</span>
             <span className={cn('text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wide', m.bg, m.color)}>
-              {m.label}
+              {providerName(t, integration.provider)}
             </span>
           </div>
           {integration.description && (
             <p className="text-xs text-gray-400 truncate mt-0.5">{integration.description}</p>
           )}
-          {configSummary(integration.provider, integration.config)}
+          {configSummary(t, integration.provider, integration.config)}
           <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
             <Clock className="w-3 h-3" />
-            {timeAgo(integration.lastSyncAt)}
+            {timeAgo(t, integration.lastSyncAt)}
           </p>
         </div>
 
@@ -631,9 +657,10 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
           {/* Status toggle */}
           <div className="flex items-center gap-1.5">
             <span className={cn('text-xs font-medium', integration.isActive ? 'text-green-600' : 'text-gray-400')}>
-              {integration.isActive ? 'Ativo' : 'Inativo'}
+              {integration.isActive ? t('active') : t('inactive')}
             </span>
             <ToggleSwitch
+              label={`${integration.name} · ${t('active')}`}
               checked={integration.isActive}
               onChange={() => toggleMutation.mutate()}
               disabled={toggleMutation.isPending}
@@ -644,27 +671,27 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
           <button
             onClick={() => syncMutation.mutate()}
             disabled={syncing}
-            title="Sincronizar agora"
+            title={t('syncNow')}
             className="flex items-center gap-1 text-xs px-2.5 py-1.5 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
           >
             {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">Sincronizar</span>
+            <span className="hidden sm:inline">{t('sync')}</span>
           </button>
 
           {/* Logs toggle */}
           <button
             onClick={() => setLogsOpen(o => !o)}
-            title="Ver logs"
+            title={t('viewLogs')}
             className="flex items-center gap-1 text-xs px-2.5 py-1.5 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50 transition-colors"
           >
             {logsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">Logs</span>
+            <span className="hidden sm:inline">{t('logs')}</span>
           </button>
 
           {/* Edit */}
           <button
             onClick={onEdit}
-            title="Editar"
+            title={t('edit')}
             className="p-1.5 hover:bg-gray-50 rounded-lg text-gray-400 hover:text-gray-700 transition-colors"
           >
             <Pencil className="w-3.5 h-3.5" />
@@ -674,7 +701,7 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
           <button
             onClick={handleDelete}
             disabled={removeMutation.isPending}
-            title="Remover"
+            title={t('remove')}
             className="p-1.5 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500 transition-colors"
           >
             {removeMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
@@ -690,6 +717,7 @@ function IntegrationRow({ integration, onEdit, onDeleted, onToast }: {
 // ── Provider showcase cards ────────────────────────────────────
 
 function ProviderShowcaseCards({ onAdd }: { onAdd: (provider: Provider) => void }) {
+  const t = useTranslations('integrationsPage');
   const featured: Provider[] = ['GITHUB', 'AWS_CLOUDTRAIL', 'AZURE_AD', 'GCP_AUDIT'];
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -703,11 +731,11 @@ function ProviderShowcaseCards({ onAdd }: { onAdd: (provider: Provider) => void 
           >
             <ProviderIcon provider={p} size="lg" />
             <div>
-              <p className="text-sm font-semibold text-gray-800 group-hover:text-primary transition-colors">{m.label}</p>
-              <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">{m.description}</p>
+              <p className="text-sm font-semibold text-gray-800 group-hover:text-primary transition-colors">{providerName(t, p)}</p>
+              <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">{t(`provider.${p}`)}</p>
             </div>
             <span className="text-xs font-medium text-primary flex items-center gap-1 mt-auto">
-              <Plus className="w-3.5 h-3.5" /> Adicionar
+              <Plus className="w-3.5 h-3.5" /> {t('add')}
             </span>
           </button>
         );
@@ -719,6 +747,7 @@ function ProviderShowcaseCards({ onAdd }: { onAdd: (provider: Provider) => void 
 // ── Main page ──────────────────────────────────────────────────
 
 export default function EvidenceIntegrationsPage() {
+  const t = useTranslations('integrationsPage');
   const qc = useQueryClient();
   const { toasts, add: addToast } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -734,9 +763,9 @@ export default function EvidenceIntegrationsPage() {
     mutationFn: () => evidenceIntegrationsApi.syncAll(),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['evidence-integrations'] });
-      addToast('Sincronização global iniciada', 'success');
+      addToast(t('allSyncStarted'), 'success');
     },
-    onError: () => addToast('Erro ao sincronizar todas as integrações', 'error'),
+    onError: () => addToast(t('allSyncError'), 'error'),
   });
 
   const openCreateModal = (provider?: Provider) => {
@@ -762,8 +791,8 @@ export default function EvidenceIntegrationsPage() {
       {/* Page header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Integrações de Evidências</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Recolha automática de evidências de fontes externas</p>
+          <h1 className="text-xl font-bold text-gray-900">{t('title')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
           {integrations.length > 0 && (
@@ -775,7 +804,7 @@ export default function EvidenceIntegrationsPage() {
               {syncAllMutation.isPending
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Zap className="w-4 h-4" />}
-              Sincronizar todas
+              {t('syncAll')}
             </button>
           )}
           <button
@@ -783,14 +812,14 @@ export default function EvidenceIntegrationsPage() {
             className="flex items-center gap-1.5 text-sm px-3 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            Adicionar integração
+            {t('addIntegration')}
           </button>
         </div>
       </div>
 
       {/* Provider cards (always visible) */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">Fontes disponíveis</p>
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">{t('sources')}</p>
         <ProviderShowcaseCards onAdd={provider => openCreateModal(provider)} />
       </div>
 
@@ -798,7 +827,7 @@ export default function EvidenceIntegrationsPage() {
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <div className="flex items-center justify-between mb-4">
           <p className="text-sm font-semibold text-gray-700">
-            Integrações configuradas
+            {t('configured')}
             {integrations.length > 0 && (
               <span className="ml-2 text-xs font-medium bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">
                 {integrations.length}
@@ -809,7 +838,7 @@ export default function EvidenceIntegrationsPage() {
 
         {isLoading ? (
           <div className="flex items-center justify-center py-10 text-gray-400">
-            <Loader2 className="w-6 h-6 animate-spin mr-2" /> A carregar...
+            <Loader2 className="w-6 h-6 animate-spin mr-2" /> {t('loading')}
           </div>
         ) : integrations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -820,15 +849,15 @@ export default function EvidenceIntegrationsPage() {
               <path d="M40 30v4M40 46v4M30 40h-4M54 40h-4" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
               <circle cx="40" cy="40" r="3" fill="currentColor" />
             </svg>
-            <h3 className="text-sm font-semibold text-gray-600 mb-1">Nenhuma integração configurada</h3>
+            <h3 className="text-sm font-semibold text-gray-600 mb-1">{t('emptyTitle')}</h3>
             <p className="text-xs text-gray-400 mb-4 max-w-xs">
-              Configure uma integração acima para começar a recolher evidências automaticamente de fontes externas.
+              {t('emptyText')}
             </p>
             <button
               onClick={() => openCreateModal()}
               className="flex items-center gap-1.5 text-sm px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors"
             >
-              <Plus className="w-4 h-4" /> Adicionar primeira integração
+              <Plus className="w-4 h-4" /> {t('addFirst')}
             </button>
           </div>
         ) : (

@@ -68,6 +68,7 @@ function AddonNotice() {
       const { data } = await api.post('/support-tickets', {
         category: 'ONBOARDING', priority: 'MEDIUM',
         subject: 'Ativar o add-on AI Inventory',
+        // i18n-ignore
         description: 'Gostaríamos de ativar o add-on AI Inventory (editar e retirar sistemas, perguntas guiadas do Regulamento de IA, ligações à ISO/IEC 42001 e às avaliações de impacto, exportação). Por favor contactem-nos com as condições.',
       });
       setTicket(data?.ticketNumber ?? '—');

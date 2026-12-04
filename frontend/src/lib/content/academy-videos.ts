@@ -1,4 +1,8 @@
-// Academy videos catalogue — shared by the Academy page and the global search.
+// Academy videos catalogue — shared by the Academy page and the global search. This file holds the Portuguese
+// text; academy-videos.{en,es,fr}.ts hold the other languages. Use getVideos(locale).
+import academyEn from './academy-videos.en';
+import academyEs from './academy-videos.es';
+import academyFr from './academy-videos.fr';
 
 export interface Video {
   id: string;
@@ -192,3 +196,29 @@ export const VIDEOS: Video[] = [
     topics: ['Board reports', 'Atas', 'KPIs executivos'],
   },
 ];
+
+// ── Languages ─────────────────────────────────────────────────
+export interface AcademyText {
+  categories: Record<string, string>;
+  levels: Record<Video['level'], string>;
+  videos: Record<string, Pick<Video, 'title' | 'description' | 'topics'>>;
+}
+
+/** `category` and `level` stay as codes (filters, icons, colours); show the labels. */
+export interface LocalizedVideo extends Video {
+  categoryLabel: string;
+  levelLabel: string;
+}
+
+const TRANSLATIONS: Record<string, AcademyText> = { en: academyEn, es: academyEs, fr: academyFr };
+
+/** The videos in the given language (Portuguese when a translation is missing). */
+export function getVideos(locale: string): LocalizedVideo[] {
+  const text = TRANSLATIONS[locale];
+  return VIDEOS.map(v => ({
+    ...v,
+    ...text?.videos[v.id],
+    categoryLabel: text?.categories[v.category] ?? v.category,
+    levelLabel: text?.levels[v.level] ?? v.level,
+  }));
+}

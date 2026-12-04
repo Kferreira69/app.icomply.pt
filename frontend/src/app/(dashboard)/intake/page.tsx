@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { intakeApi, IntakeField, IntakeFieldType } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -10,17 +11,7 @@ import {
   CheckCircle2, FileText, Users, ToggleLeft, ToggleRight,
 } from 'lucide-react';
 
-const FIELD_TYPES: { type: IntakeFieldType; label: string }[] = [
-  { type: 'text',     label: 'Texto curto' },
-  { type: 'textarea', label: 'Texto longo' },
-  { type: 'email',    label: 'Email' },
-  { type: 'phone',    label: 'Telefone' },
-  { type: 'number',   label: 'Número' },
-  { type: 'select',   label: 'Lista (dropdown)' },
-  { type: 'radio',    label: 'Escolha única' },
-  { type: 'checkbox', label: 'Caixas de seleção' },
-  { type: 'date',     label: 'Data' },
-];
+const FIELD_TYPES: IntakeFieldType[] = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date'];
 
 function newField(): IntakeField {
   return { id: crypto.randomUUID(), type: 'text', label: '', required: false };
@@ -31,6 +22,8 @@ function FormBuilder({ initial, onSave, onCancel }: {
   onSave: (data: { title: string; description?: string; fields: IntakeField[] }) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations('intake');
+  const tc = useTranslations('common');
   const [title, setTitle]       = useState(initial?.title ?? '');
   const [desc, setDesc]         = useState(initial?.description ?? '');
   const [fields, setFields]     = useState<IntakeField[]>(initial?.fields ?? [newField()]);
@@ -52,25 +45,25 @@ function FormBuilder({ initial, onSave, onCancel }: {
     <div className="space-y-5">
       <div className="space-y-3">
         <div>
-          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Título do formulário *</label>
+          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('formTitle')}</label>
           <input value={title} onChange={e => setTitle(e.target.value)}
             className="mt-1 w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-            placeholder="Ex: Questionário de Due Diligence" />
+            placeholder={t('formTitlePlaceholder')} />
         </div>
         <div>
-          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Descrição (opcional)</label>
+          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('descriptionOptional')}</label>
           <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={2}
             className="mt-1 w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
-            placeholder="Instruções para o preenchimento..." />
+            placeholder={t('instructionsPlaceholder')} />
         </div>
       </div>
 
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Campos ({fields.length})</label>
+          <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('fieldsHeading', { count: fields.length })}</label>
           <button onClick={addField}
             className="flex items-center gap-1 text-xs text-primary font-semibold hover:opacity-80">
-            <Plus className="w-3.5 h-3.5" /> Adicionar campo
+            <Plus className="w-3.5 h-3.5" /> {t('addField')}
           </button>
         </div>
 
@@ -81,15 +74,15 @@ function FormBuilder({ initial, onSave, onCancel }: {
                 <GripVertical className="w-4 h-4 text-gray-300 flex-shrink-0" />
                 <input value={f.label} onChange={e => updateField(idx, { label: e.target.value })}
                   className="flex-1 text-sm border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30"
-                  placeholder="Pergunta / label do campo" />
+                  placeholder={t('fieldLabelPlaceholder')} />
                 <select value={f.type} onChange={e => updateField(idx, { type: e.target.value as IntakeFieldType })}
                   className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none bg-white">
-                  {FIELD_TYPES.map(t => <option key={t.type} value={t.type}>{t.label}</option>)}
+                  {FIELD_TYPES.map(type => <option key={type} value={type}>{t(`fieldType.${type}`)}</option>)}
                 </select>
                 <label className="flex items-center gap-1 text-xs text-gray-500 cursor-pointer">
                   <input type="checkbox" checked={f.required} onChange={e => updateField(idx, { required: e.target.checked })}
                     className="rounded" />
-                  Obrigatório
+                  {tc('required')}
                 </label>
                 <div className="flex gap-0.5">
                   <button onClick={() => moveField(idx, -1)} disabled={idx === 0}
@@ -107,10 +100,10 @@ function FormBuilder({ initial, onSave, onCancel }: {
                     value={(f.options ?? []).join('\n')}
                     onChange={e => updateField(idx, { options: e.target.value.split('\n').filter(Boolean) })}
                     className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 resize-none"
-                    placeholder="Uma opção por linha"
+                    placeholder={t('oneOptionPerLine')}
                     onKeyDown={e => { if (e.key === 'Enter') e.stopPropagation(); }}
                   />
-                  <p className="text-[10px] text-gray-400 mt-0.5">Uma opção por linha</p>
+                  <p className="text-[10px] text-gray-400 mt-0.5">{t('oneOptionPerLine')}</p>
                 </div>
               )}
             </div>
@@ -120,11 +113,11 @@ function FormBuilder({ initial, onSave, onCancel }: {
 
       <div className="flex justify-end gap-2 pt-2">
         <button onClick={onCancel}
-          className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 font-medium">Cancelar</button>
+          className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 font-medium">{tc('cancel')}</button>
         <button onClick={() => onSave({ title, description: desc || undefined, fields })}
           disabled={!title.trim() || fields.length === 0}
           className="px-5 py-2 bg-primary text-white text-sm font-semibold rounded-xl disabled:opacity-40 hover:opacity-90">
-          Guardar formulário
+          {t('saveForm')}
         </button>
       </div>
     </div>
@@ -132,6 +125,7 @@ function FormBuilder({ initial, onSave, onCancel }: {
 }
 
 function CopyButton({ value }: { value: string }) {
+  const t = useTranslations('intake');
   const [copied, setCopied] = useState(false);
   const copy = () => {
     navigator.clipboard.writeText(value);
@@ -139,7 +133,7 @@ function CopyButton({ value }: { value: string }) {
     setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <button onClick={copy} title="Copiar link"
+    <button onClick={copy} title={t('copyLink')}
       className={cn('p-1.5 rounded-lg transition-colors', copied ? 'text-green-600 bg-green-50' : 'text-gray-400 hover:bg-gray-100')}>
       {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
     </button>
@@ -147,6 +141,8 @@ function CopyButton({ value }: { value: string }) {
 }
 
 function FormCard({ form, onEdit, onDelete }: { form: any; onEdit: () => void; onDelete: () => void }) {
+  const t = useTranslations('intake');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
   const publicUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/submit/${form.publicToken}`;
 
@@ -167,26 +163,26 @@ function FormCard({ form, onEdit, onDelete }: { form: any; onEdit: () => void; o
           <div className="flex items-center gap-2">
             <p className="font-semibold text-gray-800 text-sm truncate">{form.title}</p>
             <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', form.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')}>
-              {form.isActive ? 'Ativo' : 'Inativo'}
+              {form.isActive ? tc('active') : tc('inactive')}
             </span>
           </div>
           {form.description && <p className="text-xs text-gray-500 mt-0.5 truncate">{form.description}</p>}
           <div className="flex items-center gap-3 mt-1 text-[10px] text-gray-400">
-            <span className="flex items-center gap-1"><FileText className="w-3 h-3" />{(form.fields as any[]).length} campos</span>
-            <span className="flex items-center gap-1"><Users className="w-3 h-3" />{form._count?.submissions ?? 0} respostas</span>
+            <span className="flex items-center gap-1"><FileText className="w-3 h-3" />{t('fieldsCount', { count: (form.fields as any[]).length })}</span>
+            <span className="flex items-center gap-1"><Users className="w-3 h-3" />{t('responsesCount', { count: form._count?.submissions ?? 0 })}</span>
           </div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
           <button onClick={() => toggleMutation.mutate()} disabled={toggleMutation.isPending}
-            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title={form.isActive ? 'Desativar' : 'Ativar'}>
+            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title={form.isActive ? t('deactivate') : t('activate')}>
             {form.isActive ? <ToggleRight className="w-4 h-4 text-green-500" /> : <ToggleLeft className="w-4 h-4" />}
           </button>
-          <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title="Editar">
+          <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title={tc('edit')}>
             <Eye className="w-4 h-4" />
           </button>
-          <button onClick={() => { if (confirm('Eliminar formulário e todas as respostas?')) deleteMutation.mutate(); }}
+          <button onClick={() => { if (confirm(t('confirmDelete'))) deleteMutation.mutate(); }}
             disabled={deleteMutation.isPending}
-            className="p-1.5 rounded-lg hover:bg-red-50 text-red-400" title="Eliminar">
+            className="p-1.5 rounded-lg hover:bg-red-50 text-red-400" title={tc('delete')}>
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -202,6 +198,8 @@ function FormCard({ form, onEdit, onDelete }: { form: any; onEdit: () => void; o
 }
 
 export default function IntakePage() {
+  const t = useTranslations('intake');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
   const [view, setView] = useState<'list' | 'create' | 'edit'>('list');
   const [editTarget, setEditTarget] = useState<any>(null);
@@ -234,14 +232,14 @@ export default function IntakePage() {
             <ClipboardList className="w-5 h-5 text-indigo-600" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Intake Forms</h1>
-            <p className="text-sm text-gray-500">Formulários de recolha de dados GRC</p>
+            <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+            <p className="text-sm text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
         {view === 'list' && (
           <button onClick={() => setView('create')}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:opacity-90">
-            <Plus className="w-4 h-4" /> Novo formulário
+            <Plus className="w-4 h-4" /> {t('newForm')}
           </button>
         )}
       </div>
@@ -251,9 +249,9 @@ export default function IntakePage() {
           {/* Summary */}
           <div className="grid grid-cols-3 gap-4 mb-6">
             {[
-              { label: 'Total',      value: summary?.total ?? 0,            color: 'text-indigo-600', bg: 'bg-indigo-50' },
-              { label: 'Ativos',     value: summary?.active ?? 0,           color: 'text-green-600',  bg: 'bg-green-50' },
-              { label: 'Respostas',  value: summary?.totalSubmissions ?? 0, color: 'text-blue-600',   bg: 'bg-blue-50' },
+              { label: tc('total'),      value: summary?.total ?? 0,            color: 'text-indigo-600', bg: 'bg-indigo-50' },
+              { label: t('summary.active'),     value: summary?.active ?? 0,           color: 'text-green-600',  bg: 'bg-green-50' },
+              { label: t('summary.responses'),  value: summary?.totalSubmissions ?? 0, color: 'text-blue-600',   bg: 'bg-blue-50' },
             ].map(s => (
               <div key={s.label} className={cn('rounded-xl p-4 border border-transparent', s.bg)}>
                 <p className={cn('text-xs font-medium mb-1', s.color)}>{s.label}</p>
@@ -267,11 +265,11 @@ export default function IntakePage() {
           ) : (forms ?? []).length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <ClipboardList className="w-12 h-12 text-gray-200 mb-3" />
-              <p className="text-gray-500 font-medium">Nenhum formulário criado</p>
-              <p className="text-gray-400 text-sm mt-1">Cria o primeiro para partilhar com clientes ou parceiros</p>
+              <p className="text-gray-500 font-medium">{t('empty')}</p>
+              <p className="text-gray-400 text-sm mt-1">{t('emptyHint')}</p>
               <button onClick={() => setView('create')}
                 className="mt-4 flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:opacity-90">
-                <Plus className="w-4 h-4" /> Criar formulário
+                <Plus className="w-4 h-4" /> {t('createForm')}
               </button>
             </div>
           ) : (
@@ -289,7 +287,7 @@ export default function IntakePage() {
       {(view === 'create' || view === 'edit') && (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
           <h2 className="text-base font-semibold text-gray-800 mb-5">
-            {view === 'create' ? 'Novo formulário' : 'Editar formulário'}
+            {view === 'create' ? t('newForm') : t('editForm')}
           </h2>
           <FormBuilder
             initial={view === 'edit' ? { title: editTarget.title, description: editTarget.description, fields: editTarget.fields as IntakeField[] } : undefined}
@@ -298,7 +296,7 @@ export default function IntakePage() {
           />
           {(createMutation.isPending || updateMutation.isPending) && (
             <div className="flex items-center justify-center py-3 text-sm text-gray-400 gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" /> A guardar...
+              <Loader2 className="w-4 h-4 animate-spin" /> {tc('saving')}
             </div>
           )}
         </div>

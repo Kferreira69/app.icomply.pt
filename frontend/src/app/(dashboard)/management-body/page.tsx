@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { managementBodyApi } from '@/lib/api';
 import {
   Users, Plus, CheckCircle, Clock, AlertTriangle, Shield, Loader2, X,
@@ -60,11 +61,7 @@ interface Meeting {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const MEETING_TYPE_LABELS: Record<MeetingType, string> = {
-  ORDINARIA: 'Reunião Ordinária',
-  EXTRAORDINARIA: 'Reunião Extraordinária',
-  COMISSAO: 'Comissão',
-};
+const MEETING_TYPES: MeetingType[] = ['ORDINARIA', 'EXTRAORDINARIA', 'COMISSAO'];
 
 const MEETING_TYPE_COLORS: Record<MeetingType, string> = {
   ORDINARIA: 'bg-blue-100 text-blue-700',
@@ -72,12 +69,7 @@ const MEETING_TYPE_COLORS: Record<MeetingType, string> = {
   COMISSAO: 'bg-violet-100 text-violet-700',
 };
 
-const STATUS_LABELS: Record<MeetingStatus, string> = {
-  AGENDADA: 'Agendada',
-  EM_CURSO: 'Em curso',
-  CONCLUIDA: 'Concluída',
-  CANCELADA: 'Cancelada',
-};
+const MEETING_STATUSES: MeetingStatus[] = ['AGENDADA', 'EM_CURSO', 'CONCLUIDA', 'CANCELADA'];
 
 const STATUS_COLORS: Record<MeetingStatus, string> = {
   AGENDADA: 'bg-sky-100 text-sky-700',
@@ -86,11 +78,7 @@ const STATUS_COLORS: Record<MeetingStatus, string> = {
   CANCELADA: 'bg-red-100 text-red-700',
 };
 
-const DEC_STATUS_LABELS: Record<DecisionStatus, string> = {
-  PENDENTE: 'Pendente',
-  EM_CURSO: 'Em curso',
-  CONCLUIDA: 'Concluída',
-};
+const DEC_STATUSES: DecisionStatus[] = ['PENDENTE', 'EM_CURSO', 'CONCLUIDA'];
 
 const DEC_STATUS_COLORS: Record<DecisionStatus, string> = {
   PENDENTE: 'bg-amber-100 text-amber-700',
@@ -105,14 +93,8 @@ const MEETING_DOT_COLORS: Record<MeetingType, string> = {
 };
 
 const ACTION_TYPES = ['APPROVAL', 'AWARENESS', 'TRAINING', 'REVIEW', 'SIGN_OFF'];
-const ACTION_LABELS: Record<string, string> = {
-  APPROVAL: 'Aprovação',
-  AWARENESS: 'Tomada de Consciência',
-  TRAINING: 'Formação',
-  REVIEW: 'Revisão',
-  SIGN_OFF: 'Assinatura',
-};
 const FRAMEWORKS = ['NIS2', 'DORA', 'GDPR', 'ISO_27001', 'AI_ACT', 'ESG'];
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']; // i18n-ignore
 
 const QUORUM_RATIO = 0.5; // simple majority required
 
@@ -180,6 +162,7 @@ interface MeetingFormProps {
 
 function MeetingFormModal({ initial, members, onSave, onClose }: MeetingFormProps) {
   const tMgmt = useTranslations('managementBody');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     title: initial?.title ?? '',
     date: initial?.date ? initial.date.slice(0, 16) : '',
@@ -240,44 +223,44 @@ function MeetingFormModal({ initial, members, onSave, onClose }: MeetingFormProp
         </div>
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Título *</label>
-            <input className={inp} value={form.title} onChange={e => set('title', e.target.value)} placeholder="Ex: Reunião trimestral de segurança" />
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.titleLabel')}</label>
+            <input className={inp} value={form.title} onChange={e => set('title', e.target.value)} placeholder={tMgmt('meeting.titlePlaceholder')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Data e hora *</label>
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.dateTime')}</label>
               <input type="datetime-local" className={inp} value={form.date} onChange={e => set('date', e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Tipo</label>
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.type')}</label>
               <select className={inp} value={form.type} onChange={e => set('type', e.target.value as MeetingType)}>
-                {(Object.keys(MEETING_TYPE_LABELS) as MeetingType[]).map(t => (
-                  <option key={t} value={t}>{MEETING_TYPE_LABELS[t]}</option>
+                {MEETING_TYPES.map(type => (
+                  <option key={type} value={type}>{tMgmt(`meeting.types.${type}`)}</option>
                 ))}
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Localização</label>
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.location')}</label>
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <input className={inp} value={form.location} onChange={e => set('location', e.target.value)} placeholder="Sala de reuniões / endereço" />
+              <input className={inp} value={form.location} onChange={e => set('location', e.target.value)} placeholder={tMgmt('meeting.locationPlaceholder')} />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Link de vídeo</label>
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.videoLink')}</label>
             <div className="flex items-center gap-2">
               <Video className="w-4 h-4 text-gray-400 flex-shrink-0" />
               <input className={inp} value={form.videoUrl} onChange={e => set('videoUrl', e.target.value)} placeholder="https://meet.google.com/..." />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Agenda (um item por linha)</label>
-            <textarea className={cn(inp, 'resize-none')} rows={4} value={form.agendaText} onChange={e => set('agendaText', e.target.value)} placeholder="1. Aprovação da ata anterior&#10;2. Relatório de segurança Q1&#10;3. Próximos passos" />
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.agendaPerLine')}</label>
+            <textarea className={cn(inp, 'resize-none')} rows={4} value={form.agendaText} onChange={e => set('agendaText', e.target.value)} placeholder={tMgmt('meeting.agendaPlaceholder')} />
           </div>
           {members.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">Membros convidados</label>
+              <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.invitedMembers')}</label>
               <div className="flex flex-wrap gap-2">
                 {members.map((m: any) => (
                   <button key={m.id} type="button" onClick={() => toggleInvite(m.name)}
@@ -289,14 +272,14 @@ function MeetingFormModal({ initial, members, onSave, onClose }: MeetingFormProp
             </div>
           )}
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1.5">Notas</label>
+            <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tc('notes')}</label>
             <textarea className={cn(inp, 'resize-none')} rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} />
           </div>
           <div className="flex gap-3 pt-2">
-            <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
+            <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">{tc('cancel')}</button>
             <button onClick={handleSave} disabled={!form.title || !form.date}
               className="flex-1 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 hover:bg-purple-700">
-              {initial?.id ? 'Guardar alterações' : 'Criar reunião'}
+              {initial?.id ? tMgmt('meeting.saveChanges') : tMgmt('meeting.create')}
             </button>
           </div>
         </div>
@@ -315,6 +298,8 @@ interface MeetingDetailProps {
 
 function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps) {
   const tMgmt = useTranslations('managementBody');
+  const tc = useTranslations('common');
+  const intl = intlLocale(useLocale());
   const [tab, setTab] = useState<'agenda' | 'ata' | 'decisoes' | 'presenca'>('agenda');
   const [minutesDraft, setMinutesDraft] = useState(meeting.minutes ?? '');
   const [newDecision, setNewDecision] = useState({ text: '', responsible: '', deadline: '', status: 'PENDENTE' as DecisionStatus });
@@ -373,12 +358,12 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap mb-1">
-                <Badge className={MEETING_TYPE_COLORS[meeting.type]}>{MEETING_TYPE_LABELS[meeting.type]}</Badge>
-                <Badge className={STATUS_COLORS[meeting.status]}>{STATUS_LABELS[meeting.status]}</Badge>
+                <Badge className={MEETING_TYPE_COLORS[meeting.type]}>{tMgmt(`meeting.types.${meeting.type}`)}</Badge>
+                <Badge className={STATUS_COLORS[meeting.status]}>{tMgmt(`meeting.statuses.${meeting.status}`)}</Badge>
               </div>
               <h2 className="text-lg font-bold text-gray-900 leading-tight">{meeting.title}</h2>
               <p className="text-sm text-gray-500 mt-0.5">
-                {new Date(meeting.date).toLocaleString('pt-PT', { dateStyle: 'long', timeStyle: 'short' })}
+                {new Date(meeting.date).toLocaleString(intl, { dateStyle: 'long', timeStyle: 'short' })}
               </p>
               {meeting.location && (
                 <p className="text-xs text-gray-400 mt-1 flex items-center gap-1"><MapPin className="w-3 h-3" />{meeting.location}</p>
@@ -386,7 +371,7 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
               {meeting.videoUrl && (
                 <a href={meeting.videoUrl} target="_blank" rel="noopener noreferrer"
                   className="text-xs text-purple-600 hover:underline mt-1 flex items-center gap-1">
-                  <Video className="w-3 h-3" />Entrar na reunião
+                  <Video className="w-3 h-3" />{tMgmt('meeting.join')}
                 </a>
               )}
             </div>
@@ -412,7 +397,7 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
           {tab === 'agenda' && (
             <div className="space-y-3">
               {meeting.agenda.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-8">Sem itens de agenda definidos.</p>
+                <p className="text-sm text-gray-400 text-center py-8">{tMgmt('meeting.noAgenda')}</p>
               ) : meeting.agenda.map((item, i) => (
                 <div key={item.id}
                   className={cn('flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors',
@@ -425,7 +410,7 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
                   <span className={cn('text-sm mt-0.5', item.discussed ? 'line-through text-gray-400' : 'text-gray-700')}>{item.text}</span>
                 </div>
               ))}
-              <p className="text-xs text-gray-400 text-center pt-2">Clique num item para marcar como discutido</p>
+              <p className="text-xs text-gray-400 text-center pt-2">{tMgmt('meeting.agendaHint')}</p>
             </div>
           )}
 
@@ -435,16 +420,16 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
               {meeting.minutesSavedAt && (
                 <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 px-3 py-2 rounded-xl">
                   <Clock className="w-3.5 h-3.5" />
-                  Última gravação: {new Date(meeting.minutesSavedAt).toLocaleString('pt-PT')}
+                  {tMgmt('meeting.lastSaved', { date: new Date(meeting.minutesSavedAt).toLocaleString(intl) })}
                 </div>
               )}
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Ata da reunião</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tMgmt('meeting.minutesLabel')}</label>
                 <textarea
                   className={cn(inp, 'resize-none min-h-[280px]')}
                   value={minutesDraft}
                   onChange={e => setMinutesDraft(e.target.value)}
-                  placeholder="Registe aqui os pontos discutidos, decisões tomadas e próximos passos..."
+                  placeholder={tMgmt('meeting.minutesPlaceholder')}
                 />
               </div>
               <button onClick={saveMinutes} className="w-full bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
@@ -457,7 +442,7 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
           {tab === 'decisoes' && (
             <div className="space-y-3">
               {meeting.decisions.length === 0 && !showDecisionForm && (
-                <p className="text-sm text-gray-400 text-center py-6">Sem decisões registadas.</p>
+                <p className="text-sm text-gray-400 text-center py-6">{tMgmt('meeting.noDecisions')}</p>
               )}
               {meeting.decisions.map(dec => {
                 const isOverdue = dec.status !== 'CONCLUIDA' && dec.deadline && new Date(dec.deadline) < new Date();
@@ -465,17 +450,17 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
                   <div key={dec.id} className="border border-gray-100 rounded-xl p-3 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm text-gray-800 font-medium flex-1">{dec.text}</p>
-                      {isOverdue && <Badge className="bg-red-100 text-red-700 flex-shrink-0">Em atraso</Badge>}
+                      {isOverdue && <Badge className="bg-red-100 text-red-700 flex-shrink-0">{tMgmt('meeting.overdue')}</Badge>}
                     </div>
                     <div className="flex items-center gap-3 flex-wrap text-xs text-gray-500">
                       {dec.responsible && <span className="flex items-center gap-1"><Users className="w-3 h-3" />{dec.responsible}</span>}
-                      {dec.deadline && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{new Date(dec.deadline).toLocaleDateString('pt-PT')}</span>}
+                      {dec.deadline && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{new Date(dec.deadline).toLocaleDateString(intl)}</span>}
                       <select
                         value={dec.status}
                         onChange={e => updateDecisionStatus(dec.id, e.target.value as DecisionStatus)}
                         className={cn('px-2 py-0.5 rounded-lg text-xs font-semibold border-0 outline-none cursor-pointer', DEC_STATUS_COLORS[dec.status])}>
-                        {(Object.keys(DEC_STATUS_LABELS) as DecisionStatus[]).map(s => (
-                          <option key={s} value={s}>{DEC_STATUS_LABELS[s]}</option>
+                        {DEC_STATUSES.map(s => (
+                          <option key={s} value={s}>{tMgmt(`decisionStatus.${s}`)}</option>
                         ))}
                       </select>
                     </div>
@@ -484,20 +469,20 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
               })}
               {showDecisionForm && (
                 <div className="border border-purple-200 rounded-xl p-4 space-y-3 bg-purple-50/50">
-                  <div><label className="block text-xs font-semibold text-gray-600 mb-1">Decisão *</label>
-                    <textarea className={cn(inp, 'resize-none')} rows={2} value={newDecision.text} onChange={e => setNewDecision(p => ({ ...p, text: e.target.value }))} placeholder="Descreva a decisão tomada..." />
+                  <div><label className="block text-xs font-semibold text-gray-600 mb-1">{tMgmt('meeting.decisionLabel')}</label>
+                    <textarea className={cn(inp, 'resize-none')} rows={2} value={newDecision.text} onChange={e => setNewDecision(p => ({ ...p, text: e.target.value }))} placeholder={tMgmt('meeting.decisionPlaceholder')} />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div><label className="block text-xs font-semibold text-gray-600 mb-1">Responsável</label>
-                      <input className={inp} value={newDecision.responsible} onChange={e => setNewDecision(p => ({ ...p, responsible: e.target.value }))} placeholder="Nome" />
+                    <div><label className="block text-xs font-semibold text-gray-600 mb-1">{tc('owner')}</label>
+                      <input className={inp} value={newDecision.responsible} onChange={e => setNewDecision(p => ({ ...p, responsible: e.target.value }))} placeholder={tc('name')} />
                     </div>
-                    <div><label className="block text-xs font-semibold text-gray-600 mb-1">Prazo</label>
+                    <div><label className="block text-xs font-semibold text-gray-600 mb-1">{tMgmt('meeting.deadline')}</label>
                       <input type="date" className={inp} value={newDecision.deadline} onChange={e => setNewDecision(p => ({ ...p, deadline: e.target.value }))} />
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => setShowDecisionForm(false)} className="flex-1 py-2 border border-gray-200 rounded-xl text-xs text-gray-600">Cancelar</button>
-                    <button onClick={addDecision} disabled={!newDecision.text} className="flex-1 bg-purple-600 text-white py-2 rounded-xl text-xs font-semibold disabled:opacity-50">Guardar</button>
+                    <button onClick={() => setShowDecisionForm(false)} className="flex-1 py-2 border border-gray-200 rounded-xl text-xs text-gray-600">{tc('cancel')}</button>
+                    <button onClick={addDecision} disabled={!newDecision.text} className="flex-1 bg-purple-600 text-white py-2 rounded-xl text-xs font-semibold disabled:opacity-50">{tc('save')}</button>
                   </div>
                 </div>
               )}
@@ -518,12 +503,11 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold text-gray-700">{tMgmt('meeting.quorum')}</span>
                   {quorumMet
-                    ? <Badge className="bg-green-100 text-green-700">Atingido</Badge>
-                    : <Badge className="bg-amber-100 text-amber-700">Não atingido</Badge>}
+                    ? <Badge className="bg-green-100 text-green-700">{tMgmt('meeting.quorumMet')}</Badge>
+                    : <Badge className="bg-amber-100 text-amber-700">{tMgmt('meeting.quorumNotMet')}</Badge>}
                 </div>
                 <p className="text-xs text-gray-600">
-                  {presentCount} presente{presentCount !== 1 ? 's' : ''} de {totalInvited} convidado{totalInvited !== 1 ? 's' : ''}
-                  {' '}(mínimo: {quorumRequired})
+                  {tMgmt('meeting.quorumSummary', { present: presentCount, invited: totalInvited, required: quorumRequired })}
                 </p>
                 {totalInvited > 0 && (
                   <div className="mt-2 h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -534,7 +518,7 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
               </div>
 
               {meeting.attendees.length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-6">Nenhum convidado registado.</p>
+                <p className="text-sm text-gray-400 text-center py-6">{tMgmt('meeting.noInvitees')}</p>
               ) : (
                 <div className="space-y-2">
                   {meeting.attendees.map((att, idx) => (
@@ -550,7 +534,7 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
                               att.status === s
                                 ? s === 'PRESENTE' ? 'bg-green-500 text-white' : s === 'REMOTO' ? 'bg-blue-500 text-white' : 'bg-red-400 text-white'
                                 : 'bg-white border border-gray-200 text-gray-500 hover:border-gray-400')}>
-                            {s === 'PRESENTE' ? 'Presente' : s === 'REMOTO' ? 'Remoto' : 'Ausente'}
+                            {tMgmt(`meeting.attendanceStatus.${s}`)}
                           </button>
                         ))}
                       </div>
@@ -569,6 +553,8 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
 // ─── Compliance Calendar ──────────────────────────────────────────────────────
 
 function ComplianceCalendar({ meetings }: { meetings: Meeting[] }) {
+  const tMgmt = useTranslations('managementBody');
+  const intl = intlLocale(useLocale());
   const today = new Date();
   const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
 
@@ -595,7 +581,7 @@ function ComplianceCalendar({ meetings }: { meetings: Meeting[] }) {
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const monthLabel = viewDate.toLocaleString('pt-PT', { month: 'long', year: 'numeric' });
+  const monthLabel = viewDate.toLocaleString(intl, { month: 'long', year: 'numeric' });
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
@@ -607,8 +593,8 @@ function ComplianceCalendar({ meetings }: { meetings: Meeting[] }) {
         </div>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center mb-1">
-        {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => (
-          <div key={d} className="text-xs font-semibold text-gray-400 py-1">{d}</div>
+        {WEEKDAYS.map(d => (
+          <div key={d} className="text-xs font-semibold text-gray-400 py-1">{tMgmt(`weekdays.${d}`)}</div>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-1">
@@ -634,10 +620,10 @@ function ComplianceCalendar({ meetings }: { meetings: Meeting[] }) {
       </div>
       {/* Legend */}
       <div className="flex gap-4 mt-3 pt-3 border-t border-gray-100">
-        {(Object.entries(MEETING_TYPE_LABELS) as [MeetingType, string][]).map(([type, label]) => (
+        {MEETING_TYPES.map(type => (
           <div key={type} className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: MEETING_DOT_COLORS[type] }} />
-            <span className="text-xs text-gray-500">{label}</span>
+            <span className="text-xs text-gray-500">{tMgmt(`meeting.types.${type}`)}</span>
           </div>
         ))}
       </div>
@@ -648,6 +634,9 @@ function ComplianceCalendar({ meetings }: { meetings: Meeting[] }) {
 // ─── Decisions Tracker ────────────────────────────────────────────────────────
 
 function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; onMeetingUpdate: (m: Meeting) => void }) {
+  const tMgmt = useTranslations('managementBody');
+  const tc = useTranslations('common');
+  const intl = intlLocale(useLocale());
   const [filterStatus, setFilterStatus] = useState<DecisionStatus | 'ALL'>('ALL');
   const [filterResponsible, setFilterResponsible] = useState('');
 
@@ -676,23 +665,23 @@ function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; 
       <div className="flex gap-3 flex-wrap items-center">
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-gray-400" />
-          <span className="text-sm text-gray-500">Filtrar:</span>
+          <span className="text-sm text-gray-500">{tMgmt('tracker.filter')}</span>
         </div>
         <select className="border border-gray-200 rounded-xl px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
           value={filterStatus} onChange={e => setFilterStatus(e.target.value as any)}>
-          <option value="ALL">Todos os estados</option>
-          {(Object.keys(DEC_STATUS_LABELS) as DecisionStatus[]).map(s => (
-            <option key={s} value={s}>{DEC_STATUS_LABELS[s]}</option>
+          <option value="ALL">{tMgmt('tracker.allStatuses')}</option>
+          {DEC_STATUSES.map(s => (
+            <option key={s} value={s}>{tMgmt(`decisionStatus.${s}`)}</option>
           ))}
         </select>
         <input className="border border-gray-200 rounded-xl px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-          value={filterResponsible} onChange={e => setFilterResponsible(e.target.value)} placeholder="Responsável..." />
+          value={filterResponsible} onChange={e => setFilterResponsible(e.target.value)} placeholder={tMgmt('tracker.ownerPlaceholder')} />
       </div>
 
       {filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center py-14">
           <CheckCircle className="w-10 h-10 text-gray-200 mb-3" />
-          <p className="text-gray-400 font-medium">Sem decisões {filterStatus !== 'ALL' ? `com estado "${DEC_STATUS_LABELS[filterStatus as DecisionStatus]}"` : 'registadas'}</p>
+          <p className="text-gray-400 font-medium">{filterStatus !== 'ALL' ? tMgmt('tracker.emptyStatus', { status: tMgmt(`decisionStatus.${filterStatus}`) }) : tMgmt('tracker.empty')}</p>
         </div>
       ) : (
         <>
@@ -701,11 +690,11 @@ function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; 
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/60">
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">Decisão</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">Reunião</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">Responsável</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">Prazo</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">Estado</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">{tMgmt('tracker.decision')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">{tMgmt('tracker.meeting')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">{tc('owner')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">{tMgmt('meeting.deadline')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs">{tc('status')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -722,13 +711,13 @@ function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; 
                     <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
                       {dec.meetingTitle}
                       <br />
-                      <span className="text-gray-400">{new Date((dec as any).meetingDate).toLocaleDateString('pt-PT')}</span>
+                      <span className="text-gray-400">{new Date((dec as any).meetingDate).toLocaleDateString(intl)}</span>
                     </td>
                     <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{dec.responsible || '—'}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {dec.deadline
                         ? <span className={cn('text-xs', isOverdue ? 'text-red-600 font-semibold' : 'text-gray-500')}>
-                            {new Date(dec.deadline).toLocaleDateString('pt-PT')}
+                            {new Date(dec.deadline).toLocaleDateString(intl)}
                             {isOverdue && ' ⚠'}
                           </span>
                         : <span className="text-gray-400">—</span>}
@@ -738,8 +727,8 @@ function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; 
                         value={dec.status}
                         onChange={e => updateStatus(dec.meetingId, dec.id, e.target.value as DecisionStatus)}
                         className={cn('px-2 py-1 rounded-lg text-xs font-semibold border-0 outline-none cursor-pointer', DEC_STATUS_COLORS[dec.status])}>
-                        {(Object.keys(DEC_STATUS_LABELS) as DecisionStatus[]).map(s => (
-                          <option key={s} value={s}>{DEC_STATUS_LABELS[s]}</option>
+                        {DEC_STATUSES.map(s => (
+                          <option key={s} value={s}>{tMgmt(`decisionStatus.${s}`)}</option>
                         ))}
                       </select>
                     </td>
@@ -765,7 +754,7 @@ function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; 
                     {dec.responsible && <span>{dec.responsible}</span>}
                     {dec.deadline && (
                       <span className={cn('ml-2', isOverdue ? 'text-red-600 font-semibold' : 'text-gray-400')}>
-                        {new Date(dec.deadline).toLocaleDateString('pt-PT')}
+                        {new Date(dec.deadline).toLocaleDateString(intl)}
                         {isOverdue && ' ⚠'}
                       </span>
                     )}
@@ -774,8 +763,8 @@ function DecisionsTracker({ meetings, onMeetingUpdate }: { meetings: Meeting[]; 
                     value={dec.status}
                     onChange={e => updateStatus(dec.meetingId, dec.id, e.target.value as DecisionStatus)}
                     className={cn('px-2 py-0.5 rounded-lg text-xs font-semibold border-0 outline-none cursor-pointer', DEC_STATUS_COLORS[dec.status])}>
-                    {(Object.keys(DEC_STATUS_LABELS) as DecisionStatus[]).map(s => (
-                      <option key={s} value={s}>{DEC_STATUS_LABELS[s]}</option>
+                    {DEC_STATUSES.map(s => (
+                      <option key={s} value={s}>{tMgmt(`decisionStatus.${s}`)}</option>
                     ))}
                   </select>
                 </div>
@@ -800,6 +789,9 @@ interface MeetingCardProps {
 }
 
 function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCardProps) {
+  const tMgmt = useTranslations('managementBody');
+  const tc = useTranslations('common');
+  const intl = intlLocale(useLocale());
   const presentCount = meeting.attendees.filter(a => a.status === 'PRESENTE' || a.status === 'REMOTO').length;
   const quorumRequired = Math.ceil(meeting.attendees.length * QUORUM_RATIO);
   const quorumMet = presentCount >= quorumRequired && meeting.attendees.length > 0;
@@ -810,17 +802,17 @@ function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCar
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-2">
-              <Badge className={MEETING_TYPE_COLORS[meeting.type]}>{MEETING_TYPE_LABELS[meeting.type]}</Badge>
-              <Badge className={STATUS_COLORS[meeting.status]}>{STATUS_LABELS[meeting.status]}</Badge>
+              <Badge className={MEETING_TYPE_COLORS[meeting.type]}>{tMgmt(`meeting.types.${meeting.type}`)}</Badge>
+              <Badge className={STATUS_COLORS[meeting.status]}>{tMgmt(`meeting.statuses.${meeting.status}`)}</Badge>
             </div>
             <h3 className="font-bold text-gray-900 leading-snug">{meeting.title}</h3>
             <p className="text-sm text-gray-500 mt-1">
-              {new Date(meeting.date).toLocaleString('pt-PT', { dateStyle: 'medium', timeStyle: 'short' })}
+              {new Date(meeting.date).toLocaleString(intl, { dateStyle: 'medium', timeStyle: 'short' })}
             </p>
             {(meeting.location || meeting.videoUrl) && (
               <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
                 {meeting.videoUrl ? <Video className="w-3 h-3" /> : <MapPin className="w-3 h-3" />}
-                {meeting.location || 'Videoconferência'}
+                {meeting.location || tMgmt('meeting.videoconference')}
               </p>
             )}
           </div>
@@ -828,10 +820,10 @@ function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCar
           {meeting.attendees.length > 0 && (
             <div className="text-right flex-shrink-0">
               <p className="text-lg font-black text-gray-800">{meeting.attendees.length}</p>
-              <p className="text-xs text-gray-400">convidados</p>
+              <p className="text-xs text-gray-400">{tMgmt('meeting.invitedLabel', { count: meeting.attendees.length })}</p>
               {meeting.status === 'CONCLUIDA' && (
                 <Badge className={quorumMet ? 'bg-green-100 text-green-700 mt-1' : 'bg-red-100 text-red-600 mt-1'}>
-                  {quorumMet ? 'Quórum ✓' : 'Sem quórum'}
+                  {quorumMet ? tMgmt('meeting.quorumOk') : tMgmt('meeting.noQuorum')}
                 </Badge>
               )}
             </div>
@@ -842,10 +834,10 @@ function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCar
         {(meeting.decisions.length > 0 || meeting.minutes) && (
           <div className="flex gap-3 mt-3 pt-3 border-t border-gray-100 text-xs text-gray-500">
             {meeting.decisions.length > 0 && (
-              <span className="flex items-center gap-1"><CheckSquare className="w-3.5 h-3.5" />{meeting.decisions.length} decisão{meeting.decisions.length !== 1 ? 'ões' : ''}</span>
+              <span className="flex items-center gap-1"><CheckSquare className="w-3.5 h-3.5" />{tMgmt('meeting.decisionsCount', { count: meeting.decisions.length })}</span>
             )}
             {meeting.minutes && (
-              <span className="flex items-center gap-1 text-purple-600"><FileText className="w-3.5 h-3.5" />Ata disponível</span>
+              <span className="flex items-center gap-1 text-purple-600"><FileText className="w-3.5 h-3.5" />{tMgmt('meeting.minutesAvailable')}</span>
             )}
           </div>
         )}
@@ -855,14 +847,14 @@ function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCar
       <div className="border-t border-gray-100 px-5 py-2.5 flex items-center gap-2 bg-gray-50/60 opacity-0 group-hover:opacity-100 transition-opacity"
         onClick={e => e.stopPropagation()}>
         <button onClick={onOpen} className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium px-2 py-1 rounded-lg hover:bg-purple-50">
-          <FileText className="w-3.5 h-3.5" />Ver detalhe
+          <FileText className="w-3.5 h-3.5" />{tMgmt('meeting.viewDetail')}
         </button>
         <button onClick={onEdit} className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-800 font-medium px-2 py-1 rounded-lg hover:bg-gray-100">
-          <Edit2 className="w-3.5 h-3.5" />Editar
+          <Edit2 className="w-3.5 h-3.5" />{tc('edit')}
         </button>
         {meeting.status !== 'CANCELADA' && meeting.status !== 'CONCLUIDA' && (
           <button onClick={onCancel} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded-lg hover:bg-red-50">
-            <Ban className="w-3.5 h-3.5" />Cancelar
+            <Ban className="w-3.5 h-3.5" />{tc('cancel')}
           </button>
         )}
         <button onClick={onDelete} className="ml-auto flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 font-medium px-2 py-1 rounded-lg hover:bg-red-50">
@@ -877,6 +869,7 @@ function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCar
 
 export default function ManagementBodyPage() {
   const t = useTranslations('managementBody');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
 
   // Existing backend state
@@ -948,23 +941,23 @@ export default function ManagementBodyPage() {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Shield className="w-5 h-5 text-purple-300" />
-              <span className="text-purple-200 text-xs font-medium uppercase tracking-widest">NIS2 Art. 20 — Responsabilidade Pessoal</span>
+              <span className="text-purple-200 text-xs font-medium uppercase tracking-widest">{t('header.kicker')}</span>
             </div>
             <h1 className="text-2xl font-bold">{t('title')}</h1>
-            <p className="text-purple-200 text-sm mt-1">Membros, reuniões, atas e registo de decisões</p>
+            <p className="text-purple-200 text-sm mt-1">{t('header.subtitle')}</p>
           </div>
           <div className="flex items-center gap-6">
             <div className="text-center">
               <p className="text-4xl font-black">{totalCompliance}%</p>
-              <p className="text-purple-200 text-xs">Conformidade</p>
+              <p className="text-purple-200 text-xs">{t('header.compliance')}</p>
             </div>
             <div className="text-center">
               <p className="text-4xl font-black">{upcomingCount}</p>
-              <p className="text-purple-200 text-xs">Reuniões agendadas</p>
+              <p className="text-purple-200 text-xs">{t('header.scheduledMeetings')}</p>
             </div>
             <div className="text-center">
               <p className="text-4xl font-black">{openDecisionsCount}</p>
-              <p className="text-purple-200 text-xs">Decisões abertas</p>
+              <p className="text-purple-200 text-xs">{t('header.openDecisions')}</p>
             </div>
           </div>
         </div>
@@ -989,7 +982,7 @@ export default function ManagementBodyPage() {
         <div className="space-y-4">
           <div className="flex justify-end">
             <button onClick={() => setShowAddMember(true)} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-purple-700">
-              <Plus className="w-4 h-4" />Adicionar Membro
+              <Plus className="w-4 h-4" />{t('members.add')}
             </button>
           </div>
 
@@ -998,9 +991,9 @@ export default function ManagementBodyPage() {
           ) : (summary as any[]).length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center justify-center py-16">
               <Users className="w-12 h-12 text-gray-200 mb-4" />
-              <p className="text-gray-400 font-medium">Sem membros do órgão de gestão</p>
+              <p className="text-gray-400 font-medium">{t('members.empty')}</p>
               <button onClick={() => setShowAddMember(true)} className="mt-4 flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
-                <Plus className="w-4 h-4" />Adicionar primeiro membro
+                <Plus className="w-4 h-4" />{t('members.addFirst')}
               </button>
             </div>
           ) : (
@@ -1018,11 +1011,11 @@ export default function ManagementBodyPage() {
                     <div className="flex items-center gap-4 flex-shrink-0">
                       <div className="text-center">
                         <p className="text-xl font-black" style={{ color: member.complianceRate >= 80 ? '#16a34a' : member.complianceRate >= 50 ? '#d97706' : '#dc2626' }}>{member.complianceRate}%</p>
-                        <p className="text-xs text-gray-400">Conformidade</p>
+                        <p className="text-xs text-gray-400">{t('header.compliance')}</p>
                       </div>
                       {member.pending > 0 && (
                         <span className="flex items-center gap-1 text-xs text-amber-700 bg-amber-100 px-2 py-1 rounded-lg font-medium">
-                          <Clock className="w-3.5 h-3.5" />{member.pending} pendentes
+                          <Clock className="w-3.5 h-3.5" />{t('members.pending', { count: member.pending })}
                         </span>
                       )}
                       {member.pending === 0 && member.totalActions > 0 && <CheckCircle className="w-5 h-5 text-green-500" />}
@@ -1035,7 +1028,7 @@ export default function ManagementBodyPage() {
                   {expandedMember === member.id && (
                     <div className="border-t border-gray-100 p-5 space-y-3">
                       {member.actions?.length === 0 ? (
-                        <p className="text-sm text-gray-400 text-center py-2">Sem ações registadas</p>
+                        <p className="text-sm text-gray-400 text-center py-2">{t('members.noActions')}</p>
                       ) : (
                         <div className="space-y-2">
                           {member.actions.map((action: any) => (
@@ -1045,13 +1038,13 @@ export default function ManagementBodyPage() {
                               </div>
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm font-semibold text-gray-900">{action.title}</p>
-                                <p className="text-xs text-gray-500">{ACTION_LABELS[action.type]} · {action.framework}</p>
+                                <p className="text-xs text-gray-500">{ACTION_TYPES.includes(action.type) ? t(`actionType.${action.type}`) : ''} · {action.framework}</p>
                               </div>
                               {action.acknowledgedAt ? (
                                 <span className="text-xs text-green-600">{formatDate(action.acknowledgedAt)}</span>
                               ) : (
                                 <button onClick={() => ackMutation.mutate(action.id)} className="text-xs bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium hover:bg-amber-600">
-                                  Reconhecer
+                                  {t('members.acknowledge')}
                                 </button>
                               )}
                             </div>
@@ -1059,7 +1052,7 @@ export default function ManagementBodyPage() {
                         </div>
                       )}
                       <button onClick={() => setShowAddAction(member.id)} className="w-full flex items-center justify-center gap-2 border border-dashed border-purple-300 text-purple-600 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50 transition-colors">
-                        <Plus className="w-4 h-4" />Adicionar ação / aprovação
+                        <Plus className="w-4 h-4" />{t('members.addAction')}
                       </button>
                     </div>
                   )}
@@ -1075,16 +1068,16 @@ export default function ManagementBodyPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl">
-              <AlertTriangle className="w-3.5 h-3.5" />dados locais — reuniões guardadas no browser
+              <AlertTriangle className="w-3.5 h-3.5" />{t('meetings.localData')}
             </div>
             <div className="flex items-center gap-3">
               <select
                 value={meetingFilterStatus}
                 onChange={e => setMeetingFilterStatus(e.target.value as any)}
                 className="border border-gray-200 rounded-xl px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500">
-                <option value="ALL">Todos os estados</option>
-                {(Object.keys(STATUS_LABELS) as MeetingStatus[]).map(s => (
-                  <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                <option value="ALL">{t('tracker.allStatuses')}</option>
+                {MEETING_STATUSES.map(s => (
+                  <option key={s} value={s}>{t(`meeting.statuses.${s}`)}</option>
                 ))}
               </select>
               <button onClick={() => { setEditingMeeting(null); setShowMeetingForm(true); }}
@@ -1097,10 +1090,10 @@ export default function ManagementBodyPage() {
           {filteredMeetings.length === 0 ? (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center py-16">
               <Calendar className="w-12 h-12 text-gray-200 mb-4" />
-              <p className="text-gray-400 font-medium">Sem reuniões {meetingFilterStatus !== 'ALL' ? `com estado "${STATUS_LABELS[meetingFilterStatus as MeetingStatus]}"` : 'agendadas'}</p>
+              <p className="text-gray-400 font-medium">{meetingFilterStatus !== 'ALL' ? t('meetings.emptyStatus', { status: t(`meeting.statuses.${meetingFilterStatus}`) }) : t('meetings.empty')}</p>
               <button onClick={() => { setEditingMeeting(null); setShowMeetingForm(true); }}
                 className="mt-4 flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
-                <Plus className="w-4 h-4" />Criar primeira reunião
+                <Plus className="w-4 h-4" />{t('meetings.createFirst')}
               </button>
             </div>
           ) : (
@@ -1156,14 +1149,14 @@ export default function ManagementBodyPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
             <div className="border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Adicionar Membro</h2>
+              <h2 className="text-lg font-bold">{t('members.add')}</h2>
               <button onClick={() => setShowAddMember(false)} className="p-2 hover:bg-gray-100 rounded-xl"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-4">
               {[
-                { label: 'Nome completo *', key: 'name', ph: 'Ex: João Silva' },
-                { label: 'Cargo *', key: 'title', ph: 'Ex: CEO, CFO, Membro do Conselho' },
-                { label: 'Email', key: 'email', ph: 'joao.silva@empresa.pt' },
+                { label: t('memberForm.fullName'), key: 'name', ph: t('memberForm.namePlaceholder') },
+                { label: t('memberForm.role'), key: 'title', ph: t('memberForm.rolePlaceholder') },
+                { label: t('memberForm.email'), key: 'email', ph: t('memberForm.emailPlaceholder') },
               ].map(f => (
                 <div key={f.key}>
                   <label className="block text-xs font-semibold text-gray-600 mb-1.5">{f.label}</label>
@@ -1171,10 +1164,10 @@ export default function ManagementBodyPage() {
                 </div>
               ))}
               <div className="flex gap-3">
-                <button onClick={() => setShowAddMember(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Cancelar</button>
+                <button onClick={() => setShowAddMember(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
                 <button onClick={() => addMemberMutation.mutate(memberForm)} disabled={!memberForm.name || !memberForm.title || addMemberMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
-                  {addMemberMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}Adicionar
+                  {addMemberMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{tc('add')}
                 </button>
               </div>
             </div>
@@ -1187,35 +1180,35 @@ export default function ManagementBodyPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
             <div className="border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Adicionar Ação</h2>
+              <h2 className="text-lg font-bold">{t('actionForm.heading')}</h2>
               <button onClick={() => setShowAddAction(null)} className="p-2 hover:bg-gray-100 rounded-xl"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Tipo de Ação</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('actionForm.type')}</label>
                 <select className={inp} value={actionForm.type} onChange={e => setActionForm(p => ({ ...p, type: e.target.value }))}>
-                  {ACTION_TYPES.map(t => <option key={t} value={t}>{ACTION_LABELS[t]}</option>)}
+                  {ACTION_TYPES.map(type => <option key={type} value={type}>{t(`actionType.${type}`)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Título *</label>
-                <input className={inp} value={actionForm.title} onChange={e => setActionForm(p => ({ ...p, title: e.target.value }))} placeholder="Ex: Aprovação da política de segurança NIS2" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('meeting.titleLabel')}</label>
+                <input className={inp} value={actionForm.title} onChange={e => setActionForm(p => ({ ...p, title: e.target.value }))} placeholder={t('actionForm.titlePlaceholder')} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Framework</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('actionForm.framework')}</label>
                 <select className={inp} value={actionForm.framework} onChange={e => setActionForm(p => ({ ...p, framework: e.target.value }))}>
                   {FRAMEWORKS.map(f => <option key={f} value={f}>{f}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Descrição</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tc('description')}</label>
                 <textarea className={cn(inp, 'resize-none')} rows={2} value={actionForm.description} onChange={e => setActionForm(p => ({ ...p, description: e.target.value }))} />
               </div>
               <div className="flex gap-3">
-                <button onClick={() => setShowAddAction(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Cancelar</button>
+                <button onClick={() => setShowAddAction(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
                 <button onClick={() => addActionMutation.mutate({ memberId: showAddAction, ...actionForm })} disabled={!actionForm.title || addActionMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
-                  {addActionMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}Adicionar
+                  {addActionMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{tc('add')}
                 </button>
               </div>
             </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { qualityApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -13,49 +14,54 @@ import { format } from 'date-fns';
 
 // ── Config ────────────────────────────────────────────────────
 
-const CONTROL_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  IMPLEMENTED:     { label: 'Implemented',    color: 'text-green-700',  bg: 'bg-green-100' },
-  PARTIAL:         { label: 'Partial',        color: 'text-yellow-700', bg: 'bg-yellow-100' },
-  NOT_ASSESSED:    { label: 'Not Assessed',   color: 'text-red-600',    bg: 'bg-red-100' },
-  NOT_APPLICABLE:  { label: 'N/A',            color: 'text-gray-500',   bg: 'bg-gray-100' },
+type Style = { color: string; bg: string };
+
+const CONTROL_STATUS: Record<string, Style> = {
+  IMPLEMENTED:     { color: 'text-green-700',  bg: 'bg-green-100' },
+  PARTIAL:         { color: 'text-yellow-700', bg: 'bg-yellow-100' },
+  NOT_ASSESSED:    { color: 'text-red-600',    bg: 'bg-red-100' },
+  NOT_APPLICABLE:  { color: 'text-gray-500',   bg: 'bg-gray-100' },
 };
 
-const CAPA_TYPE: Record<string, { label: string; color: string; bg: string }> = {
-  CORRECTIVE:  { label: 'Corrective',  color: 'text-orange-700', bg: 'bg-orange-100' },
-  PREVENTIVE:  { label: 'Preventive',  color: 'text-blue-700',   bg: 'bg-blue-100' },
+const CAPA_TYPE: Record<string, Style> = {
+  CORRECTIVE:  { color: 'text-orange-700', bg: 'bg-orange-100' },
+  PREVENTIVE:  { color: 'text-blue-700',   bg: 'bg-blue-100' },
 };
 
-const CAPA_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  OPEN:                 { label: 'Open',                  color: 'text-red-600',    bg: 'bg-red-100' },
-  IN_PROGRESS:          { label: 'In Progress',           color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  PENDING_VERIFICATION: { label: 'Pending Verification',  color: 'text-purple-600', bg: 'bg-purple-100' },
-  CLOSED:               { label: 'Closed',                color: 'text-green-600',  bg: 'bg-green-100' },
-  CANCELLED:            { label: 'Cancelled',             color: 'text-gray-400',   bg: 'bg-gray-50' },
+const CAPA_STATUS: Record<string, Style> = {
+  OPEN:                 { color: 'text-red-600',    bg: 'bg-red-100' },
+  IN_PROGRESS:          { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  PENDING_VERIFICATION: { color: 'text-purple-600', bg: 'bg-purple-100' },
+  CLOSED:               { color: 'text-green-600',  bg: 'bg-green-100' },
+  CANCELLED:            { color: 'text-gray-400',   bg: 'bg-gray-50' },
 };
 
 const SOURCE_TYPES = ['AUDIT', 'INCIDENT', 'CUSTOMER_COMPLAINT', 'INTERNAL', 'RISK', 'OTHER'];
 
 // ── NC Config ─────────────────────────────────────────────────
 
-const NC_CATEGORY: Record<string, { label: string; color: string; bg: string }> = {
-  PRODUCT:   { label: 'Produto',    color: 'text-blue-700',   bg: 'bg-blue-100' },
-  PROCESS:   { label: 'Processo',   color: 'text-purple-700', bg: 'bg-purple-100' },
-  SUPPLIER:  { label: 'Fornecedor', color: 'text-orange-700', bg: 'bg-orange-100' },
-  SYSTEM:    { label: 'Sistema',    color: 'text-gray-700',   bg: 'bg-gray-100' },
+const NC_CATEGORY: Record<string, Style> = {
+  PRODUCT:   { color: 'text-blue-700',   bg: 'bg-blue-100' },
+  PROCESS:   { color: 'text-purple-700', bg: 'bg-purple-100' },
+  SUPPLIER:  { color: 'text-orange-700', bg: 'bg-orange-100' },
+  SYSTEM:    { color: 'text-gray-700',   bg: 'bg-gray-100' },
 };
 
-const NC_SEVERITY: Record<string, { label: string; color: string; bg: string }> = {
-  MINOR:    { label: 'Minor',    color: 'text-yellow-700', bg: 'bg-yellow-100' },
-  MAJOR:    { label: 'Major',    color: 'text-orange-700', bg: 'bg-orange-100' },
-  CRITICAL: { label: 'Crítica',  color: 'text-red-700',    bg: 'bg-red-100' },
+const NC_SEVERITY: Record<string, Style> = {
+  MINOR:    { color: 'text-yellow-700', bg: 'bg-yellow-100' },
+  MAJOR:    { color: 'text-orange-700', bg: 'bg-orange-100' },
+  CRITICAL: { color: 'text-red-700',    bg: 'bg-red-100' },
 };
 
-const NC_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  OPEN:          { label: 'Aberta',      color: 'text-red-600',    bg: 'bg-red-100' },
-  INVESTIGATING: { label: 'Em análise',  color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  CORRECTED:     { label: 'Corrigida',   color: 'text-blue-600',   bg: 'bg-blue-100' },
-  CLOSED:        { label: 'Fechada',     color: 'text-green-600',  bg: 'bg-green-100' },
+const NC_STATUS: Record<string, Style> = {
+  OPEN:          { color: 'text-red-600',    bg: 'bg-red-100' },
+  INVESTIGATING: { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  CORRECTED:     { color: 'text-blue-600',   bg: 'bg-blue-100' },
+  CLOSED:        { color: 'text-green-600',  bg: 'bg-green-100' },
 };
+
+/** The code if it is a known one, otherwise the fallback (used for both colour and label). */
+const known = (map: Record<string, Style>, code: string, fallback: string) => (map[code] ? code : fallback);
 
 // ── Modals ────────────────────────────────────────────────────
 
@@ -66,6 +72,8 @@ function ControlEditModal({ initial, onClose, onSave }: { initial: any; onClose:
     notes:    initial?.notes    ?? '',
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
+  const t = useTranslations('quality');
+  const tCommon = useTranslations('common');
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
@@ -78,23 +86,23 @@ function ControlEditModal({ initial, onClose, onSave }: { initial: any; onClose:
         </div>
         <div className="p-5 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('status')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-              {Object.entries(CONTROL_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              {Object.keys(CONTROL_STATUS).map(k => <option key={k} value={k}>{t(`controlStatus.${k}`)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidence</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.evidence} onChange={e => s('evidence', e.target.value)} placeholder="Describe the evidence of implementation…" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidenceLabel')}</label>
+            <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.evidence} onChange={e => s('evidence', e.target.value)} placeholder={t('evidencePlaceholder')} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notes')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} />
           </div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence, notes: form.notes })}>Save</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
+          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence, notes: form.notes })}>{tCommon('save')}</Button>
         </div>
       </div>
     </div>
@@ -102,6 +110,8 @@ function ControlEditModal({ initial, onClose, onSave }: { initial: any; onClose:
 }
 
 function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('quality');
+  const tCommon = useTranslations('common');
   const isEdit = !!initial;
   const [form, setForm] = useState({
     type:                initial?.type                ?? 'CORRECTIVE',
@@ -122,7 +132,7 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between sticky top-0 bg-white">
-          <h2 className="text-base font-semibold">{isEdit ? 'Edit CAPA' : 'New CAPA'}</h2>
+          <h2 className="text-base font-semibold">{isEdit ? t('editCapaTitle') : t('newCapa')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-4">
@@ -130,30 +140,30 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('capaType')}</label>
                   <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.type} onChange={e => s('type', e.target.value)}>
-                    <option value="CORRECTIVE">Corrective</option>
-                    <option value="PREVENTIVE">Preventive</option>
+                    <option value="CORRECTIVE">{t('type_CORRECTIVE')}</option>
+                    <option value="PREVENTIVE">{t('type_PREVENTIVE')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Source Type</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('sourceTypeLabel')}</label>
                   <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.sourceType} onChange={e => s('sourceType', e.target.value)}>
-                    {SOURCE_TYPES.map(v => <option key={v} value={v}>{v.replace('_', ' ')}</option>)}
+                    {SOURCE_TYPES.map(v => <option key={v} value={v}>{t(`sourceType.${v}`)}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('titleRequired')}</label>
                 <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('descriptionRequired')}</label>
                 <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.description} onChange={e => s('description', e.target.value)} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Source Reference</label>
-                <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.sourceRef} onChange={e => s('sourceRef', e.target.value)} placeholder="e.g. Audit report ref, incident ID…" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('sourceRef')}</label>
+                <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.sourceRef} onChange={e => s('sourceRef', e.target.value)} placeholder={t('sourceRefPlaceholder')} />
               </div>
             </>
           )}
@@ -161,49 +171,49 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('status')}</label>
                   <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-                    {Object.entries(CAPA_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                    {Object.keys(CAPA_STATUS).map(k => <option key={k} value={k}>{t(`status_${k}`)}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('dueDate')}</label>
                   <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.dueDate} onChange={e => s('dueDate', e.target.value)} />
                 </div>
               </div>
             </>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Root Cause</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('rootCause')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.rootCause} onChange={e => s('rootCause', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Corrective Action</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('correctiveAction')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.correctiveAction} onChange={e => s('correctiveAction', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Preventive Action</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('preventiveAction')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.preventiveAction} onChange={e => s('preventiveAction', e.target.value)} />
           </div>
           {isEdit && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Effectiveness Check</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('effectivenessCheck')}</label>
               <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.effectivenessCheck} onChange={e => s('effectivenessCheck', e.target.value)} />
             </div>
           )}
           {!isEdit && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('dueDate')}</label>
               <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.dueDate} onChange={e => s('dueDate', e.target.value)} />
             </div>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notes')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} />
           </div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button size="sm"
             disabled={!isEdit && (!form.title || !form.description)}
             onClick={() => onSave({
@@ -213,7 +223,7 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
                 : { type: form.type, title: form.title, description: form.description, rootCause: form.rootCause || undefined, sourceType: form.sourceType, sourceRef: form.sourceRef || undefined, correctiveAction: form.correctiveAction || undefined, preventiveAction: form.preventiveAction || undefined, notes: form.notes || undefined, dueDate: form.dueDate || undefined }
               ),
             })}>
-            Save
+            {tCommon('save')}
           </Button>
         </div>
       </div>
@@ -224,6 +234,8 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
 // ── NCModal ───────────────────────────────────────────────────
 
 function NCModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('quality');
+  const tCommon = useTranslations('common');
   const isEdit = !!initial;
   const [form, setForm] = useState({
     title:             initial?.title             ?? '',
@@ -242,67 +254,67 @@ function NCModal({ initial, onClose, onSave }: { initial?: any; onClose: () => v
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between sticky top-0 bg-white">
-          <h2 className="text-base font-semibold">{isEdit ? 'Editar Não Conformidade' : 'Nova Não Conformidade'}</h2>
+          <h2 className="text-base font-semibold">{isEdit ? t('editNc') : t('newNc')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
-            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} placeholder="Descrição curta da não conformidade" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('titleRequired')}</label>
+            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} placeholder={t('ncTitlePlaceholder')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.category} onChange={e => s('category', e.target.value)}>
-                {Object.entries(NC_CATEGORY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                {Object.keys(NC_CATEGORY).map(k => <option key={k} value={k}>{t(`ncCategory.${k}`)}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Gravidade</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('severity')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.severity} onChange={e => s('severity', e.target.value)}>
-                {Object.entries(NC_SEVERITY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                {Object.keys(NC_SEVERITY).map(k => <option key={k} value={k}>{t(`ncSeverity.${k}`)}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('description')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.description} onChange={e => s('description', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Causa Raiz</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('rootCause')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.rootCause} onChange={e => s('rootCause', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Ação Corretiva</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('correctiveAction')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.correctiveAction} onChange={e => s('correctiveAction', e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Responsável</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('owner')}</label>
               <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.responsiblePerson} onChange={e => s('responsiblePerson', e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Detectado Em</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('detectedOn')}</label>
               <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.detectedAt} onChange={e => s('detectedAt', e.target.value)} />
             </div>
           </div>
           {isEdit && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('status')}</label>
                 <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-                  {Object.entries(NC_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  {Object.keys(NC_STATUS).map(k => <option key={k} value={k}>{t(`ncStatus.${k}`)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Fechada Em</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('closedOn')}</label>
                 <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.closedAt} onChange={e => s('closedAt', e.target.value)} />
               </div>
             </div>
           )}
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button size="sm"
             disabled={!form.title}
             onClick={() => onSave({
@@ -319,7 +331,7 @@ function NCModal({ initial, onClose, onSave }: { initial?: any; onClose: () => v
                 closedAt: form.closedAt || undefined,
               } : {}),
             })}>
-            Guardar
+            {tCommon('save')}
           </Button>
         </div>
       </div>
@@ -330,15 +342,17 @@ function NCModal({ initial, onClose, onSave }: { initial?: any; onClose: () => v
 // ── Tabs config ───────────────────────────────────────────────
 
 const TABS = [
-  { id: 'controls',  label: 'ISO 9001 Controls',    icon: ShieldCheck },
-  { id: 'capas',     label: 'CAPA Records',          icon: ClipboardList },
-  { id: 'nc',        label: 'Não Conformidades',     icon: XCircle },
-  { id: 'metrics',   label: 'Métricas Qualidade',    icon: BarChart2 },
+  { id: 'controls',  labelKey: 'controls',   icon: ShieldCheck },
+  { id: 'capas',     labelKey: 'capas',      icon: ClipboardList },
+  { id: 'nc',        labelKey: 'tabNc',      icon: XCircle },
+  { id: 'metrics',   labelKey: 'tabMetrics', icon: BarChart2 },
 ];
 
 // ── Main Page ─────────────────────────────────────────────────
 
 export default function QualityPage() {
+  const t = useTranslations('quality');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const [tab, setTab] = useState('controls');
   const [capaTypeFilter, setCapaTypeFilter] = useState<string>('ALL');
@@ -471,8 +485,8 @@ export default function QualityPage() {
             <ShieldCheck className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Quality &amp; Operational Governance</h1>
-            <p className="text-sm text-gray-500">ISO 9001:2015 Quality Management System — CAPA Management</p>
+            <h1 className="text-2xl font-bold text-gray-900">{t('pageTitle')}</h1>
+            <p className="text-sm text-gray-500">{t('pageSubtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -480,16 +494,16 @@ export default function QualityPage() {
             href="/quality/documents"
             className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <FileText className="w-4 h-4 text-cyan-600" /> Gestão Documental
+            <FileText className="w-4 h-4 text-cyan-600" /> {t('documentsLink')}
           </Link>
           {tab === 'capas' && (
             <Button onClick={() => setShowNewCapa(true)}>
-              <Plus className="w-4 h-4 mr-1.5" />New CAPA
+              <Plus className="w-4 h-4 mr-1.5" />{t('newCapa')}
             </Button>
           )}
           {tab === 'nc' && (
             <Button onClick={() => setShowNewNC(true)}>
-              <Plus className="w-4 h-4 mr-1.5" />Nova NC
+              <Plus className="w-4 h-4 mr-1.5" />{t('newNcButton')}
             </Button>
           )}
         </div>
@@ -498,42 +512,42 @@ export default function QualityPage() {
       {/* Stats */}
       <div className="grid grid-cols-6 gap-3">
         <div className="bg-blue-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-blue-600 font-medium mb-1">Total Controls</div>
+          <div className="text-xs text-blue-600 font-medium mb-1">{t('totalControls')}</div>
           <div className="text-2xl font-bold text-blue-700">{stats.total}</div>
         </div>
         <div className="bg-green-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-green-600 font-medium mb-1">Implemented</div>
+          <div className="text-xs text-green-600 font-medium mb-1">{t('implemented')}</div>
           <div className="text-2xl font-bold text-green-700">{stats.implemented}</div>
         </div>
         <div className="bg-red-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-red-600 font-medium mb-1">Open CAPAs</div>
+          <div className="text-xs text-red-600 font-medium mb-1">{t('openCapas')}</div>
           <div className="text-2xl font-bold text-red-700">{stats.openCapas}</div>
         </div>
         <div className="bg-emerald-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-emerald-600 font-medium mb-1">Closed CAPAs</div>
+          <div className="text-xs text-emerald-600 font-medium mb-1">{t('closedCapas')}</div>
           <div className="text-2xl font-bold text-emerald-700">{stats.closedCapas}</div>
         </div>
         <div className="bg-orange-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-orange-600 font-medium mb-1">Overdue CAPAs</div>
+          <div className="text-xs text-orange-600 font-medium mb-1">{t('overdueCapas')}</div>
           <div className="text-2xl font-bold text-orange-700">{stats.overdueCapas}</div>
         </div>
         <div className="bg-yellow-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-yellow-600 font-medium mb-1">Not Assessed</div>
+          <div className="text-xs text-yellow-600 font-medium mb-1">{t('notAssessed')}</div>
           <div className="text-2xl font-bold text-yellow-700">{stats.notAssessed}</div>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200">
-        {TABS.map(t => {
-          const Icon = t.icon;
+        {TABS.map(item => {
+          const Icon = item.icon;
           return (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? 'border-green-600 text-green-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === item.id ? 'border-green-600 text-green-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
             >
-              <Icon className="w-4 h-4" />{t.label}
+              <Icon className="w-4 h-4" />{t(item.labelKey)}
             </button>
           );
         })}
@@ -545,11 +559,12 @@ export default function QualityPage() {
           {controls.length === 0 ? (
             <div className="bg-white rounded-xl border text-center py-12 text-gray-400">
               <ShieldCheck className="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p>No ISO 9001 controls found.</p>
+              <p>{t('noControls')}</p>
             </div>
           ) : (
             controls.map((ctrl: any) => {
-              const st = CONTROL_STATUS[ctrl.status] ?? CONTROL_STATUS.NOT_ASSESSED;
+              const statusKey = known(CONTROL_STATUS, ctrl.status, 'NOT_ASSESSED');
+              const st = CONTROL_STATUS[statusKey];
               return (
                 <div
                   key={ctrl.id}
@@ -564,7 +579,7 @@ export default function QualityPage() {
                     {ctrl.description && <p className="text-xs text-gray-500 line-clamp-2">{ctrl.description}</p>}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span>
+                    <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`controlStatus.${statusKey}`)}</span>
                     <button className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-100 rounded text-gray-400 transition-opacity">
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -587,7 +602,7 @@ export default function QualityPage() {
                   onClick={() => setCapaTypeFilter(f)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${capaTypeFilter === f ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                 >
-                  {f === 'ALL' ? 'All Types' : f.charAt(0) + f.slice(1).toLowerCase()}
+                  {f === 'ALL' ? t('allTypes') : t(`type_${f}`)}
                 </button>
               ))}
             </div>
@@ -601,7 +616,7 @@ export default function QualityPage() {
                     onClick={() => setCapaStatusFilter(f)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${capaStatusFilter === f ? (st ? `${st.bg} ${st.color} ring-1 ring-inset ring-current` : 'bg-gray-900 text-white') : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                   >
-                    {f === 'ALL' ? 'All Statuses' : (st?.label ?? f)}
+                    {f === 'ALL' ? t('allStatuses') : (st ? t(`status_${f}`) : f)}
                   </button>
                 );
               })}
@@ -612,27 +627,29 @@ export default function QualityPage() {
             {filteredCapas.length === 0 ? (
               <div className="text-center py-12 text-gray-400">
                 <ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                <p>No CAPA records match the selected filters.</p>
+                <p>{t('noCapaMatch')}</p>
               </div>
             ) : (
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    {['ID', 'Type', 'Title / Description', 'Due Date', 'Status', 'Responsible', ''].map(h => (
+                    {[t('capaId'), t('capaType'), t('titleDescription'), t('dueDate'), t('status'), t('owner'), ''].map(h => (
                       <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filteredCapas.map((capa: any) => {
-                    const typ = CAPA_TYPE[capa.type] ?? CAPA_TYPE.CORRECTIVE;
-                    const st = CAPA_STATUS[capa.status] ?? CAPA_STATUS.OPEN;
+                    const typeKey = known(CAPA_TYPE, capa.type, 'CORRECTIVE');
+                    const statusKey = known(CAPA_STATUS, capa.status, 'OPEN');
+                    const typ = CAPA_TYPE[typeKey];
+                    const st = CAPA_STATUS[statusKey];
                     const isOverdue = capa.dueDate && new Date(capa.dueDate) < now && capa.status !== 'CLOSED' && capa.status !== 'CANCELLED';
                     return (
                       <tr key={capa.id} className="hover:bg-gray-50 group">
                         <td className="px-4 py-3 text-xs font-mono text-gray-500">{capa.capaId}</td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${typ.bg} ${typ.color}`}>{typ.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${typ.bg} ${typ.color}`}>{t(`type_${typeKey}`)}</span>
                         </td>
                         <td className="px-4 py-3 max-w-xs">
                           <p className="text-sm font-medium text-gray-900">{capa.title}</p>
@@ -647,7 +664,7 @@ export default function QualityPage() {
                           ) : '—'}
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`status_${statusKey}`)}</span>
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-500">{capa.responsible ?? '—'}</td>
                         <td className="px-4 py-3 text-right">
@@ -674,15 +691,15 @@ export default function QualityPage() {
           {/* NC KPIs */}
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-red-50 rounded-xl p-4">
-              <div className="text-xs text-red-600 font-medium mb-1">Abertas</div>
+              <div className="text-xs text-red-600 font-medium mb-1">{t('kpiOpen')}</div>
               <div className="text-2xl font-bold text-red-700">{ncOpen}</div>
             </div>
             <div className="bg-orange-50 rounded-xl p-4">
-              <div className="text-xs text-orange-600 font-medium mb-1">Críticas</div>
+              <div className="text-xs text-orange-600 font-medium mb-1">{t('kpiCritical')}</div>
               <div className="text-2xl font-bold text-orange-700">{ncCritical}</div>
             </div>
             <div className="bg-green-50 rounded-xl p-4">
-              <div className="text-xs text-green-600 font-medium mb-1">Corrigidas Este Mês</div>
+              <div className="text-xs text-green-600 font-medium mb-1">{t('kpiCorrectedMonth')}</div>
               <div className="text-2xl font-bold text-green-700">{ncCorrected}</div>
             </div>
           </div>
@@ -697,7 +714,7 @@ export default function QualityPage() {
                   onClick={() => setNcStatusFilter(f)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${ncStatusFilter === f ? (st ? `${st.bg} ${st.color} ring-1 ring-inset ring-current` : 'bg-gray-900 text-white') : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                 >
-                  {f === 'ALL' ? 'Todos' : (st?.label ?? f)}
+                  {f === 'ALL' ? t('filterAll') : (st ? t(`ncStatus.${f}`) : f)}
                 </button>
               );
             })}
@@ -708,22 +725,25 @@ export default function QualityPage() {
             {filteredNCs.length === 0 ? (
               <div className="text-center py-12 text-gray-400">
                 <XCircle className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                <p>Sem não conformidades registadas.</p>
+                <p>{t('noNc')}</p>
               </div>
             ) : (
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    {['ID', 'Título', 'Categoria', 'Gravidade', 'Estado', 'Detectado Em', 'Responsável', ''].map(h => (
+                    {[t('capaId'), t('capaTitle'), t('category'), t('severity'), t('status'), t('detectedOn'), t('owner'), ''].map(h => (
                       <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filteredNCs.map((nc: any) => {
-                    const cat = NC_CATEGORY[nc.category] ?? NC_CATEGORY.PROCESS;
-                    const sev = NC_SEVERITY[nc.severity] ?? NC_SEVERITY.MINOR;
-                    const st  = NC_STATUS[nc.status]     ?? NC_STATUS.OPEN;
+                    const catKey = known(NC_CATEGORY, nc.category, 'PROCESS');
+                    const sevKey = known(NC_SEVERITY, nc.severity, 'MINOR');
+                    const statusKey = known(NC_STATUS, nc.status, 'OPEN');
+                    const cat = NC_CATEGORY[catKey];
+                    const sev = NC_SEVERITY[sevKey];
+                    const st  = NC_STATUS[statusKey];
                     return (
                       <tr key={nc.id} className="hover:bg-gray-50 group">
                         <td className="px-4 py-3 text-xs font-mono text-gray-500">{nc.ncId ?? nc.id?.slice(0, 8)}</td>
@@ -731,13 +751,13 @@ export default function QualityPage() {
                           <p className="text-sm font-medium text-gray-900 truncate">{nc.title}</p>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${cat.bg} ${cat.color}`}>{cat.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${cat.bg} ${cat.color}`}>{t(`ncCategory.${catKey}`)}</span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${sev.bg} ${sev.color}`}>{sev.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${sev.bg} ${sev.color}`}>{t(`ncSeverity.${sevKey}`)}</span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`ncStatus.${statusKey}`)}</span>
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-500">
                           {nc.detectedAt ? format(new Date(nc.detectedAt), 'dd/MM/yyyy') : '—'}
@@ -767,7 +787,7 @@ export default function QualityPage() {
           {/* Summary cards */}
           <div className="grid grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border p-4">
-              <div className="text-xs text-gray-500 font-medium mb-2">Implementação (%)</div>
+              <div className="text-xs text-gray-500 font-medium mb-2">{t('implementationPct')}</div>
               <div className="text-3xl font-bold text-green-700 mb-2">{implPct}%</div>
               <div className="w-full bg-gray-100 rounded-full h-2">
                 <div
@@ -775,34 +795,34 @@ export default function QualityPage() {
                   style={{ width: `${implPct}%` }}
                 />
               </div>
-              <div className="text-xs text-gray-400 mt-1">{implCount} de {totalControls} controlos</div>
+              <div className="text-xs text-gray-400 mt-1">{t('controlsOfTotal', { done: implCount, total: totalControls })}</div>
             </div>
             <div className="bg-white rounded-xl border p-4">
-              <div className="text-xs text-gray-500 font-medium mb-2">Controlos Verificados</div>
+              <div className="text-xs text-gray-500 font-medium mb-2">{t('verifiedControls')}</div>
               <div className="text-3xl font-bold text-blue-700">{verifiedCount}</div>
-              <div className="text-xs text-gray-400 mt-1">Implementados + Parciais</div>
+              <div className="text-xs text-gray-400 mt-1">{t('implementedPlusPartial')}</div>
             </div>
             <div className="bg-white rounded-xl border p-4">
-              <div className="text-xs text-gray-500 font-medium mb-2">Não Implementados</div>
+              <div className="text-xs text-gray-500 font-medium mb-2">{t('notImplemented')}</div>
               <div className="text-3xl font-bold text-red-600">{notImplCount}</div>
-              <div className="text-xs text-gray-400 mt-1">Sem avaliação registada</div>
+              <div className="text-xs text-gray-400 mt-1">{t('noAssessment')}</div>
             </div>
             <div className="bg-white rounded-xl border p-4">
-              <div className="text-xs text-gray-500 font-medium mb-2">NC Abertas</div>
+              <div className="text-xs text-gray-500 font-medium mb-2">{t('openNc')}</div>
               <div className="text-3xl font-bold text-orange-600">{ncOpen}</div>
-              <div className="text-xs text-gray-400 mt-1">Não Conformidades activas</div>
+              <div className="text-xs text-gray-400 mt-1">{t('activeNc')}</div>
             </div>
           </div>
 
           {/* Controls breakdown by clause section */}
           <div className="bg-white rounded-xl border overflow-hidden">
             <div className="px-4 py-3 border-b bg-gray-50">
-              <h3 className="text-sm font-semibold text-gray-700">Controlos por Secção ISO 9001</h3>
+              <h3 className="text-sm font-semibold text-gray-700">{t('controlsBySection')}</h3>
             </div>
             <table className="w-full">
               <thead className="bg-gray-50 border-b">
                 <tr>
-                  {['Secção', 'Total', 'Implementados', 'Parciais', 'Não Avaliados', 'Progresso'].map(h => (
+                  {[t('section'), tCommon('total'), t('implemented'), t('partial'), t('notAssessed'), t('progress')].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
@@ -815,7 +835,7 @@ export default function QualityPage() {
                     return (
                       <tr key={section} className="hover:bg-gray-50">
                         <td className="px-4 py-3">
-                          <span className="text-xs font-mono font-semibold text-green-700 bg-green-50 px-1.5 py-0.5 rounded">§{section}</span>
+                          <span className="text-xs font-mono font-semibold text-green-700 bg-green-50 px-1.5 py-0.5 rounded">§{section === 'Other' ? t('otherSection') : section}</span>
                         </td>
                         <td className="px-4 py-3 text-sm text-gray-700 font-medium">{g.total}</td>
                         <td className="px-4 py-3">

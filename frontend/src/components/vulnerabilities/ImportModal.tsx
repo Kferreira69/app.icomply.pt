@@ -103,6 +103,7 @@ export function ImportModal({ onClose, onChanged }: { onClose: () => void; onCha
                 </div>
                 <div>
                   <label htmlFor="v-source" className={label}>{t('sourceName')}</label>
+                  {/* i18n-ignore */}
                   <input id="v-source" value={source} onChange={(e) => setSource(e.target.value)} maxLength={100} placeholder="Nessus, Qualys, OpenVAS…" className={input} />
                 </div>
               </div>

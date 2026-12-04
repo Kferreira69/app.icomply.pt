@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { hrComplianceApi } from '@/lib/api';
 import {
@@ -13,14 +15,15 @@ import { cn } from '@/lib/utils';
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 
+// Labels come from the messages: hrCompliance.tabs.<key>
 const TABS = [
-  { key: 'dashboard',   label: 'Dashboard',      icon: BarChart2 },
-  { key: 'pay',         label: 'Pay Transparency', icon: TrendingDown },
-  { key: 'gap',         label: 'Gap Salarial',    icon: TrendingUp },
-  { key: 'shst',        label: 'SHST',            icon: HardHat },
-  { key: 'remote',      label: 'Teletrabalho',    icon: Home },
-  { key: 'training',    label: 'Formação RH',     icon: GraduationCap },
-  { key: 'contracts',   label: 'Contratos',       icon: FileText },
+  { key: 'dashboard',   icon: BarChart2 },
+  { key: 'pay',         icon: TrendingDown },
+  { key: 'gap',         icon: TrendingUp },
+  { key: 'shst',        icon: HardHat },
+  { key: 'remote',      icon: Home },
+  { key: 'training',    icon: GraduationCap },
+  { key: 'contracts',   icon: FileText },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -71,6 +74,7 @@ const selectCls = inputCls;
 // ── Dashboard tab ─────────────────────────────────────────────────────────────
 
 function DashboardTab() {
+  const t = useTranslations('hrCompliance');
   const { data, isLoading } = useQuery({
     queryKey: ['hr-dashboard'],
     queryFn: () => hrComplianceApi.dashboard().then(r => r.data),
@@ -81,38 +85,38 @@ function DashboardTab() {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard icon={TrendingDown} label="Bandas salariais activas"  value={data?.salaryBands ?? 0}          color="bg-blue-50 text-blue-600" />
-        <StatCard icon={Shield}       label="Incidentes SHST abertos"   value={data?.shstOpenIncidents ?? 0}    color="bg-red-50 text-red-600" />
-        <StatCard icon={Users}        label="Contratos activos"          value={data?.activeContracts ?? 0}     color="bg-green-50 text-green-600" />
-        <StatCard icon={Globe}        label="Trabalhadores remotos"      value={data?.remoteWorkers ?? 0}       color="bg-purple-50 text-purple-600" />
-        <StatCard icon={BookOpen}     label="Formações realizadas"       value={data?.trainingCompletions ?? 0} color="bg-orange-50 text-orange-600" />
-        <StatCard icon={BookOpen}     label="Formações planeadas"        value={data?.trainings ?? 0}           color="bg-yellow-50 text-yellow-600" />
+        <StatCard icon={TrendingDown} label={t('stats.salaryBands')}  value={data?.salaryBands ?? 0}          color="bg-blue-50 text-blue-600" />
+        <StatCard icon={Shield}       label={t('stats.openIncidents')}   value={data?.shstOpenIncidents ?? 0}    color="bg-red-50 text-red-600" />
+        <StatCard icon={Users}        label={t('stats.activeContracts')}          value={data?.activeContracts ?? 0}     color="bg-green-50 text-green-600" />
+        <StatCard icon={Globe}        label={t('stats.remoteWorkers')}      value={data?.remoteWorkers ?? 0}       color="bg-purple-50 text-purple-600" />
+        <StatCard icon={BookOpen}     label={t('stats.completedTraining')}       value={data?.trainingCompletions ?? 0} color="bg-orange-50 text-orange-600" />
+        <StatCard icon={BookOpen}     label={t('stats.plannedTraining')}        value={data?.trainings ?? 0}           color="bg-yellow-50 text-yellow-600" />
       </div>
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-        <h3 className="text-sm font-semibold text-gray-700 mb-4">Sub-módulos HR Compliance</h3>
+        <h3 className="text-sm font-semibold text-gray-700 mb-4">{t('submodules.title')}</h3>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { label: 'Pay Transparency / Salary Band Governance', status: 'active' },
-            { label: 'Gap Salarial — Análise por Género', status: 'active' },
-            { label: 'SHST — Saúde, Higiene e Segurança no Trabalho', status: 'active' },
-            { label: 'Canal de Denúncias HR', status: 'nav' },
-            { label: 'Formação RH & Sensibilização', status: 'active' },
-            { label: 'Gestão de Políticas HR', status: 'nav' },
-            { label: 'ESG / Governança Social', status: 'coming' },
-            { label: 'RGPD HR', status: 'nav' },
-            { label: 'Contratos de Trabalho', status: 'active' },
-            { label: 'Teletrabalho (Lei 83/2021)', status: 'active' },
+            { key: 'payTransparency', status: 'active' },
+            { key: 'payGap', status: 'active' },
+            { key: 'shst', status: 'active' },
+            { key: 'whistleblowing', status: 'nav' },
+            { key: 'training', status: 'active' },
+            { key: 'policies', status: 'nav' },
+            { key: 'esg', status: 'coming' },
+            { key: 'gdpr', status: 'nav' },
+            { key: 'contracts', status: 'active' },
+            { key: 'remote', status: 'active' },
           ].map(m => (
-            <div key={m.label} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50">
+            <div key={m.key} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50">
               <div className={cn('w-2 h-2 rounded-full flex-shrink-0', {
                 'bg-green-500': m.status === 'active',
                 'bg-blue-400':  m.status === 'nav',
                 'bg-gray-300':  m.status === 'coming',
               })} />
-              <span className="text-sm text-gray-700">{m.label}</span>
-              {m.status === 'coming' && <span className="ml-auto text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded">Em breve</span>}
-              {m.status === 'nav'    && <span className="ml-auto text-xs text-blue-500">→ módulo separado</span>}
+              <span className="text-sm text-gray-700">{t(`submodules.${m.key}`)}</span>
+              {m.status === 'coming' && <span className="ml-auto text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded">{t('submodules.soon')}</span>}
+              {m.status === 'nav'    && <span className="ml-auto text-xs text-blue-500">{t('submodules.separate')}</span>}
             </div>
           ))}
         </div>
@@ -124,6 +128,9 @@ function DashboardTab() {
 // ── Pay Transparency tab ──────────────────────────────────────────────────────
 
 function PayTab() {
+  const t = useTranslations('hrCompliance');
+  const tc = useTranslations('common');
+  const locale = intlLocale(useLocale());
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<any>({ jobFamily: '', jobLevel: '', minSalary: '', maxSalary: '', currency: 'EUR' });
@@ -146,22 +153,22 @@ function PayTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Bandas Salariais</h3>
-          <p className="text-sm text-gray-500">Transparência salarial conforme Diretiva 2023/970/UE</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('pay.title')}</h3>
+          <p className="text-sm text-gray-500">{t('pay.subtitle')}</p>
         </div>
         <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Nova banda
+          <Plus className="w-4 h-4" /> {t('pay.newBand')}
         </button>
       </div>
 
       {showForm && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 grid grid-cols-3 gap-3">
           {[
-            { label: 'Família profissional', field: 'jobFamily', placeholder: 'ex: Engineering' },
-            { label: 'Nível', field: 'jobLevel', placeholder: 'ex: Senior' },
-            { label: 'Salário mínimo (€)', field: 'minSalary', type: 'number' },
-            { label: 'Salário máximo (€)', field: 'maxSalary', type: 'number' },
-            { label: 'Moeda', field: 'currency', placeholder: 'EUR' },
+            { label: t('pay.jobFamily'), field: 'jobFamily', placeholder: t('pay.jobFamilyPlaceholder') },
+            { label: t('level'), field: 'jobLevel', placeholder: t('levelPlaceholder') },
+            { label: t('pay.minSalary'), field: 'minSalary', type: 'number' },
+            { label: t('pay.maxSalary'), field: 'maxSalary', type: 'number' },
+            { label: t('currency'), field: 'currency', placeholder: 'EUR' },
           ].map(f => (
             <div key={f.field}>
               <label className="block text-xs font-medium text-gray-600 mb-1">{f.label}</label>
@@ -175,9 +182,9 @@ function PayTab() {
             </div>
           ))}
           <div className="col-span-3 flex gap-2 justify-end">
-            <button onClick={() => setShowForm(false)} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+            <button onClick={() => setShowForm(false)} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
             <button onClick={() => createMutation.mutate(form)} disabled={createMutation.isPending} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {createMutation.isPending ? 'A guardar...' : 'Guardar'}
+              {createMutation.isPending ? tc('saving') : tc('save')}
             </button>
           </div>
         </div>
@@ -188,7 +195,7 @@ function PayTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Família', 'Nível', 'Mínimo', 'Máximo', 'Moeda', 'Gap de género', 'Activo'].map(h => (
+                {[t('pay.colFamily'), t('level'), t('pay.colMin'), t('pay.colMax'), t('currency'), t('pay.colGap'), t('pay.colActive')].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -201,15 +208,15 @@ function PayTab() {
                   <tr key={b.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{b.jobFamily}</td>
                     <td className="px-4 py-3 text-sm text-gray-600">{b.jobLevel}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.minSalary).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.maxSalary).toLocaleString()}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.minSalary).toLocaleString(locale)}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.maxSalary).toLocaleString(locale)}</td>
                     <td className="px-4 py-3 text-xs text-gray-500">{b.currency}</td>
                     <td className="px-4 py-3">
                       {gap !== null ? (
                         <span className={cn('text-xs font-medium', gap > 5 ? 'text-red-600' : gap > 0 ? 'text-yellow-600' : 'text-green-600')}>
                           {gap > 0 ? `+${gap.toFixed(1)}%` : `${gap.toFixed(1)}%`}
                         </span>
-                      ) : <span className="text-xs text-gray-400">N/A</span>}
+                      ) : <span className="text-xs text-gray-400">{t('na')}</span>}
                     </td>
                     <td className="px-4 py-3">
                       {b.isActive ? <CheckCircle className="w-4 h-4 text-green-500" /> : <XCircle className="w-4 h-4 text-gray-300" />}
@@ -218,7 +225,7 @@ function PayTab() {
                 );
               })}
               {!bands?.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">Sem bandas salariais registadas</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('pay.empty')}</td></tr>
               )}
             </tbody>
           </table>
@@ -246,28 +253,30 @@ const gapText = (analysis?: any): string =>
 const EMPTY_BAND_FORM: SalaryBandForm = { role: '', level: '', minSalary: '', maxSalary: '', medianSalary: '', currency: 'EUR', genderPayGap: '' };
 
 function SalaryBandModal({ initial, onClose, onSave, saving }: { initial: SalaryBandForm; onClose: () => void; onSave: (d: SalaryBandForm) => void; saving: boolean }) {
+  const t = useTranslations('hrCompliance');
+  const tc = useTranslations('common');
   const [form, setForm] = useState<SalaryBandForm>(initial);
   const gapOutOfRange = form.genderPayGap !== '' && Math.abs(Number(form.genderPayGap)) > 999.99;
   const set = (k: keyof SalaryBandForm) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(p => ({ ...p, [k]: e.target.value }));
 
   return (
-    <ModalShell title={initial.role ? 'Editar Banda Salarial' : 'Nova Banda Salarial'} onClose={onClose}>
+    <ModalShell title={initial.role ? t('band.edit') : t('band.new')} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <Field label="Função / Cargo *"><input value={form.role} onChange={set('role')} className={inputCls} placeholder="ex: Software Engineer" /></Field>
+          <Field label={`${t('band.role')} *`}><input value={form.role} onChange={set('role')} className={inputCls} placeholder={t('band.rolePlaceholder')} /></Field>
         </div>
-        <Field label="Nível"><input value={form.level} onChange={set('level')} className={inputCls} placeholder="ex: Senior" /></Field>
-        <Field label="Moeda"><input value={form.currency} onChange={set('currency')} className={inputCls} /></Field>
-        <Field label="Salário Mín (€)"><input type="number" value={form.minSalary} onChange={set('minSalary')} className={inputCls} /></Field>
-        <Field label="Salário Máx (€)"><input type="number" value={form.maxSalary} onChange={set('maxSalary')} className={inputCls} /></Field>
-        <Field label="Mediana (€)"><input type="number" value={form.medianSalary} onChange={set('medianSalary')} className={inputCls} /></Field>
-        <Field label="Gap Género (%)"><input type="number" step="0.1" value={form.genderPayGap} onChange={set('genderPayGap')} className={inputCls} placeholder="ex: 3.5" /></Field>
+        <Field label={t('level')}><input value={form.level} onChange={set('level')} className={inputCls} placeholder={t('levelPlaceholder')} /></Field>
+        <Field label={t('currency')}><input value={form.currency} onChange={set('currency')} className={inputCls} /></Field>
+        <Field label={t('band.minSalary')}><input type="number" value={form.minSalary} onChange={set('minSalary')} className={inputCls} /></Field>
+        <Field label={t('band.maxSalary')}><input type="number" value={form.maxSalary} onChange={set('maxSalary')} className={inputCls} /></Field>
+        <Field label={t('band.median')}><input type="number" value={form.medianSalary} onChange={set('medianSalary')} className={inputCls} /></Field>
+        <Field label={t('band.genderGap')}><input type="number" step="0.1" value={form.genderPayGap} onChange={set('genderPayGap')} className={inputCls} placeholder={t('band.genderGapPlaceholder')} /></Field>
       </div>
-      {gapOutOfRange && <p className="text-xs text-red-600">O gap tem de estar entre -999,99 e 999,99.</p>}
+      {gapOutOfRange && <p className="text-xs text-red-600">{t('band.gapRange')}</p>}
       <div className="flex gap-2 justify-end pt-2">
-        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
         <button onClick={() => onSave(form)} disabled={saving || !form.role || gapOutOfRange} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-          {saving ? 'A guardar...' : 'Guardar'}
+          {saving ? tc('saving') : tc('save')}
         </button>
       </div>
     </ModalShell>
@@ -275,6 +284,8 @@ function SalaryBandModal({ initial, onClose, onSave, saving }: { initial: Salary
 }
 
 function GapTab() {
+  const t = useTranslations('hrCompliance');
+  const locale = intlLocale(useLocale());
   const qc = useQueryClient();
   const [modal, setModal] = useState<{ open: boolean; record: any | null }>({ open: false, record: null });
 
@@ -328,19 +339,19 @@ function GapTab() {
     <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-4">
-        <StatCard icon={TrendingUp} label="Gap Médio %" value={`${avgGap.toFixed(1)}%`} color="bg-blue-50 text-blue-600" />
-        <StatCard icon={AlertTriangle} label="Bandas c/ Gap >5%" value={highGapCount} color="bg-red-50 text-red-600" />
-        <StatCard icon={BarChart2} label="Total Bandas" value={items.length} color="bg-green-50 text-green-600" />
+        <StatCard icon={TrendingUp} label={t('gap.average')} value={`${avgGap.toFixed(1)}%`} color="bg-blue-50 text-blue-600" />
+        <StatCard icon={AlertTriangle} label={t('gap.highGap')} value={highGapCount} color="bg-red-50 text-red-600" />
+        <StatCard icon={BarChart2} label={t('gap.totalBands')} value={items.length} color="bg-green-50 text-green-600" />
       </div>
 
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Gap Salarial por Função</h3>
-          <p className="text-sm text-gray-500">Análise de equidade salarial de género (Diretiva 2023/970/UE)</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('gap.title')}</h3>
+          <p className="text-sm text-gray-500">{t('gap.subtitle')}</p>
         </div>
         <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Nova banda
+          <Plus className="w-4 h-4" /> {t('pay.newBand')}
         </button>
       </div>
 
@@ -349,7 +360,7 @@ function GapTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Função / Cargo', 'Nível', 'Salário Mín (€)', 'Salário Máx (€)', 'Mediana (€)', 'Gap Género (%)', ''].map(h => (
+                {[t('band.role'), t('level'), t('band.minSalary'), t('band.maxSalary'), t('band.median'), t('band.genderGap'), ''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -362,17 +373,17 @@ function GapTab() {
                   <tr key={b.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{b.jobFamily}</td>
                     <td className="px-4 py-3 text-sm text-gray-600">{b.jobLevel || '—'}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.minSalary).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.maxSalary).toLocaleString()}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.minSalary).toLocaleString(locale)}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">€{Number(b.maxSalary).toLocaleString(locale)}</td>
                     <td className="px-4 py-3 text-sm text-gray-600">
-                      {b.midSalary ? `€${Number(b.midSalary).toLocaleString()}` : '—'}
+                      {b.midSalary ? `€${Number(b.midSalary).toLocaleString(locale)}` : '—'}
                     </td>
                     <td className="px-4 py-3">
                       {gap !== null ? (
                         <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', gap > 5 ? 'bg-red-100 text-red-700' : gap > 0 ? 'bg-yellow-100 text-yellow-700' : 'bg-green-100 text-green-700')}>
                           {gap > 0 ? `+${gap.toFixed(1)}%` : `${gap.toFixed(1)}%`}
                         </span>
-                      ) : <span className="text-xs text-gray-400">N/A</span>}
+                      ) : <span className="text-xs text-gray-400">{t('na')}</span>}
                     </td>
                     <td className="px-4 py-3">
                       <button onClick={() => setModal({ open: true, record: b })} className="text-gray-400 hover:text-blue-600">
@@ -383,7 +394,7 @@ function GapTab() {
                 );
               })}
               {!items.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">Sem bandas salariais registadas</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('pay.empty')}</td></tr>
               )}
             </tbody>
           </table>
@@ -417,9 +428,12 @@ interface ShstForm {
 
 const EMPTY_SHST: ShstForm = { incidentDate: new Date().toISOString().split('T')[0], type: 'ACCIDENT', severity: 'LOW', department: '', description: '', injuriesCount: '0', correctiveAction: '', status: 'OPEN' };
 
-const SHST_TYPE_LABELS: Record<string, string> = { ACCIDENT: 'Acidente', NEAR_MISS: 'Quase-acidente', HAZARD_REPORT: 'Reporte de Perigo' };
+// Stored in the incident title (and read back from it), so not translated; on screen: hrCompliance.shstType.<code>
+const SHST_TYPE_LABELS: Record<string, string> = { ACCIDENT: 'Acidente', NEAR_MISS: 'Quase-acidente', HAZARD_REPORT: 'Reporte de Perigo' }; // i18n-ignore
+const SHST_TYPES = ['ACCIDENT', 'NEAR_MISS', 'HAZARD_REPORT'];
+const SHST_SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const SHST_SEV_COLORS: Record<string, string> = { LOW: 'bg-blue-100 text-blue-700', MEDIUM: 'bg-yellow-100 text-yellow-700', HIGH: 'bg-orange-100 text-orange-700', CRITICAL: 'bg-red-100 text-red-700' };
-const SHST_STATUS_LABELS: Record<string, string> = { OPEN: 'Aberto', INVESTIGATING: 'Em investigação', CLOSED: 'Encerrado' };
+const SHST_STATUSES = ['OPEN', 'INVESTIGATING', 'CLOSED'];
 const SHST_STATUS_COLORS: Record<string, string> = { OPEN: 'bg-red-100 text-red-700', INVESTIGATING: 'bg-yellow-100 text-yellow-700', CLOSED: 'bg-green-100 text-green-700' };
 
 // Map existing DB severity/status values to new ones for display
@@ -427,60 +441,55 @@ const SEV_MAP: Record<string, string> = { NEAR_MISS: 'LOW', MINOR: 'LOW', MODERA
 const STATUS_MAP: Record<string, string> = { REPORTED: 'OPEN', INVESTIGATING: 'INVESTIGATING', CORRECTIVE_ACTION: 'INVESTIGATING', CLOSED: 'CLOSED' };
 
 function ShstModal({ initial, isEdit, onClose, onSave, saving }: { initial: ShstForm; isEdit: boolean; onClose: () => void; onSave: (d: ShstForm) => void; saving: boolean }) {
+  const t = useTranslations('hrCompliance');
+  const tc = useTranslations('common');
   const [form, setForm] = useState<ShstForm>(initial);
   const set = (k: keyof ShstForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm(p => ({ ...p, [k]: e.target.value }));
 
   return (
-    <ModalShell title={isEdit ? 'Editar Incidente SHST' : 'Registar Incidente SHST'} onClose={onClose}>
+    <ModalShell title={isEdit ? t('shst.edit') : t('shst.new')} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Data do Incidente *">
+        <Field label={t('shst.date')}>
           <input type="date" value={form.incidentDate} onChange={set('incidentDate')} className={inputCls} />
         </Field>
-        <Field label="Tipo *">
+        <Field label={`${t('type')} *`}>
           <select value={form.type} onChange={set('type')} className={selectCls}>
-            <option value="ACCIDENT">Acidente</option>
-            <option value="NEAR_MISS">Quase-acidente</option>
-            <option value="HAZARD_REPORT">Reporte de Perigo</option>
+            {SHST_TYPES.map(v => <option key={v} value={v}>{t(`shstType.${v}`)}</option>)}
           </select>
         </Field>
-        <Field label="Gravidade">
+        <Field label={t('severityLabel')}>
           <select value={form.severity} onChange={set('severity')} className={selectCls}>
-            <option value="LOW">Baixa</option>
-            <option value="MEDIUM">Média</option>
-            <option value="HIGH">Alta</option>
-            <option value="CRITICAL">Crítica</option>
+            {SHST_SEVERITIES.map(v => <option key={v} value={v}>{t(`severity.${v}`)}</option>)}
           </select>
         </Field>
-        <Field label="Departamento">
-          <input value={form.department} onChange={set('department')} className={inputCls} placeholder="ex: Produção" />
+        <Field label={t('department')}>
+          <input value={form.department} onChange={set('department')} className={inputCls} placeholder={t('shst.departmentPlaceholder')} />
         </Field>
         <div className="col-span-2">
-          <Field label="Descrição">
+          <Field label={t('description')}>
             <textarea value={form.description} onChange={set('description')} rows={3} className={inputCls + ' resize-none'} />
           </Field>
         </div>
-        <Field label="Lesionados">
+        <Field label={t('shst.injured')}>
           <input type="number" value={form.injuriesCount} onChange={set('injuriesCount')} className={inputCls} min="0" />
         </Field>
         {isEdit && (
-          <Field label="Estado">
+          <Field label={t('statusLabel')}>
             <select value={form.status} onChange={set('status')} className={selectCls}>
-              <option value="OPEN">Aberto</option>
-              <option value="INVESTIGATING">Em investigação</option>
-              <option value="CLOSED">Encerrado</option>
+              {SHST_STATUSES.map(v => <option key={v} value={v}>{t(`shstStatus.${v}`)}</option>)}
             </select>
           </Field>
         )}
         <div className="col-span-2">
-          <Field label="Ação Corretiva">
+          <Field label={t('correctiveAction')}>
             <textarea value={form.correctiveAction} onChange={set('correctiveAction')} rows={2} className={inputCls + ' resize-none'} />
           </Field>
         </div>
       </div>
       <div className="flex gap-2 justify-end pt-2">
-        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
         <button onClick={() => onSave(form)} disabled={saving} className="px-4 py-2 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50">
-          {saving ? 'A guardar...' : 'Guardar'}
+          {saving ? tc('saving') : tc('save')}
         </button>
       </div>
     </ModalShell>
@@ -488,6 +497,8 @@ function ShstModal({ initial, isEdit, onClose, onSave, saving }: { initial: Shst
 }
 
 function ShstTab() {
+  const t = useTranslations('hrCompliance');
+  const locale = intlLocale(useLocale());
   const qc = useQueryClient();
   const [modal, setModal] = useState<{ open: boolean; record: any | null }>({ open: false, record: null });
 
@@ -498,7 +509,7 @@ function ShstTab() {
 
   const createMutation = useMutation({
     mutationFn: (d: ShstForm) => hrComplianceApi.createShst({
-      title: `${SHST_TYPE_LABELS[d.type] || d.type} — ${d.department || 'Geral'}`,
+      title: `${SHST_TYPE_LABELS[d.type] || d.type} — ${d.department || 'Geral'}`, // i18n-ignore: stored value
       description: d.description,
       incidentDate: d.incidentDate,
       severity: d.severity === 'LOW' ? 'MINOR' : d.severity === 'MEDIUM' ? 'MODERATE' : d.severity === 'HIGH' ? 'SERIOUS' : 'FATAL',
@@ -531,18 +542,18 @@ function ShstTab() {
     <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-4">
-        <StatCard icon={HardHat} label={`Acidentes ${year}`} value={accidents} color="bg-red-50 text-red-600" />
-        <StatCard icon={AlertTriangle} label="Near Misses" value={nearMisses} color="bg-yellow-50 text-yellow-600" />
-        <StatCard icon={Clock} label="Abertos" value={open} color="bg-orange-50 text-orange-600" />
+        <StatCard icon={HardHat} label={t('shst.accidentsYear', { year: String(year) })} value={accidents} color="bg-red-50 text-red-600" />
+        <StatCard icon={AlertTriangle} label={t('shst.nearMisses')} value={nearMisses} color="bg-yellow-50 text-yellow-600" />
+        <StatCard icon={Clock} label={t('shst.open')} value={open} color="bg-orange-50 text-orange-600" />
       </div>
 
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Incidentes SHST</h3>
-          <p className="text-sm text-gray-500">Registo de acidentes e quase-acidentes de trabalho</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('shst.title')}</h3>
+          <p className="text-sm text-gray-500">{t('shst.subtitle')}</p>
         </div>
         <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Registar incidente
+          <Plus className="w-4 h-4" /> {t('shst.register')}
         </button>
       </div>
 
@@ -551,7 +562,7 @@ function ShstTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Data', 'Tipo', 'Gravidade', 'Departamento', 'Estado', 'Ação Corretiva', ''].map(h => (
+                {[t('date'), t('type'), t('severityLabel'), t('department'), t('statusLabel'), t('correctiveAction'), ''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -562,21 +573,21 @@ function ShstTab() {
                 const mappedStatus = STATUS_MAP[inc.status] || inc.status;
                 return (
                   <tr key={inc.id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="px-4 py-3 text-xs text-gray-500">{new Date(inc.incidentDate).toLocaleDateString('pt-PT')}</td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{new Date(inc.incidentDate).toLocaleDateString(locale)}</td>
                     <td className="px-4 py-3">
                       <span className="text-xs px-2 py-1 rounded-full font-medium bg-gray-100 text-gray-700">
-                        {inc.title?.includes('Acidente') ? 'ACCIDENT' : inc.title?.includes('Quase') ? 'NEAR_MISS' : 'HAZARD_REPORT'}
+                        {t(`shstType.${inc.title?.includes('Acidente') ? 'ACCIDENT' : inc.title?.includes('Quase') ? 'NEAR_MISS' : 'HAZARD_REPORT'}`)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', SHST_SEV_COLORS[mappedSev] || 'bg-gray-100 text-gray-600')}>
-                        {mappedSev}
+                        {SHST_SEVERITIES.includes(mappedSev) ? t(`severity.${mappedSev}`) : mappedSev}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">{inc.location || '—'}</td>
                     <td className="px-4 py-3">
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', SHST_STATUS_COLORS[mappedStatus] || 'bg-gray-100 text-gray-600')}>
-                        {SHST_STATUS_LABELS[mappedStatus] || mappedStatus}
+                        {SHST_STATUSES.includes(mappedStatus) ? t(`shstStatus.${mappedStatus}`) : mappedStatus}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 max-w-[180px] truncate">{inc.correctiveAction || '—'}</td>
@@ -589,7 +600,7 @@ function ShstTab() {
                 );
               })}
               {!items.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">Sem incidentes registados</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('shst.empty')}</td></tr>
               )}
             </tbody>
           </table>
@@ -621,6 +632,8 @@ function ShstTab() {
 // ── Contracts tab ─────────────────────────────────────────────────────────────
 
 function ContractsTab() {
+  const t = useTranslations('hrCompliance');
+  const locale = intlLocale(useLocale());
   const { data: contracts, isLoading } = useQuery({
     queryKey: ['hr-contracts'],
     queryFn: () => hrComplianceApi.listContracts().then(r => r.data),
@@ -634,20 +647,17 @@ function ContractsTab() {
     SUSPENDED:  'bg-yellow-100 text-yellow-700',
   };
 
-  const TYPE_LABELS: Record<string, string> = {
-    PERMANENT: 'Sem termo', FIXED_TERM: 'A termo certo', TEMPORARY: 'A termo incerto',
-    INTERNSHIP: 'Estágio', SERVICE_AGREEMENT: 'Prest. Serviços', PART_TIME: 'Part-time', REMOTE: 'Remoto',
-  };
+  const CONTRACT_TYPES = ['PERMANENT', 'FIXED_TERM', 'TEMPORARY', 'INTERNSHIP', 'SERVICE_AGREEMENT', 'PART_TIME', 'REMOTE'];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Contratos de Trabalho</h3>
-          <p className="text-sm text-gray-500">Registo e gestão de contratos de trabalho</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('contracts.title')}</h3>
+          <p className="text-sm text-gray-500">{t('contracts.subtitle')}</p>
         </div>
         <button className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Novo contrato
+          <Plus className="w-4 h-4" /> {t('contracts.new')}
         </button>
       </div>
 
@@ -656,7 +666,7 @@ function ContractsTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Colaborador', 'Função', 'Tipo', 'Estado', 'Início', 'Fim', 'Salário'].map(h => (
+                {[t('employee'), t('contracts.colRole'), t('type'), t('statusLabel'), t('contracts.colStart'), t('contracts.colEnd'), t('contracts.colSalary')].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -671,21 +681,21 @@ function ContractsTab() {
                     <p className="text-xs text-gray-400">{c.user?.email || c.employeeEmail}</p>
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-600">{c.jobTitle}</td>
-                  <td className="px-4 py-3 text-xs text-gray-600">{TYPE_LABELS[c.contractType] || c.contractType}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{CONTRACT_TYPES.includes(c.contractType) ? t(`contractType.${c.contractType}`) : c.contractType}</td>
                   <td className="px-4 py-3">
                     <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium', STATUS_COLORS[c.status])}>
-                      {c.status}
+                      {STATUS_COLORS[c.status] ? t(`contractStatus.${c.status}`) : c.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{new Date(c.startDate).toLocaleDateString('pt-PT')}</td>
-                  <td className="px-4 py-3 text-xs text-gray-500">{c.endDate ? new Date(c.endDate).toLocaleDateString('pt-PT') : '—'}</td>
+                  <td className="px-4 py-3 text-xs text-gray-500">{new Date(c.startDate).toLocaleDateString(locale)}</td>
+                  <td className="px-4 py-3 text-xs text-gray-500">{c.endDate ? new Date(c.endDate).toLocaleDateString(locale) : '—'}</td>
                   <td className="px-4 py-3 text-sm text-gray-600">
-                    {c.salary ? `€${Number(c.salary).toLocaleString()}` : '—'}
+                    {c.salary ? `€${Number(c.salary).toLocaleString(locale)}` : '—'}
                   </td>
                 </tr>
               ))}
               {!contracts?.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">Sem contratos registados</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('contracts.empty')}</td></tr>
               )}
             </tbody>
           </table>
@@ -718,40 +728,42 @@ const REMOTE_STATUS_COLORS: Record<string, string> = {
 const EU_COUNTRIES = new Set(['AT','BE','BG','CY','CZ','DE','DK','EE','ES','FI','FR','GR','HR','HU','IE','IT','LT','LU','LV','MT','NL','PL','PT','RO','SE','SI','SK']);
 
 function RemoteModal({ initial, onClose, onSave, saving }: { initial: RemoteForm; onClose: () => void; onSave: (d: RemoteForm) => void; saving: boolean }) {
+  const t = useTranslations('hrCompliance');
+  const tc = useTranslations('common');
   const [form, setForm] = useState<RemoteForm>(initial);
   const set = (k: keyof RemoteForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm(p => ({ ...p, [k]: e.target.value }));
 
   return (
-    <ModalShell title={initial.employeeName ? 'Editar Registo Teletrabalho' : 'Novo Registo Teletrabalho'} onClose={onClose}>
+    <ModalShell title={initial.employeeName ? t('remote.edit') : t('remote.new')} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <Field label="Colaborador *"><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder="Nome do colaborador" /></Field>
+          <Field label={`${t('employee')} *`}><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder={t('employeeName')} /></Field>
         </div>
-        <Field label="País *"><input value={form.country} onChange={set('country')} className={inputCls} placeholder="ex: PT, ES, DE" /></Field>
-        <Field label="Estado">
+        <Field label={t('remote.countryRequired')}><input value={form.country} onChange={set('country')} className={inputCls} placeholder={t('remote.countryPlaceholder')} /></Field>
+        <Field label={t('statusLabel')}>
           <select value={form.status} onChange={set('status')} className={selectCls}>
-            <option value="ACTIVE">Ativo</option>
-            <option value="PENDING">Pendente</option>
-            <option value="EXPIRED">Expirado</option>
+            <option value="ACTIVE">{t('remoteStatus.ACTIVE')}</option>
+            <option value="PENDING">{t('remoteStatus.PENDING')}</option>
+            <option value="EXPIRED">{t('remoteStatus.EXPIRED')}</option>
           </select>
         </Field>
-        <Field label="Início Acordo *"><input type="date" value={form.agreementStart} onChange={set('agreementStart')} className={inputCls} /></Field>
-        <Field label="Fim Acordo"><input type="date" value={form.agreementEnd} onChange={set('agreementEnd')} className={inputCls} /></Field>
+        <Field label={`${t('remote.agreementStart')} *`}><input type="date" value={form.agreementStart} onChange={set('agreementStart')} className={inputCls} /></Field>
+        <Field label={t('remote.agreementEnd')}><input type="date" value={form.agreementEnd} onChange={set('agreementEnd')} className={inputCls} /></Field>
         <div className="col-span-2 flex items-center gap-3">
           <input type="checkbox" id="taxComp" checked={form.taxCompliance} onChange={e => setForm(p => ({ ...p, taxCompliance: e.target.checked }))} className="w-4 h-4" />
-          <label htmlFor="taxComp" className="text-sm text-gray-700">Compliance Fiscal verificada</label>
+          <label htmlFor="taxComp" className="text-sm text-gray-700">{t('remote.taxChecked')}</label>
         </div>
         <div className="col-span-2">
-          <Field label="Notas Segurança Social">
+          <Field label={t('remote.socialSecurityNotes')}>
             <textarea value={form.socialSecurityNotes} onChange={set('socialSecurityNotes')} rows={2} className={inputCls + ' resize-none'} />
           </Field>
         </div>
       </div>
       <div className="flex gap-2 justify-end pt-2">
-        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
         <button onClick={() => onSave(form)} disabled={saving || !form.employeeName || !form.country || !form.agreementStart} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-          {saving ? 'A guardar...' : 'Guardar'}
+          {saving ? tc('saving') : tc('save')}
         </button>
       </div>
     </ModalShell>
@@ -759,6 +771,8 @@ function RemoteModal({ initial, onClose, onSave, saving }: { initial: RemoteForm
 }
 
 function RemoteTab() {
+  const t = useTranslations('hrCompliance');
+  const locale = intlLocale(useLocale());
   const qc = useQueryClient();
   const [modal, setModal] = useState<{ open: boolean; record: any | null }>({ open: false, record: null });
 
@@ -801,18 +815,18 @@ function RemoteTab() {
     <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-4">
-        <StatCard icon={Home} label="Ativos" value={active} color="bg-purple-50 text-purple-600" />
-        <StatCard icon={Globe} label="Fora da UE" value={outsideEU} color="bg-orange-50 text-orange-600" />
-        <StatCard icon={Clock} label="A Expirar 30 dias" value={expiring} color="bg-yellow-50 text-yellow-600" />
+        <StatCard icon={Home} label={t('remote.active')} value={active} color="bg-purple-50 text-purple-600" />
+        <StatCard icon={Globe} label={t('remote.outsideEu')} value={outsideEU} color="bg-orange-50 text-orange-600" />
+        <StatCard icon={Clock} label={t('remote.expiring')} value={expiring} color="bg-yellow-50 text-yellow-600" />
       </div>
 
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Teletrabalho</h3>
-          <p className="text-sm text-gray-500">Registo de trabalhadores remotos e compliance (Lei 83/2021)</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('tabs.remote')}</h3>
+          <p className="text-sm text-gray-500">{t('remote.subtitle')}</p>
         </div>
         <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Novo registo
+          <Plus className="w-4 h-4" /> {t('remote.newRecord')}
         </button>
       </div>
 
@@ -821,7 +835,7 @@ function RemoteTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Colaborador', 'País', 'Início Acordo', 'Fim Acordo', 'Estado', 'Compliance Fiscal', ''].map(h => (
+                {[t('employee'), t('remote.country'), t('remote.agreementStart'), t('remote.agreementEnd'), t('statusLabel'), t('remote.taxCompliance'), ''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -838,15 +852,15 @@ function RemoteTab() {
                       <p className="text-xs text-gray-400">{w.jobTitle}</p>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">{w.country}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{new Date(w.startDate).toLocaleDateString('pt-PT')}</td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{new Date(w.startDate).toLocaleDateString(locale)}</td>
                     <td className="px-4 py-3 text-xs text-gray-500">
                       {w.endDate ? (
-                        <span className={isExpiring ? 'text-orange-600 font-medium' : ''}>{new Date(w.endDate).toLocaleDateString('pt-PT')}</span>
+                        <span className={isExpiring ? 'text-orange-600 font-medium' : ''}>{new Date(w.endDate).toLocaleDateString(locale)}</span>
                       ) : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', REMOTE_STATUS_COLORS[statusKey])}>
-                        {statusKey === 'ACTIVE' ? 'Ativo' : statusKey === 'EXPIRED' ? 'Expirado' : 'Pendente'}
+                        {t(`remoteStatus.${statusKey}`)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -863,7 +877,7 @@ function RemoteTab() {
                 );
               })}
               {!items.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">Sem trabalhadores remotos registados</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('remote.empty')}</td></tr>
               )}
             </tbody>
           </table>
@@ -912,47 +926,46 @@ const TRAINING_STATUS_COLORS: Record<string, string> = {
   EXPIRED:     'bg-red-100 text-red-700',
 };
 
-const TRAINING_TYPE_LABELS: Record<string, string> = {
-  COMPLIANCE: 'Compliance', SAFETY: 'Segurança', ONBOARDING: 'Integração',
-  LEADERSHIP: 'Liderança', TECHNICAL: 'Técnica', GENERAL: 'Geral',
-};
+const TRAINING_TYPES = ['COMPLIANCE', 'SAFETY', 'ONBOARDING', 'LEADERSHIP', 'TECHNICAL', 'GENERAL'];
 
 function TrainingModal({ initial, onClose, onSave, saving }: { initial: TrainingForm; onClose: () => void; onSave: (d: TrainingForm) => void; saving: boolean }) {
+  const t = useTranslations('hrCompliance');
+  const tc = useTranslations('common');
   const [form, setForm] = useState<TrainingForm>(initial);
   const set = (k: keyof TrainingForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(p => ({ ...p, [k]: e.target.value }));
 
   return (
-    <ModalShell title={initial.courseTitle ? 'Editar Formação RH' : 'Nova Formação RH'} onClose={onClose}>
+    <ModalShell title={initial.courseTitle ? t('training.edit') : t('training.new')} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <Field label="Colaborador *"><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder="Nome do colaborador" /></Field>
+          <Field label={`${t('employee')} *`}><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder={t('employeeName')} /></Field>
         </div>
         <div className="col-span-2">
-          <Field label="Formação *"><input value={form.courseTitle} onChange={set('courseTitle')} className={inputCls} placeholder="Título da formação" /></Field>
+          <Field label={`${t('training.course')} *`}><input value={form.courseTitle} onChange={set('courseTitle')} className={inputCls} placeholder={t('training.coursePlaceholder')} /></Field>
         </div>
-        <Field label="Tipo">
+        <Field label={t('type')}>
           <select value={form.trainingType} onChange={set('trainingType')} className={selectCls}>
-            {Object.entries(TRAINING_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {TRAINING_TYPES.map(v => <option key={v} value={v}>{t(`trainingType.${v}`)}</option>)}
           </select>
         </Field>
-        <Field label="Estado">
+        <Field label={t('statusLabel')}>
           <select value={form.status} onChange={set('status')} className={selectCls}>
-            <option value="PENDING">Pendente</option>
-            <option value="IN_PROGRESS">Em curso</option>
-            <option value="COMPLETED">Concluída</option>
-            <option value="EXPIRED">Expirada</option>
+            <option value="PENDING">{t('trainingStatus.PENDING')}</option>
+            <option value="IN_PROGRESS">{t('trainingStatus.IN_PROGRESS')}</option>
+            <option value="COMPLETED">{t('trainingStatus.COMPLETED')}</option>
+            <option value="EXPIRED">{t('trainingStatus.EXPIRED')}</option>
           </select>
         </Field>
-        <Field label="Concluído em"><input type="date" value={form.completedAt} onChange={set('completedAt')} className={inputCls} /></Field>
-        <Field label="Expira em"><input type="date" value={form.expiresAt} onChange={set('expiresAt')} className={inputCls} /></Field>
-        <Field label="Entidade Formadora"><input value={form.provider} onChange={set('provider')} className={inputCls} /></Field>
-        <Field label="Nº Certificado"><input value={form.certificationNumber} onChange={set('certificationNumber')} className={inputCls} /></Field>
+        <Field label={t('training.completedOn')}><input type="date" value={form.completedAt} onChange={set('completedAt')} className={inputCls} /></Field>
+        <Field label={t('training.expiresOn')}><input type="date" value={form.expiresAt} onChange={set('expiresAt')} className={inputCls} /></Field>
+        <Field label={t('training.provider')}><input value={form.provider} onChange={set('provider')} className={inputCls} /></Field>
+        <Field label={t('training.certificate')}><input value={form.certificationNumber} onChange={set('certificationNumber')} className={inputCls} /></Field>
       </div>
       <div className="flex gap-2 justify-end pt-2">
-        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
         <button onClick={() => onSave(form)} disabled={saving || !form.employeeName || !form.courseTitle} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-          {saving ? 'A guardar...' : 'Guardar'}
+          {saving ? tc('saving') : tc('save')}
         </button>
       </div>
     </ModalShell>
@@ -960,6 +973,8 @@ function TrainingModal({ initial, onClose, onSave, saving }: { initial: Training
 }
 
 function TrainingTab() {
+  const t = useTranslations('hrCompliance');
+  const locale = intlLocale(useLocale());
   const qc = useQueryClient();
   const [modal, setModal] = useState<{ open: boolean; record: any | null }>({ open: false, record: null });
 
@@ -1002,18 +1017,18 @@ function TrainingTab() {
     <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-4">
-        <StatCard icon={GraduationCap} label={`Concluídas ${year}`} value={completed} color="bg-green-50 text-green-600" />
-        <StatCard icon={Clock} label="Pendentes" value={pending} color="bg-yellow-50 text-yellow-600" />
-        <StatCard icon={AlertTriangle} label="Expiradas" value={expired} color="bg-red-50 text-red-600" />
+        <StatCard icon={GraduationCap} label={t('training.completedYear', { year: String(year) })} value={completed} color="bg-green-50 text-green-600" />
+        <StatCard icon={Clock} label={t('training.pending')} value={pending} color="bg-yellow-50 text-yellow-600" />
+        <StatCard icon={AlertTriangle} label={t('training.expired')} value={expired} color="bg-red-50 text-red-600" />
       </div>
 
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Formação RH</h3>
-          <p className="text-sm text-gray-500">Registo de formações e plano anual de formação</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('tabs.training')}</h3>
+          <p className="text-sm text-gray-500">{t('training.subtitle')}</p>
         </div>
         <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Nova formação
+          <Plus className="w-4 h-4" /> {t('training.add')}
         </button>
       </div>
 
@@ -1022,7 +1037,7 @@ function TrainingTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Colaborador', 'Formação', 'Tipo', 'Estado', 'Concluído', 'Expira', ''].map(h => (
+                {[t('employee'), t('training.course'), t('type'), t('statusLabel'), t('training.colCompleted'), t('training.colExpires'), ''].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -1037,19 +1052,19 @@ function TrainingTab() {
                     <td className="px-4 py-3 text-sm text-gray-700">{tr.instructor || '—'}</td>
                     <td className="px-4 py-3">
                       <p className="text-sm font-medium text-gray-900">{tr.title}</p>
-                      <p className="text-xs text-gray-400">{tr.location || 'Online'}</p>
+                      <p className="text-xs text-gray-400">{tr.location || t('online')}</p>
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{TRAINING_TYPE_LABELS[tr.category] || tr.category}</td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{TRAINING_TYPES.includes(tr.category) ? t(`trainingType.${tr.category}`) : tr.category}</td>
                     <td className="px-4 py-3">
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', TRAINING_STATUS_COLORS[statusKey])}>
-                        {statusKey === 'PENDING' ? 'Pendente' : statusKey === 'COMPLETED' ? 'Concluída' : 'Expirada'}
+                        {t(`trainingStatus.${statusKey}`)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
-                      {hasEnrollments ? new Date(tr.trainingDate).toLocaleDateString('pt-PT') : '—'}
+                      {hasEnrollments ? new Date(tr.trainingDate).toLocaleDateString(locale) : '—'}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
-                      {tr.expiresAfterMonths ? new Date(new Date(tr.trainingDate).getTime() + tr.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('pt-PT') : '—'}
+                      {tr.expiresAfterMonths ? new Date(new Date(tr.trainingDate).getTime() + tr.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000).toLocaleDateString(locale) : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <button onClick={() => setModal({ open: true, record: tr })} className="text-gray-400 hover:text-blue-600">
@@ -1060,7 +1075,7 @@ function TrainingTab() {
                 );
               })}
               {!items.length && (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">Sem formações registadas</td></tr>
+                <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('training.empty')}</td></tr>
               )}
             </tbody>
           </table>
@@ -1091,6 +1106,7 @@ function TrainingTab() {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function HrCompliancePage() {
+  const t = useTranslations('hrCompliance');
   const [activeTab, setActiveTab] = useState('dashboard');
 
   return (
@@ -1102,12 +1118,12 @@ export default function HrCompliancePage() {
             <Briefcase className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">HR Compliance & Workforce Governance</h1>
+            <h1 className="text-xl font-bold text-gray-900">{t('title')}</h1>
             <p className="text-sm text-gray-500 mt-1">
-              Pay Transparency · Gap Salarial · SHST · Contratos · Teletrabalho · Formação · ESG Social
+              {t('subtitle')}
             </p>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
-              {['Lei 60/2018', 'Diretiva 2023/970/UE', 'Lei 83/2021', 'ACT', 'DL 146/2006'].map(tag => (
+              {[t('tags.law60'), t('tags.directive970'), t('tags.law83'), 'ACT', t('tags.dl146')].map(tag => (
                 <span key={tag} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">{tag}</span>
               ))}
             </div>
@@ -1129,7 +1145,7 @@ export default function HrCompliancePage() {
               )}
             >
               <Icon className="w-3.5 h-3.5" />
-              {tab.label}
+              {t(`tabs.${tab.key}`)}
             </button>
           );
         })}

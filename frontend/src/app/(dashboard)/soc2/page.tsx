@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { soc2Api } from '@/lib/api';
@@ -9,25 +10,27 @@ import {
 } from 'lucide-react';
 
 const CATEGORIES: Record<string, { label: string; desc: string; color: string; bg: string }> = {
-  CC: { label: 'Common Criteria', desc: 'CC — Segurança (obrigatório)', color: 'text-blue-700', bg: 'bg-blue-50' },
-  A:  { label: 'Availability',    desc: 'A — Disponibilidade',           color: 'text-green-700', bg: 'bg-green-50' },
-  PI: { label: 'Processing Integrity', desc: 'PI — Integridade do Processamento', color: 'text-purple-700', bg: 'bg-purple-50' },
-  C:  { label: 'Confidentiality', desc: 'C — Confidencialidade',        color: 'text-orange-700', bg: 'bg-orange-50' },
-  P:  { label: 'Privacy',         desc: 'P — Privacidade',              color: 'text-pink-700',   bg: 'bg-pink-50' },
+  CC: { label: 'catInfo.CC.name', desc: 'catInfo.CC.desc', color: 'text-blue-700', bg: 'bg-blue-50' },
+  A:  { label: 'catInfo.A.name',    desc: 'catInfo.A.desc',           color: 'text-green-700', bg: 'bg-green-50' },
+  PI: { label: 'catInfo.PI.name', desc: 'catInfo.PI.desc', color: 'text-purple-700', bg: 'bg-purple-50' },
+  C:  { label: 'catInfo.C.name', desc: 'catInfo.C.desc',        color: 'text-orange-700', bg: 'bg-orange-50' },
+  P:  { label: 'catInfo.P.name',         desc: 'catInfo.P.desc',              color: 'text-pink-700',   bg: 'bg-pink-50' },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ElementType }> = {
-  NOT_ASSESSED:   { label: 'Não Avaliado',   color: 'text-gray-500',   bg: 'bg-gray-100',   icon: Circle },
-  NON_COMPLIANT:  { label: 'Não Conforme',   color: 'text-red-600',    bg: 'bg-red-100',    icon: XCircle },
-  PARTIAL:        { label: 'Parcial',         color: 'text-orange-500', bg: 'bg-orange-100', icon: AlertCircle },
-  COMPLIANT:      { label: 'Conforme',        color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
-  NOT_APPLICABLE: { label: 'N/A',             color: 'text-gray-300',   bg: 'bg-gray-50',    icon: MinusCircle },
+  NOT_ASSESSED:   { label: 'compliance.NOT_ASSESSED',   color: 'text-gray-500',   bg: 'bg-gray-100',   icon: Circle },
+  NON_COMPLIANT:  { label: 'compliance.NON_COMPLIANT',   color: 'text-red-600',    bg: 'bg-red-100',    icon: XCircle },
+  PARTIAL:        { label: 'compliance.PARTIAL',         color: 'text-orange-500', bg: 'bg-orange-100', icon: AlertCircle },
+  COMPLIANT:      { label: 'compliance.COMPLIANT',        color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
+  NOT_APPLICABLE: { label: 'compliance.NOT_APPLICABLE',           color: 'text-gray-300',   bg: 'bg-gray-50',    icon: MinusCircle },
 };
 
 // Imports and older records say IMPLEMENTED / VERIFIED for what this page calls "Conforme".
 const asShown = (status: string) => (status === 'IMPLEMENTED' || status === 'VERIFIED' ? 'COMPLIANT' : status);
 
 function EditModal({ criterion, onClose, onSave }: { criterion: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('soc2');
+  const tCommon = useTranslations('common');
   const [form, setForm] = useState({ status: asShown(criterion.status), evidence: criterion.evidence ?? '', notes: criterion.notes ?? '' });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
@@ -43,22 +46,22 @@ function EditModal({ criterion, onClose, onSave }: { criterion: any; onClose: ()
         <div className="p-5 space-y-4">
           {criterion.description && <p className="text-xs text-gray-500 bg-gray-50 rounded p-3">{criterion.description}</p>}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Estado de Conformidade</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('complianceStatus')}</label>
             <div className="grid grid-cols-3 gap-2">
               {Object.entries(STATUS_CONFIG).map(([k, v]) => { const Icon = v.icon; return (
                 <button key={k} onClick={() => s('status', k)} className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs transition-all ${form.status === k ? `${v.bg} border-current font-medium ${v.color}` : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}>
-                  <Icon className={`w-3.5 h-3.5 ${form.status === k ? v.color : 'text-gray-400'}`} />{v.label}
+                  <Icon className={`w-3.5 h-3.5 ${form.status === k ? v.color : 'text-gray-400'}`} />{t(v.label)}
                 </button>); })}
             </div>
           </div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Evidência</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('evidence')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.evidence} onChange={e => s('evidence', e.target.value)} /></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} /></div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}>Guardar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
+          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}>{tCommon('save')}</Button>
         </div>
       </div>
     </div>
@@ -66,6 +69,8 @@ function EditModal({ criterion, onClose, onSave }: { criterion: any; onClose: ()
 }
 
 export default function Soc2Page() {
+  const t = useTranslations('soc2');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const [editCriterion, setEditCriterion] = useState<any>(null);
 
@@ -90,24 +95,24 @@ export default function Soc2Page() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center"><Award className="w-5 h-5 text-white" /></div>
-        <div><h1 className="text-2xl font-bold text-gray-900">SOC 2 Trust Service Criteria</h1>
-          <p className="text-sm text-gray-500">AICPA SOC 2 — Type I / Type II Readiness</p></div>
+        <div><h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+          <p className="text-sm text-gray-500">{t('headerSubtitle')}</p></div>
       </div>
 
-      {isLoading ? <div className="text-center py-16 text-gray-400">A carregar...</div> : !dashboard ? null : (
+      {isLoading ? <div className="text-center py-16 text-gray-400">{tCommon('loading')}</div> : !dashboard ? null : (
         <>
           {/* Score cards */}
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-indigo-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-indigo-600 uppercase mb-2">Score Global</div>
+              <div className="text-xs font-medium text-indigo-600 uppercase mb-2">{t('globalScore')}</div>
               <div className="text-3xl font-bold text-indigo-700">{dashboard.score ?? 0}%</div>
             </div>
             <div className="bg-green-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-green-600 uppercase mb-2">Conformes</div>
+              <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('compliantPlural')}</div>
               <div className="text-3xl font-bold text-green-700">{allCriteria.filter((c: any) => asShown(c.status) === 'COMPLIANT').length}</div>
             </div>
             <div className="bg-gray-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-gray-600 uppercase mb-2">Total Critérios</div>
+              <div className="text-xs font-medium text-gray-600 uppercase mb-2">{t('totalCriteria')}</div>
               <div className="text-3xl font-bold text-gray-700">{dashboard.total ?? 0}</div>
             </div>
           </div>
@@ -121,7 +126,7 @@ export default function Soc2Page() {
               return (
                 <div key={cat} className={`${cfg.bg} rounded-xl p-3 text-center`}>
                   <div className={`text-sm font-bold ${cfg.color}`}>{cat}</div>
-                  <div className={`text-xs ${cfg.color} mb-2`}>{cfg.label}</div>
+                  <div className={`text-xs ${cfg.color} mb-2`}>{t(cfg.label)}</div>
                   <div className={`text-2xl font-bold ${cfg.color}`}>{pct}%</div>
                   <div className={`text-xs ${cfg.color}`}>{compliant}/{items.length}</div>
                 </div>
@@ -136,8 +141,8 @@ export default function Soc2Page() {
             return (
               <div key={cat} className="bg-white rounded-xl border overflow-hidden">
                 <div className={`px-4 py-3 ${cfg.bg} border-b flex items-center gap-2`}>
-                  <span className={`text-sm font-semibold ${cfg.color}`}>{cfg.desc}</span>
-                  <span className={`text-xs ${cfg.color}`}>({items.length} critérios)</span>
+                  <span className={`text-sm font-semibold ${cfg.color}`}>{t(cfg.desc)}</span>
+                  <span className={`text-xs ${cfg.color}`}>({items.length} {t('criteriaSuffix')}</span>
                 </div>
                 <div className="divide-y divide-gray-100">
                   {items.map((c: any) => {
@@ -151,7 +156,7 @@ export default function Soc2Page() {
                           {c.evidence && <p className="text-xs text-gray-500 truncate">✓ {c.evidence}</p>}
                         </div>
                         <span className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 font-medium flex-shrink-0 ${st.bg} ${st.color}`}>
-                          <StatusIcon className="w-3 h-3" />{st.label}
+                          <StatusIcon className="w-3 h-3" />{t(st.label)}
                         </span>
                         <button onClick={() => setEditCriterion(c)} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 flex-shrink-0">
                           <Pencil className="w-3.5 h-3.5" />

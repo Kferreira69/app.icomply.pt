@@ -50,6 +50,7 @@ export function VulnerabilityAddonNotice() {
       const { data } = await api.post('/support-tickets', {
         category: 'ONBOARDING', priority: 'MEDIUM',
         subject: 'Ativar o add-on Vulnerability Tracking',
+        // i18n-ignore
         description: 'Gostaríamos de ativar o add-on Vulnerability Tracking (registo de vulnerabilidades com prazos por gravidade, alertas, importação CSV, ligação a riscos e evidências e relatório). Por favor contactem-nos com as condições.',
       });
       setTicket(data?.ticketNumber ?? '—');

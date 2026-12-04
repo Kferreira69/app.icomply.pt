@@ -2,17 +2,18 @@
 
 // Signing by personal link. The token is after # in the address: it reaches neither servers' logs nor other sites.
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { SigningView } from '@/components/signatures/signing-view';
 import { SigningDocument, signatureLinkApi } from '@/lib/signatures-api';
 
-const message = (error: any) => {
-  const text = error?.response?.data?.message;
-  if (error?.response?.status === 429) return 'Demasiados pedidos seguidos. Aguarde um minuto e tente de novo.';
-  return typeof text === 'string' ? text : 'Não foi possível concluir. Verifique a ligação à Internet e tente de novo.';
-};
-
 export default function SignByLinkPage() {
+  const t = useTranslations('signPublic');
+  const message = (error: any) => {
+    const text = error?.response?.data?.message;
+    if (error?.response?.status === 429) return t('tooMany');
+    return typeof text === 'string' ? text : t('failed');
+  };
   const [token, setToken] = useState<string | null>(null);
   const [doc, setDoc] = useState<SigningDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export default function SignByLinkPage() {
       setToken(value);
       setDoc(null);
       setError(null);
-      if (!value) { setError('Falta a chave na ligação. Abra a ligação completa que recebeu por email.'); return; }
+      if (!value) { setError(t('missingKey')); return; }
       signatureLinkApi.view(value).then(setDoc).catch(e => setError(message(e)));
     };
     read();
@@ -40,11 +41,11 @@ export default function SignByLinkPage() {
     finally { setBusy(false); }
   }
 
-  const download = (run: () => Promise<void>) => run().catch(() => setError('Não foi possível descarregar o ficheiro.'));
+  const download = (run: () => Promise<void>) => run().catch(() => setError(t('downloadFailed')));
 
   return (
     <main className="max-w-3xl mx-auto p-4 sm:p-8">
-      <p className="text-sm font-semibold text-blue-700 mb-4">iComply · assinatura de documentos</p>
+      <p className="text-sm font-semibold text-blue-700 mb-4">{t('header')}</p>
       <div className="bg-white rounded-xl border shadow-sm p-4 sm:p-6">
         {doc ? (
           <>
@@ -69,8 +70,8 @@ export default function SignByLinkPage() {
         )}
       </div>
       <p className="text-xs text-gray-400 mt-4">
-        Os dados desta assinatura são tratados pela iComply em nome da organização que lhe fez o pedido.{' '}
-        <a href="https://icomply.pt/politica-de-privacidade/" className="underline" target="_blank" rel="noreferrer">Política de privacidade</a>
+        {t('dataNotice')}{' '}
+        <a href="https://icomply.pt/politica-de-privacidade/" className="underline" target="_blank" rel="noreferrer">{t('privacyPolicy')}</a>
       </p>
     </main>
   );

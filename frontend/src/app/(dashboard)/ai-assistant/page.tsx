@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { aiAssistantApi } from '@/lib/api';
 import {
   Bot, Send, User, Sparkles, RefreshCw,
@@ -18,6 +19,7 @@ interface Message {
 
 function MessageBubble({ message }: { message: Message }) {
   const isUser = message.role === 'user';
+  const locale = useLocale();
 
   return (
     <div className={cn('flex gap-3', isUser ? 'justify-end' : 'justify-start')}>
@@ -66,7 +68,7 @@ function MessageBubble({ message }: { message: Message }) {
           );
         })}
         <p className={cn('text-xs mt-2 opacity-60', isUser ? 'text-blue-100' : 'text-gray-400')}>
-          {message.timestamp.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+          {message.timestamp.toLocaleTimeString(intlLocale(locale), { hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
       {isUser && (

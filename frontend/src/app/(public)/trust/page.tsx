@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { TrustCenterAuthRedirect, CopyLinkButton } from './trust-center-client';
+import { serverTranslator } from '@/i18n/server-translator';
+import { intlLocale } from '@/i18n/format';
 
-export const metadata: Metadata = {
-  title: 'Centro de Confiança | iComply',
-  description: 'Consulte o estado de conformidade e segurança desta organização verificado pela plataforma iComply.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await serverTranslator('trustCenter.public');
+  return { title: t('metaTitle'), description: t('metaDescription') };
+}
+
+type Translator = Awaited<ReturnType<typeof serverTranslator>>['t'];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,19 +57,18 @@ interface TrustData {
 
 // ─── Demo / placeholder data ──────────────────────────────────────────────────
 
-const DEMO_DATA: TrustData = {
+const demoData = (t: Translator): TrustData => ({
   organization: {
-    name: 'Empresa Exemplo, Lda',
+    name: t('demo.orgName'),
     slug: 'exemplo',
-    industry: 'Tecnologia',
-    country: 'Portugal',
+    industry: t('demo.industry'),
+    country: 'Portugal', // i18n-ignore
     website: 'https://exemplo.pt',
     logoUrl: null,
   },
   settings: {
     customTitle: null,
-    customMessage:
-      'Estamos comprometidos com os mais altos padrões de segurança da informação e proteção de dados. Este Centro de Confiança reflete o nosso estado de conformidade em tempo real.',
+    customMessage: t('demo.message'),
     contactEmail: 'compliance@exemplo.pt',
     accentColor: '#2563eb',
     showFrameworks: true,
@@ -82,53 +85,53 @@ const DEMO_DATA: TrustData = {
     policies: 12,
     vendors: 0,
     lastAudit: {
-      title: 'Auditoria Interna ISO 27001 — 2026',
+      title: t('demo.auditTitle'),
       completedAt: '2026-03-15T10:00:00Z',
     },
   },
   projects: [
     {
       id: '1',
-      name: 'Implementação ISO 27001',
-      framework: { id: '1', name: 'ISO 27001', code: 'ISO27001', description: 'Segurança da informação' },
+      name: t('demo.isoProject'),
+      framework: { id: '1', name: 'ISO 27001', code: 'ISO27001', description: t('demo.isoDesc') },
       complianceScore: 92,
       status: 'ACTIVE',
       targetDate: null,
     },
     {
       id: '2',
-      name: 'Conformidade GDPR',
-      framework: { id: '2', name: 'GDPR', code: 'GDPR', description: 'Proteção de dados pessoais' },
+      name: t('demo.gdprProject'),
+      framework: { id: '2', name: t('demo.gdprName'), code: 'GDPR', description: t('demo.gdprDesc') },
       complianceScore: 88,
       status: 'ACTIVE',
       targetDate: null,
     },
     {
       id: '3',
-      name: 'NIS2 — Segurança de Redes',
-      framework: { id: '3', name: 'NIS2', code: 'NIS2', description: 'Segurança de redes e sistemas de informação' },
+      name: t('demo.nis2Project'),
+      framework: { id: '3', name: 'NIS2', code: 'NIS2', description: t('demo.nis2Desc') },
       complianceScore: 71,
       status: 'ACTIVE',
       targetDate: '2026-12-31T00:00:00Z',
     },
     {
       id: '4',
-      name: 'Resiliência Digital DORA',
-      framework: { id: '4', name: 'DORA', code: 'DORA', description: 'Resiliência operacional digital' },
+      name: t('demo.doraProject'),
+      framework: { id: '4', name: 'DORA', code: 'DORA', description: t('demo.doraDesc') },
       complianceScore: 45,
       status: 'ACTIVE',
       targetDate: '2027-01-17T00:00:00Z',
     },
   ],
   updatedAt: '2026-06-01T08:00:00Z',
-};
+});
 
 const DEMO_POLICIES = [
-  { name: 'Política de Segurança da Informação', version: '3.2', updated: '2026-05-01', status: 'Publicada' },
-  { name: 'Política de Proteção de Dados', version: '2.1', updated: '2026-04-15', status: 'Publicada' },
-  { name: 'Política de Continuidade de Negócio', version: '1.0', updated: '2026-03-10', status: 'Publicada' },
-  { name: 'Política de Gestão de Riscos', version: '1.5', updated: '2026-02-20', status: 'Em revisão' },
-  { name: 'Política de Controlo de Acessos', version: '2.0', updated: '2026-01-08', status: 'Publicada' },
+  { key: 'policySecurity', version: '3.2', updated: '2026-05-01', status: 'PUBLISHED' },
+  { key: 'policyData', version: '2.1', updated: '2026-04-15', status: 'PUBLISHED' },
+  { key: 'policyContinuity', version: '1.0', updated: '2026-03-10', status: 'PUBLISHED' },
+  { key: 'policyRisk', version: '1.5', updated: '2026-02-20', status: 'IN_REVIEW' },
+  { key: 'policyAccess', version: '2.0', updated: '2026-01-08', status: 'PUBLISHED' },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -149,10 +152,10 @@ function scoreColor(score: number): string {
   return '#dc2626'; // red-600
 }
 
-function frameworkStatusLabel(score: number): string {
-  if (score >= 80) return 'Conforme';
-  if (score >= 50) return 'Em progresso';
-  return 'Iniciado';
+function frameworkStatusKey(score: number): string {
+  if (score >= 80) return 'compliant';
+  if (score >= 50) return 'inProgress';
+  return 'started';
 }
 
 function frameworkStatusClass(score: number): string {
@@ -161,13 +164,13 @@ function frameworkStatusClass(score: number): string {
   return 'bg-blue-100 text-blue-700';
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
+function formatDate(iso: string, dateLocale: string): string {
+  return new Date(iso).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 // ─── Sub-components (all server-side, no state) ───────────────────────────────
 
-function ScoreGauge({ score, accent }: { score: number; accent: string }) {
+function ScoreGauge({ score, accent, t }: { score: number; accent: string; t: Translator }) {
   const size = 120;
   const strokeW = 10;
   const r = (size - strokeW) / 2;
@@ -176,7 +179,7 @@ function ScoreGauge({ score, accent }: { score: number; accent: string }) {
   const color = scoreColor(score);
 
   return (
-    <svg width={size} height={size} aria-label={`Pontuação: ${score}%`}>
+    <svg width={size} height={size} aria-label={t('scoreLabel', { score })}>
       <circle
         cx={size / 2} cy={size / 2} r={r}
         fill="none" stroke="#e5e7eb" strokeWidth={strokeW}
@@ -198,7 +201,7 @@ function ScoreGauge({ score, accent }: { score: number; accent: string }) {
         x={size / 2} y={size / 2 + 14}
         textAnchor="middle" fontSize={11} fill="#6b7280"
       >
-        conformidade
+        {t('complianceWord')}
       </text>
     </svg>
   );
@@ -213,7 +216,7 @@ function StatCard({ value, label, color = '#2563eb' }: { value: number | string;
   );
 }
 
-function FrameworkCard({ project, accent }: { project: TrustProject; accent: string }) {
+function FrameworkCard({ project, accent, t, dateLocale }: { project: TrustProject; accent: string; t: Translator; dateLocale: string }) {
   const code = project.framework?.code?.replace(/[^A-Z0-9]/g, '') ?? '';
   const gradClass = FRAMEWORK_COLORS[code] ?? 'from-gray-600 to-gray-800';
   const score = project.complianceScore;
@@ -240,11 +243,11 @@ function FrameworkCard({ project, accent }: { project: TrustProject; accent: str
         </div>
         <div className="flex items-center justify-between">
           <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${frameworkStatusClass(score)}`}>
-            {frameworkStatusLabel(score)}
+            {t(frameworkStatusKey(score))}
           </span>
           {project.targetDate && (
             <span className="text-xs text-gray-400">
-              Alvo: {new Date(project.targetDate).toLocaleDateString('pt-PT')}
+              {t('target', { date: new Date(project.targetDate).toLocaleDateString(dateLocale) })}
             </span>
           )}
         </div>
@@ -253,20 +256,20 @@ function FrameworkCard({ project, accent }: { project: TrustProject; accent: str
   );
 }
 
-function PolicyRow({ policy }: { policy: typeof DEMO_POLICIES[number] }) {
-  const published = policy.status === 'Publicada';
+function PolicyRow({ policy, t, dateLocale }: { policy: typeof DEMO_POLICIES[number]; t: Translator; dateLocale: string }) {
+  const published = policy.status === 'PUBLISHED';
   return (
     <tr className="border-t border-gray-50">
-      <td className="py-3 pr-4 text-sm font-medium text-gray-900">{policy.name}</td>
+      <td className="py-3 pr-4 text-sm font-medium text-gray-900">{t(`demo.${policy.key}`)}</td>
       <td className="py-3 px-4 text-sm text-gray-500 whitespace-nowrap">v{policy.version}</td>
       <td className="py-3 px-4 text-sm text-gray-500 whitespace-nowrap">
-        {new Date(policy.updated).toLocaleDateString('pt-PT')}
+        {new Date(policy.updated).toLocaleDateString(dateLocale)}
       </td>
       <td className="py-3 pl-4 whitespace-nowrap">
         <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${
           published ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
         }`}>
-          {policy.status}
+          {t(published ? 'published' : 'inReview')}
         </span>
       </td>
     </tr>
@@ -275,10 +278,11 @@ function PolicyRow({ policy }: { policy: typeof DEMO_POLICIES[number] }) {
 
 // ─── Fetch helper ─────────────────────────────────────────────────────────────
 
-async function fetchTrustData(slug: string): Promise<TrustData | null> {
+async function fetchTrustData(slug: string, locale: string): Promise<TrustData | null> {
   try {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
     const res = await fetch(`${baseUrl}/api/v1/trust-center/public/${encodeURIComponent(slug)}`, {
+      headers: { 'Accept-Language': locale },
       next: { revalidate: 300 }, // ISR: revalidate every 5 min
     });
     if (!res.ok) return null;
@@ -297,10 +301,12 @@ interface PageProps {
 export default async function TrustCenterPublicPage({ searchParams }: PageProps) {
   const resolvedSearchParams = await searchParams;
   const slug = resolvedSearchParams?.org ?? '';
-  const fetched = slug ? await fetchTrustData(slug) : null;
+  const { t, locale } = await serverTranslator('trustCenter.public');
+  const dateLocale = intlLocale(locale);
+  const fetched = slug ? await fetchTrustData(slug, locale) : null;
 
   const isDemo = !fetched;
-  const data: TrustData = fetched ?? DEMO_DATA;
+  const data: TrustData = fetched ?? demoData(t);
 
   const { organization: org, settings, stats, projects, updatedAt } = data;
   const accent = settings.accentColor ?? '#2563eb';
@@ -322,9 +328,10 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
       {isDemo && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-center">
           <p className="text-sm text-amber-800">
-            <span className="font-semibold">Modo demonstração</span> — a visualizar dados de exemplo.
-            Para ver o Trust Center de uma organização real, adicione{' '}
-            <code className="bg-amber-100 px-1 rounded text-xs font-mono">?org=slug</code> ao URL.
+            {t.rich('demoMode', {
+              strong: (chunks) => <span className="font-semibold">{chunks}</span>,
+              code: (chunks) => <code className="bg-amber-100 px-1 rounded text-xs font-mono">{chunks}</code>,
+            })}
           </p>
         </div>
       )}
@@ -356,7 +363,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
               <div>
                 <h1 className="text-3xl font-extrabold text-white leading-tight">{title}</h1>
                 <p className="text-white/70 text-sm mt-0.5">
-                  Centro de Confiança
+                  {t('name')}
                   {org.industry && ` · ${org.industry}`}
                   {org.country && ` · ${org.country}`}
                 </p>
@@ -367,7 +374,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
                 <svg className="w-4 h-4 text-white/70" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                   <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd"/>
                 </svg>
-                <span className="text-white/80 text-xs">Última actualização: {formatDate(updatedAt)}</span>
+                <span className="text-white/80 text-xs">{t('lastUpdate', { date: formatDate(updatedAt, dateLocale) })}</span>
               </div>
               <CopyLinkButton accent={accent} />
             </div>
@@ -382,17 +389,17 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
           {/* Score gauge + quick stats */}
           <div className="flex flex-col sm:flex-row items-start gap-6">
             <div className="bg-white rounded-2xl p-6 flex items-center gap-6 shadow-md flex-shrink-0">
-              <ScoreGauge score={stats.overallScore} accent={accent} />
+              <ScoreGauge score={stats.overallScore} accent={accent} t={t} />
               <div>
-                <p className="text-gray-900 font-bold text-base">Pontuação Global</p>
-                <p className="text-gray-500 text-xs mt-0.5">Conformidade média activa</p>
+                <p className="text-gray-900 font-bold text-base">{t('overallScore')}</p>
+                <p className="text-gray-500 text-xs mt-0.5">{t('averageActive')}</p>
                 <div className="mt-3 flex items-center gap-1.5">
                   <span
                     className="w-2.5 h-2.5 rounded-full"
                     style={{ backgroundColor: scoreColor(stats.overallScore) }}
                   />
                   <span className="text-xs font-medium" style={{ color: scoreColor(stats.overallScore) }}>
-                    {stats.overallScore >= 80 ? 'Excelente' : stats.overallScore >= 50 ? 'Em progresso' : 'Requer atenção'}
+                    {t(stats.overallScore >= 80 ? 'excellent' : stats.overallScore >= 50 ? 'inProgress' : 'needsAttention')}
                   </span>
                 </div>
               </div>
@@ -401,22 +408,22 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
             <div className="grid grid-cols-2 gap-3 flex-1 w-full">
               <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                 <p className="text-2xl font-extrabold text-white">{frameworkCount}</p>
-                <p className="text-white/70 text-xs mt-0.5">Frameworks activos</p>
+                <p className="text-white/70 text-xs mt-0.5">{t('activeFrameworks')}</p>
               </div>
               <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                 <p className="text-2xl font-extrabold text-white">{controlsCount}</p>
-                <p className="text-white/70 text-xs mt-0.5">Controlos implementados</p>
+                <p className="text-white/70 text-xs mt-0.5">{t('controlsImplemented')}</p>
               </div>
               {settings.showEvidence && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-extrabold text-white">{stats.evidence}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Evidências verificadas</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('evidenceVerified')}</p>
                 </div>
               )}
               {settings.showPolicies && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-extrabold text-white">{stats.policies}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Políticas activas</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('activePolicies')}</p>
                 </div>
               )}
             </div>
@@ -429,12 +436,12 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
 
         {/* Stats row */}
         <section>
-          <h2 className="text-lg font-bold text-gray-900 mb-5">Resumo de Conformidade</h2>
+          <h2 className="text-lg font-bold text-gray-900 mb-5">{t('summary')}</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <StatCard value={`${stats.overallScore}%`} label="Score geral" color={accent} />
-            <StatCard value={frameworkCount} label="Frameworks ativos" color={accent} />
-            <StatCard value={controlsCount} label="Controlos implementados" color={accent} />
-            <StatCard value={stats.evidence} label="Evidências verificadas" color={accent} />
+            <StatCard value={`${stats.overallScore}%`} label={t('generalScore')} color={accent} />
+            <StatCard value={frameworkCount} label={t('activeFrameworksStat')} color={accent} />
+            <StatCard value={controlsCount} label={t('controlsImplemented')} color={accent} />
+            <StatCard value={stats.evidence} label={t('evidenceVerified')} color={accent} />
           </div>
         </section>
 
@@ -445,11 +452,11 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
               <svg className="w-5 h-5" style={{ color: accent }} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                 <path fillRule="evenodd" d="M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944zM11 14a1 1 0 11-2 0 1 1 0 012 0zm0-7a1 1 0 10-2 0v3a1 1 0 102 0V7z" clipRule="evenodd"/>
               </svg>
-              Frameworks Activos
+              {t('activeFrameworksTitle')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {projects.map((p) => (
-                <FrameworkCard key={p.id} project={p} accent={accent} />
+                <FrameworkCard key={p.id} project={p} accent={accent} t={t} dateLocale={dateLocale} />
               ))}
             </div>
           </section>
@@ -462,7 +469,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
               <svg className="w-5 h-5" style={{ color: accent }} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                 <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd"/>
               </svg>
-              Políticas Recentes
+              {t('recentPolicies')}
             </h2>
             {isDemo ? (
             <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
@@ -471,22 +478,22 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
                   <thead>
                     <tr className="bg-gray-50">
                       <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">
-                        Política
+                        {t('colPolicy')}
                       </th>
                       <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
-                        Versão
+                        {t('colVersion')}
                       </th>
                       <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 py-3 whitespace-nowrap">
-                        Actualização
+                        {t('colUpdate')}
                       </th>
                       <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 py-3">
-                        Estado
+                        {t('colStatus')}
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50">
                     {DEMO_POLICIES.slice(0, 5).map((p) => (
-                      <PolicyRow key={p.name} policy={p} />
+                      <PolicyRow key={p.key} policy={p} t={t} dateLocale={dateLocale} />
                     ))}
                   </tbody>
                 </table>
@@ -494,7 +501,10 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
             </div>
             ) : (
             <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm text-center text-gray-500 text-sm">
-              Esta organização tem <span className="font-semibold text-gray-700">{stats.policies}</span> políticas aprovadas.
+              {t.rich('approvedPolicies', {
+                count: stats.policies,
+                strong: (chunks) => <span className="font-semibold text-gray-700">{chunks}</span>,
+              })}
             </div>
             )}
           </section>
@@ -507,7 +517,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
               <svg className="w-5 h-5" style={{ color: accent }} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
                 <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd"/>
               </svg>
-              Última Auditoria Concluída
+              {t('lastAuditCompleted')}
             </h2>
             <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center gap-5">
               <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
@@ -518,11 +528,11 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
               <div className="flex-1">
                 <p className="font-semibold text-gray-900">{stats.lastAudit.title}</p>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Concluída em {formatDate(stats.lastAudit.completedAt)}
+                  {t('completedOn', { date: formatDate(stats.lastAudit.completedAt, dateLocale) })}
                 </p>
               </div>
               <span className="bg-green-100 text-green-700 text-xs px-3 py-1.5 rounded-full font-medium self-start sm:self-auto">
-                Auditoria aprovada
+                {t('auditPassed')}
               </span>
             </div>
           </section>
@@ -531,9 +541,9 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
         {/* Contact */}
         {settings.contactEmail && (
           <section className="bg-white border border-gray-100 rounded-2xl p-8 text-center shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Questões sobre conformidade?</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">{t('questions')}</h2>
             <p className="text-gray-500 mb-5 text-sm max-w-sm mx-auto">
-              Entre em contacto com o responsável de conformidade desta organização.
+              {t('contactOwner')}
             </p>
             <a
               href={`mailto:${settings.contactEmail}`}
@@ -552,17 +562,17 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
         {/* Footer */}
         <footer className="text-center pt-6 pb-4 border-t border-gray-200">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2 text-xs text-gray-400">
-            <span>Verificado por</span>
+            <span>{t('verifiedBy')}</span>
             <a
               href="https://icomply.pt"
               target="_blank"
               rel="noopener noreferrer"
               className="font-semibold text-blue-600 hover:underline"
             >
-              iComply OS
+              iComply OS{/* i18n-ignore */}
             </a>
             <span className="hidden sm:inline">·</span>
-            <span>Plataforma de Gestão de Conformidade</span>
+            <span>{t('platform')}</span>
             <span className="hidden sm:inline">·</span>
             <span>© {new Date().getFullYear()}</span>
           </div>

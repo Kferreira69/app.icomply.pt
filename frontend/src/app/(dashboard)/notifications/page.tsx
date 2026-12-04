@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { notificationsApi } from '@/lib/api';
@@ -48,7 +49,7 @@ interface NotificationsResponse {
 
 // ── Helpers ────────────────────────────────────────────────────
 
-function timeAgo(dateStr: string): string {
+function timeAgo(dateStr: string, t: ReturnType<typeof useTranslations>): string {
   const now = Date.now();
   const then = new Date(dateStr).getTime();
   const diffMs = now - then;
@@ -57,15 +58,15 @@ function timeAgo(dateStr: string): string {
   const diffHr = Math.floor(diffMin / 60);
   const diffDay = Math.floor(diffHr / 24);
 
-  if (diffSec < 60) return 'agora mesmo';
-  if (diffMin < 60) return `há ${diffMin}min`;
-  if (diffHr < 24) return `há ${diffHr}h`;
-  if (diffDay === 1) return 'ontem';
-  if (diffDay < 7) return `há ${diffDay} dias`;
+  if (diffSec < 60) return t('time.now');
+  if (diffMin < 60) return t('time.minutes', { count: diffMin });
+  if (diffHr < 24) return t('time.hours', { count: diffHr });
+  if (diffDay === 1) return t('time.yesterday');
+  if (diffDay < 7) return t('time.days', { count: diffDay });
   const weeks = Math.floor(diffDay / 7);
-  if (weeks < 5) return `há ${weeks} sem`;
+  if (weeks < 5) return t('time.weeks', { count: weeks });
   const months = Math.floor(diffDay / 30);
-  return `há ${months} ${months === 1 ? 'mês' : 'meses'}`;
+  return t('time.months', { count: months });
 }
 
 // ── Icon per type ──────────────────────────────────────────────
@@ -90,16 +91,6 @@ const TYPE_COLOR: Record<NotificationType, string> = {
   USER_INVITED: 'bg-green-100 text-green-600',
 };
 
-const TYPE_LABEL: Record<NotificationType, string> = {
-  TASK_DUE: 'Tarefa',
-  RISK_ALERT: 'Risco',
-  EVIDENCE_EXPIRING: 'Evidência',
-  CAPA_OVERDUE: 'CAPA',
-  AUDIT_SCHEDULED: 'Auditoria',
-  USER_INVITED: 'Utilizador',
-  SYSTEM: 'Sistema',
-};
-
 // ── Entity navigation ──────────────────────────────────────────
 
 const ENTITY_ROUTE: Record<string, string> = {
@@ -114,14 +105,7 @@ const ENTITY_ROUTE: Record<string, string> = {
 
 type FilterTab = 'all' | 'unread' | 'TASK_DUE' | 'RISK_ALERT' | 'EVIDENCE_EXPIRING' | 'CAPA_OVERDUE';
 
-const TABS: { id: FilterTab; label: string }[] = [
-  { id: 'all', label: 'Todas' },
-  { id: 'unread', label: 'Não lidas' },
-  { id: 'TASK_DUE', label: 'Tarefas' },
-  { id: 'RISK_ALERT', label: 'Riscos' },
-  { id: 'EVIDENCE_EXPIRING', label: 'Evidências' },
-  { id: 'CAPA_OVERDUE', label: 'CAPAs' },
-];
+const TABS: FilterTab[] = ['all', 'unread', 'TASK_DUE', 'RISK_ALERT', 'EVIDENCE_EXPIRING', 'CAPA_OVERDUE'];
 
 const PAGE_LIMIT = 20;
 
@@ -138,6 +122,8 @@ function NotificationItem({
   onDelete: (id: string) => void;
   onNavigate: (n: Notification) => void;
 }) {
+  const t = useTranslations('notifications');
+  const tc = useTranslations('common');
   const Icon = TYPE_ICON[notification.type] ?? Bell;
   const colorClass = TYPE_COLOR[notification.type] ?? TYPE_COLOR.SYSTEM;
   const [hovered, setHovered] = useState(false);
@@ -171,7 +157,7 @@ function NotificationItem({
           )}
         </div>
         <p className="text-xs text-gray-500 line-clamp-2">{notification.message}</p>
-        <p className="text-[11px] text-gray-400 mt-1">{timeAgo(notification.createdAt)}</p>
+        <p className="text-[11px] text-gray-400 mt-1">{timeAgo(notification.createdAt, t)}</p>
       </button>
 
       {/* Actions */}
@@ -180,7 +166,7 @@ function NotificationItem({
           <button
             onClick={(e) => { e.stopPropagation(); onMarkRead(notification.id); }}
             className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-            title="Marcar como lida"
+            title={t('markRead')}
           >
             <CheckCheck className="w-3.5 h-3.5" />
           </button>
@@ -188,7 +174,7 @@ function NotificationItem({
         <button
           onClick={(e) => { e.stopPropagation(); onDelete(notification.id); }}
           className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-          title="Eliminar"
+          title={tc('delete')}
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
@@ -200,6 +186,7 @@ function NotificationItem({
 // ── Main page ──────────────────────────────────────────────────
 
 export default function NotificationsPage() {
+  const t = useTranslations('notifications');
   const router = useRouter();
   const qc = useQueryClient();
   const [tab, setTab] = useState<FilterTab>('all');
@@ -262,8 +249,8 @@ export default function NotificationsPage() {
     }
   }
 
-  function handleTabChange(t: FilterTab) {
-    setTab(t);
+  function handleTabChange(next: FilterTab) {
+    setTab(next);
     setPage(1);
   }
 
@@ -272,9 +259,9 @@ export default function NotificationsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Notificações</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
           {unreadCount > 0 && (
-            <p className="text-sm text-gray-500 mt-0.5">{unreadCount} não lidas</p>
+            <p className="text-sm text-gray-500 mt-0.5">{t('unreadCount', { count: unreadCount })}</p>
           )}
         </div>
         {unreadCount > 0 && (
@@ -287,25 +274,25 @@ export default function NotificationsPage() {
               ? <Loader2 className="w-4 h-4 animate-spin" />
               : <CheckCheck className="w-4 h-4" />
             }
-            Marcar todas como lidas
+            {t('markAllRead')}
           </button>
         )}
       </div>
 
       {/* Filter tabs */}
       <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1 w-fit flex-wrap">
-        {TABS.map((t) => (
+        {TABS.map((id) => (
           <button
-            key={t.id}
-            onClick={() => handleTabChange(t.id)}
+            key={id}
+            onClick={() => handleTabChange(id)}
             className={cn(
               'px-3 py-1.5 rounded-lg text-sm font-medium transition-all',
-              tab === t.id
+              tab === id
                 ? 'bg-white shadow text-gray-900'
                 : 'text-gray-500 hover:text-gray-700',
             )}
           >
-            {t.label}
+            {t(`tabs.${id}`)}
           </button>
         ))}
       </div>
@@ -319,9 +306,9 @@ export default function NotificationsPage() {
         ) : notifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-gray-400">
             <Bell className="w-10 h-10 mb-3 text-gray-200" />
-            <p className="text-sm font-medium">Sem notificações</p>
+            <p className="text-sm font-medium">{t('empty')}</p>
             <p className="text-xs mt-1">
-              {tab === 'unread' ? 'Está tudo lido!' : 'Nenhuma notificação nesta categoria.'}
+              {tab === 'unread' ? t('allRead') : t('emptyCategory')}
             </p>
           </div>
         ) : (
@@ -339,7 +326,7 @@ export default function NotificationsPage() {
             {/* Pagination */}
             <div className="px-6 py-4 border-t border-gray-100 flex items-center justify-between">
               <p className="text-xs text-gray-400">
-                A mostrar {notifications.length} de {total}
+                {t('showing', { shown: notifications.length, total })}
               </p>
               {hasMore && (
                 <button
@@ -348,7 +335,7 @@ export default function NotificationsPage() {
                   className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-60"
                 >
                   {isFetching && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Carregar mais
+                  {t('loadMore')}
                 </button>
               )}
             </div>

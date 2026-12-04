@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tasksApi } from '@/lib/api';
 import { X, Plus, Loader2, Link2, ArrowRight } from 'lucide-react';
@@ -29,15 +30,9 @@ interface Props {
   task: TaskWithDeps;
 }
 
-// ── Status label map (PT) ────────────────────────────────────────
+// ── Status codes with a label in messages (tasks.statusF) ───────
 
-const STATUS_LABELS: Record<string, string> = {
-  TODO:        'A Fazer',
-  IN_PROGRESS: 'Em Curso',
-  IN_REVIEW:   'Em Revisão',
-  DONE:        'Concluída',
-  CANCELLED:   'Cancelada',
-};
+const STATUS_CODES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'];
 
 // ── Dependency row ───────────────────────────────────────────────
 
@@ -50,6 +45,7 @@ function DepRow({
   taskId: string;
   canRemove: boolean;
 }) {
+  const t = useTranslations('tasks');
   const qc = useQueryClient();
 
   const removeMutation = useMutation({
@@ -66,7 +62,7 @@ function DepRow({
         <p className="text-sm text-gray-800 truncate leading-tight">{dep.title}</p>
         <div className="flex items-center gap-2 mt-0.5">
           <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${getStatusColor(dep.status)}`}>
-            {STATUS_LABELS[dep.status] ?? dep.status}
+            {STATUS_CODES.includes(dep.status) ? t(`statusF.${dep.status}`) : dep.status}
           </span>
           {dep.assignee && (
             <span className="text-xs text-gray-400 truncate">
@@ -80,7 +76,7 @@ function DepRow({
           onClick={() => removeMutation.mutate()}
           disabled={removeMutation.isPending}
           className="shrink-0 p-1 text-gray-300 hover:text-red-500 rounded transition-colors opacity-0 group-hover:opacity-100"
-          title="Remover dependência"
+          title={t('dependencies.remove')}
         >
           {removeMutation.isPending
             ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -95,6 +91,7 @@ function DepRow({
 // ── Add dependency combobox ──────────────────────────────────────
 
 function AddDependencyInput({ taskId }: { taskId: string }) {
+  const tt = useTranslations('tasks');
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -146,7 +143,7 @@ function AddDependencyInput({ taskId }: { taskId: string }) {
           <input
             ref={inputRef}
             className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
-            placeholder="Pesquisar tarefa para adicionar..."
+            placeholder={tt('dependencies.searchPlaceholder')}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -182,7 +179,7 @@ function AddDependencyInput({ taskId }: { taskId: string }) {
                 )}
               </div>
               <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${getStatusColor(t.status)}`}>
-                {STATUS_LABELS[t.status] ?? t.status}
+                {STATUS_CODES.includes(t.status) ? tt(`statusF.${t.status}`) : t.status}
               </span>
             </button>
           ))}
@@ -194,7 +191,7 @@ function AddDependencyInput({ taskId }: { taskId: string }) {
           ref={dropdownRef}
           className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-50"
         >
-          <p className="px-3 py-3 text-sm text-gray-400 text-center">Nenhuma tarefa encontrada</p>
+          <p className="px-3 py-3 text-sm text-gray-400 text-center">{tt('noTasks')}</p>
         </div>
       )}
     </div>
@@ -204,6 +201,8 @@ function AddDependencyInput({ taskId }: { taskId: string }) {
 // ── Main component ───────────────────────────────────────────────
 
 export function TaskDependenciesPanel({ task }: Props) {
+  const t = useTranslations('tasks');
+  const tc = useTranslations('common');
   const [addingDep, setAddingDep] = useState(false);
 
   const dependsOn: DependencyTask[] = (task.dependsOn ?? []).map(d => d.blockingTask).filter(Boolean);
@@ -214,13 +213,13 @@ export function TaskDependenciesPanel({ task }: Props) {
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
           <Link2 className="w-3.5 h-3.5" />
-          Dependências
+          {t('dependencies.title')}
         </h3>
         <button
           onClick={() => setAddingDep((v) => !v)}
           className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5"
         >
-          <Plus className="w-3 h-3" /> Adicionar
+          <Plus className="w-3 h-3" /> {tc('add')}
         </button>
       </div>
 
@@ -228,10 +227,10 @@ export function TaskDependenciesPanel({ task }: Props) {
       <div className="mb-3">
         <p className="text-xs text-gray-500 font-medium mb-1 flex items-center gap-1">
           <ArrowRight className="w-3 h-3 rotate-180 text-orange-400" />
-          Bloqueada por
+          {t('dependencies.blockedBy')}
         </p>
         {dependsOn.length === 0 ? (
-          <p className="text-xs text-gray-400 italic pl-2">Nenhuma</p>
+          <p className="text-xs text-gray-400 italic pl-2">{t('dependencies.none')}</p>
         ) : (
           <div className="space-y-0.5">
             {dependsOn.map((dep) => (
@@ -250,10 +249,10 @@ export function TaskDependenciesPanel({ task }: Props) {
       <div className="mb-2">
         <p className="text-xs text-gray-500 font-medium mb-1 flex items-center gap-1">
           <ArrowRight className="w-3 h-3 text-blue-400" />
-          Bloqueia
+          {t('dependencies.blocks')}
         </p>
         {blockedFor.length === 0 ? (
-          <p className="text-xs text-gray-400 italic pl-2">Nenhuma</p>
+          <p className="text-xs text-gray-400 italic pl-2">{t('dependencies.none')}</p>
         ) : (
           <div className="space-y-0.5">
             {blockedFor.map((dep) => (
@@ -272,14 +271,14 @@ export function TaskDependenciesPanel({ task }: Props) {
       {addingDep && (
         <div className="border-t border-gray-100 pt-2">
           <p className="text-xs text-gray-500 mb-1">
-            Selecione uma tarefa que <strong>bloqueia</strong> esta:
+            {t.rich('dependencies.selectBlocking', { strong: chunks => <strong>{chunks}</strong> })}
           </p>
           <AddDependencyInput taskId={task.id} />
           <button
             onClick={() => setAddingDep(false)}
             className="mt-2 text-xs text-gray-400 hover:text-gray-600"
           >
-            Cancelar
+            {tc('cancel')}
           </button>
         </div>
       )}

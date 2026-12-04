@@ -6,17 +6,21 @@ import { Providers } from './providers';
 import { I18nProvider } from '@/i18n/provider';
 import type { Locale } from '@/i18n/config';
 import { defaultLocale } from '@/i18n/config';
+import { serverTranslator } from '@/i18n/server-translator';
 
 const inter = Inter({ subsets: ['latin'] });
 
-export const metadata: Metadata = {
-  title: 'iComply — Governance Operating System',
-  description: 'European SaaS Governance & Compliance Management Platform',
-  icons: {
-    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
-    shortcut: '/favicon.svg',
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await serverTranslator('appShell');
+  return {
+    title: 'iComply — Governance Operating System', // i18n-ignore (product name)
+    description: t('metaDescription'),
+    icons: {
+      icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+      shortcut: '/favicon.svg',
+    },
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();

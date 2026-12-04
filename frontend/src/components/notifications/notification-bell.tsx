@@ -2,10 +2,12 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { notificationsApi } from '@/lib/api';
 
 export function NotificationBell() {
+  const t = useTranslations('notifications');
   const router = useRouter();
 
   const { data } = useQuery({
@@ -25,8 +27,8 @@ export function NotificationBell() {
     <button
       onClick={() => router.push('/notifications')}
       className="relative p-2 rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-      title="Notificações"
-      aria-label={`Notificações${count > 0 ? ` (${count} não lidas)` : ''}`}
+      title={t('title')}
+      aria-label={t('bellLabel', { count })}
     >
       <Bell className="w-5 h-5" />
       {count > 0 && (

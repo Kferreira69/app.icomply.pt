@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Search, X, ChevronRight, Loader2, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MIN_CHARS, useGlobalSearch } from '@/lib/search/use-global-search';
@@ -12,29 +13,31 @@ import type { SearchResult } from '@/lib/search/catalog';
 import type { Tier } from '@/lib/search/text';
 
 // Shown before the user types anything.
-const SHORTCUTS: Array<{ label: string; href: string; category: string }> = [
-  { label: 'Dashboard',               href: '/dashboard',            category: 'Navegação' },
-  { label: 'Políticas',               href: '/policies',             category: 'Documentos' },
-  { label: 'Assinaturas',             href: '/signatures',           category: 'Documentos' },
-  { label: 'Gestão Documental',       href: '/quality/documents',    category: 'Documentos' },
-  { label: 'ISO 14001 · Ambiente',    href: '/environment',          category: 'Frameworks' },
-  { label: 'Evidências',              href: '/evidence',             category: 'Documentos' },
-  { label: 'Riscos',                  href: '/risks',                category: 'Gerir' },
-  { label: 'Tarefas',                 href: '/tasks',                category: 'Gerir' },
-  { label: 'Auditorias',              href: '/audits',               category: 'Gerir' },
-  { label: 'Fornecedores TPRM',       href: '/vendors',              category: 'Gerir' },
-  { label: 'Centro de Formação',      href: '/academy',              category: 'Ajuda' },
-  { label: 'Centro de Ajuda',         href: '/help',                 category: 'Ajuda' },
-  { label: 'RGPD / ROPA',             href: '/gdpr',                 category: 'Frameworks' },
-  { label: 'NIS2 Compliance',         href: '/nis2',                 category: 'Frameworks' },
-  { label: 'ISO 27001 SoA',          href: '/soa',                  category: 'Frameworks' },
-  { label: 'Relatórios',              href: '/reports',              category: 'Gerir' },
+// `key` and `category` name the texts in the messages (commandPalette.shortcut / commandPalette.category)
+const SHORTCUTS: Array<{ key: string; href: string; category: string }> = [
+  { key: 'dashboard', href: '/dashboard', category: 'navigation' },
+  { key: 'policies', href: '/policies', category: 'documents' },
+  { key: 'signatures', href: '/signatures', category: 'documents' },
+  { key: 'documentManagement', href: '/quality/documents', category: 'documents' },
+  { key: 'environment', href: '/environment', category: 'frameworks' },
+  { key: 'evidence', href: '/evidence', category: 'documents' },
+  { key: 'risks', href: '/risks', category: 'manage' },
+  { key: 'tasks', href: '/tasks', category: 'manage' },
+  { key: 'audits', href: '/audits', category: 'manage' },
+  { key: 'vendors', href: '/vendors', category: 'manage' },
+  { key: 'academy', href: '/academy', category: 'help' },
+  { key: 'helpCentre', href: '/help', category: 'help' },
+  { key: 'gdpr', href: '/gdpr', category: 'frameworks' },
+  { key: 'nis2', href: '/nis2', category: 'frameworks' },
+  { key: 'soa', href: '/soa', category: 'frameworks' },
+  { key: 'reports', href: '/reports', category: 'manage' },
 ];
 
 const MAX_PER_TIER: Record<Tier, number> = { exact: 10, partial: 5, related: 6 };
 const TIERS: Tier[] = ['exact', 'partial', 'related'];
 
 export function CommandPalette() {
+  const t = useTranslations('commandPalette');
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
@@ -111,7 +114,7 @@ export function CommandPalette() {
       <div
         className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden"
         onClick={e => e.stopPropagation()}
-        role="dialog" aria-label="Pesquisa global"
+        role="dialog" aria-label={t('dialog')}
       >
         {/* Input */}
         <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100">
@@ -120,12 +123,12 @@ export function CommandPalette() {
             ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Pesquisar em tudo: políticas, documentos, riscos, ajuda, vídeos…"
+            placeholder={t('placeholder')}
             className="flex-1 text-sm text-gray-900 placeholder-gray-400 outline-none bg-transparent"
             autoComplete="off" spellCheck={false}
           />
           {loading && <Loader2 className="w-4 h-4 text-gray-400 animate-spin flex-shrink-0" />}
-          <button onClick={close} className="p-1 hover:bg-gray-100 rounded-lg" aria-label="Fechar">
+          <button onClick={close} className="p-1 hover:bg-gray-100 rounded-lg" aria-label={t('close')}>
             <X className="w-4 h-4 text-gray-400" />
           </button>
         </div>
@@ -134,7 +137,7 @@ export function CommandPalette() {
         <div ref={listRef} className="max-h-[28rem] overflow-y-auto py-1">
           {!searching && (
             <>
-              <p className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Atalhos</p>
+              <p className="px-4 pt-2 pb-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t('shortcuts')}</p>
               {shortcuts.map((s, i) => {
                 const { icon: Icon, tone } = iconFor('page');
                 return (
@@ -145,25 +148,24 @@ export function CommandPalette() {
                     <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0', tone)}>
                       <Icon className="w-3.5 h-3.5" />
                     </div>
-                    <span className="flex-1 font-medium">{s.label}</span>
-                    <span className="text-[10px] text-gray-400 uppercase tracking-wider">{s.category}</span>
+                    <span className="flex-1 font-medium">{t(`shortcut.${s.key}`)}</span>
+                    <span className="text-[10px] text-gray-400 uppercase tracking-wider">{t(`category.${s.category}`)}</span>
                     {selected === i && <ChevronRight className="w-4 h-4 text-blue-400" />}
                   </Link>
                 );
               })}
               <p className="px-4 py-3 text-xs text-gray-400">
-                Escreva 2 ou mais letras. A pesquisa ignora acentos e maiúsculas, encontra qualquer palavra do conteúdo
-                e sugere assuntos relacionados (ex.: “formação” → Centro de Formação, vídeos, ajuda).
+                {t('hint')}
               </p>
             </>
           )}
 
           {searching && flat.length === 0 && !loading && (
             <div className="px-6 py-10 text-center">
-              <p className="text-sm font-medium text-gray-700">Sem resultados para “{query.trim()}”</p>
-              <p className="text-xs text-gray-400 mt-1">Tente menos palavras, outra grafia ou um sinónimo.</p>
+              <p className="text-sm font-medium text-gray-700">{t('noResults', { query: query.trim() })}</p>
+              <p className="text-xs text-gray-400 mt-1">{t('tryFewer')}</p>
               <Link href="/help" onClick={close} className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline mt-3">
-                Abrir o Centro de Ajuda <ArrowRight className="w-3 h-3" />
+                {t('openHelpCentre')} <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
           )}
@@ -188,19 +190,19 @@ export function CommandPalette() {
 
           {searching && serverError && (
             <p className="px-4 py-2 text-xs text-amber-600">
-              A pesquisa nos seus registos está indisponível neste momento — a mostrar apenas páginas, ajuda e vídeos.
+              {t('serverUnavailable')}
             </p>
           )}
         </div>
 
         {/* Footer */}
         <div className="border-t border-gray-100 px-4 py-2 flex items-center gap-4 text-xs text-gray-400">
-          <span className="flex items-center gap-1"><kbd className="bg-gray-100 px-1 rounded text-[10px]">↑↓</kbd> navegar</span>
-          <span className="flex items-center gap-1"><kbd className="bg-gray-100 px-1 rounded text-[10px]">Enter</kbd> abrir</span>
-          <span className="flex items-center gap-1"><kbd className="bg-gray-100 px-1 rounded text-[10px]">Esc</kbd> fechar</span>
+          <span className="flex items-center gap-1"><kbd className="bg-gray-100 px-1 rounded text-[10px]">↑↓</kbd> {t('navigate')}</span>
+          <span className="flex items-center gap-1"><kbd className="bg-gray-100 px-1 rounded text-[10px]">Enter</kbd> {t('open')}</span>
+          <span className="flex items-center gap-1"><kbd className="bg-gray-100 px-1 rounded text-[10px]">Esc</kbd> {t('closeKey')}</span>
           {searching && total > 0 && (
             <Link href={fullSearchHref} onClick={close} className="ml-auto flex items-center gap-1 text-blue-600 hover:underline">
-              Ver todos os resultados ({total}) <ArrowRight className="w-3 h-3" />
+              {t('seeAll', { count: total })} <ArrowRight className="w-3 h-3" />
             </Link>
           )}
         </div>

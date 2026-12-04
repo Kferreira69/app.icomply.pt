@@ -2,7 +2,8 @@
 
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { risksApi, frameworksApi } from '@/lib/api';
 import {
   Plus, AlertTriangle, Loader2, Grid3X3, Pencil, Shield,
@@ -37,39 +38,79 @@ const LEVEL_STYLES: Record<RiskLevel, string> = {
 // category stays a free-text String? in the DB — this is a curated UI list,
 // plus an "Outro" (custom) option so any value remains valid.
 const RISK_CATEGORIES = [
-  'Operacional',
-  'Tecnológico / Cibersegurança',
-  'Legal / Regulatório',
-  'Financeiro',
-  'Reputacional',
-  'Estratégico',
-  'Terceiros / Fornecedores',
-  'Continuidade de Negócio',
-  'Privacidade de Dados (GDPR)',
-  'Recursos Humanos',
-  'Conformidade',
-  'Fraude',
-  'Branqueamento de Capitais (AML/CFT)',
-  'Segurança da Informação (ISO 27001)',
-  'Resiliência Digital (DORA)',
-  'Cibersegurança de Rede e Informação (NIS2)',
-  'Ambiental, Social e Governação (ESG)',
-  'Ética e Anticorrupção',
-  'Saúde e Segurança no Trabalho',
-  'Qualidade',
-  'Propriedade Intelectual',
-  'Contratual',
-  'Tecnologia da Informação (TI/IT)',
-  'Inteligência Artificial / Governação de IA',
-  'Continuidade de TI / Recuperação de Desastre',
-  'Fiscal / Tributário',
-  'Governação Corporativa',
-  'Cadeia de Abastecimento',
-  'Físico / Instalações',
-  'Outro',
+  'Operacional', // i18n-ignore
+  'Tecnológico / Cibersegurança', // i18n-ignore
+  'Legal / Regulatório', // i18n-ignore
+  'Financeiro', // i18n-ignore
+  'Reputacional', // i18n-ignore
+  'Estratégico', // i18n-ignore
+  'Terceiros / Fornecedores', // i18n-ignore
+  'Continuidade de Negócio', // i18n-ignore
+  'Privacidade de Dados (GDPR)', // i18n-ignore
+  'Recursos Humanos', // i18n-ignore
+  'Conformidade', // i18n-ignore
+  'Fraude', // i18n-ignore
+  'Branqueamento de Capitais (AML/CFT)', // i18n-ignore
+  'Segurança da Informação (ISO 27001)', // i18n-ignore
+  'Resiliência Digital (DORA)', // i18n-ignore
+  'Cibersegurança de Rede e Informação (NIS2)', // i18n-ignore
+  'Ambiental, Social e Governação (ESG)', // i18n-ignore
+  'Ética e Anticorrupção', // i18n-ignore
+  'Saúde e Segurança no Trabalho', // i18n-ignore
+  'Qualidade', // i18n-ignore
+  'Propriedade Intelectual', // i18n-ignore
+  'Contratual', // i18n-ignore
+  'Tecnologia da Informação (TI/IT)', // i18n-ignore
+  'Inteligência Artificial / Governação de IA', // i18n-ignore
+  'Continuidade de TI / Recuperação de Desastre', // i18n-ignore
+  'Fiscal / Tributário', // i18n-ignore
+  'Governação Corporativa', // i18n-ignore
+  'Cadeia de Abastecimento', // i18n-ignore
+  'Físico / Instalações', // i18n-ignore
+  'Outro', // i18n-ignore
 ] as const;
 
-const CUSTOM_CATEGORY_VALUE = 'Outro';
+const CUSTOM_CATEGORY_VALUE = 'Outro'; // i18n-ignore
+
+// Categories are stored as the Portuguese text above; only the label shown is translated.
+const CATEGORY_KEYS: Record<string, string> = {
+  'Operacional': 'operational', // i18n-ignore
+  'Tecnológico / Cibersegurança': 'technology', // i18n-ignore
+  'Legal / Regulatório': 'legal', // i18n-ignore
+  'Financeiro': 'financial', // i18n-ignore
+  'Reputacional': 'reputational', // i18n-ignore
+  'Estratégico': 'strategic', // i18n-ignore
+  'Terceiros / Fornecedores': 'thirdParties', // i18n-ignore
+  'Continuidade de Negócio': 'businessContinuity', // i18n-ignore
+  'Privacidade de Dados (GDPR)': 'dataPrivacy', // i18n-ignore
+  'Recursos Humanos': 'humanResources', // i18n-ignore
+  'Conformidade': 'compliance', // i18n-ignore
+  'Fraude': 'fraud', // i18n-ignore
+  'Branqueamento de Capitais (AML/CFT)': 'aml', // i18n-ignore
+  'Segurança da Informação (ISO 27001)': 'infoSecurity', // i18n-ignore
+  'Resiliência Digital (DORA)': 'digitalResilience', // i18n-ignore
+  'Cibersegurança de Rede e Informação (NIS2)': 'nis2', // i18n-ignore
+  'Ambiental, Social e Governação (ESG)': 'esg', // i18n-ignore
+  'Ética e Anticorrupção': 'ethics', // i18n-ignore
+  'Saúde e Segurança no Trabalho': 'healthSafety', // i18n-ignore
+  'Qualidade': 'quality', // i18n-ignore
+  'Propriedade Intelectual': 'ip', // i18n-ignore
+  'Contratual': 'contractual', // i18n-ignore
+  'Tecnologia da Informação (TI/IT)': 'it', // i18n-ignore
+  'Inteligência Artificial / Governação de IA': 'aiGovernance', // i18n-ignore
+  'Continuidade de TI / Recuperação de Desastre': 'itContinuity', // i18n-ignore
+  'Fiscal / Tributário': 'tax', // i18n-ignore
+  'Governação Corporativa': 'corporateGovernance', // i18n-ignore
+  'Cadeia de Abastecimento': 'supplyChain', // i18n-ignore
+  'Físico / Instalações': 'physical', // i18n-ignore
+  'Outro': 'other', // i18n-ignore
+};
+
+/** Label of a stored category in the current language; custom categories are shown as written. */
+function useCategoryLabel() {
+  const t = useTranslations('risks.categories');
+  return (category: string) => (CATEGORY_KEYS[category] ? t(CATEGORY_KEYS[category]) : category);
+}
 
 // Resolve the <select> value + custom text for a given stored category.
 // If the stored value isn't in the curated list, treat it as a custom "Outro" value
@@ -93,6 +134,8 @@ function CategoryField({
   onCustomChange: (v: string) => void;
   inputClassName: string;
 }) {
+  const categoryLabel = useCategoryLabel();
+  const t = useTranslations('risks');
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
@@ -101,15 +144,15 @@ function CategoryField({
         onChange={e => onSelectChange(e.target.value)}
         className={inputClassName}
       >
-        <option value="">Selecionar categoria...</option>
-        {RISK_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+        <option value="">{t('selectCategory')}</option>
+        {RISK_CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
       </select>
       {selectValue === CUSTOM_CATEGORY_VALUE && (
         <input
           value={customValue}
           onChange={e => onCustomChange(e.target.value)}
           className={inputClassName + ' mt-2'}
-          placeholder="Especifique a categoria..."
+          placeholder={t('specifyCategory')}
         />
       )}
     </div>
@@ -123,6 +166,7 @@ function FrameworkCheckboxGroup({
   selectedIds: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const t = useTranslations('risks');
   const { data: frameworksData } = useQuery({
     queryKey: ['frameworks'],
     queryFn: () => frameworksApi.list().then(r => r.data),
@@ -137,7 +181,7 @@ function FrameworkCheckboxGroup({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1.5">Frameworks Associados</label>
+      <label className="block text-sm font-medium text-gray-700 mb-1.5">{t('associatedFrameworks')}</label>
       <div className="grid grid-cols-2 gap-1.5">
         {frameworks.map((fw: any) => (
           <label key={fw.id} className={cn('flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer text-xs border transition-colors',
@@ -178,11 +222,12 @@ const IMPACT_NUM: Record<string, number> = {
 
 // ── Level badge ────────────────────────────────────────────────
 function LevelBadge({ score }: { score: number | null | undefined }) {
+  const t = useTranslations('risks');
   if (score == null) return <span className="text-xs text-gray-400">—</span>;
   const level = scoreToLevel(score);
   return (
     <span className={cn('inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-semibold', LEVEL_STYLES[level])}>
-      {level}
+      {t(`level.${level}`)}
       <span className="opacity-60">({score})</span>
     </span>
   );
@@ -213,10 +258,10 @@ const TREATMENT_TYPE_STYLES: Record<string, string> = {
   AVOID:    'bg-red-100 text-red-700',
 };
 const TREATMENT_TYPE_LABELS: Record<string, string> = {
-  ACCEPT:   'Aceitar',
-  MITIGATE: 'Mitigar',
-  TRANSFER: 'Transferir',
-  AVOID:    'Evitar',
+  ACCEPT:   'treatmentTypes.ACCEPT',
+  MITIGATE: 'treatmentTypes.MITIGATE',
+  TRANSFER: 'treatmentTypes.TRANSFER',
+  AVOID:    'treatmentTypes.AVOID',
 };
 
 const TREATMENT_STATUS_STYLES: Record<string, string> = {
@@ -225,17 +270,19 @@ const TREATMENT_STATUS_STYLES: Record<string, string> = {
   COMPLETED:   'bg-green-100 text-green-700',
 };
 const TREATMENT_STATUS_LABELS: Record<string, string> = {
-  PLANNED:     'Planeado',
-  IN_PROGRESS: 'Em Curso',
-  COMPLETED:   'Concluído',
+  PLANNED:     'treatmentStatuses.PLANNED',
+  IN_PROGRESS: 'treatmentStatuses.IN_PROGRESS',
+  COMPLETED:   'treatmentStatuses.COMPLETED',
 };
 
 // ── Heatmap tab ────────────────────────────────────────────────
 function HeatmapTab({ risks }: { risks: any[] }) {
+  const categoryLabel = useCategoryLabel();
+  const t = useTranslations('risks');
   const [selectedCell, setSelectedCell] = useState<{ l: number; i: number } | null>(null);
 
-  const LIKELIHOOD_LABELS_PT = ['Rara', 'Improvável', 'Possível', 'Provável', 'Quase Certa'];
-  const IMPACT_LABELS_PT = ['Negligível', 'Menor', 'Moderado', 'Maior', 'Catastrófico'];
+  const likelihoodLabels = [t('heatmapLikelihood.rare'), t('heatmapLikelihood.unlikely'), t('heatmapLikelihood.possible'), t('heatmapLikelihood.likely'), t('heatmapLikelihood.almostCertain')];
+  const impactLabels = [t('impact_values.NEGLIGIBLE'), t('impact_values.MINOR'), t('impact_values.MODERATE'), t('impact_values.MAJOR'), t('impact_values.CATASTROPHIC')];
 
   // Build matrix: matrix[likelihood 1-5][impact 1-5] = risk[]
   const matrix = useMemo(() => {
@@ -265,11 +312,11 @@ function HeatmapTab({ risks }: { risks: any[] }) {
       {/* Legend */}
       <div className="flex items-center gap-4 text-xs text-gray-500 flex-wrap">
         {([
-          ['bg-green-300', 'Baixo (1-4)'],
-          ['bg-yellow-300', 'Médio (5-9)'],
-          ['bg-amber-400', 'Médio-Alto (10-14)'],
-          ['bg-orange-400', 'Alto (15-19)'],
-          ['bg-red-500', 'Crítico (20-25)'],
+          ['bg-green-300', t('legendLow')],
+          ['bg-yellow-300', t('legendMedium')],
+          ['bg-amber-400', t('legendMediumHigh')],
+          ['bg-orange-400', t('legendHigh')],
+          ['bg-red-500', t('legendCritical')],
         ] as [string, string][]).map(([c, l]) => (
           <div key={l} className="flex items-center gap-1.5">
             <div className={cn('w-3 h-3 rounded', c)} />
@@ -287,14 +334,14 @@ function HeatmapTab({ risks }: { risks: any[] }) {
               <div className="w-28 flex-shrink-0" />
               {impactCols.map((i) => (
                 <div key={i} className="flex-1 text-center text-xs font-semibold text-gray-500 pb-1 px-1">
-                  {IMPACT_LABELS_PT[i - 1]}
+                  {impactLabels[i - 1]}
                 </div>
               ))}
             </div>
             {/* Axis label */}
             <div className="flex items-center mb-0.5">
               <div className="w-28 flex-shrink-0 text-xs text-gray-400 text-right pr-2 italic">
-                Prob. ↓ / Impacto →
+                {t('heatmapAxisShort')}
               </div>
               {impactCols.map(i => (
                 <div key={i} className="flex-1 text-center text-xs text-gray-400 font-medium">{i}</div>
@@ -304,7 +351,7 @@ function HeatmapTab({ risks }: { risks: any[] }) {
             {likelihoodRows.map((l) => (
               <div key={l} className="flex items-center mb-1">
                 <div className="w-28 flex-shrink-0 text-right pr-2">
-                  <span className="text-xs font-medium text-gray-600">{LIKELIHOOD_LABELS_PT[l - 1]}</span>
+                  <span className="text-xs font-medium text-gray-600">{likelihoodLabels[l - 1]}</span>
                   <span className="text-xs text-gray-400 ml-1">({l})</span>
                 </div>
                 {impactCols.map((i) => {
@@ -341,14 +388,14 @@ function HeatmapTab({ risks }: { risks: any[] }) {
         {selectedCell && selectedRisks.length > 0 && (
           <div className="mt-6 border-t border-gray-100 pt-4">
             <p className="text-sm font-semibold text-gray-700 mb-3">
-              Riscos em Probabilidade {selectedCell.l} × Impacto {selectedCell.i} (score {selectedCell.l * selectedCell.i})
+              {t('heatmapSelection', { likelihood: selectedCell.l, impact: selectedCell.i, score: selectedCell.l * selectedCell.i })}
             </p>
             <div className="space-y-2">
               {selectedRisks.map((r: any) => (
                 <div key={r.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
                   <div>
                     <p className="text-sm font-medium text-gray-900">{r.title}</p>
-                    {r.category && <p className="text-xs text-gray-400">{r.category}</p>}
+                    {r.category && <p className="text-xs text-gray-400">{categoryLabel(r.category)}</p>}
                   </div>
                   <LevelBadge score={r.inherentScore} />
                 </div>
@@ -362,11 +409,13 @@ function HeatmapTab({ risks }: { risks: any[] }) {
 }
 
 const RESIDUAL_LEVEL_OPTIONS = [
-  ['CRITICAL', 'Crítico'], ['HIGH', 'Alto'], ['MEDIUM', 'Médio'], ['LOW', 'Baixo'], ['NEGLIGIBLE', 'Negligível'],
+  ['CRITICAL', 'residualLevels.CRITICAL'], ['HIGH', 'residualLevels.HIGH'], ['MEDIUM', 'residualLevels.MEDIUM'], ['LOW', 'residualLevels.LOW'], ['NEGLIGIBLE', 'residualLevels.NEGLIGIBLE'],
 ] as const;
 
 // ── Treatment edit modal ───────────────────────────────────────
 function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void }) {
+  const t = useTranslations('risks');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const { register, handleSubmit, formState: { isSubmitting } } = useForm({
     defaultValues: {
@@ -391,67 +440,67 @@ function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="px-6 pt-5 pb-4 border-b border-gray-100">
-          <h3 className="text-lg font-bold text-gray-900">Editar Tratamento</h3>
+          <h3 className="text-lg font-bold text-gray-900">{t('editTreatment')}</h3>
           <p className="text-sm text-gray-500 mt-0.5 line-clamp-1">{risk.title}</p>
         </div>
         <form onSubmit={handleSubmit(d => mutation.mutate(d))} className="p-6 space-y-4">
           <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700">
-            <strong>Score inerente:</strong> {risk.inherentScore ?? '—'}
-            {risk.residualScore && <> → <strong>Score residual atual:</strong> {risk.residualScore}</>}
+            <strong>{t('inherentScoreLabel')}</strong> {risk.inherentScore ?? '—'}
+            {risk.residualScore && <> → <strong>{t('currentResidualScoreLabel')}</strong> {risk.residualScore}</>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Tipo de Tratamento</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentTypeField')}</label>
               <select {...register('treatmentType')} className={inp}>
-                <option value="MITIGATE">Mitigar</option>
-                <option value="ACCEPT">Aceitar</option>
-                <option value="TRANSFER">Transferir</option>
-                <option value="AVOID">Evitar</option>
+                <option value="MITIGATE">{t('treatmentTypes.MITIGATE')}</option>
+                <option value="ACCEPT">{t('treatmentTypes.ACCEPT')}</option>
+                <option value="TRANSFER">{t('treatmentTypes.TRANSFER')}</option>
+                <option value="AVOID">{t('treatmentTypes.AVOID')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Estado</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{tCommon('status')}</label>
               <select {...register('treatmentStatus')} className={inp}>
-                <option value="PLANNED">Planeado</option>
-                <option value="IN_PROGRESS">Em Curso</option>
-                <option value="COMPLETED">Concluído</option>
+                <option value="PLANNED">{t('treatmentStatuses.PLANNED')}</option>
+                <option value="IN_PROGRESS">{t('treatmentStatuses.IN_PROGRESS')}</option>
+                <option value="COMPLETED">{t('treatmentStatuses.COMPLETED')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Score Residual (1-25)</label>
-              <input type="number" min={1} max={25} {...register('residualScore')} className={inp} placeholder="após controlos" />
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('residualScoreRange')}</label>
+              <input type="number" min={1} max={25} {...register('residualScore')} className={inp} placeholder={t('afterControls')} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Prazo</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('colDueDate')}</label>
               <input type="date" {...register('treatmentDueDate')} className={inp} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Responsável</label>
-              <input {...register('treatmentOwnerName')} maxLength={200} className={inp} placeholder="Nome ou email..." />
+              <label className="block text-xs font-medium text-gray-600 mb-1">{tCommon('owner')}</label>
+              <input {...register('treatmentOwnerName')} maxLength={200} className={inp} placeholder={t('ownerPlaceholder')} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Nível Residual Esperado</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('expectedResidualLevel')}</label>
               <select {...register('targetResidualLevel')} className={inp}>
-                <option value="">Selecionar...</option>
-                {RESIDUAL_LEVEL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                <option value="">{t('selectOption')}</option>
+                {RESIDUAL_LEVEL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Plano de Tratamento</label>
-            <textarea {...register('treatmentPlan')} rows={4} className={inp + ' resize-none'} placeholder="Descreva as ações concretas para tratar este risco..." />
+            <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentPlanTitle')}</label>
+            <textarea {...register('treatmentPlan')} rows={4} className={inp + ' resize-none'} placeholder={t('treatmentPlanPlaceholder')} />
           </div>
 
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-200 rounded-lg py-2 text-sm hover:bg-gray-50">
-              Cancelar
+              {tCommon('cancel')}
             </button>
             <button type="submit" disabled={mutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
               {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
               <CheckCircle2 className="w-4 h-4" />
-              Guardar
+              {tCommon('save')}
             </button>
           </div>
         </form>
@@ -462,6 +511,9 @@ function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void 
 
 // ── Treatments tab ─────────────────────────────────────────────
 function TreatmentsTab({ risks }: { risks: any[] }) {
+  const categoryLabel = useCategoryLabel();
+  const t = useTranslations('risks');
+  const tCommon = useTranslations('common');
   const [editingTreatment, setEditingTreatment] = useState<any | null>(null);
 
   const treatmentRisks = useMemo(
@@ -477,10 +529,10 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
   }), [treatmentRisks]);
 
   const KPI_CARDS = [
-    { key: 'MITIGATE', label: 'Mitigar',    color: 'bg-green-50',  text: 'text-green-700',  border: 'border-green-200' },
-    { key: 'ACCEPT',   label: 'Aceitar',    color: 'bg-blue-50',   text: 'text-blue-700',   border: 'border-blue-200' },
-    { key: 'TRANSFER', label: 'Transferir', color: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200' },
-    { key: 'AVOID',    label: 'Evitar',     color: 'bg-red-50',    text: 'text-red-700',    border: 'border-red-200' },
+    { key: 'MITIGATE', label: t('treatmentTypes.MITIGATE'),    color: 'bg-green-50',  text: 'text-green-700',  border: 'border-green-200' },
+    { key: 'ACCEPT',   label: t('treatmentTypes.ACCEPT'),    color: 'bg-blue-50',   text: 'text-blue-700',   border: 'border-blue-200' },
+    { key: 'TRANSFER', label: t('treatmentTypes.TRANSFER'), color: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200' },
+    { key: 'AVOID',    label: t('treatmentTypes.AVOID'),     color: 'bg-red-50',    text: 'text-red-700',    border: 'border-red-200' },
   ] as const;
 
   return (
@@ -500,12 +552,12 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
         <table className="w-full">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-100">
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Risco</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Tipo</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Estado</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Score Residual</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Responsável</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Prazo</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('colRisk')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('colType')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{tCommon('status')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('colResidualScore')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{tCommon('owner')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('colDueDate')}</th>
               <th className="px-4 py-3 w-16" />
             </tr>
           </thead>
@@ -514,8 +566,8 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
               <tr>
                 <td colSpan={7} className="text-center py-12 text-gray-400">
                   <ShieldCheck className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Nenhum risco com tratamento definido</p>
-                  <p className="text-xs mt-1 text-gray-300">Use o botão "Tratar" na lista de riscos para adicionar planos</p>
+                  <p className="text-sm">{t('noTreatments')}</p>
+                  <p className="text-xs mt-1 text-gray-300">{t('noTreatmentsHint')}</p>
                 </td>
               </tr>
             ) : (
@@ -523,19 +575,19 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
                 <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                   <td className="px-4 py-3">
                     <p className="text-sm font-medium text-gray-900">{r.title}</p>
-                    {r.category && <p className="text-xs text-gray-400">{r.category}</p>}
+                    {r.category && <p className="text-xs text-gray-400">{categoryLabel(r.category)}</p>}
                   </td>
                   <td className="px-4 py-3">
                     {r.treatmentType ? (
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', TREATMENT_TYPE_STYLES[r.treatmentType] ?? 'bg-gray-100 text-gray-600')}>
-                        {TREATMENT_TYPE_LABELS[r.treatmentType] ?? r.treatmentType}
+                        {TREATMENT_TYPE_LABELS[r.treatmentType] ? t(TREATMENT_TYPE_LABELS[r.treatmentType]) : r.treatmentType}
                       </span>
                     ) : <span className="text-xs text-gray-400">—</span>}
                   </td>
                   <td className="px-4 py-3">
                     {r.treatmentStatus ? (
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', TREATMENT_STATUS_STYLES[r.treatmentStatus] ?? 'bg-gray-100 text-gray-600')}>
-                        {TREATMENT_STATUS_LABELS[r.treatmentStatus] ?? r.treatmentStatus}
+                        {TREATMENT_STATUS_LABELS[r.treatmentStatus] ? t(TREATMENT_STATUS_LABELS[r.treatmentStatus]) : r.treatmentStatus}
                       </span>
                     ) : <span className="text-xs text-gray-400">—</span>}
                   </td>
@@ -554,7 +606,7 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
                     <button
                       onClick={() => setEditingTreatment(r)}
                       className="p-1.5 text-gray-400 hover:text-primary rounded-lg hover:bg-gray-100 transition-colors"
-                      title="Editar tratamento"
+                      title={t('editTreatmentTooltip')}
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -566,7 +618,7 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
         </table>
         {treatmentRisks.length > 0 && (
           <div className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
-            {treatmentRisks.length} risco{treatmentRisks.length !== 1 ? 's' : ''} com tratamento
+            {t('withTreatment', { count: treatmentRisks.length })}
           </div>
         )}
       </div>
@@ -618,7 +670,7 @@ function NewRiskModal({ onClose }: { onClose: () => void }) {
         }))} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('titleField')} *</label>
-            <input {...register('title', { required: true })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="Risco de acesso não autorizado..." />
+            <input {...register('title', { required: true })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" placeholder={t('titlePlaceholder')} />
           </div>
           <CategoryField
             label={t('category')}
@@ -666,6 +718,7 @@ function NewRiskModal({ onClose }: { onClose: () => void }) {
 
 // ── EditRiskModal ──────────────────────────────────────────────
 function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
+  const locale = useLocale();
   const t = useTranslations('risks');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
@@ -733,9 +786,9 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
           <h3 className="text-lg font-bold text-gray-900 mb-3">{t('editRisk')}</h3>
           <div className="flex gap-1 border-b border-gray-100">
             {[
-                      { key: 'risk',      label: 'Risco',              icon: AlertTriangle },
-              { key: 'treatment', label: 'Plano de Tratamento', icon: Shield },
-              { key: 'history',   label: 'Histórico',           icon: History },
+                      { key: 'risk',      label: t('colRisk'),              icon: AlertTriangle },
+              { key: 'treatment', label: t('treatmentPlanTitle'), icon: Shield },
+              { key: 'history',   label: t('tabHistory'),           icon: History },
             ].map(({ key, label, icon: Icon }) => (
               <button key={key} onClick={() => setTab(key as any)}
                 className={cn('flex items-center gap-1.5 px-4 py-2.5 text-sm border-b-2 -mb-px transition-colors',
@@ -808,66 +861,66 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
           {tab === 'treatment' && (
             <form onSubmit={handleTreatment(d => treatmentMutation.mutate(d))} className="space-y-4">
               <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700">
-                <strong>Score inerente:</strong> {risk.inherentScore ?? '—'} ({risk.riskLevel ?? 'N/A'})
-                {risk.residualScore && <> → <strong>Score residual:</strong> {risk.residualScore}</>}
+                <strong>{t('inherentScoreLabel')}</strong> {risk.inherentScore ?? '—'} ({risk.riskLevel ? (t.has(`level.${risk.riskLevel}`) ? t(`level.${risk.riskLevel}`) : risk.riskLevel) : 'N/A'})
+                {risk.residualScore && <> → <strong>{t('residualScoreLabel')}</strong> {risk.residualScore}</>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Tipo de Tratamento</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentTypeField')}</label>
                   <select {...regTreatment('treatmentType')} className={inp}>
-                    <option value="MITIGATE">Mitigar</option>
-                    <option value="ACCEPT">Aceitar</option>
-                    <option value="TRANSFER">Transferir</option>
-                    <option value="AVOID">Evitar</option>
+                    <option value="MITIGATE">{t('treatmentTypes.MITIGATE')}</option>
+                    <option value="ACCEPT">{t('treatmentTypes.ACCEPT')}</option>
+                    <option value="TRANSFER">{t('treatmentTypes.TRANSFER')}</option>
+                    <option value="AVOID">{t('treatmentTypes.AVOID')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Estado do Tratamento</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentStatusField')}</label>
                   <select {...regTreatment('treatmentStatus')} className={inp}>
-                    <option value="PLANNED">Planeado</option>
-                    <option value="IN_PROGRESS">Em Curso</option>
-                    <option value="COMPLETED">Concluído</option>
+                    <option value="PLANNED">{t('treatmentStatuses.PLANNED')}</option>
+                    <option value="IN_PROGRESS">{t('treatmentStatuses.IN_PROGRESS')}</option>
+                    <option value="COMPLETED">{t('treatmentStatuses.COMPLETED')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Score Residual (1-25)</label>
-                  <input type="number" min={1} max={25} {...regTreatment('residualScore')} className={inp} placeholder="após controlos" />
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('residualScoreRange')}</label>
+                  <input type="number" min={1} max={25} {...regTreatment('residualScore')} className={inp} placeholder={t('afterControls')} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Prazo de Tratamento</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentDueDate')}</label>
                   <input type="date" {...regTreatment('treatmentDueDate')} className={inp} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Apetite de Risco</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('riskAppetite')}</label>
                   <select {...regTreatment('riskAppetite')} className={inp}>
-                    <option value="">Selecionar...</option>
-                    <option value="BELOW">Abaixo do Apetite</option>
-                    <option value="AT">Dentro do Apetite</option>
-                    <option value="ABOVE">Acima do Apetite</option>
+                    <option value="">{t('selectOption')}</option>
+                    <option value="BELOW">{t('appetite.below')}</option>
+                    <option value="AT">{t('appetite.within')}</option>
+                    <option value="ABOVE">{t('appetite.above')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Responsável</label>
-                  <input {...regTreatment('treatmentOwnerName')} maxLength={200} className={inp} placeholder="Nome ou email..." />
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{tCommon('owner')}</label>
+                  <input {...regTreatment('treatmentOwnerName')} maxLength={200} className={inp} placeholder={t('ownerPlaceholder')} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Nível Residual Esperado</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('expectedResidualLevel')}</label>
                   <select {...regTreatment('targetResidualLevel')} className={inp}>
-                    <option value="">Selecionar...</option>
-                    {RESIDUAL_LEVEL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    <option value="">{t('selectOption')}</option>
+                    {RESIDUAL_LEVEL_OPTIONS.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Plano de Tratamento Detalhado</label>
-                <textarea {...regTreatment('treatmentPlan')} rows={4} placeholder="Descreva as ações concretas para tratar este risco..." className={inp + ' resize-none'} />
+                <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentPlanDetailed')}</label>
+                <textarea {...regTreatment('treatmentPlan')} rows={4} placeholder={t('treatmentPlanPlaceholder')} className={inp + ' resize-none'} />
               </div>
               <div className="flex gap-3 pt-1">
                 <button type="button" onClick={onClose} className="flex-1 border border-gray-200 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
                 <button type="submit" disabled={treatmentMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
                   {treatmentMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <CheckCircle2 className="w-4 h-4" /> Guardar Plano
+                  <CheckCircle2 className="w-4 h-4" /> {t('savePlan')}
                 </button>
               </div>
             </form>
@@ -879,32 +932,32 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
               {(historyData as any[]).length === 0 ? (
                 <div className="flex flex-col items-center py-8 text-gray-400">
                   <History className="w-8 h-8 mb-2" />
-                  <p className="text-sm">Sem histórico disponível</p>
-                  <p className="text-xs mt-1">O histórico começa a ser registado a partir da próxima atualização</p>
+                  <p className="text-sm">{t('noHistory')}</p>
+                  <p className="text-xs mt-1">{t('noHistoryHint')}</p>
                 </div>
               ) : (
                 <>
                   <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700">
-                    Evolução do score de risco ao longo do tempo
+                    {t('scoreTrend')}
                   </div>
                   <ResponsiveContainer width="100%" height={180}>
-                    <LineChart data={(historyData as any[]).map((h: any) => ({ date: new Date(h.capturedAt).toLocaleDateString('pt-PT', { day: '2-digit', month: 'short' }), inerente: h.inherentScore, residual: h.residualScore }))}>
+                    <LineChart data={(historyData as any[]).map((h: any) => ({ date: new Date(h.capturedAt).toLocaleDateString(intlLocale(locale), { day: '2-digit', month: 'short' }), inerente: h.inherentScore, residual: h.residualScore }))}>
                       <XAxis dataKey="date" tick={{ fontSize: 10 }} />
                       <YAxis domain={[0, 25]} tick={{ fontSize: 10 }} />
                       <Tooltip />
-                      <ReferenceLine y={20} stroke="#dc2626" strokeDasharray="3 3" label={{ value: 'Crítico', fontSize: 9 }} />
-                      <ReferenceLine y={12} stroke="#f59e0b" strokeDasharray="3 3" label={{ value: 'Alto', fontSize: 9 }} />
-                      <Line type="monotone" dataKey="inerente" stroke="#dc2626" strokeWidth={2} dot={{ r: 3 }} name="Score Inerente" />
-                      <Line type="monotone" dataKey="residual" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} name="Score Residual" strokeDasharray="5 5" />
+                      <ReferenceLine y={20} stroke="#dc2626" strokeDasharray="3 3" label={{ value: t('residualLevels.CRITICAL'), fontSize: 9 }} />
+                      <ReferenceLine y={12} stroke="#f59e0b" strokeDasharray="3 3" label={{ value: t('residualLevels.HIGH'), fontSize: 9 }} />
+                      <Line type="monotone" dataKey="inerente" stroke="#dc2626" strokeWidth={2} dot={{ r: 3 }} name={t('inherentScoreSeries')} />
+                      <Line type="monotone" dataKey="residual" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} name={t('residualScoreShort')} strokeDasharray="5 5" />
                     </LineChart>
                   </ResponsiveContainer>
                   <div className="space-y-1">
                     {(historyData as any[]).slice().reverse().slice(0, 5).map((h: any, i: number) => (
                       <div key={i} className="flex items-center gap-3 text-xs text-gray-600 px-2 py-1.5 rounded-lg hover:bg-gray-50">
-                        <span className="text-gray-400 w-20 flex-shrink-0">{new Date(h.capturedAt).toLocaleDateString('pt-PT')}</span>
-                        <span>Score: <strong>{h.inherentScore}</strong></span>
-                        {h.residualScore && <span>Residual: <strong className="text-green-600">{h.residualScore}</strong></span>}
-                        <span className={cn('text-xs px-1.5 py-0.5 rounded-full', h.status === 'CLOSED' ? 'bg-gray-100' : h.status === 'MITIGATED' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700')}>{h.status}</span>
+                        <span className="text-gray-400 w-20 flex-shrink-0">{new Date(h.capturedAt).toLocaleDateString(intlLocale(locale))}</span>
+                        <span>{t('scoreLabel')} <strong>{h.inherentScore}</strong></span>
+                        {h.residualScore && <span>{t('residualLabel')} <strong className="text-green-600">{h.residualScore}</strong></span>}
+                        <span className={cn('text-xs px-1.5 py-0.5 rounded-full', h.status === 'CLOSED' ? 'bg-gray-100' : h.status === 'MITIGATED' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700')}>{t.has(`status.${h.status}`) ? t(`status.${h.status}`) : h.status}</span>
                       </div>
                     ))}
                   </div>
@@ -920,6 +973,7 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
 
 // ── Page ───────────────────────────────────────────────────────
 export default function RisksPage() {
+  const categoryLabel = useCategoryLabel();
   const t = useTranslations('risks');
   const tCommon = useTranslations('common');
   const [showNew, setShowNew] = useState(false);
@@ -1035,8 +1089,8 @@ export default function RisksPage() {
 
   const VIEW_TABS = [
     { value: 'list' as MainTab,       label: t('viewList'),        icon: Grid3X3 },
-    { value: 'heatmap' as MainTab,    label: 'Heatmap',            icon: LayoutGrid },
-    { value: 'treatments' as MainTab, label: 'Tratamentos',        icon: ShieldCheck },
+    { value: 'heatmap' as MainTab,    label: t('viewHeatmap'),            icon: LayoutGrid },
+    { value: 'treatments' as MainTab, label: t('viewTreatments'),        icon: ShieldCheck },
   ];
 
   return (
@@ -1066,8 +1120,8 @@ export default function RisksPage() {
                 onChange={e => setLevelFilter(e.target.value as RiskLevel | '')}
                 className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none bg-white"
               >
-                <option value="">Todos os níveis</option>
-                {RISK_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+                <option value="">{t('allLevels')}</option>
+                {RISK_LEVELS.map(l => <option key={l} value={l}>{t(`level.${l}`)}</option>)}
               </select>
 
               <select
@@ -1075,8 +1129,8 @@ export default function RisksPage() {
                 onChange={e => setStatusFilter(e.target.value)}
                 className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
               >
-                <option value="">Todos os estados</option>
-                {uniqueStatuses.map(s => <option key={s} value={s}>{s}</option>)}
+                <option value="">{t('allStatuses')}</option>
+                {uniqueStatuses.map(s => <option key={s} value={s}>{t.has(`status.${s}`) ? t(`status.${s}`) : s}</option>)}
               </select>
 
               {allFrameworks.length > 0 && (
@@ -1085,7 +1139,7 @@ export default function RisksPage() {
                   onChange={e => setFrameworkFilter(e.target.value)}
                   className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none bg-white"
                 >
-                  <option value="">Todos os frameworks</option>
+                  <option value="">{t('allFrameworks')}</option>
                   {allFrameworks.map((fw: any) => <option key={fw.id} value={fw.id}>{fw.name}</option>)}
                 </select>
               )}
@@ -1100,7 +1154,7 @@ export default function RisksPage() {
                 )}
               >
                 <FileQuestion className="w-3.5 h-3.5" />
-                Sem tratamento
+                {t('noTreatment')}
                 {noTreatmentCount > 0 && (
                   <span className={cn(
                     'text-xs px-1.5 py-0.5 rounded-full font-semibold',
@@ -1115,7 +1169,7 @@ export default function RisksPage() {
         </div>
 
         <button onClick={() => exportRisks(risks)} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 bg-white transition-colors">
-          <Download className="w-4 h-4" />PDF
+          <Download className="w-4 h-4" />{t('pdfButton')}
         </button>
         <button onClick={() => setShowNew(true)} className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90">
           <Plus className="w-4 h-4" /> {t('registerRisk')}
@@ -1214,7 +1268,7 @@ export default function RisksPage() {
                       <p className="text-xs text-gray-400 mt-0.5 line-clamp-1">{r.description}</p>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
-                      {r.category || '—'}
+                      {r.category ? categoryLabel(r.category) : '—'}
                       {(r.frameworks || []).length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {r.frameworks.map((rf: any) => (
@@ -1231,14 +1285,14 @@ export default function RisksPage() {
                       <LevelBadge score={r.inherentScore} />
                     </td>
                     <td className="px-4 py-3">
-                      <span className={cn('text-xs px-2 py-1 rounded-full', getStatusColor(r.status))}>{r.status}</span>
+                      <span className={cn('text-xs px-2 py-1 rounded-full', getStatusColor(r.status))}>{t.has(`status.${r.status}`) ? t(`status.${r.status}`) : r.status}</span>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDate(r.dueDate)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => setTreatmentRisk(r)}
-                          title="Adicionar tratamento"
+                          title={t('addTreatment')}
                           className={cn(
                             'flex items-center gap-1 text-xs px-2 py-1 rounded-lg border transition-colors font-medium',
                             r.treatmentPlan
@@ -1247,7 +1301,7 @@ export default function RisksPage() {
                           )}
                         >
                           <Shield className="w-3 h-3" />
-                          {r.treatmentPlan ? 'Rever' : 'Tratar'}
+                          {r.treatmentPlan ? t('review') : t('treat')}
                         </button>
                         <button onClick={() => setEditingRisk(r)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={tCommon('edit') as string}>
                           <Pencil className="w-3.5 h-3.5" />
@@ -1259,13 +1313,13 @@ export default function RisksPage() {
               </tbody>
             </table>
             <div className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
-              {risks.length} risco{risks.length !== 1 ? 's' : ''} encontrado{risks.length !== 1 ? 's' : ''}
+              {t('found', { count: risks.length })}
               {(levelFilter || statusFilter || frameworkFilter || showNoTreatmentOnly) && (
                 <button
                   onClick={() => { setLevelFilter(''); setStatusFilter(''); setFrameworkFilter(''); setShowNoTreatmentOnly(false); }}
                   className="ml-2 text-primary hover:underline"
                 >
-                  Limpar filtros
+                  {t('clearFilters')}
                 </button>
               )}
             </div>

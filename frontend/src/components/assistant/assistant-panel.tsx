@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HelpCircle, Maximize2, Minimize2, Send, SquarePen, X } from 'lucide-react';
 import { aiAssistantApi } from '@/lib/api';
@@ -49,6 +50,7 @@ function Answer({ text }: { text: string }) {
 
 export function AssistantPanel() {
   const pathname = usePathname();
+  const t = useTranslations('aiAssistant');
   const { user } = useAuthStore();
   const { allNavItems, flagsMap, userPlan } = useNavModel();
   const { openHelp } = useHelp();
@@ -67,8 +69,13 @@ export function AssistantPanel() {
   const segment = pathname.split('/')[1] || 'dashboard';
   const href = activeHref(pathname, allNavItems.map(i => i.href));
   const pageLabel = allNavItems.find(i => i.href === href)?.label.replace(/^↳\s*/, '') ?? null;
-  const suggestions = PAGE_SUGGESTIONS[segment] ?? DEFAULT_SUGGESTIONS;
-  const commands = input.startsWith('/') ? COMMANDS.filter(c => c.command.startsWith(input.trim().toLowerCase())) : [];
+  const suggestions = (PAGE_SUGGESTIONS[segment] ?? DEFAULT_SUGGESTIONS).map(id => (
+    { id, label: t(`suggestion.${id}.label`), prompt: t(`suggestion.${id}.prompt`) }
+  ));
+  const commands = input.startsWith('/')
+    ? COMMANDS.map(id => ({ id, command: t(`command.${id}.command`), label: t(`command.${id}.label`), prompt: t(`command.${id}.prompt`) }))
+        .filter(c => c.command.startsWith(input.trim().toLowerCase()))
+    : [];
   const requiredPlan = flagsMap['ai_assistant'] ?? 'FREE';
   const gated = PLAN_RANK[userPlan] < PLAN_RANK[requiredPlan];
 
@@ -124,8 +131,8 @@ export function AssistantPanel() {
     } catch (err: any) {
       if (id !== conversation.current) return;
       setError(err?.response?.status === 403
-        ? 'O seu perfil ou plano não inclui o assistente. Fale com o administrador da sua organização.'
-        : (err?.response?.data?.message ?? 'Não foi possível obter resposta. Tente outra vez.'));
+        ? t('panel.planNotIncluded')
+        : (err?.response?.data?.message ?? t('panel.noAnswer')));
       setMessages(messages); setInput(text); // keep what was typed
     } finally {
       if (id === conversation.current) setLoading(false);
@@ -145,7 +152,7 @@ export function AssistantPanel() {
   if (!open) {
     return (
       <div className="flex w-12 flex-shrink-0 flex-col items-center border-l border-gray-200 bg-white pt-3 max-md:hidden">
-        <button onClick={() => setOpenAndRemember(true)} title="Assistente iComply (Ctrl+J)" aria-label="Abrir o assistente">
+        <button onClick={() => setOpenAndRemember(true)} title={t('panel.titleShortcut')} aria-label={t('panel.open')}>
           <AssistantMascot />
         </button>
       </div>
@@ -155,30 +162,30 @@ export function AssistantPanel() {
   const iconButton = 'rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700';
 
   return (
-    <aside aria-label="Assistente iComply" style={{ '--assistant-w': `${width}px` } as React.CSSProperties}
+    <aside aria-label={t('panel.title')} style={{ '--assistant-w': `${width}px` } as React.CSSProperties}
       className={cn('relative flex h-full w-[var(--assistant-w)] flex-shrink-0 flex-col border-l border-gray-200 bg-white max-lg:fixed max-lg:right-0 max-lg:top-0 max-lg:z-40 max-lg:shadow-2xl max-md:w-full',
         dragging && 'select-none')}>
-      <div {...handle} title="Arraste para alargar (duplo clique: largo/estreito)"
+      <div {...handle} title={t('panel.resizeHint')}
         className={cn('absolute -left-1 top-0 z-10 h-full w-2 cursor-col-resize touch-none outline-none max-md:hidden hover:bg-blue-400/40 focus-visible:bg-blue-400/60', dragging && 'bg-blue-500/60')} />
       <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2.5">
         <AssistantMascot size="sm" />
-        <h2 className="flex-1 truncate text-sm font-bold text-gray-900">Assistente iComply</h2>
-        <button onClick={toggleWide} title={wide ? 'Estreitar' : 'Alargar para ler melhor'} aria-label={wide ? 'Estreitar o assistente' : 'Alargar o assistente'} aria-pressed={wide}
+        <h2 className="flex-1 truncate text-sm font-bold text-gray-900">{t('panel.title')}</h2>
+        <button onClick={toggleWide} title={t(wide ? 'panel.narrow' : 'panel.widenHint')} aria-label={t(wide ? 'panel.narrowLabel' : 'panel.widenLabel')} aria-pressed={wide}
           className={cn(iconButton, 'max-md:hidden')}>{wide ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
-        <button onClick={newConversation} title="Conversa nova" aria-label="Conversa nova" className={iconButton}><SquarePen className="h-4 w-4" /></button>
-        <button onClick={() => openHelp(segment)} title="Ajuda desta página" aria-label="Ajuda desta página" className={iconButton}><HelpCircle className="h-4 w-4" /></button>
-        <button onClick={() => setOpenAndRemember(false)} title="Fechar (Ctrl+J)" aria-label="Fechar o assistente" className={iconButton}><X className="h-4 w-4" /></button>
+        <button onClick={newConversation} title={t('panel.newConversation')} aria-label={t('panel.newConversation')} className={iconButton}><SquarePen className="h-4 w-4" /></button>
+        <button onClick={() => openHelp(segment)} title={t('panel.pageHelp')} aria-label={t('panel.pageHelp')} className={iconButton}><HelpCircle className="h-4 w-4" /></button>
+        <button onClick={() => setOpenAndRemember(false)} title={t('panel.closeShortcut')} aria-label={t('panel.close')} className={iconButton}><X className="h-4 w-4" /></button>
       </div>
 
       {pageLabel && (
         <div className="px-3 pt-2">
           {useContext ? (
             <span className="inline-flex max-w-full items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-xs text-blue-700">
-              <span className="truncate">A ver: {pageLabel}</span>
-              <button onClick={() => setUseContext(false)} aria-label="Não usar esta página como contexto"><X className="h-3 w-3" /></button>
+              <span className="truncate">{t('panel.viewing', { page: pageLabel })}</span>
+              <button onClick={() => setUseContext(false)} aria-label={t('panel.removeContext')}><X className="h-3 w-3" /></button>
             </span>
           ) : (
-            <button onClick={() => setUseContext(true)} className="text-xs text-gray-400 underline hover:text-gray-600">Usar esta página como contexto</button>
+            <button onClick={() => setUseContext(true)} className="text-xs text-gray-400 underline hover:text-gray-600">{t('panel.useContext')}</button>
           )}
         </div>
       )}
@@ -187,12 +194,12 @@ export function AssistantPanel() {
         <div className="mx-auto w-full max-w-3xl">
         {messages.length === 0 && (
           <>
-            <p className="text-base font-semibold text-gray-900">Como posso ajudar?</p>
-            <p className="mt-1 text-xs text-gray-500">Pergunte sobre os seus dados de conformidade ou sobre uma norma.</p>
-            <p className="mb-1.5 mt-4 text-[10px] font-bold uppercase tracking-widest text-gray-400">Sugestões para esta página</p>
+            <p className="text-base font-semibold text-gray-900">{t('panel.howCanIHelp')}</p>
+            <p className="mt-1 text-xs text-gray-500">{t('panel.askAbout')}</p>
+            <p className="mb-1.5 mt-4 text-[10px] font-bold uppercase tracking-widest text-gray-400">{t('panel.pageSuggestions')}</p>
             <div className="space-y-1.5">
               {suggestions.map(s => (
-                <button key={s.label} onClick={() => fill(s.prompt)}
+                <button key={s.id} onClick={() => fill(s.prompt)}
                   className="block w-full rounded-xl border border-gray-200 px-3 py-2 text-left text-sm hover:border-blue-300 hover:bg-blue-50">
                   {s.label}
                 </button>
@@ -206,7 +213,7 @@ export function AssistantPanel() {
               {m.role === 'user' ? <p className="whitespace-pre-wrap">{m.content}</p> : <Answer text={m.content} />}
             </div>
           ))}
-          {loading && <p className="text-xs text-gray-400">A preparar a resposta…</p>}
+          {loading && <p className="text-xs text-gray-400">{t('panel.preparing')}</p>}
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
         </div>
         <div ref={endRef} />
@@ -217,7 +224,7 @@ export function AssistantPanel() {
         {commands.length > 0 && (
           <div role="listbox" className="absolute bottom-full left-3 right-3 mb-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl">
             {commands.map((c, i) => (
-              <button key={c.command} role="option" aria-selected={i === commandIndex % commands.length}
+              <button key={c.id} role="option" aria-selected={i === commandIndex % commands.length}
                 onClick={() => fill(c.prompt)}
                 className={cn('flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm', i === commandIndex % commands.length ? 'bg-blue-50' : 'hover:bg-gray-50')}>
                 <span>{c.label}</span><span className="font-mono text-xs text-gray-400">{c.command}</span>
@@ -226,21 +233,20 @@ export function AssistantPanel() {
           </div>
         )}
         {gated ? (
-          <p className="text-xs text-gray-600">O assistente requer o plano {PLAN_LABEL[requiredPlan] ?? requiredPlan} ou superior.</p>
+          <p className="text-xs text-gray-600">{t('panel.requiresPlan', { plan: PLAN_LABEL[requiredPlan] ?? requiredPlan })}</p>
         ) : (
           <div className="flex items-end gap-2">
             <textarea ref={inputRef} value={input} onChange={e => { setInput(e.target.value); setCommandIndex(0); }} onKeyDown={onKeyDown}
-              rows={wide ? 4 : 3} placeholder="Pergunte, ou escreva / para atalhos" aria-label="Mensagem para o assistente"
+              rows={wide ? 4 : 3} placeholder={t('panel.placeholder')} aria-label={t('panel.messageLabel')}
               className="flex-1 resize-none rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-blue-400 focus:outline-none" />
-            <button onClick={() => void send()} disabled={!input.trim() || loading} aria-label="Enviar"
+            <button onClick={() => void send()} disabled={!input.trim() || loading} aria-label={t('panel.send')}
               className="rounded-xl bg-blue-600 p-2.5 text-white hover:bg-blue-500 disabled:opacity-40">
               <Send className="h-4 w-4" />
             </button>
           </div>
         )}
         <p className="mt-2 text-[11px] leading-snug text-gray-400">
-          Respostas geradas por IA com um resumo dos dados da sua organização, enviado ao fornecedor de IA.
-          Confirme antes de usar. O assistente não altera nada.
+          {t('panel.disclaimer')}
         </p>
       </div>
     </aside>

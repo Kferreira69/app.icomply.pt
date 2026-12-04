@@ -1,0 +1,305 @@
+// French (France) texts of releases.ts. Same order of groups and items as the source.
+import type { ReleaseTexts } from '.';
+
+export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.26': {
+    title: "Écrans en portugais, anglais, espagnol et français",
+    items: [
+      [
+        "Les menus, écrans, aide, documentation, recherche et pages publiques suivent la langue choisie.",
+        "Les nouveautés et les messages d’erreur arrivent dans la même langue, et les dates suivent le format de chacune.",
+      ],
+      [
+        "Titres du menu qui apparaissaient en anglais dans la version portugaise.",
+      ],
+    ],
+  },
+  '2026.12.25': {
+    title: 'Impact sur les droits fondamentaux (article 27 du règlement sur l’IA)',
+    items: [[
+      'Module FRIA Engine : questionnaire guidé suivant les six éléments de l’article 27, avec l’indication des cas où l’analyse est exigée.',
+      'Lien avec le système de l’inventaire d’IA et avec l’AIPD, droits fondamentaux concernés, risques avant et après les mesures, contrôle humain et mécanisme de réclamation.',
+      'Approbation avec conservation de chaque version, révision avec le motif de la modification, enregistrement de la notification à l’autorité et alerte avant la date de révision.',
+      'Document PDF de chaque version. Ce qui est enregistré reste visible et peut être téléchargé sans le module.',
+    ]],
+  },
+  '2026.12.23': {
+    title: 'La session vaut désormais pour tous les onglets',
+    items: [[
+      'Sans « Se souvenir de moi », ouvrir l’application dans un autre onglet du même navigateur ne demande plus de se reconnecter. La session dure tant que le navigateur est ouvert ; si le navigateur restaure la session précédente à la réouverture, elle peut être conservée',
+      'La déconnexion dans un onglet vaut aussi pour les autres',
+    ]],
+  },
+  '2026.12.22': {
+    title: 'Vulnérabilités : registre, délais et preuve du traitement',
+    items: [[
+      'Module Vulnerability Tracking : enregistrez les vulnérabilités avec leur gravité (CVSS), l’actif concerné, le responsable et le statut, et voyez ce qui est en retard.',
+      'Délais de correction par gravité, définis par l’organisation, avec un récapitulatif quotidien des alertes aux responsables.',
+      'Import du CSV des outils d’analyse, avec aperçu ; un import ultérieur ne crée pas de doublons et rouvre ce qui est réapparu.',
+      'Liens avec les risques et les preuves, historique du traitement, export CSV et rapport PDF pour l’auditeur.',
+    ]],
+  },
+  '2026.12.21': {
+    title: 'Tarif du module Preuve signée',
+    items: [['Module Preuve signée : 49 € par mois ou 490 € par an, hors TVA.']],
+  },
+  '2026.12.20': {
+    title: 'Acceptation signée de la politique d’IA et d’autres politiques',
+    items: [[
+      'Module Preuve signée : à partir d’une politique approuvée, la signature est demandée aux personnes avec ou sans compte (au moyen d’un lien personnel envoyé par e-mail), avec un délai facultatif.',
+      'Chaque demande conserve une copie figée du texte et des pièces jointes. Chaque signature a un justificatif PDF, et l’organisation voit qui a signé, qui manque et si un enregistrement a été modifié.',
+      'Pour la politique d’IA, les signatures apparaissent comme preuve dans les mesures 5.2, 7.3, A.2.2 et A.2.4 de l’ISO/IEC 42001.',
+      'Nouvelle page Signatures, où chaque personne lit et signe ce qui lui a été demandé. Signer et consulter ce qui a déjà été recueilli ne dépend pas du module. Il s’agit d’une signature électronique simple.',
+    ]],
+  },
+  '2026.12.19': {
+    title: 'Dates informatiques et statuts des mesures',
+    items: [[
+      'Informatique : les indicateurs de changements, d’incidents et de problèmes ouverts n’affichent plus toujours zéro',
+      'Informatique : il est possible d’enregistrer un changement à risque critique',
+      'Informatique : enregistrer de nouveau un changement, un incident ou un problème ne modifie plus les dates d’approbation, de mise en œuvre, de résolution et de clôture',
+      'Mesures unifiées : une mesure « Vérifié » compte désormais comme mise en œuvre dans les pourcentages et dans la couverture par norme',
+      'Mesures unifiées : le statut « Écart » dispose désormais d’un libellé et d’un filtre, et le formulaire indique les normes associées jusqu’à la clause',
+      'Données de démonstration : la Déclaration d’applicabilité utilise les codes du catalogue (A.5.1…) et ne peut plus dupliquer de mesures',
+    ]],
+  },
+  '2026.12.18': {
+    title: 'Motif de la demande dans la vérification d’identité',
+    items: [[
+      'Lorsque l’information sur les données personnelles est active, la personne qui demande une vérification choisit le motif (loi, contrat, norme ou intérêt légitime) et la personne vérifiée reçoit la notice déjà remplie avec le nom de l’organisation, la base juridique et les durées de conservation.',
+      'La personne dont le nom est seulement consulté dans les listes de sanctions a également sa notice, prête à copier et à envoyer.',
+    ]],
+  },
+  '2026.12.17': {
+    title: 'Recharger une page conserve la session',
+    items: [['Recharger une page alors que la session est ouverte ne renvoie plus à l’écran de connexion']],
+  },
+  '2026.12.16': {
+    title: 'Ajustements des listes, statuts et champs facultatifs',
+    items: [[
+      'Politiques : en modification, le bouton indique désormais « Enregistrer », et les dates de révision et d’entrée en vigueur peuvent être effacées',
+      'Mesures unifiées : le filtre ISO 27001 affiche de nouveau les mesures',
+      'Gouvernance : la bibliothèque de mesures et les obligations réglementaires affichent le bon statut de chaque enregistrement et permettent de choisir tous les statuts',
+      'Dans les contrôles ISO 9001, les changements et les incidents informatiques, effacer un champ facultatif le vide désormais, et zéro utilisateur concerné est bien enregistré',
+      'Données de démonstration : les mesures de la Déclaration d’applicabilité réapparaissent dans les listes par thème',
+    ]],
+  },
+  '2026.12.15': {
+    title: 'Corrections dans les formulaires et les listes',
+    items: [[
+      'Politiques : toutes les catégories proposées peuvent être enregistrées',
+      'Authentification unique (SSO) : le formulaire affiche la configuration enregistrée et un nouvel enregistrement ne l’efface plus',
+      'Audits : il est possible d’enregistrer un constat sans échéance, et les constats majeurs et critiques créent l’action corrective automatique',
+      'SOC 2 : les critères marqués comme conformes comptent désormais dans le score',
+      'Mesures unifiées et obligations réglementaires : la création d’un enregistrement et l’attribution d’une mesure manquante fonctionnent de nouveau',
+      'Évolutions réglementaires : les listes des évolutions et du calendrier réapparaissent',
+      'Sont désormais enregistrés : le responsable et le niveau résiduel attendu du traitement des risques, les notes de la CAPA qualité, la médiane et l’écart femmes-hommes des bandes salariales et la catégorie des problèmes informatiques',
+      'Dans AML, SoA, NIS2, la CAPA qualité et les problèmes informatiques, effacer un champ facultatif le vide désormais',
+    ]],
+  },
+  '2026.12.14': {
+    title: 'Clés d’API et webhooks',
+    items: [
+      [
+        'Avec le module API Access : clés d’API de l’organisation avec autorisations, validité, limite de requêtes, révocation et journal d’utilisation',
+        'Avec le module API Access : d’autres systèmes peuvent lire les risques, tâches, projets, preuves et incidents, et créer des risques, des tâches et des incidents',
+        'Avec le module API Access : les webhooks sont désormais envoyés au moment des événements, signés et avec de nouvelles tentatives',
+        'Nouveaux événements d’incidents et exemples dans la documentation de l’API',
+      ],
+      ['La page des webhooks affiche le motif des livraisons en échec et permet de copier le secret'],
+    ],
+  },
+  '2026.12.13': {
+    title: 'Validation des données et messages d’erreur',
+    items: [
+      ['Renforcement de la validation des données saisies dans toute l’application'],
+      [
+        'Lorsqu’une modification est refusée, l’application affiche désormais le motif',
+        'Un texte trop long est refusé avec un avertissement, au lieu d’être tronqué',
+        'Une adresse saisie sans "https://" est complétée automatiquement dans les champs de lien',
+      ],
+    ],
+  },
+  '2026.12.12': {
+    title: 'Information de la personne qui vérifie son identité',
+    items: [[
+      'Nous avons préparé l’information sur les données personnelles destinée à la personne qui va vérifier son identité : dans l’e-mail contenant le lien, sur une page dédiée en portugais et en anglais et dans un texte à copier. Elle sera activée après la relecture juridique',
+    ]],
+  },
+  '2026.12.11': {
+    title: 'Inventaire d’IA complet',
+    items: [
+      [
+        'Avec le module AI Inventory : fiche complète de chaque système, avec modification et retrait de l’inventaire sans effacer l’historique',
+        'Avec le module AI Inventory : questions guidées du règlement sur l’IA, avec proposition de niveau de risque et justification de la décision',
+        'Avec le module AI Inventory : lien de chaque système avec l’ISO/IEC 42001 et avec les analyses d’impact',
+        'Avec le module AI Inventory : export de l’inventaire au format Excel et en document à imprimer ou à enregistrer en PDF',
+      ],
+      [
+        'Les boutons « Nouvelle évaluation » et « Nouveau risque » de la Gouvernance IA fonctionnent désormais',
+        'L’inventaire n’affiche plus seulement les 20 systèmes les plus récents',
+      ],
+      ['Renforcement de la validation des enregistrements de gouvernance de l’IA'],
+    ],
+  },
+  '2026.12.10': {
+    title: 'Analyses d’impact (AIPD) guidées',
+    items: [
+      [
+        'Avec le module DPIA Wizard : questionnaire pour déterminer si l’analyse est obligatoire (article 35 du RGPD, liste de la CNPD portugaise et critères européens)',
+        'Avec le module DPIA Wizard : matrice des risques, avant et après les mesures, avec proposition de résultat',
+        'Avec le module DPIA Wizard : lien avec l’activité de traitement, avis des personnes concernées et avis du délégué à la protection des données',
+        'Avec le module DPIA Wizard : document complet de l’analyse à imprimer ou à enregistrer en PDF et à signer',
+      ],
+      [
+        'La modification du statut d’une AIPD n’échoue plus : les statuts sont Brouillon, En révision et Terminée',
+        'Le passage d’une violation de données au statut de notification, désormais « En notification », n’échoue plus',
+      ],
+      ['Renforcement de la validation des enregistrements relatifs à la vie privée'],
+    ],
+  },
+  '2026.12.9': {
+    title: 'Les demandes des personnes concernées de bout en bout',
+    items: [
+      [
+        'Dans RGPD, onglet DSAR, vous disposez de l’adresse du formulaire public à copier dans votre politique de confidentialité',
+        'Avec le module DSAR Workflows : un responsable par demande, avec des alertes 7 et 3 jours avant l’échéance et lorsqu’elle est dépassée',
+        'Avec le module DSAR Workflows : enregistrement de la manière dont l’identité du demandeur a été confirmée',
+        'Avec le module DSAR Workflows : prolongation du délai avec justification, en informant la personne concernée',
+        'Avec le module DSAR Workflows : réponse à la personne concernée avec pièces jointes, envoyée par e-mail ou enregistrée lorsqu’elle part par un autre moyen, avec justificatif et historique',
+        'Avec le module DSAR Workflows : dossier de chaque demande à imprimer ou à enregistrer en PDF, pour les audits',
+      ],
+      ['Renforcement de la validation des demandes des personnes concernées, y compris celles reçues par le formulaire public'],
+    ],
+  },
+  '2026.12.8': {
+    title: 'Évaluation complète des fournisseurs',
+    items: [
+      [
+        'Dans Fournisseurs, vous voyez toutes les réponses de chaque questionnaire, avec les points d’attention, et vous pouvez les imprimer',
+        'Avec le module Vendor Security : vos propres modèles de questionnaire, avec vos questions et pondérations',
+        'Avec le module Vendor Security : réévaluation périodique de chaque fournisseur, avec une alerte aux administrateurs 14 jours avant et à la date',
+        'Avec le module Vendor Security : le fournisseur joint certificats, politiques et rapports comme preuve',
+      ],
+      [
+        'Le score tient compte du sens de chaque réponse (un « Oui » à « avez-vous subi des incidents ? » ne compte plus en faveur) et ce qui reste sans réponse ne compte pas en faveur. Pour les anciens questionnaires, le score enregistré ne change que si vous choisissez d’appliquer le nouveau',
+        'Le formulaire du fournisseur affiche désormais la dernière section, Conformité et audit',
+      ],
+      ['Renforcement de la validation des données des fournisseurs et des questionnaires'],
+    ],
+  },
+  '2026.12.7': {
+    title: 'Paiement de l’abonnement',
+    items: [
+      [
+        'Lorsque le paiement en ligne est le mode convenu, vous payez l’abonnement dans Facturation, par carte ou prélèvement, avec renouvellement automatique',
+        'Si un renouvellement échoue, l’application vous avertit : tout est maintenu pendant 14 jours, puis l’accès passe en lecture seule et il est suspendu au bout de 30 jours ; les données sont conservées',
+      ],
+      ['Le changement de formule est désormais traité avec nous, afin que la proposition et les conditions soient convenues avant tout prélèvement'],
+      ['Validation renforcée des notifications reçues de services externes'],
+    ],
+  },
+  '2026.12.6': {
+    title: 'Abonnement et factures plus clairs',
+    items: [[
+      'Dans Facturation, vous voyez l’abonnement ligne par ligne (formule, modules supplémentaires et modules complémentaires), la TVA et la date de la prochaine facture',
+      'La facture comporte désormais le prix de la formule et une ligne par supplément',
+    ]],
+  },
+  '2026.12.5': {
+    title: 'Changement de pack sans interruption',
+    items: [[
+      'Le pack de vérification d’identité est celui convenu avec vous ; une modification de la mensualité ou des prix ne s’applique qu’à partir de la mensualité suivante (ou de la prochaine annuité)',
+      'Tant qu’une nouvelle proposition attend son acceptation, ou n’a pas encore commencé, la vérification automatique continue aux conditions en vigueur',
+    ]],
+  },
+  '2026.12.4': {
+    title: 'Avis juridiques et DPA sur la plateforme',
+    items: [[
+      'L’administrateur lit et accepte l’accord de traitement des données sur la plateforme elle-même',
+      'Les modifications du DPA, des sous-traitants ultérieurs et de la confidentialité sont annoncées ici et par e-mail, avec 30 jours de préavis et la possibilité de s’y opposer',
+    ]],
+  },
+  '2026.12.3': {
+    title: 'Tarifs de la vérification d’identité',
+    items: [
+      [
+        'Vérification d’identité automatique avec une mensualité de 15 € incluant 15 € de consommation ; hors de ce pack, un prix propre s’applique à chaque vérification',
+        'La grille tarifaire et ce qui est inclus apparaissent sur l’écran de vérification d’identité, avec le montant du mois à ce jour',
+      ],
+      ['Le catalogue des modules complémentaires affiche toujours tous les modules, et les montants en euros n’apparaissent plus vides ou sous la forme "NaN"'],
+      ['Renforcement des autorisations pour la liaison entre organisations et la signature des rapports'],
+    ],
+  },
+  '2026.12.2': {
+    title: 'Liste ISO/IEC 42001 corrigée',
+    items: [
+      [
+        'La liste ISO/IEC 42001 suit désormais les codes de la norme, avec les 38 mesures de l’annexe A ; ce que vous aviez déjà rempli est conservé et les anciens éléments restent consultables',
+        'Veuillez confirmer les mesures signalées comme reprises de la liste précédente',
+      ],
+      ['Renforcement des autorisations dans la Gouvernance IA'],
+    ],
+  },
+  '2026.12.1': {
+    title: 'AI Copilot moins cher avec votre clé d’IA',
+    items: [
+      [
+        'AI Copilot : 99 €/mois ; avec la clé d’IA de votre organisation, il passe à 49 €/mois (montants hors TVA)',
+        'L’IA de la plateforme utilise désormais OpenAI par défaut',
+      ],
+      ['Sauvegarde avant chaque mise à jour de la plateforme', 'Mise à jour des composants et correction de failles de sécurité'],
+    ],
+  },
+  '2026.12': {
+    title: 'Navigation plus simple, assistant latéral et votre propre IA',
+    items: [
+      [
+        'Menu en deux colonnes, avec un espace pour chaque gouvernance (facultatif : vous pouvez revenir au menu classique)',
+        'Assistant à côté de n’importe quelle page, avec suggestions et raccourcis (Ctrl+J) ; vous pouvez l’élargir pour les longues conversations',
+        'L’assistant sait indiquer la version utilisée et les nouveautés',
+        'Utilisez votre propre clé d’IA (Anthropic ou OpenAI) : la consommation est facturée sur votre compte',
+        'Vérification d’identité automatique avec Didit pour les personnes, les entreprises et les listes de sanctions',
+      ],
+      ['Vérification d’identité des personnes : le pays du document est désormais accepté par le fournisseur'],
+      ['Mise à jour des composants et correction de failles de sécurité'],
+    ],
+  },
+  '2026.11': {
+    title: 'Vérification d’identité complète',
+    items: [
+      [
+        'Actualisation du statut des vérifications, à la demande et automatique',
+        'Envoi du lien de vérification par e-mail à la personne',
+        'Plafond mensuel de consommation et rapport pour la facturation',
+      ],
+      ['Renforcement de la sécurité sur toute la plateforme'],
+    ],
+  },
+  '2026.10': {
+    title: 'Sept nouvelles normes, ISO 14001, gestion documentaire et recherche globale',
+    items: [
+      [
+        'Sept normes avec liste de contrôle, preuve par exigence et score : ISO 22000, ISO 13485, ISO 20000-1, ISO 27018, ISO 27036, NIST AI RMF et ISO 23894',
+        'Management environnemental ISO 14001, avec des objectifs reliés aux indicateurs ESG',
+        'Gestion documentaire par norme, avec versions, approbation et documents partagés entre normes',
+        'Recherche globale dans tout le contenu (Ctrl+K)',
+        'Pièces jointes aux politiques, avec historique des versions',
+        'Vérification d’identité indépendante du fournisseur, avec un mode manuel dès le premier jour',
+        'Alertes par e-mail pour les demandes d’assistance',
+      ],
+      ['Listes des pages Anti-Bribery et TISAX', 'Initialisation des indicateurs CSRD/GRI'],
+      ['Renforcement de la sécurité et mise à jour des composants'],
+    ],
+  },
+  '1.0': {
+    title: 'Lancement',
+    items: [[
+      'Tableau de bord de direction, risques, projets, tâches et preuves',
+      'Rapports PDF et Excel et centre de confiance public',
+      'Modules RGPD, NIS2, ISO 27701, DORA, ESG, fournisseurs et continuité d’activité',
+      'Approbations, matrice RACI, formulaires de saisie, automatisations et portail des auditeurs',
+      'Assistant IA',
+    ]],
+  },
+};

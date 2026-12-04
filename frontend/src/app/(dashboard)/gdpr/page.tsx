@@ -39,9 +39,10 @@ function GdprDashboard({ stats }: { stats: any }) {
       </div>
       {stats.dsar != null && (
         <div className="bg-orange-50 rounded-xl p-4">
+          {/* i18n-ignore */}
           <div className="text-xs font-medium text-orange-600 uppercase tracking-wide mb-2">DSAR</div>
           <div className="text-3xl font-bold text-orange-700">{stats.dsar?.total ?? 0}</div>
-          <div className="text-sm text-orange-600 mt-1">Em aberto: {stats.dsar?.open ?? 0}</div>
+          <div className="text-sm text-orange-600 mt-1">{t('dsarOpen', { n: stats.dsar?.open ?? 0 })}</div>
         </div>
       )}
     </div>
@@ -543,21 +544,22 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
   onRevoke?: (id: string) => void;
 }) {
   const tCommon = useTranslations('common');
+  const t = useTranslations('consent');
 
   const LEGAL_BASIS_LABELS: Record<string, string> = {
-    CONSENT:              'Consentimento',
-    CONTRACT:             'Contrato',
-    LEGAL_OBLIGATION:     'Obrigação Legal',
-    VITAL_INTERESTS:      'Interesses Vitais',
-    PUBLIC_TASK:          'Tarefa de Interesse Público',
-    LEGITIMATE_INTERESTS: 'Interesses Legítimos',
+    CONSENT:              t('legalBasis.CONSENT'),
+    CONTRACT:             t('legalBasis.CONTRACT'),
+    LEGAL_OBLIGATION:     t('legalBasis.LEGAL_OBLIGATION'),
+    VITAL_INTERESTS:      t('legalBasis.VITAL_INTERESTS'),
+    PUBLIC_TASK:          t('legalBasis.PUBLIC_TASK'),
+    LEGITIMATE_INTERESTS: t('legalBasis.LEGITIMATE_INTERESTS'),
   };
 
   const CONSENT_METHOD_LABELS: Record<string, string> = {
-    'web-form': 'Formulário Web',
-    'email':    'Email',
-    'verbal':   'Verbal',
-    'paper':    'Papel',
+    'web-form': t('method_web-form'),
+    'email':    t('method_email'),
+    'verbal':   t('method_verbal'),
+    'paper':    t('method_paper'),
   };
 
   const [form, setForm] = useState({
@@ -586,7 +588,7 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-6 border-b flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{initial ? 'Editar Consentimento' : 'Novo Consentimento'}</h2>
+          <h2 className="text-lg font-semibold">{initial ? t('editConsent') : t('newConsent')}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
         </div>
         <div className="p-6 space-y-4">
@@ -596,48 +598,48 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
               initial.status === 'WITHDRAWN' ? 'bg-red-50 text-red-700' :
               'bg-gray-50 text-gray-600'
             }`}>
-              Estado atual: {initial.status === 'ACTIVE' ? 'Ativo' : initial.status === 'WITHDRAWN' ? 'Revogado' : 'Expirado'}
+              {t('currentStatus', { status: t(initial.status === 'ACTIVE' ? 'state_ACTIVE' : initial.status === 'WITHDRAWN' ? 'state_WITHDRAWN' : 'state_EXPIRED') })}
             </div>
           )}
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
-              <input type="email" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectEmail} onChange={e => set('subjectEmail', e.target.value)} placeholder="email@exemplo.com" />
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('emailRequired')}</label>
+              <input type="email" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectEmail} onChange={e => set('subjectEmail', e.target.value)} placeholder={t('emailPlaceholder')} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nome</label>
-              <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectName} onChange={e => set('subjectName', e.target.value)} placeholder="Nome completo" />
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('subjectName')}</label>
+              <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectName} onChange={e => set('subjectName', e.target.value)} placeholder={t('fullName')} />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Finalidade *</label>
-            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.purpose} onChange={e => set('purpose', e.target.value)} placeholder="Ex: Marketing, Newsletters..." />
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('purposeRequired')}</label>
+            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.purpose} onChange={e => set('purpose', e.target.value)} placeholder={t('purposeExample')} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Base Legal</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('legalBasisLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.legalBasis} onChange={e => set('legalBasis', e.target.value)}>
               {Object.entries(LEGAL_BASIS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Método de Recolha</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('collectionMethod')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.consentMethod} onChange={e => set('consentMethod', e.target.value)}>
               {Object.entries(CONSENT_METHOD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Data do Consentimento</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('consentDate')}</label>
               <input type="datetime-local" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.consentedAt} onChange={e => set('consentedAt', e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Expira Em</label>
-              <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.expiresAt} onChange={e => set('expiresAt', e.target.value)} placeholder="Opcional" />
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('expiresOn')}</label>
+              <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.expiresAt} onChange={e => set('expiresAt', e.target.value)} placeholder={t('optional')} />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
-            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Observações adicionais..." />
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notesLabel')}</label>
+            <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder={t('notesPlaceholder')} />
           </div>
         </div>
         <div className="p-6 border-t flex justify-between gap-3">
@@ -646,15 +648,15 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
               <Button
                 variant="outline"
                 className="text-red-600 border-red-200 hover:bg-red-50"
-                onClick={() => { if (confirm('Revogar este consentimento?')) { onRevoke(initial.id); onClose(); } }}
+                onClick={() => { if (confirm(t('revokeConfirm'))) { onRevoke(initial.id); onClose(); } }}
               >
-                Revogar
+                {t('revoke')}
               </Button>
             )}
           </div>
           <div className="flex gap-3">
             <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
-            <Button onClick={handleSave}>{initial ? tCommon('save') : 'Registar Consentimento'}</Button>
+            <Button onClick={handleSave}>{initial ? tCommon('save') : t('registerConsent')}</Button>
           </div>
         </div>
       </div>
@@ -664,23 +666,24 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
 
 // ── Tab: Consentimentos ───────────────────────────────────────
 function ConsentTab() {
+  const t = useTranslations('consent');
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
 
   const CONSENT_STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
-    ACTIVE:    { bg: 'bg-green-100', text: 'text-green-800', label: 'Ativo' },
-    WITHDRAWN: { bg: 'bg-red-100',   text: 'text-red-800',   label: 'Revogado' },
-    EXPIRED:   { bg: 'bg-gray-100',  text: 'text-gray-700',  label: 'Expirado' },
+    ACTIVE:    { bg: 'bg-green-100', text: 'text-green-800', label: t('state_ACTIVE') },
+    WITHDRAWN: { bg: 'bg-red-100',   text: 'text-red-800',   label: t('state_WITHDRAWN') },
+    EXPIRED:   { bg: 'bg-gray-100',  text: 'text-gray-700',  label: t('state_EXPIRED') },
   };
 
   const LEGAL_BASIS_SHORT: Record<string, string> = {
-    CONSENT:              'Consentimento',
-    CONTRACT:             'Contrato',
-    LEGAL_OBLIGATION:     'Obrigação Legal',
-    VITAL_INTERESTS:      'Interesses Vitais',
-    PUBLIC_TASK:          'Interesse Público',
-    LEGITIMATE_INTERESTS: 'Int. Legítimos',
+    CONSENT:              t('legalBasisShort.CONSENT'),
+    CONTRACT:             t('legalBasisShort.CONTRACT'),
+    LEGAL_OBLIGATION:     t('legalBasisShort.LEGAL_OBLIGATION'),
+    VITAL_INTERESTS:      t('legalBasisShort.VITAL_INTERESTS'),
+    PUBLIC_TASK:          t('legalBasisShort.PUBLIC_TASK'),
+    LEGITIMATE_INTERESTS: t('legalBasisShort.LEGITIMATE_INTERESTS'),
   };
 
   const { data: consentList = [], isLoading } = useQuery({
@@ -719,38 +722,38 @@ function ConsentTab() {
       {/* KPI cards */}
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-green-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-green-600 uppercase tracking-wide mb-2">Consentimentos Ativos</div>
+          <div className="text-xs font-medium text-green-600 uppercase tracking-wide mb-2">{t('kpiActive')}</div>
           <div className="text-3xl font-bold text-green-700">{kpiActive}</div>
-          <div className="text-sm text-green-600 mt-1">titulares com consentimento</div>
+          <div className="text-sm text-green-600 mt-1">{t('kpiActiveNote')}</div>
         </div>
         <div className="bg-amber-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-amber-600 uppercase tracking-wide mb-2">A Expirar (30 dias)</div>
+          <div className="text-xs font-medium text-amber-600 uppercase tracking-wide mb-2">{t('kpiExpiring')}</div>
           <div className="text-3xl font-bold text-amber-700">{kpiExpiringSoon}</div>
-          <div className="text-sm text-amber-600 mt-1">requerem renovação</div>
+          <div className="text-sm text-amber-600 mt-1">{t('kpiExpiringNote')}</div>
         </div>
         <div className="bg-red-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-red-600 uppercase tracking-wide mb-2">Revogados</div>
+          <div className="text-xs font-medium text-red-600 uppercase tracking-wide mb-2">{t('kpiRevoked')}</div>
           <div className="text-3xl font-bold text-red-700">{kpiRevoked}</div>
-          <div className="text-sm text-red-600 mt-1">consentimentos retirados</div>
+          <div className="text-sm text-red-600 mt-1">{t('kpiRevokedNote')}</div>
         </div>
       </div>
 
       <div className="flex justify-between items-center">
-        <p className="text-sm text-gray-500">Registe e gira consentimentos dos titulares de dados nos termos do RGPD.</p>
+        <p className="text-sm text-gray-500">{t('intro')}</p>
         <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
-          <Plus className="w-4 h-4" /> Novo Consentimento
+          <Plus className="w-4 h-4" /> {t('newConsent')}
         </Button>
       </div>
 
       {isLoading ? (
-        <div className="text-center py-8 text-gray-400">A carregar...</div>
+        <div className="text-center py-8 text-gray-400">{t('loading')}</div>
       ) : consentList.length === 0 ? (
         <div className="text-center py-12">
           <CheckSquare className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-          <p className="text-gray-500 font-medium">Sem consentimentos registados</p>
-          <p className="text-gray-400 text-sm mt-1">Registe consentimentos para manter conformidade com o RGPD.</p>
+          <p className="text-gray-500 font-medium">{t('emptyTitle')}</p>
+          <p className="text-gray-400 text-sm mt-1">{t('emptyHint')}</p>
           <Button className="mt-4 gap-2" size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="w-4 h-4" /> Novo Consentimento
+            <Plus className="w-4 h-4" /> {t('newConsent')}
           </Button>
         </div>
       ) : (
@@ -758,12 +761,12 @@ function ConsentTab() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-gray-50 text-gray-600 text-xs uppercase tracking-wider">
-                <th className="text-left px-4 py-3 font-medium">Titular</th>
-                <th className="text-left px-4 py-3 font-medium">Finalidade</th>
-                <th className="text-left px-4 py-3 font-medium">Base Legal</th>
-                <th className="text-left px-4 py-3 font-medium">Estado</th>
-                <th className="text-left px-4 py-3 font-medium">Recolhido Em</th>
-                <th className="text-left px-4 py-3 font-medium">Expira Em</th>
+                <th className="text-left px-4 py-3 font-medium">{t('colSubject')}</th>
+                <th className="text-left px-4 py-3 font-medium">{t('colPurpose')}</th>
+                <th className="text-left px-4 py-3 font-medium">{t('legalBasisLabel')}</th>
+                <th className="text-left px-4 py-3 font-medium">{t('colStatus')}</th>
+                <th className="text-left px-4 py-3 font-medium">{t('collectedOn')}</th>
+                <th className="text-left px-4 py-3 font-medium">{t('expiresOn')}</th>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
@@ -842,8 +845,8 @@ export default function GdprPage() {
     { id: 'ropa',       label: t('tabRopa'),     icon: Database },
     { id: 'dpias',      label: t('tabDpias'),    icon: ClipboardList },
     { id: 'breaches',   label: t('tabBreaches'), icon: AlertOctagon },
-    { id: 'consent',    label: 'Consentimentos', icon: CheckSquare },
-    { id: 'dsar',       label: 'DSAR — Pedidos', icon: UserCheck },
+    { id: 'consent',    label: t('tabConsent'), icon: CheckSquare },
+    { id: 'dsar',       label: t('tabDsar'), icon: UserCheck },
   ];
 
   const { data: stats } = useQuery({

@@ -162,6 +162,7 @@ export default function TrustCenterSettingsPage() {
               value={form.contactEmail}
               onChange={e => setForm(f => ({ ...f, contactEmail: e.target.value }))}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+              // i18n-ignore
               placeholder="compliance@empresa.pt"
             />
           </div>
@@ -178,6 +179,7 @@ export default function TrustCenterSettingsPage() {
                 value={form.accentColor}
                 onChange={e => setForm(f => ({ ...f, accentColor: e.target.value }))}
                 className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
+                // i18n-ignore
                 placeholder="#2563eb"
               />
             </div>

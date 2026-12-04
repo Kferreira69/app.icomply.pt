@@ -1,6 +1,12 @@
 // Every screen of the app, with the words people use to look for it.
 // `keywords` are matched like the title (accent/case-insensitive, plurals, typos) —
 // add the everyday words a user would type, in Portuguese and English.
+// This file holds the Portuguese text; pages.{en,es,fr}.ts hold the other languages (a new screen needs
+// an entry in all four). Use getPages(locale).
+
+import pagesEn from './pages.en';
+import pagesEs from './pages.es';
+import pagesFr from './pages.fr';
 
 export interface PageEntry {
   href: string;
@@ -8,6 +14,8 @@ export interface PageEntry {
   /** Where it lives in the menu — also searchable. */
   group: string;
   keywords: string;
+  /** Words of the same screen in Portuguese and English, so they keep working in the other languages. */
+  aliases?: string;
 }
 
 export const PAGES: PageEntry[] = [
@@ -113,3 +121,29 @@ export const PAGES: PageEntry[] = [
   { href: '/settings/translations', title: 'Traduções', group: 'Definições', keywords: 'idiomas textos personalizar' },
   { href: '/settings/ai-usage', title: 'Utilização de IA', group: 'Definições', keywords: 'créditos consumo ia tokens chave api própria anthropic openai chatgpt claude' },
 ];
+
+// ── Languages ─────────────────────────────────────────────────
+export interface PagesText {
+  /** Portuguese group name → translated name. */
+  groups: Record<string, string>;
+  /** href → [title, keywords]. */
+  pages: Record<string, [title: string, keywords: string]>;
+}
+
+const TRANSLATIONS: Record<string, PagesText> = { en: pagesEn, es: pagesEs, fr: pagesFr };
+
+/**
+ * The screens with title, group and keywords in the given language. Portuguese and English words are kept as
+ * `aliases`, so they still find the screen whatever the language. A missing translation falls back to Portuguese.
+ */
+export function getPages(locale: string): PageEntry[] {
+  const text = TRANSLATIONS[locale];
+  if (!text) return PAGES;
+  return PAGES.map(p => {
+    const [title, keywords] = text.pages[p.href] ?? [p.title, p.keywords];
+    const aliases = [p.title, p.group, p.keywords];
+    const english = locale === 'en' ? undefined : pagesEn.pages[p.href];
+    if (english) aliases.push(...english);
+    return { href: p.href, title, group: text.groups[p.group] ?? p.group, keywords, aliases: aliases.join(' ') };
+  });
+}

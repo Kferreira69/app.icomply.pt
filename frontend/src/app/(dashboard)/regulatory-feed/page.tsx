@@ -9,13 +9,14 @@ import {
   Shield, Calendar, Bell, BellOff, TrendingUp,
 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
+import { useTranslations } from 'next-intl';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const SOURCE_LABELS: Record<string, string> = {
   EU_OJ: 'EUR-Lex', ENISA: 'ENISA', EBA: 'EBA', EIOPA: 'EIOPA',
   ESMA: 'ESMA', CNCS: 'CNCS (PT)', CNPD: 'CNPD (PT)',
-  BSI: 'BSI (DE)', ANSSI: 'ANSSI (FR)', OTHER: 'Outro',
+  BSI: 'BSI (DE)', ANSSI: 'ANSSI (FR)', // OTHER is in the messages (regulatoryFeed.sourceOther)
 };
 
 const SOURCE_COLORS: Record<string, string> = {
@@ -27,11 +28,11 @@ const SOURCE_COLORS: Record<string, string> = {
   OTHER:  'bg-gray-100 text-gray-600 border border-gray-200',
 };
 
-const PRIORITY_CONFIG: Record<string, { label: string; badge: string; border: string; dot: string }> = {
-  CRITICAL: { label: 'Crítica',  badge: 'bg-red-100 text-red-700 border border-red-200',       border: 'border-l-red-500',    dot: 'bg-red-500' },
-  HIGH:     { label: 'Alta',     badge: 'bg-orange-100 text-orange-700 border border-orange-200', border: 'border-l-orange-500', dot: 'bg-orange-500' },
-  MEDIUM:   { label: 'Média',    badge: 'bg-amber-100 text-amber-700 border border-amber-200',   border: 'border-l-amber-400',  dot: 'bg-amber-400' },
-  LOW:      { label: 'Baixa',    badge: 'bg-gray-100 text-gray-500 border border-gray-200',      border: 'border-l-gray-300',   dot: 'bg-gray-400' },
+const PRIORITY_CONFIG: Record<string, { badge: string; border: string; dot: string }> = {
+  CRITICAL: { badge: 'bg-red-100 text-red-700 border border-red-200',       border: 'border-l-red-500',    dot: 'bg-red-500' },
+  HIGH:     { badge: 'bg-orange-100 text-orange-700 border border-orange-200', border: 'border-l-orange-500', dot: 'bg-orange-500' },
+  MEDIUM:   { badge: 'bg-amber-100 text-amber-700 border border-amber-200',   border: 'border-l-amber-400',  dot: 'bg-amber-400' },
+  LOW:      { badge: 'bg-gray-100 text-gray-500 border border-gray-200',      border: 'border-l-gray-300',   dot: 'bg-gray-400' },
 };
 
 const FRAMEWORK_OPTIONS = ['GDPR', 'NIS2', 'DORA', 'ISO 27001', 'SOC2', 'EU_AI_ACT'];
@@ -40,11 +41,7 @@ const FRAMEWORK_DISPLAY: Record<string, string> = {
   SOC2: 'SOC 2', EU_AI_ACT: 'AI Act', EBA: 'EBA', EIOPA: 'EIOPA', ESMA: 'ESMA',
 };
 
-const DATE_RANGE_OPTIONS = [
-  { value: 'week',  label: 'Esta semana' },
-  { value: 'month', label: 'Este mês' },
-  { value: 'all',   label: 'Tudo' },
-] as const;
+const DATE_RANGE_OPTIONS = ['week', 'month', 'all'] as const;
 
 type DateRange = 'week' | 'month' | 'all';
 type StatusFilter = 'ALL' | 'UNREAD' | 'READ' | 'ARCHIVED';
@@ -87,6 +84,7 @@ function StatCard({ icon: Icon, label, value, color }: {
 }
 
 function EmptyState({ hasFilters }: { hasFilters: boolean }) {
+  const t = useTranslations('regulatoryFeed');
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm py-16 flex flex-col items-center gap-4">
       <div className="relative">
@@ -98,11 +96,9 @@ function EmptyState({ hasFilters }: { hasFilters: boolean }) {
         </div>
       </div>
       <div className="text-center">
-        <p className="text-gray-700 font-semibold text-base">Sem atualizações</p>
+        <p className="text-gray-700 font-semibold text-base">{t('emptyTitle')}</p>
         <p className="text-gray-400 text-sm mt-1">
-          {hasFilters
-            ? 'Nenhum resultado para os filtros selecionados. Tente ajustar os critérios.'
-            : 'Ainda não há atualizações regulatórias. Clique em "Carregar feed" para começar.'}
+          {hasFilters ? t('emptyFiltered') : t('emptyNoData')}
         </p>
       </div>
     </div>
@@ -123,7 +119,9 @@ function FeedCard({
   isMarkingRead: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const priority = PRIORITY_CONFIG[item.importance] ?? PRIORITY_CONFIG.LOW;
+  const t = useTranslations('regulatoryFeed');
+  const priorityCode = PRIORITY_CONFIG[item.importance] ? item.importance : 'LOW';
+  const priority = PRIORITY_CONFIG[priorityCode];
 
   return (
     <div
@@ -140,27 +138,27 @@ function FeedCard({
           {/* Priority badge */}
           <span className={cn('text-xs px-2 py-0.5 rounded-full font-semibold flex items-center gap-1', priority.badge)}>
             <span className={cn('w-1.5 h-1.5 rounded-full', priority.dot)} />
-            {priority.label}
+            {t(`priority_${priorityCode}`)}
           </span>
           {/* Source badge */}
           <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', SOURCE_COLORS[item.source] ?? SOURCE_COLORS.OTHER)}>
-            {SOURCE_LABELS[item.source] ?? item.source}
+            {item.source === 'OTHER' ? t('sourceOther') : SOURCE_LABELS[item.source] ?? item.source}
           </span>
           {/* Framework chips */}
           {item.frameworks?.map((f: string) => (
             <span key={f} className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-              {FRAMEWORK_DISPLAY[f] ?? f}
+              {f === 'GDPR' ? t('gdpr') : FRAMEWORK_DISPLAY[f] ?? f}
             </span>
           ))}
           {/* Unread pill */}
           {!item.isRead && !isArchived && (
             <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold border border-blue-200">
-              NOVO
+              {t('newBadge')}
             </span>
           )}
           {isArchived && (
             <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">
-              Arquivado
+              {t('archivedBadge')}
             </span>
           )}
         </div>
@@ -187,7 +185,7 @@ function FeedCard({
             className="inline-flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-600 hover:text-emerald-700 hover:underline"
           >
             <ExternalLink className="w-3 h-3" />
-            Ver fonte oficial
+            {t('viewOfficialSource')}
           </a>
         )}
 
@@ -207,7 +205,7 @@ function FeedCard({
               onClick={e => e.stopPropagation()}
               className="flex items-center gap-1 text-xs text-emerald-600 hover:underline ml-auto"
             >
-              <ExternalLink className="w-3 h-3" /> Ver fonte
+              <ExternalLink className="w-3 h-3" /> {t('viewSource')}
             </a>
           )}
         </div>
@@ -219,7 +217,7 @@ function FeedCard({
             onClick={() => setExpanded(v => !v)}
             className="flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 px-2 py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            {expanded ? <><ChevronUp className="w-3.5 h-3.5" /> Recolher</> : <><ChevronDown className="w-3.5 h-3.5" /> Ver detalhes</>}
+            {expanded ? <><ChevronUp className="w-3.5 h-3.5" /> {t('collapse')}</> : <><ChevronDown className="w-3.5 h-3.5" /> {t('viewDetails')}</>}
           </button>
 
           <div className="flex items-center gap-2 ml-auto">
@@ -231,7 +229,7 @@ function FeedCard({
                 className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors border border-emerald-200 disabled:opacity-50"
               >
                 {isMarkingRead ? <Loader2 className="w-3 h-3 animate-spin" /> : <BookOpen className="w-3 h-3" />}
-                Marcar como lida
+                {t('markRead')}
               </button>
             )}
 
@@ -246,7 +244,7 @@ function FeedCard({
               )}
             >
               <Archive className="w-3 h-3" />
-              {isArchived ? 'Restaurar' : 'Arquivar'}
+              {isArchived ? t('restore') : t('archive')}
             </button>
           </div>
         </div>
@@ -261,6 +259,7 @@ const PAGE_SIZE = 10;
 
 export default function RegulatoryFeedPage() {
   const qc = useQueryClient();
+  const t = useTranslations('regulatoryFeed');
 
   // Filters
   const [search, setSearch]           = useState('');
@@ -358,12 +357,12 @@ export default function RegulatoryFeedPage() {
             <div className="flex items-center gap-2 mb-1">
               <Rss className="w-5 h-5 text-emerald-300" />
               <span className="text-emerald-200 text-xs font-medium uppercase tracking-widest">
-                Inteligência Regulatória EU
+                {t('badge')}
               </span>
             </div>
-            <h1 className="text-2xl font-bold">Atualizações Regulatórias</h1>
+            <h1 className="text-2xl font-bold">{t('title')}</h1>
             <p className="text-emerald-200 text-sm mt-1">
-              Fique a par das últimas alterações legislativas — EUR-Lex, ENISA, EBA, CNCS, CNPD e mais
+              {t('subtitle')}
             </p>
           </div>
 
@@ -377,7 +376,7 @@ export default function RegulatoryFeedPage() {
                 {markAllMutation.isPending
                   ? <Loader2 className="w-4 h-4 animate-spin" />
                   : <CheckCheck className="w-4 h-4" />}
-                Marcar todas como lidas
+                {t('markAllRead')}
               </button>
             )}
             {allItems.length === 0 && (
@@ -389,7 +388,7 @@ export default function RegulatoryFeedPage() {
                 {seedMutation.isPending
                   ? <Loader2 className="w-4 h-4 animate-spin" />
                   : <Rss className="w-4 h-4" />}
-                Carregar feed
+                {t('loadFeed')}
               </button>
             )}
           </div>
@@ -399,17 +398,17 @@ export default function RegulatoryFeedPage() {
         {statsUnread > 0 && (
           <div className="mt-4 inline-flex items-center gap-2 bg-white/20 px-3 py-1.5 rounded-full">
             <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-            <span className="text-sm font-medium">{statsUnread} novas atualizações não lidas</span>
+            <span className="text-sm font-medium">{t('unreadBanner', { count: statsUnread })}</span>
           </div>
         )}
       </div>
 
       {/* ── Stats row ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard icon={Rss}          label="Total"        value={statsTotal}    color="bg-emerald-50 text-emerald-600" />
-        <StatCard icon={AlertTriangle} label="Críticas"    value={statsCritical} color="bg-red-50 text-red-600" />
-        <StatCard icon={TrendingUp}   label="Esta semana"  value={statsWeek}     color="bg-blue-50 text-blue-600" />
-        <StatCard icon={Bell}         label="Não lidas"    value={statsUnread}   color="bg-amber-50 text-amber-600" />
+        <StatCard icon={Rss}          label={t('statTotal')} value={statsTotal}    color="bg-emerald-50 text-emerald-600" />
+        <StatCard icon={AlertTriangle} label={t('statCritical')} value={statsCritical} color="bg-red-50 text-red-600" />
+        <StatCard icon={TrendingUp}   label={t('statWeek')} value={statsWeek}     color="bg-blue-50 text-blue-600" />
+        <StatCard icon={Bell}         label={t('statUnread')} value={statsUnread}   color="bg-amber-50 text-amber-600" />
       </div>
 
       {/* ── Filter bar ──────────────────────────────────────────── */}
@@ -422,7 +421,7 @@ export default function RegulatoryFeedPage() {
             type="text"
             value={search}
             onChange={e => { setSearch(e.target.value); resetPage(); }}
-            placeholder="Pesquisar por título ou descrição…"
+            placeholder={t('searchPlaceholder')}
             className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 transition-colors"
           />
         </div>
@@ -432,7 +431,7 @@ export default function RegulatoryFeedPage() {
 
           {/* Framework */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs text-gray-500 font-medium">Framework:</span>
+            <span className="text-xs text-gray-500 font-medium">{t('frameworkLabel')}</span>
             {(['ALL', ...FRAMEWORK_OPTIONS] as const).map(f => (
               <button
                 key={f}
@@ -444,7 +443,7 @@ export default function RegulatoryFeedPage() {
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300',
                 )}
               >
-                {f === 'ALL' ? 'Todos' : (FRAMEWORK_DISPLAY[f] ?? f)}
+                {f === 'ALL' ? t('allFrameworks') : f === 'GDPR' ? t('gdpr') : (FRAMEWORK_DISPLAY[f] ?? f)}
               </button>
             ))}
           </div>
@@ -453,7 +452,7 @@ export default function RegulatoryFeedPage() {
 
           {/* Priority */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs text-gray-500 font-medium">Prioridade:</span>
+            <span className="text-xs text-gray-500 font-medium">{t('priorityLabel')}</span>
             {(['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const).map(p => (
               <button
                 key={p}
@@ -465,7 +464,7 @@ export default function RegulatoryFeedPage() {
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300',
                 )}
               >
-                {p === 'ALL' ? 'Todas' : PRIORITY_CONFIG[p]?.label}
+                {p === 'ALL' ? t('allPriorities') : t(`priority_${p}`)}
               </button>
             ))}
           </div>
@@ -474,13 +473,8 @@ export default function RegulatoryFeedPage() {
 
           {/* Status */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs text-gray-500 font-medium">Estado:</span>
-            {([
-              ['ALL',      'Todos'],
-              ['UNREAD',   'Não lida'],
-              ['READ',     'Lida'],
-              ['ARCHIVED', 'Arquivada'],
-            ] as const).map(([val, lbl]) => (
+            <span className="text-xs text-gray-500 font-medium">{t('statusLabel')}</span>
+            {(['ALL', 'UNREAD', 'READ', 'ARCHIVED'] as const).map(val => (
               <button
                 key={val}
                 onClick={() => { setStatus(val); resetPage(); }}
@@ -491,7 +485,7 @@ export default function RegulatoryFeedPage() {
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300',
                 )}
               >
-                {lbl}
+                {t(`status_${val}`)}
               </button>
             ))}
           </div>
@@ -500,8 +494,8 @@ export default function RegulatoryFeedPage() {
 
           {/* Date range */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs text-gray-500 font-medium">Período:</span>
-            {DATE_RANGE_OPTIONS.map(({ value, label }) => (
+            <span className="text-xs text-gray-500 font-medium">{t('periodLabel')}</span>
+            {DATE_RANGE_OPTIONS.map(value => (
               <button
                 key={value}
                 onClick={() => { setDateRange(value); resetPage(); }}
@@ -512,7 +506,7 @@ export default function RegulatoryFeedPage() {
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300',
                 )}
               >
-                {label}
+                {t(`range_${value}`)}
               </button>
             ))}
           </div>
@@ -522,13 +516,13 @@ export default function RegulatoryFeedPage() {
         {hasFilters && (
           <div className="flex items-center justify-between pt-1 border-t border-gray-50">
             <span className="text-xs text-gray-500">
-              {filtered.length} resultado{filtered.length !== 1 ? 's' : ''} encontrado{filtered.length !== 1 ? 's' : ''}
+              {t('results', { count: filtered.length })}
             </span>
             <button
               onClick={() => { setSearch(''); setFramework('ALL'); setPriority('ALL'); setStatus('ALL'); setDateRange('all'); resetPage(); }}
               className="text-xs text-emerald-600 hover:underline font-medium"
             >
-              Limpar filtros
+              {t('clearFilters')}
             </button>
           </div>
         )}
@@ -564,7 +558,7 @@ export default function RegulatoryFeedPage() {
                 className="flex items-center gap-2 px-6 py-2.5 bg-white border border-gray-200 hover:border-gray-300 text-sm font-medium text-gray-700 rounded-xl shadow-sm hover:shadow transition-all"
               >
                 <ChevronDown className="w-4 h-4" />
-                Carregar mais ({filtered.length - paginated.length} restantes)
+                {t('loadMore', { count: filtered.length - paginated.length })}
               </button>
             </div>
           )}

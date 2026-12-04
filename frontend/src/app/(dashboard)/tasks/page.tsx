@@ -50,6 +50,7 @@ function TaskRow({
   selected: boolean;
   onSelect: (id: string, checked: boolean) => void;
 }) {
+  const t = useTranslations('tasks');
   return (
     <tr className={cn(
       'border-b border-gray-100 hover:bg-gray-50 transition-colors',
@@ -86,7 +87,7 @@ function TaskRow({
       </td>
       <td className="px-4 py-3">
         <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getPriorityColor(task.priority))}>
-          {task.priority}
+          {task.priority ? t(`priorities.${task.priority}`) : null}
         </span>
       </td>
       <td className="px-4 py-3">
@@ -164,7 +165,7 @@ function EditTaskModal({ task, onClose }: { task: any; onClose: () => void }) {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('priority')}</label>
               <select {...register('priority')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
-                {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(p => <option key={p}>{p}</option>)}
+                {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(p => <option key={p} value={p}>{t(`priorities.${p}`)}</option>)}
               </select>
             </div>
             <div>
@@ -209,12 +210,13 @@ function BulkActionBar({
   statusLabels: Record<string, string>;
   isPending: boolean;
 }) {
+  const t = useTranslations('tasks');
   const [showStatusMenu, setShowStatusMenu] = useState(false);
 
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-gray-900 text-white rounded-2xl shadow-2xl px-5 py-3 text-sm">
       <span className="font-medium text-white/90">
-        {count} {count === 1 ? 'tarefa selecionada' : 'tarefas selecionadas'}
+        {t('selectedCount', { count })}
       </span>
       <div className="w-px h-5 bg-white/20" />
 
@@ -226,7 +228,7 @@ function BulkActionBar({
           className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
         >
           {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          Alterar estado
+          {t('changeStatus')}
           <ChevronDown className="w-3.5 h-3.5" />
         </button>
         {showStatusMenu && (
@@ -248,7 +250,7 @@ function BulkActionBar({
         onClick={onReassign}
         className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition-colors"
       >
-        Reatribuir
+        {t('reassign')}
       </button>
 
       <div className="w-px h-5 bg-white/20" />
@@ -258,7 +260,7 @@ function BulkActionBar({
         className="flex items-center gap-1 text-white/60 hover:text-white transition-colors"
       >
         <X className="w-3.5 h-3.5" />
-        Limpar seleção
+        {t('clearSelection')}
       </button>
     </div>
   );
@@ -435,8 +437,8 @@ export default function TasksPage() {
               onChange={e => setPriorityFilter(e.target.value as Priority | '')}
               className="border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none"
             >
-              <option value="">Todas as prioridades</option>
-              {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+              <option value="">{t('allPriorities')}</option>
+              {PRIORITIES.map(p => <option key={p} value={p}>{t(`priorities.${p}`)}</option>)}
             </select>
           )}
           {/* Project filter */}
@@ -446,7 +448,7 @@ export default function TasksPage() {
               onChange={e => setProjectFilter(e.target.value)}
               className="border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none max-w-[180px]"
             >
-              <option value="">Todos os projetos</option>
+              <option value="">{t('allProjects')}</option>
               {(projects?.data || []).map((p: any) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
@@ -464,7 +466,7 @@ export default function TasksPage() {
               )}
             >
               <AlertCircle className="w-3.5 h-3.5" />
-              Mostrar em atraso
+              {t('showOverdue')}
               {overdueCount > 0 && (
                 <span className={cn(
                   'text-xs px-1.5 py-0.5 rounded-full font-semibold',
@@ -531,8 +533,8 @@ export default function TasksPage() {
       ) : !isLoading && tasks.length === 0 && view === 'list' ? (
         <EmptyState
           icon={CheckSquare}
-          title="Nenhuma tarefa pendente"
-          description="Crie tarefas para acompanhar as ações de conformidade."
+          title={t('emptyTitle')}
+          description={t('emptyDescription')}
           actionLabel={t('newTask') as string}
           onAction={() => { reset(); setShowNew(true); }}
         />
@@ -658,7 +660,7 @@ export default function TasksPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">{t('priority')}</label>
                   <select {...register('priority')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
-                    {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(p => <option key={p}>{p}</option>)}
+                    {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(p => <option key={p} value={p}>{t(`priorities.${p}`)}</option>)}
                   </select>
                 </div>
                 <div>

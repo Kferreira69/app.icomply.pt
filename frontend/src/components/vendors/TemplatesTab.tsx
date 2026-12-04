@@ -13,6 +13,7 @@ interface DraftQuestion {
   key?: string;
   label: string;
   type: QType;
+  // i18n-ignore
   favourable?: '' | 'Sim' | 'Não';
   weight?: number;
   options?: string[];
@@ -151,6 +152,7 @@ function TemplateEditor({ initial, onClose }: { initial: Draft; onClose: () => v
                       <select aria-label={t('favourable')} value={q.favourable ?? ''} onChange={(e) => setQuestion(i, j, { favourable: e.target.value as any })}
                         className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm">
                         <option value="Sim">{t('goodYes')}</option>
+                        {/* i18n-ignore */}
                         <option value="Não">{t('goodNo')}</option>
                         <option value="">{t('noScore')}</option>
                       </select>

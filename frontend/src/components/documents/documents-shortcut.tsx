@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { FileText, ArrowRight } from 'lucide-react';
 
 /**
@@ -6,6 +7,7 @@ import { FileText, ArrowRight } from 'lucide-react';
  * module for every ISO standard (Gestão Documental); this opens it already filtered by the standard.
  */
 export function DocumentsShortcut({ standard, label }: { standard: string; label: string }) {
+  const t = useTranslations('documentsShortcut');
   return (
     <Link
       href={`/quality/documents?standard=${standard}`}
@@ -15,8 +17,8 @@ export function DocumentsShortcut({ standard, label }: { standard: string; label
         <FileText className="w-4 h-4" />
       </span>
       <span className="flex-1 min-w-0">
-        <span className="font-medium text-gray-900">Documentos {label}</span>
-        <span className="block text-xs text-gray-500">Manual, procedimentos, instruções e registos, com versões e aprovação</span>
+        <span className="font-medium text-gray-900">{t('title', { label })}</span>
+        <span className="block text-xs text-gray-500">{t('description')}</span>
       </span>
       <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-blue-600" />
     </Link>

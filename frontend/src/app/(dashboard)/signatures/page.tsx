@@ -4,16 +4,18 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { CheckCircle2, FileSignature, Loader2, Lock, Plus } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { showError } from '@/components/ui/toaster';
 import { usePermissions } from '@/hooks/use-permissions';
 import { SigningView, day } from '@/components/signatures/signing-view';
-import { Modal, NewRequestModal, RequestModal, STATUS_LABEL } from '@/components/signatures/request-modals';
+import { Modal, NewRequestModal, RequestModal } from '@/components/signatures/request-modals';
 import { signaturesApi } from '@/lib/signatures-api';
 
 function SignModal({ recipientId, onClose }: { recipientId: string; onClose: () => void }) {
+  const t = useTranslations('signatures');
   const qc = useQueryClient();
   const { data: doc, isError } = useQuery({
     queryKey: ['signatures', 'mine', recipientId],
@@ -28,15 +30,15 @@ function SignModal({ recipientId, onClose }: { recipientId: string; onClose: () 
   const download = (run: () => Promise<void>) => run().catch(showError);
 
   return (
-    <Modal title="Ler e assinar" onClose={onClose}>
-      {isError ? <p className="text-sm text-red-600">Não foi possível abrir o documento.</p> : !doc ? (
+    <Modal title={t('readAndSign')} onClose={onClose}>
+      {isError ? <p className="text-sm text-red-600">{t('documentOpenFailed')}</p> : !doc ? (
         <Loader2 className="w-6 h-6 animate-spin text-gray-400 mx-auto" />
       ) : (
         <SigningView
           doc={doc}
           askName={false}
           busy={sign.isPending}
-          error={sign.isError ? (typeof message === 'string' ? message : 'Não foi possível registar a assinatura.') : null}
+          error={sign.isError ? (typeof message === 'string' ? message : t('signFailed')) : null}
           onSign={(_name, jobTitle) => sign.mutate(jobTitle)}
           onAttachment={a => download(() => signaturesApi.myAttachment(recipientId, a))}
           onReceipt={() => download(() => signaturesApi.myReceipt(recipientId))}
@@ -48,11 +50,13 @@ function SignModal({ recipientId, onClose }: { recipientId: string; onClose: () 
 
 /** Asks for the add-on with one click (a support ticket). */
 function AddonNotice() {
+  const t = useTranslations('signatures');
   const [ticket, setTicket] = useState<string | null>(null);
   const request = useMutation({
     mutationFn: () => api.post('/support-tickets', {
       category: 'ONBOARDING', priority: 'MEDIUM',
-      subject: 'Ativar o add-on Evidência Assinada',
+      subject: 'Ativar o add-on Evidência Assinada', // i18n-ignore (stored in the ticket, read by support)
+      // i18n-ignore
       description: 'Gostaríamos de ativar o add-on Evidência Assinada (pedidos de assinatura de políticas, assinatura por ligação pessoal, comprovativos em PDF e ligação aos controlos ISO/IEC 42001). Por favor contactem-nos com as condições.',
     }),
     onSuccess: r => setTicket(r.data?.ticketNumber ?? '—'),
@@ -62,20 +66,21 @@ function AddonNotice() {
     <div className="bg-white rounded-xl border border-amber-200 shadow-sm p-5 flex items-start gap-3">
       <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Lock className="w-5 h-5" /></div>
       <div className="space-y-2">
-        <p className="font-semibold text-gray-900">Add-on Evidência Assinada</p>
+        <p className="font-semibold text-gray-900">{t('addonTitle')}</p>
         <p className="text-sm text-gray-600">
-          Peça a assinatura de uma política a quem tem e a quem não tem conta, guarde a prova de cada pessoa e veja quem falta.
+          {t('addonDescription')}
         </p>
-        <p className="text-sm text-gray-500">Sem o add-on continua a poder assinar o que lhe pedirem e consultar o que já foi recolhido.</p>
+        <p className="text-sm text-gray-500">{t('addonStillAvailable')}</p>
         {ticket
-          ? <p role="status" className="text-sm text-green-700">Pedido enviado ({ticket}). Entraremos em contacto.</p>
-          : <Button size="sm" onClick={() => request.mutate()} disabled={request.isPending}>Pedir a ativação</Button>}
+          ? <p role="status" className="text-sm text-green-700">{t('addonRequestSent', { ticket })}</p>
+          : <Button size="sm" onClick={() => request.mutate()} disabled={request.isPending}>{t('requestActivation')}</Button>}
       </div>
     </div>
   );
 }
 
 function Signatures() {
+  const t = useTranslations('signatures');
   const query = useSearchParams();
   const qc = useQueryClient();
   const { can, isLoading: loadingPermissions } = usePermissions();
@@ -101,35 +106,35 @@ function Signatures() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <FileSignature className="w-6 h-6 text-blue-600" /> Assinaturas
+            <FileSignature className="w-6 h-6 text-blue-600" /> {t('title')}
           </h1>
-          <p className="text-gray-500 text-sm mt-1">Quem leu e aceitou cada documento, com a prova de cada assinatura.</p>
+          <p className="text-gray-500 text-sm mt-1">{t('subtitle')}</p>
         </div>
         {manages && features?.addon && (
-          <Button onClick={() => setCreating({})} className="gap-2"><Plus className="w-4 h-4" /> Novo pedido</Button>
+          <Button onClick={() => setCreating({})} className="gap-2"><Plus className="w-4 h-4" /> {t('newRequest')}</Button>
         )}
       </div>
 
       <section className="bg-white rounded-xl border shadow-sm">
-        <h2 className="px-4 py-3 border-b text-sm font-semibold">Os meus documentos</h2>
+        <h2 className="px-4 py-3 border-b text-sm font-semibold">{t('myDocuments')}</h2>
         {isLoading ? <div className="p-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div> : mineFailed ? (
-          <p role="alert" className="p-4 text-sm text-red-600">Não foi possível carregar os seus documentos. Recarregue a página.</p>
+          <p role="alert" className="p-4 text-sm text-red-600">{t('mineFailed')}</p>
         ) : mine.length === 0 ? (
-          <p className="p-4 text-sm text-gray-500">Não tem documentos para assinar.</p>
+          <p className="p-4 text-sm text-gray-500">{t('nothingToSign')}</p>
         ) : (
           <ul className="divide-y">
             {[...pending, ...done].map(m => (
               <li key={m.id} className="px-4 py-3 flex items-center gap-3 flex-wrap">
                 <div className="flex-1 min-w-[200px]">
                   <p className="text-sm font-medium text-gray-900">{m.title}</p>
-                  <p className="text-xs text-gray-500">Versão {m.version}{!m.signedAt && m.dueDate ? ` · assinar até ${day(m.dueDate)}` : ''}</p>
+                  <p className="text-xs text-gray-500">{t('version', { version: m.version })}{!m.signedAt && m.dueDate ? ` · ${t('signBy', { date: day(m.dueDate) })}` : ''}</p>
                 </div>
                 {m.signedAt ? (
                   <>
-                    <span className="flex items-center gap-1 text-xs text-green-700"><CheckCircle2 className="w-3.5 h-3.5" /> assinado em {day(m.signedAt)}</span>
-                    <Button size="sm" variant="outline" onClick={() => setSigning(m.id)}>Ver</Button>
+                    <span className="flex items-center gap-1 text-xs text-green-700"><CheckCircle2 className="w-3.5 h-3.5" /> {t('signedOnShort', { date: day(m.signedAt) })}</span>
+                    <Button size="sm" variant="outline" onClick={() => setSigning(m.id)}>{t('view')}</Button>
                   </>
-                ) : <Button size="sm" onClick={() => setSigning(m.id)}>Ler e assinar</Button>}
+                ) : <Button size="sm" onClick={() => setSigning(m.id)}>{t('readAndSign')}</Button>}
               </li>
             ))}
           </ul>
@@ -141,11 +146,11 @@ function Signatures() {
           {features && !features.addon && <AddonNotice />}
           {(features?.addon || requests.length > 0) && (
             <section className="bg-white rounded-xl border shadow-sm">
-              <h2 className="px-4 py-3 border-b text-sm font-semibold">Pedidos da organização</h2>
+              <h2 className="px-4 py-3 border-b text-sm font-semibold">{t('organisationRequests')}</h2>
               {listFailed ? (
-                <p role="alert" className="p-4 text-sm text-red-600">Não foi possível carregar os pedidos. Recarregue a página.</p>
+                <p role="alert" className="p-4 text-sm text-red-600">{t('listFailed')}</p>
               ) : requests.length === 0 ? (
-                <p className="p-4 text-sm text-gray-500">Ainda não há pedidos. Comece pela política de IA: aprove-a em «Políticas» e crie o pedido aqui.</p>
+                <p className="p-4 text-sm text-gray-500">{t('noRequests')}</p>
               ) : (
                 <ul className="divide-y">
                   {requests.map(r => (
@@ -154,12 +159,12 @@ function Signatures() {
                         <div className="flex-1 min-w-[200px]">
                           <p className="text-sm font-medium text-gray-900">{r.title}</p>
                           <p className="text-xs text-gray-500">
-                            Versão {r.version} · {STATUS_LABEL[r.status]} · {day(r.createdAt)}
-                            {r.newerPolicyVersion ? ` · há uma versão mais recente (${r.newerPolicyVersion})` : ''}
+                            {t('version', { version: r.version })} · {t(`status.${r.status}`)} · {day(r.createdAt)}
+                            {r.newerPolicyVersion ? ` · ${t('newerExists', { version: r.newerPolicyVersion })}` : ''}
                           </p>
                         </div>
                         <div className="w-40">
-                          <p className="text-xs text-gray-600 text-right">{r.signed} de {r.total}</p>
+                          <p className="text-xs text-gray-600 text-right">{t('countOfTotal', { signed: r.signed, total: r.total })}</p>
                           <div className="w-full bg-gray-100 rounded-full h-1.5">
                             <div className="h-1.5 rounded-full bg-green-600" style={{ width: `${r.total ? (r.signed / r.total) * 100 : 0}%` }} />
                           </div>

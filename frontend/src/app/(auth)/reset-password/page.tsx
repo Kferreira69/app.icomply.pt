@@ -3,12 +3,14 @@
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
+import { useTranslations } from 'next-intl';
 import { authApi } from '@/lib/api';
 import { useState } from 'react';
 import { Loader2, Lock, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 
 function ResetPasswordForm() {
+  const t = useTranslations('auth');
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get('token') || '';
@@ -27,15 +29,15 @@ function ResetPasswordForm() {
       setDone(true);
       setTimeout(() => router.push('/login'), 3000);
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Link inválido ou expirado.');
+      setError(e?.response?.data?.message || t('linkInvalidOrExpired'));
     }
   };
 
   if (!token) {
     return (
       <div className="text-center">
-        <p className="text-sm text-red-600">Link de redefinição inválido.</p>
-        <Link href="/login" className="text-sm text-primary hover:underline mt-2 block">Voltar ao login</Link>
+        <p className="text-sm text-red-600">{t('invalidResetLink')}</p>
+        <Link href="/login" className="text-sm text-primary hover:underline mt-2 block">{t('backToSignInLink')}</Link>
       </div>
     );
   }
@@ -47,8 +49,8 @@ function ResetPasswordForm() {
           <CheckCircle className="w-7 h-7 text-green-500" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Palavra-passe alterada</h2>
-          <p className="text-sm text-gray-500 mt-1">A redirecionar para o login...</p>
+          <h2 className="text-lg font-bold text-gray-900">{t('passwordChanged')}</h2>
+          <p className="text-sm text-gray-500 mt-1">{t('redirecting')}</p>
         </div>
       </div>
     );
@@ -60,26 +62,26 @@ function ResetPasswordForm() {
         <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <Lock className="w-7 h-7 text-primary" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900">Nova palavra-passe</h2>
-        <p className="text-sm text-gray-500 mt-1">Introduza a sua nova palavra-passe.</p>
+        <h2 className="text-2xl font-bold text-gray-900">{t('resetHeading')}</h2>
+        <p className="text-sm text-gray-500 mt-1">{t('resetIntro')}</p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Nova Palavra-passe</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('resetNewLabel')}</label>
           <input
-            {...register('password', { required: true, minLength: { value: 8, message: 'Mínimo 8 caracteres' } })}
+            {...register('password', { required: true, minLength: { value: 8, message: t('minPassword') } })}
             type="password"
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none"
             placeholder="••••••••"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Confirmar Palavra-passe</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('resetConfirmLabel')}</label>
           <input
             {...register('confirmPassword', {
               required: true,
-              validate: v => v === watch('password') || 'As palavras-passe não coincidem',
+              validate: v => v === watch('password') || t('passwordsDontMatch'),
             })}
             type="password"
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none"
@@ -99,12 +101,12 @@ function ResetPasswordForm() {
           className="w-full bg-primary text-white rounded-lg py-2.5 text-sm font-semibold hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-          Redefinir Palavra-passe
+          {t('resetSubmit')}
         </button>
       </form>
 
       <p className="text-center text-sm text-gray-500">
-        <Link href="/login" className="text-primary hover:underline font-medium">Voltar ao login</Link>
+        <Link href="/login" className="text-primary hover:underline font-medium">{t('backToSignInLink')}</Link>
       </p>
     </div>
   );

@@ -5,6 +5,7 @@ import { LayoutDashboard, CheckSquare, AlertTriangle, Shield, BookOpen, Wrench }
  * own area, with the same name, icon, colour and pages, taken from useNavModel() (sidebar.tsx). What is here are
  * the cross-cutting areas around them, grouped by what the person wants to do.
  * An entry of the menu that is in neither shows up under "Outros", so nothing gets lost.
+ * `label` is the key of the name in the messages, under `nav.area`.
  */
 export interface NavAreaDef {
   key: string;
@@ -16,28 +17,28 @@ export interface NavAreaDef {
 /** Shown above the governances. */
 export const AREAS_BEFORE: NavAreaDef[] = [
   {
-    key: 'home', label: 'Início', icon: LayoutDashboard,
+    key: 'home', label: 'home', icon: LayoutDashboard,
     groups: [{ hrefs: ['/dashboard', '/diagnostic', '/approvals', '/portfolio'] }],
   },
   {
-    key: 'work', label: 'O meu trabalho', icon: CheckSquare,
+    key: 'work', label: 'work', icon: CheckSquare,
     groups: [
       { hrefs: ['/tasks', '/action-plans', '/projects', '/intake'] },
-      { label: 'Organização', hrefs: ['/raci', '/itsm', '/reports/time-report'] },
+      { label: 'organisation', hrefs: ['/raci', '/itsm', '/reports/time-report'] },
     ],
   },
   {
-    key: 'risk', label: 'Riscos e controlos', icon: AlertTriangle,
+    key: 'risk', label: 'riskControls', icon: AlertTriangle,
     groups: [
-      { label: 'Riscos e evidências', hrefs: ['/risks', '/evidence', '/compliance-monitor'] },
-      { label: 'Controlos', hrefs: ['/unified-controls', '/governance/controls', '/governance/framework-map', '/governance/gaps'] },
+      { label: 'riskEvidence', hrefs: ['/risks', '/evidence', '/compliance-monitor'] },
+      { label: 'controls', hrefs: ['/unified-controls', '/governance/controls', '/governance/framework-map', '/governance/gaps'] },
     ],
   },
   {
-    key: 'audit', label: 'Auditoria', icon: Shield,
+    key: 'audit', label: 'audit', icon: Shield,
     groups: [
       { hrefs: ['/audits', '/capa', '/auditor-sessions'] },
-      { label: 'Modelos', hrefs: ['/audit-templates', '/program-templates'] },
+      { label: 'templates', hrefs: ['/audit-templates', '/program-templates'] },
     ],
   },
 ];
@@ -45,17 +46,17 @@ export const AREAS_BEFORE: NavAreaDef[] = [
 /** Shown below the governances. */
 export const AREAS_AFTER: NavAreaDef[] = [
   {
-    key: 'docs', label: 'Documentos e relatórios', icon: BookOpen,
+    key: 'docs', label: 'docsReports', icon: BookOpen,
     groups: [
-      { label: 'Documentos', hrefs: ['/policies', '/quality/documents', '/signatures'] },
-      { label: 'Relatórios', hrefs: ['/reports', '/board-reports', '/management-body'] },
+      { label: 'documents', hrefs: ['/policies', '/quality/documents', '/signatures'] },
+      { label: 'reports', hrefs: ['/reports', '/board-reports', '/management-body'] },
     ],
   },
   {
-    key: 'tools', label: 'Ferramentas', icon: Wrench,
+    key: 'tools', label: 'tools', icon: Wrench,
     groups: [
       { hrefs: ['/ai-assistant', '/automation', '/integrations', '/excel-import', '/iguard', '/academy', '/client-hub'] },
-      { label: 'Plataforma', hrefs: ['/backoffice/licensing', '/backoffice/feature-flags', '/backoffice/leads', '/backoffice/legal', '/backoffice/kyc-terms', '/admin/support'] },
+      { label: 'platform', hrefs: ['/backoffice/licensing', '/backoffice/feature-flags', '/backoffice/leads', '/backoffice/legal', '/backoffice/kyc-terms', '/admin/support'] },
     ],
   },
 ];

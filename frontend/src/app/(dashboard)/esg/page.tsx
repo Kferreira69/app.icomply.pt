@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { esgApi } from '@/lib/api';
@@ -14,17 +16,18 @@ import { format } from 'date-fns';
 
 // ── Helpers ───────────────────────────────────────────────────
 
+// Labels come from the messages: esg.pillar_<code>, esg.status_<code>
 const PILLAR_CONFIG = {
-  ENVIRONMENTAL: { label: 'Ambiental (E)', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200', icon: Globe },
-  SOCIAL:        { label: 'Social (S)',     color: 'text-blue-600',    bg: 'bg-blue-50',    border: 'border-blue-200',    icon: Users },
-  GOVERNANCE:    { label: 'Governação (G)', color: 'text-purple-600',  bg: 'bg-purple-50',  border: 'border-purple-200',  icon: Building2 },
+  ENVIRONMENTAL: { color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200', icon: Globe },
+  SOCIAL:        { color: 'text-blue-600',    bg: 'bg-blue-50',    border: 'border-blue-200',    icon: Users },
+  GOVERNANCE:    { color: 'text-purple-600',  bg: 'bg-purple-50',  border: 'border-purple-200',  icon: Building2 },
 };
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ElementType }> = {
-  NOT_REPORTED: { label: 'Não Reportado', color: 'text-gray-500', bg: 'bg-gray-100', icon: Circle },
-  COLLECTING:   { label: 'A Recolher',   color: 'text-blue-600',  bg: 'bg-blue-100',  icon: Clock },
-  REPORTED:     { label: 'Reportado',    color: 'text-green-600', bg: 'bg-green-100', icon: CheckCircle2 },
-  VERIFIED:     { label: 'Verificado',   color: 'text-purple-600',bg: 'bg-purple-100',icon: ShieldCheck },
+const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: React.ElementType }> = {
+  NOT_REPORTED: { color: 'text-gray-500', bg: 'bg-gray-100', icon: Circle },
+  COLLECTING:   { color: 'text-blue-600',  bg: 'bg-blue-100',  icon: Clock },
+  REPORTED:     { color: 'text-green-600', bg: 'bg-green-100', icon: CheckCircle2 },
+  VERIFIED:     { color: 'text-purple-600',bg: 'bg-purple-100',icon: ShieldCheck },
 };
 
 // ── Metric Edit Modal ─────────────────────────────────────────
@@ -34,6 +37,8 @@ function MetricModal({
   onClose,
   onSave,
 }: { metric: any; onClose: () => void; onSave: (data: any) => void }) {
+  const t = useTranslations('esg');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     actualValue: metric.actualValue ?? '',
     targetValue: metric.targetValue ?? '',
@@ -52,7 +57,7 @@ function MetricModal({
           <div>
             <span className="text-xs font-mono text-gray-400">{metric.standardCode} · {metric.framework}</span>
             <h2 className="text-base font-semibold text-gray-900 mt-0.5">{metric.indicator}</h2>
-            {metric.unit && <span className="text-xs text-gray-500">Unidade: {metric.unit}</span>}
+            {metric.unit && <span className="text-xs text-gray-500">{t('unit', { unit: String(metric.unit) })}</span>}
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded text-gray-400">
             <X className="w-4 h-4" />
@@ -61,58 +66,58 @@ function MetricModal({
         <div className="p-5 space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Valor Real</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('actualValue')}</label>
               <input
                 type="number"
                 className="w-full border rounded-lg px-3 py-2 text-sm"
                 value={form.actualValue}
                 onChange={e => set('actualValue', e.target.value)}
-                placeholder="ex: 1250.5"
+                placeholder={t('actualPlaceholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Valor Alvo</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('targetValue')}</label>
               <input
                 type="number"
                 className="w-full border rounded-lg px-3 py-2 text-sm"
                 value={form.targetValue}
                 onChange={e => set('targetValue', e.target.value)}
-                placeholder="ex: 1000"
+                placeholder={t('targetPlaceholder')}
               />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('statusLabel')}</label>
             <select
               className="w-full border rounded-lg px-3 py-2 text-sm"
               value={form.status}
               onChange={e => set('status', e.target.value)}
             >
-              {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-                <option key={k} value={k}>{v.label}</option>
+              {Object.keys(STATUS_CONFIG).map(k => (
+                <option key={k} value={k}>{t(`status_${k}`)}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Fonte de Dados</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('dataSource')}</label>
             <input
               className="w-full border rounded-lg px-3 py-2 text-sm"
               value={form.dataSource}
               onChange={e => set('dataSource', e.target.value)}
-              placeholder="ex: Sistema ERP, Medidor automático..."
+              placeholder={t('dataSourcePlaceholder')}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Metodologia</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('methodology')}</label>
             <input
               className="w-full border rounded-lg px-3 py-2 text-sm"
               value={form.methodology}
               onChange={e => set('methodology', e.target.value)}
-              placeholder="ex: GHG Protocol Scope 1..."
+              placeholder={t('methodologyPlaceholder')}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notes')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none"
               rows={2}
@@ -122,7 +127,7 @@ function MetricModal({
           </div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
           <Button size="sm" onClick={() => onSave({
             actualValue: form.actualValue !== '' ? parseFloat(String(form.actualValue)) : null,
             targetValue: form.targetValue !== '' ? parseFloat(String(form.targetValue)) : null,
@@ -132,7 +137,7 @@ function MetricModal({
             notes: form.notes || null,
             period: form.period,
           })}>
-            Guardar
+            {tc('save')}
           </Button>
         </div>
       </div>
@@ -143,6 +148,8 @@ function MetricModal({
 // ── Report Modal ──────────────────────────────────────────────
 
 function ReportModal({ onClose, onSave }: { onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('esg');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     title: '',
     year: String(new Date().getFullYear()),
@@ -155,37 +162,37 @@ function ReportModal({ onClose, onSave }: { onClose: () => void; onSave: (d: any
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
         <div className="p-5 border-b flex items-center justify-between">
-          <h2 className="text-base font-semibold">Novo Relatório ESG</h2>
+          <h2 className="text-base font-semibold">{t('newReportTitle')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
-            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => set('title', e.target.value)} placeholder="Relatório de Sustentabilidade 2024" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('reportTitle')} *</label>
+            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => set('title', e.target.value)} placeholder={t('reportTitlePlaceholder')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Ano</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('reportYear')}</label>
               <input type="number" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.year} onChange={e => set('year', e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Framework</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('reportFramework')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.framework} onChange={e => set('framework', e.target.value)}>
                 <option value="CSRD">CSRD</option>
                 <option value="GRI">GRI</option>
                 <option value="ESRS">ESRS</option>
-                <option value="CUSTOM">Personalizado</option>
+                <option value="CUSTOM">{t('frameworkCustom')}</option>
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('reportDesc')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.description} onChange={e => set('description', e.target.value)} />
           </div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-          <Button size="sm" disabled={!form.title} onClick={() => onSave({ ...form, year: parseInt(form.year) })}>Criar Relatório</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
+          <Button size="sm" disabled={!form.title} onClick={() => onSave({ ...form, year: parseInt(form.year) })}>{t('createReport')}</Button>
         </div>
       </div>
     </div>
@@ -195,7 +202,10 @@ function ReportModal({ onClose, onSave }: { onClose: () => void; onSave: (d: any
 // ── Metric Row ────────────────────────────────────────────────
 
 function MetricRow({ metric, onEdit }: { metric: any; onEdit: (m: any) => void }) {
-  const status = STATUS_CONFIG[metric.status] || STATUS_CONFIG.NOT_REPORTED;
+  const t = useTranslations('esg');
+  const locale = intlLocale(useLocale());
+  const statusKey = STATUS_CONFIG[metric.status] ? metric.status : 'NOT_REPORTED';
+  const status = STATUS_CONFIG[statusKey];
   const StatusIcon = status.icon;
   const hasValue = metric.actualValue !== null && metric.actualValue !== undefined;
 
@@ -211,7 +221,7 @@ function MetricRow({ metric, onEdit }: { metric: any; onEdit: (m: any) => void }
       <div className="w-28 text-right flex-shrink-0">
         {hasValue ? (
           <span className="text-sm font-semibold text-gray-900">
-            {typeof metric.actualValue === 'number' ? metric.actualValue.toLocaleString('pt-PT') : metric.actualValue}
+            {typeof metric.actualValue === 'number' ? metric.actualValue.toLocaleString(locale) : metric.actualValue}
             {metric.unit && <span className="text-xs text-gray-400 ml-1">{metric.unit}</span>}
           </span>
         ) : (
@@ -221,7 +231,7 @@ function MetricRow({ metric, onEdit }: { metric: any; onEdit: (m: any) => void }
       <div className="w-32 flex-shrink-0">
         <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full ${status.bg} ${status.color}`}>
           <StatusIcon className="w-3 h-3" />
-          {status.label}
+          {t(`status_${statusKey}`)}
         </span>
       </div>
       <button
@@ -237,6 +247,7 @@ function MetricRow({ metric, onEdit }: { metric: any; onEdit: (m: any) => void }
 // ── Pillar Section ────────────────────────────────────────────
 
 function PillarSection({ pillar, metrics, onEdit }: { pillar: string; metrics: any[]; onEdit: (m: any) => void }) {
+  const t = useTranslations('esg');
   const config = PILLAR_CONFIG[pillar as keyof typeof PILLAR_CONFIG];
   if (!config || metrics.length === 0) return null;
   const Icon = config.icon;
@@ -247,7 +258,7 @@ function PillarSection({ pillar, metrics, onEdit }: { pillar: string; metrics: a
     <div className={`border rounded-xl overflow-hidden mb-4 ${config.border}`}>
       <div className={`px-4 py-3 flex items-center gap-3 ${config.bg}`}>
         <Icon className={`w-4 h-4 ${config.color}`} />
-        <span className={`text-sm font-semibold ${config.color}`}>{config.label}</span>
+        <span className={`text-sm font-semibold ${config.color}`}>{t(`pillar_${pillar}`)}</span>
         <div className="flex-1" />
         <div className="flex items-center gap-2">
           <div className="w-24 bg-white/60 rounded-full h-1.5">
@@ -266,15 +277,17 @@ function PillarSection({ pillar, metrics, onEdit }: { pillar: string; metrics: a
 // ── Main Page ─────────────────────────────────────────────────
 
 const TABS = [
-  { id: 'dashboard', label: 'Dashboard', icon: BarChart2 },
-  { id: 'csrd',      label: 'CSRD',      icon: Leaf },
-  { id: 'gri',       label: 'GRI',       icon: Globe },
-  { id: 'reports',   label: 'Relatórios',icon: FileText },
+  { id: 'dashboard', icon: BarChart2 },
+  { id: 'csrd',      icon: Leaf },
+  { id: 'gri',       icon: Globe },
+  { id: 'reports',   icon: FileText },
 ];
 
 const YEAR = new Date().getFullYear();
 
 export default function EsgPage() {
+  const t = useTranslations('esg');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
   const [tab, setTab] = useState('dashboard');
   const [editMetric, setEditMetric] = useState<any>(null);
@@ -335,8 +348,8 @@ export default function EsgPage() {
             <Leaf className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">ESG & Sustentabilidade</h1>
-            <p className="text-sm text-gray-500">CSRD · GRI · Reporting de Sustentabilidade</p>
+            <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+            <p className="text-sm text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -344,7 +357,7 @@ export default function EsgPage() {
             href="/environment"
             className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <ShieldCheck className="w-4 h-4 text-lime-600" /> ISO 14001 · Gestão Ambiental
+            <ShieldCheck className="w-4 h-4 text-lime-600" /> {t('iso14001Link')}
           </Link>
           <select
             className="border rounded-lg px-3 py-2 text-sm text-gray-700"
@@ -357,7 +370,7 @@ export default function EsgPage() {
           </select>
           {(!dashboard || (dashboard.totalMetrics === 0)) && (
             <Button size="sm" variant="outline" onClick={() => seedMut.mutate()} disabled={seedMut.isPending}>
-              {seedMut.isPending ? 'A inicializar...' : 'Inicializar Métricas CSRD'}
+              {seedMut.isPending ? t('initializing') : t('initMetrics')}
             </Button>
           )}
         </div>
@@ -365,20 +378,20 @@ export default function EsgPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200">
-        {TABS.map(t => {
-          const Icon = t.icon;
+        {TABS.map(item => {
+          const Icon = item.icon;
           return (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
+              key={item.id}
+              onClick={() => setTab(item.id)}
               className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                tab === t.id
+                tab === item.id
                   ? 'border-emerald-600 text-emerald-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
               <Icon className="w-4 h-4" />
-              {t.label}
+              {t(item.id)}
             </button>
           );
         })}
@@ -388,14 +401,14 @@ export default function EsgPage() {
       {tab === 'dashboard' && (
         <div className="space-y-6">
           {isLoading ? (
-            <div className="text-center py-16 text-gray-400">A carregar...</div>
+            <div className="text-center py-16 text-gray-400">{tc('loading')}</div>
           ) : !dashboard || dashboard.totalMetrics === 0 ? (
             <div className="text-center py-16 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
               <Leaf className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <h3 className="text-lg font-semibold text-gray-600 mb-1">Sem métricas ESG</h3>
-              <p className="text-sm text-gray-400 mb-4">Inicialize as métricas CSRD/GRI para começar o reporting de sustentabilidade.</p>
+              <h3 className="text-lg font-semibold text-gray-600 mb-1">{t('noMetrics')}</h3>
+              <p className="text-sm text-gray-400 mb-4">{t('noMetricsLong')}</p>
               <Button onClick={() => seedMut.mutate()} disabled={seedMut.isPending}>
-                Inicializar Métricas {selectedYear}
+                {t('initYear', { year: String(selectedYear) })}
               </Button>
             </div>
           ) : (
@@ -403,9 +416,9 @@ export default function EsgPage() {
               {/* Stats */}
               <div className="grid grid-cols-4 gap-4">
                 <div className="bg-emerald-50 rounded-xl p-4">
-                  <div className="text-xs font-medium text-emerald-600 uppercase tracking-wide mb-2">Score Geral</div>
+                  <div className="text-xs font-medium text-emerald-600 uppercase tracking-wide mb-2">{t('overallScore')}</div>
                   <div className="text-3xl font-bold text-emerald-700">{dashboard.overallScore}%</div>
-                  <div className="text-xs text-emerald-600 mt-1">métricas reportadas</div>
+                  <div className="text-xs text-emerald-600 mt-1">{t('metricsReported')}</div>
                 </div>
                 {Object.entries(PILLAR_CONFIG).map(([pillar, cfg]) => {
                   const pData = dashboard.byPillar?.[pillar];
@@ -413,10 +426,10 @@ export default function EsgPage() {
                   return (
                     <div key={pillar} className={`${cfg.bg} rounded-xl p-4`}>
                       <div className={`text-xs font-medium ${cfg.color} uppercase tracking-wide mb-2 flex items-center gap-1`}>
-                        <Icon className="w-3 h-3" />{cfg.label}
+                        <Icon className="w-3 h-3" />{t(`pillar_${pillar}`)}
                       </div>
                       <div className={`text-3xl font-bold ${cfg.color}`}>{pData?.score ?? 0}%</div>
-                      <div className={`text-xs ${cfg.color} mt-1`}>{pData?.reported ?? 0}/{pData?.total ?? 0} reportadas</div>
+                      <div className={`text-xs ${cfg.color} mt-1`}>{t('reportedOf', { reported: String(pData?.reported ?? 0), total: String(pData?.total ?? 0) })}</div>
                     </div>
                   );
                 })}
@@ -424,7 +437,7 @@ export default function EsgPage() {
 
               {/* Progress by pillar */}
               <div className="bg-white rounded-xl border p-5">
-                <h3 className="text-sm font-semibold text-gray-900 mb-4">Progresso por Pilar CSRD</h3>
+                <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('progressByPillar')}</h3>
                 <div className="space-y-3">
                   {Object.entries(PILLAR_CONFIG).map(([pillar, cfg]) => {
                     const pData = dashboard.byPillar?.[pillar];
@@ -435,7 +448,7 @@ export default function EsgPage() {
                         <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${cfg.bg}`}>
                           <Icon className={`w-3.5 h-3.5 ${cfg.color}`} />
                         </div>
-                        <div className="w-32 text-sm font-medium text-gray-700">{cfg.label}</div>
+                        <div className="w-32 text-sm font-medium text-gray-700">{t(`pillar_${pillar}`)}</div>
                         <div className="flex-1 bg-gray-100 rounded-full h-2">
                           <div
                             className={`h-2 rounded-full transition-all ${score >= 80 ? 'bg-green-500' : score >= 40 ? 'bg-yellow-500' : 'bg-gray-300'}`}
@@ -451,7 +464,7 @@ export default function EsgPage() {
 
               {/* Status breakdown */}
               <div className="bg-white rounded-xl border p-5">
-                <h3 className="text-sm font-semibold text-gray-900 mb-3">Estado das Métricas</h3>
+                <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('metricsStatus')}</h3>
                 <div className="grid grid-cols-4 gap-3">
                   {Object.entries(STATUS_CONFIG).map(([status, cfg]) => {
                     const Icon = cfg.icon;
@@ -459,7 +472,7 @@ export default function EsgPage() {
                       <div key={status} className={`${cfg.bg} rounded-lg p-3 text-center`}>
                         <Icon className={`w-5 h-5 mx-auto mb-1 ${cfg.color}`} />
                         <div className={`text-xl font-bold ${cfg.color}`}>{dashboard.byStatus?.[status] ?? 0}</div>
-                        <div className={`text-xs ${cfg.color}`}>{cfg.label}</div>
+                        <div className={`text-xs ${cfg.color}`}>{t(`status_${status}`)}</div>
                       </div>
                     );
                   })}
@@ -475,12 +488,12 @@ export default function EsgPage() {
         <div>
           {csrdMetrics.length === 0 ? (
             <div className="text-center py-12 text-gray-400">
-              <p>Sem métricas CSRD. Clique em "Inicializar Métricas CSRD" no topo.</p>
+              <p>{t('noCsrd', { button: t('initMetrics') })}</p>
             </div>
           ) : (
             <div>
               <p className="text-sm text-gray-500 mb-4">
-                Norma Europeia de Relato de Sustentabilidade (ESRS). Clique em qualquer métrica para inserir dados.
+                {t('esrsIntro')}
               </p>
               {['ENVIRONMENTAL', 'SOCIAL', 'GOVERNANCE'].map(pillar => (
                 <PillarSection
@@ -499,18 +512,18 @@ export default function EsgPage() {
       {tab === 'gri' && (
         <div>
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-gray-500">Global Reporting Initiative (GRI) — indicadores universais de sustentabilidade.</p>
+            <p className="text-sm text-gray-500">{t('griIntro')}</p>
           </div>
           {griMetrics.length === 0 ? (
             <div className="text-center py-12 text-gray-400">
-              <p>Sem métricas GRI inicializadas.</p>
+              <p>{t('noGri')}</p>
             </div>
           ) : (
             <div className="bg-white rounded-xl border overflow-hidden">
               <div className="px-4 py-3 bg-gray-50 border-b flex items-center gap-2">
                 <Globe className="w-4 h-4 text-blue-600" />
-                <span className="text-sm font-semibold text-gray-700">GRI Standards</span>
-                <span className="text-xs text-gray-400">({griMetrics.length} indicadores)</span>
+                <span className="text-sm font-semibold text-gray-700">GRI Standards</span>{/* i18n-ignore */}
+                <span className="text-xs text-gray-400">({t('indicatorCount', { count: griMetrics.length })})</span>
               </div>
               <div>
                 {griMetrics.map((m: any) => <MetricRow key={m.id} metric={m} onEdit={setEditMetric} />)}
@@ -524,15 +537,15 @@ export default function EsgPage() {
       {tab === 'reports' && (
         <div>
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm text-gray-500">Relatórios de sustentabilidade anuais.</p>
+            <p className="text-sm text-gray-500">{t('annualReports')}</p>
             <Button size="sm" onClick={() => setShowReportModal(true)}>
-              <Plus className="w-4 h-4 mr-1.5" /> Novo Relatório
+              <Plus className="w-4 h-4 mr-1.5" /> {t('newReport')}
             </Button>
           </div>
           {!reportsData || reportsData.length === 0 ? (
             <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
               <FileText className="w-10 h-10 text-gray-300 mx-auto mb-2" />
-              <p className="text-gray-500">Nenhum relatório criado ainda.</p>
+              <p className="text-gray-500">{t('noReports')}</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -550,7 +563,7 @@ export default function EsgPage() {
                     r.status === 'IN_REVIEW' ? 'bg-yellow-100 text-yellow-700' :
                     'bg-gray-100 text-gray-600'
                   }`}>
-                    {r.status === 'PUBLISHED' ? 'Publicado' : r.status === 'IN_REVIEW' ? 'Em Revisão' : 'Rascunho'}
+                    {r.status === 'PUBLISHED' ? t('report_PUBLISHED') : r.status === 'IN_REVIEW' ? t('report_IN_REVIEW') : t('report_DRAFT')}
                   </span>
                   <span className="text-xs text-gray-400">{r.createdAt ? format(new Date(r.createdAt), 'dd/MM/yyyy') : ''}</span>
                 </div>

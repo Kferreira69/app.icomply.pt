@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect } from 'react';
 import {
   Layers, Plus, Search, Filter, ChevronDown, ChevronRight,
@@ -12,22 +13,22 @@ import { unifiedControlsApi } from '@/lib/api';
 
 // One entry per status the API accepts (UNIFIED_CONTROL_STATUSES).
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  NOT_STARTED:    { label: 'Not Started',    color: 'bg-gray-800 text-gray-300 border-gray-600/40',        icon: Clock },
-  PLANNED:        { label: 'Planned',        color: 'bg-yellow-900/30 text-yellow-400 border-yellow-700/30', icon: Clock },
-  IN_PROGRESS:    { label: 'In Progress',    color: 'bg-blue-900/30 text-blue-400 border-blue-700/30',    icon: Clock },
-  IMPLEMENTED:    { label: 'Implemented',    color: 'bg-green-900/30 text-green-400 border-green-700/30',  icon: CheckCircle2 },
-  VERIFIED:       { label: 'Verified',       color: 'bg-emerald-900/30 text-emerald-400 border-emerald-700/30', icon: CheckCircle2 },
-  NOT_APPLICABLE: { label: 'N/A',           color: 'bg-gray-800 text-gray-500 border-gray-700/30',        icon: XCircle },
-  GAP:            { label: 'Gap',            color: 'bg-red-900/30 text-red-400 border-red-700/30',        icon: AlertTriangle },
+  NOT_STARTED:    { label: 'controlStatus.NOT_STARTED',    color: 'bg-gray-800 text-gray-300 border-gray-600/40',        icon: Clock },
+  PLANNED:        { label: 'controlStatus.PLANNED',        color: 'bg-yellow-900/30 text-yellow-400 border-yellow-700/30', icon: Clock },
+  IN_PROGRESS:    { label: 'controlStatus.IN_PROGRESS',    color: 'bg-blue-900/30 text-blue-400 border-blue-700/30',    icon: Clock },
+  IMPLEMENTED:    { label: 'controlStatus.IMPLEMENTED',    color: 'bg-green-900/30 text-green-400 border-green-700/30',  icon: CheckCircle2 },
+  VERIFIED:       { label: 'controlStatus.VERIFIED',       color: 'bg-emerald-900/30 text-emerald-400 border-emerald-700/30', icon: CheckCircle2 },
+  NOT_APPLICABLE: { label: 'controlStatus.NOT_APPLICABLE',         color: 'bg-gray-800 text-gray-500 border-gray-700/30',        icon: XCircle },
+  GAP:            { label: 'controlStatus.GAP',            color: 'bg-red-900/30 text-red-400 border-red-700/30',        icon: AlertTriangle },
 };
 
 const DOMAIN_CONFIG: Record<string, { label: string; color: string; icon: React.ElementType }> = {
-  SECURITY:        { label: 'Security Governance',   color: 'bg-blue-600',   icon: Shield },
-  PRIVACY:         { label: 'Privacy Governance',    color: 'bg-purple-600', icon: Eye },
-  AI_GOVERNANCE:   { label: 'AI Governance',         color: 'bg-violet-600', icon: Brain },
-  ETHICS_SPEAKUP:  { label: 'Ethics & Speak-Up',     color: 'bg-orange-600', icon: Scale },
-  WORKFORCE:       { label: 'Workforce Governance',  color: 'bg-green-600',  icon: Briefcase },
-  THIRD_PARTY:     { label: 'Third-Party',           color: 'bg-teal-600',   icon: Building2 },
+  SECURITY:        { label: 'domainGovernance.SECURITY',   color: 'bg-blue-600',   icon: Shield },
+  PRIVACY:         { label: 'domainGovernance.PRIVACY',    color: 'bg-purple-600', icon: Eye },
+  AI_GOVERNANCE:   { label: 'domainGovernance.AI_GOVERNANCE',         color: 'bg-violet-600', icon: Brain },
+  ETHICS_SPEAKUP:  { label: 'domainGovernance.ETHICS_SPEAKUP',     color: 'bg-orange-600', icon: Scale },
+  WORKFORCE:       { label: 'domainGovernance.WORKFORCE',  color: 'bg-green-600',  icon: Briefcase },
+  THIRD_PARTY:     { label: 'domainGovernance.THIRD_PARTY',           color: 'bg-teal-600',   icon: Building2 },
 };
 
 // ── Framework badge colors ────────────────────────────────────
@@ -59,6 +60,8 @@ function ControlRow({
   control: any;
   onStatusChange: (id: string, status: string) => void;
 }) {
+  const t = useTranslations('governanceHub');
+  const tCommon = useTranslations('common');
   const [expanded, setExpanded] = useState(false);
   const status = STATUS_CONFIG[control.status] || STATUS_CONFIG.GAP;
   const StatusIcon = status.icon;
@@ -78,7 +81,7 @@ function ControlRow({
 
         {/* Domain dot */}
         {domain && (
-          <div className={`w-2 h-2 rounded-full flex-shrink-0 ${domain.color}`} title={domain.label} />
+          <div className={`w-2 h-2 rounded-full flex-shrink-0 ${domain.color}`} title={t(domain.label)} />
         )}
 
         {/* Title */}
@@ -109,13 +112,13 @@ function ControlRow({
           className={`text-xs border rounded-lg px-2 py-1 bg-transparent cursor-pointer flex-shrink-0 ${status.color}`}
         >
           {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (
-            <option key={val} value={val} className="bg-gray-900 text-gray-100">{cfg.label}</option>
+            <option key={val} value={val} className="bg-gray-900 text-gray-100">{t(cfg.label)}</option>
           ))}
         </select>
 
         {/* Evidence count */}
         <span className="text-xs text-gray-500 flex-shrink-0 w-16 text-right">
-          {control._count?.evidenceLinks ?? 0} evidences
+          {t('evidenceCount', { count: control._count?.evidenceLinks ?? 0 })}
         </span>
       </div>
 
@@ -124,11 +127,11 @@ function ControlRow({
         <div className="px-10 pb-4 border-t border-gray-700/30 bg-gray-900/20">
           <div className="pt-3 space-y-3">
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Objective</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">{t('objective')}</p>
               <p className="text-sm text-gray-300">{control.objective || '—'}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Framework Mappings</p>
+              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{t('frameworkMappings')}</p>
               <div className="flex flex-wrap gap-1.5">
                 {(control.frameworkMappings || []).map((m: string) => (
                   <span
@@ -142,7 +145,7 @@ function ControlRow({
             </div>
             {control.notes && (
               <div>
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Notes</p>
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">{tCommon('notes')}</p>
                 <p className="text-sm text-gray-300">{control.notes}</p>
               </div>
             )}
@@ -158,6 +161,7 @@ function ControlRow({
 const DOMAINS_TO_SEED = ['SECURITY', 'PRIVACY', 'AI_GOVERNANCE'];
 
 export default function UnifiedControlsPage() {
+  const t = useTranslations('governanceHub');
   const [controls, setControls] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
@@ -240,10 +244,10 @@ export default function UnifiedControlsPage() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <GitMerge className="w-6 h-6 text-rose-400" />
-            <h1 className="text-2xl font-bold text-white">Unified Control Library</h1>
+            <h1 className="text-2xl font-bold text-white">{t('libraryTitle')}</h1>
           </div>
           <p className="text-gray-400 text-sm">
-            Cross-framework control mapping — one control, multiple frameworks (ISO 27001 · NIS2 · DORA · GDPR · AI Act)
+            {t('librarySubtitle')}
           </p>
         </div>
         {controls.length === 0 && !loading && (
@@ -253,7 +257,7 @@ export default function UnifiedControlsPage() {
             className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
           >
             <Zap className="w-4 h-4" />
-            {seeding ? 'Seeding…' : 'Seed from Catalogue'}
+            {seeding ? t('seeding') : t('seedCatalogue')}
           </button>
         )}
       </div>
@@ -261,10 +265,10 @@ export default function UnifiedControlsPage() {
       {/* KPI strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Controls', value: total, color: 'text-white' },
-          { label: 'Implemented', value: implemented, color: 'text-green-400' },
-          { label: 'In Progress', value: inProgress, color: 'text-blue-400' },
-          { label: 'Gaps', value: gaps, color: 'text-red-400' },
+          { label: t('statTotalControls'), value: total, color: 'text-white' },
+          { label: t('statImplemented'), value: implemented, color: 'text-green-400' },
+          { label: t('statInProgress'), value: inProgress, color: 'text-blue-400' },
+          { label: t('statGaps'), value: gaps, color: 'text-red-400' },
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-gray-800/50 border border-gray-700/50 rounded-xl p-4">
             <p className="text-xs text-gray-400 mb-1">{label}</p>
@@ -277,7 +281,7 @@ export default function UnifiedControlsPage() {
       {total > 0 && (
         <div className="bg-gray-800/50 border border-gray-700/50 rounded-xl p-4">
           <div className="flex justify-between items-center mb-2">
-            <span className="text-sm font-medium text-gray-300">Overall Coverage</span>
+            <span className="text-sm font-medium text-gray-300">{t('overallCoverage')}</span>
             <span className="text-sm font-bold text-white">{coveragePct}%</span>
           </div>
           <div className="w-full bg-gray-700 rounded-full h-2">
@@ -295,7 +299,7 @@ export default function UnifiedControlsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
-            placeholder="Search controls…"
+            placeholder={t('searchControls')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-2 bg-gray-800 border border-gray-700 text-gray-100 rounded-xl text-sm focus:outline-none focus:border-rose-500"
@@ -306,9 +310,9 @@ export default function UnifiedControlsPage() {
           onChange={e => setDomainFilter(e.target.value)}
           className="px-3 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-xl text-sm focus:outline-none"
         >
-          <option value="">All Domains</option>
+          <option value="">{t('allDomains')}</option>
           {Object.entries(DOMAIN_CONFIG).map(([k, v]) => (
-            <option key={k} value={k}>{v.label}</option>
+            <option key={k} value={k}>{t(v.label)}</option>
           ))}
         </select>
         <select
@@ -316,9 +320,9 @@ export default function UnifiedControlsPage() {
           onChange={e => setStatusFilter(e.target.value)}
           className="px-3 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-xl text-sm focus:outline-none"
         >
-          <option value="">All Statuses</option>
+          <option value="">{t('allStatuses')}</option>
           {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-            <option key={k} value={k}>{v.label}</option>
+            <option key={k} value={k}>{t(v.label)}</option>
           ))}
         </select>
         {controls.length > 0 && (
@@ -328,7 +332,7 @@ export default function UnifiedControlsPage() {
             className="flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 rounded-xl text-sm transition-colors disabled:opacity-50"
           >
             <Zap className="w-4 h-4" />
-            {seeding ? 'Reseeding…' : 'Add from Catalogue'}
+            {seeding ? t('reseeding') : t('addFromCatalogue')}
           </button>
         )}
       </div>
@@ -338,21 +342,21 @@ export default function UnifiedControlsPage() {
         <div className="flex items-center gap-3 bg-gray-800/80 border border-gray-700 rounded-xl px-4 py-2.5">
           <button onClick={selected.size === filtered.length ? clearSelection : selectAll}
             className="text-xs text-gray-400 hover:text-gray-200 transition-colors">
-            {selected.size === filtered.length ? 'Desseleccionar tudo' : `Seleccionar tudo (${filtered.length})`}
+            {selected.size === filtered.length ? t('deselectAll') : t('selectAll', { count: filtered.length })}
           </button>
           {selected.size > 0 && (
             <>
               <span className="text-gray-600">|</span>
-              <span className="text-xs text-rose-400 font-medium">{selected.size} seleccionado(s)</span>
+              <span className="text-xs text-rose-400 font-medium">{t('selectedCount', { count: selected.size })}</span>
               <select value={bulkStatus} onChange={e => setBulkStatus(e.target.value)}
                 className="px-2 py-1 bg-gray-700 border border-gray-600 text-gray-200 rounded-lg text-xs focus:outline-none">
-                {Object.entries(STATUS_CONFIG).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                {Object.entries(STATUS_CONFIG).map(([k, v]) => <option key={k} value={k}>{t(v.label)}</option>)}
               </select>
               <button onClick={handleBulkUpdate} disabled={bulking}
                 className="flex items-center gap-1.5 px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-medium disabled:opacity-50">
-                {bulking && <Loader2 className="w-3 h-3 animate-spin" />} Aplicar a {selected.size}
+                {bulking && <Loader2 className="w-3 h-3 animate-spin" />} {t('applyTo', { count: selected.size })}
               </button>
-              <button onClick={clearSelection} className="text-xs text-gray-500 hover:text-gray-300">Limpar</button>
+              <button onClick={clearSelection} className="text-xs text-gray-500 hover:text-gray-300">{t('clear')}</button>
             </>
           )}
         </div>
@@ -360,16 +364,16 @@ export default function UnifiedControlsPage() {
 
       {/* Controls list */}
       {loading ? (
-        <div className="flex items-center justify-center h-48 text-gray-500">Loading controls…</div>
+        <div className="flex items-center justify-center h-48 text-gray-500">{t('loadingControls')}</div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 text-center">
           <GitMerge className="w-12 h-12 text-gray-700 mb-4" />
           <p className="text-gray-400 font-medium">
-            {controls.length === 0 ? 'No controls yet' : 'No controls match your filters'}
+            {controls.length === 0 ? t('noControlsYet') : t('noControlsMatch')}
           </p>
           {controls.length === 0 && (
             <p className="text-gray-600 text-sm mt-1">
-              Click "Seed from Catalogue" to import cross-framework controls
+              {t('seedHint')}
             </p>
           )}
         </div>
@@ -393,7 +397,7 @@ export default function UnifiedControlsPage() {
                     <DomainIcon className="w-3 h-3 text-white" />
                   </div>
                   <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                    {cfg?.label || domain} ({domainControls.length})
+                    {cfg ? t(cfg.label) : domain} ({domainControls.length})
                   </span>
                 </div>
                 {domainControls.map(c => (

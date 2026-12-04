@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { vendorsApi } from '@/lib/api';
 import {
   Building2, Plus, Search, X, ChevronRight, Star,
@@ -32,12 +33,20 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 
+// Stored values: only the labels are translated.
 const CATEGORIES = [
-  'Technology', 'Cloud Services', 'Security', 'Legal', 'Finance',
-  'HR', 'Marketing', 'Logistics', 'Consulting', 'Other',
+  'Technology', 'Cloud Services', 'Security', 'Legal', 'Finance', // i18n-ignore
+  'HR', 'Marketing', 'Logistics', 'Consulting', 'Other', // i18n-ignore
 ];
 
+function useCategoryLabel() {
+  const t = useTranslations('vendors');
+  return (category?: string | null) =>
+    category && CATEGORIES.includes(category) ? t(`categories.${category.replace(/\s+/g, '')}`) : category;
+}
+
 const EMPTY_VENDOR = {
+  // i18n-ignore
   name: '', website: '', category: 'Technology', contactName: '', contactEmail: '',
   status: 'ACTIVE', contractStart: '', contractEnd: '', dataProcessor: false,
   dataShared: '', countries: '', notes: '', reviewIntervalMonths: '',
@@ -103,6 +112,7 @@ function ScoreRing({ score }: { score: number }) {
 
 function VendorModal({ vendor, onClose }: { vendor?: any; onClose: () => void }) {
   const t = useTranslations('vendors');
+  const categoryLabel = useCategoryLabel();
   const qc = useQueryClient();
   const isEdit = !!vendor?.id;
   const [form, setForm] = useState(vendor ? {
@@ -172,7 +182,7 @@ function VendorModal({ vendor, onClose }: { vendor?: any; onClose: () => void })
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
               <select value={form.category} onChange={e => set('category', e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
               </select>
             </div>
             <div>
@@ -322,6 +332,8 @@ function VendorAssessmentModal({
 }: {
   assessment?: any; vendors: any[]; onClose: () => void;
 }) {
+  const t = useTranslations('vendors');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const isEdit = !!assessment?.id;
 
@@ -367,7 +379,7 @@ function VendorAssessmentModal({
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b">
           <h2 className="text-lg font-bold text-gray-900">
-            {isEdit ? 'Editar Avaliação' : 'Nova Avaliação'}
+            {isEdit ? t('editAssessmentTitle') : t('newAssessment')}
           </h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X className="w-5 h-5" />
@@ -376,13 +388,13 @@ function VendorAssessmentModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {!isEdit && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Fornecedor *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('vendorRequired')}</label>
               <select
                 value={form.vendorId} required
                 onChange={e => set('vendorId', e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="">Selecionar fornecedor...</option>
+                <option value="">{t('selectVendor')}</option>
                 {vendors.map(v => (
                   <option key={v.id} value={v.id}>{v.name}</option>
                 ))}
@@ -392,7 +404,7 @@ function VendorAssessmentModal({
 
           <div>
             <div className="flex justify-between mb-2">
-              <label className="text-sm font-medium text-gray-700">Score (0–100) *</label>
+              <label className="text-sm font-medium text-gray-700">{t('scoreRange')}</label>
               <span className={`text-sm font-bold px-2 py-0.5 rounded ${scoreColor(Number(form.score))}`}>
                 {form.score}
               </span>
@@ -403,41 +415,41 @@ function VendorAssessmentModal({
               className="w-full accent-blue-600"
             />
             <div className="flex justify-between text-xs text-gray-400 mt-1">
-              <span>0 — Crítico</span>
-              <span>100 — Baixo Risco</span>
+              <span>{t('scaleCritical')}</span>
+              <span>{t('scaleLowRisk')}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Risco</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('riskColumn')}</label>
               <select
                 value={form.riskLevel}
                 onChange={e => set('riskLevel', e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="">Auto ({derivedRisk})</option>
-                <option value="LOW">Baixo</option>
-                <option value="MEDIUM">Médio</option>
-                <option value="HIGH">Alto</option>
-                <option value="CRITICAL">Crítico</option>
+                <option value="">{t('autoRisk', { level: t(`riskLevels.${derivedRisk}`) })}</option>
+                <option value="LOW">{t('riskLevels.LOW')}</option>
+                <option value="MEDIUM">{t('riskLevels.MEDIUM')}</option>
+                <option value="HIGH">{t('riskLevels.HIGH')}</option>
+                <option value="CRITICAL">{t('riskLevels.CRITICAL')}</option>
               </select>
             </div>
             <div className="flex items-end">
               <div className="w-full flex items-center justify-center p-2 rounded-lg bg-gray-50">
                 <span className={`text-xs font-semibold px-2 py-1 rounded-full ${RISK_COLORS[displayRisk]}`}>
-                  {displayRisk === 'LOW' ? 'Baixo' : displayRisk === 'MEDIUM' ? 'Médio' : displayRisk === 'HIGH' ? 'Alto' : 'Crítico'}
+                  {t(`riskLevels.${displayRisk}`)}
                 </span>
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas / Conclusões</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notesConclusions')}</label>
             <textarea
               value={form.findings} rows={4}
               onChange={e => set('findings', e.target.value)}
-              placeholder="Descreva as conclusões da avaliação..."
+              placeholder={t('assessmentNotesPlaceholder')}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -445,11 +457,11 @@ function VendorAssessmentModal({
           <div className="flex justify-end gap-3 pt-2">
             <button type="button" onClick={onClose}
               className="px-4 py-2 text-sm text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
-              Cancelar
+              {tCommon('cancel')}
             </button>
             <button type="submit" disabled={mutation.isPending}
               className="px-4 py-2 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
-              {mutation.isPending ? 'A guardar...' : isEdit ? 'Guardar' : 'Criar Avaliação'}
+              {mutation.isPending ? tCommon('saving') : isEdit ? tCommon('save') : t('createAssessment')}
             </button>
           </div>
         </form>
@@ -461,6 +473,9 @@ function VendorAssessmentModal({
 // ── Assessments Tab ───────────────────────────────────────────────
 
 function AssessmentsTab({ vendors }: { vendors: any[] }) {
+  const t = useTranslations('vendors');
+  const locale = intlLocale(useLocale());
+  const tCommon = useTranslations('common');
   const [showModal, setShowModal] = useState(false);
   const [editAssessment, setEditAssessment] = useState<any>(null);
   const [searchA, setSearchA] = useState('');
@@ -488,10 +503,10 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
     <div className="space-y-6">
       {/* KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard label="Total Avaliações" value={total} color="blue" />
-        <StatCard label="Alto Risco" value={highRisk} color="red" sub="HIGH + CRITICAL" />
-        <StatCard label="Score Médio" value={avgScore} color="green" sub="média global" />
-        <StatCard label="Fornecedores" value={vendors.length} color="blue" sub="avaliáveis" />
+        <StatCard label={t('totalAssessments')} value={total} color="blue" />
+        <StatCard label={t('statHighRisk')} value={highRisk} color="red" sub={t('highCriticalNote')} />
+        <StatCard label={t('avgScore')} value={avgScore} color="green" sub={t('globalAverage')} />
+        <StatCard label={t('vendorsLabel')} value={vendors.length} color="blue" sub={t('assessable')} />
       </div>
 
       {/* Toolbar */}
@@ -500,47 +515,47 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
           <div className="relative min-w-48">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input value={searchA} onChange={e => setSearchA(e.target.value)}
-              placeholder="Pesquisar fornecedor..."
+              placeholder={t('searchVendor')}
               className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <select value={filterRisk} onChange={e => setFilterRisk(e.target.value)}
             className="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="">Todos os Riscos</option>
-            <option value="CRITICAL">Crítico</option>
-            <option value="HIGH">Alto</option>
-            <option value="MEDIUM">Médio</option>
-            <option value="LOW">Baixo</option>
+            <option value="">{t('allRisksTitle')}</option>
+            <option value="CRITICAL">{t('riskLevels.CRITICAL')}</option>
+            <option value="HIGH">{t('riskLevels.HIGH')}</option>
+            <option value="MEDIUM">{t('riskLevels.MEDIUM')}</option>
+            <option value="LOW">{t('riskLevels.LOW')}</option>
           </select>
         </div>
         <button
           onClick={() => { setEditAssessment(null); setShowModal(true); }}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
         >
-          <Plus className="w-4 h-4" /> Nova Avaliação
+          <Plus className="w-4 h-4" /> {t('newAssessment')}
         </button>
       </div>
 
       {/* Table */}
       <div className="bg-white rounded-xl border overflow-hidden">
         {isLoading ? (
-          <div className="flex items-center justify-center h-48 text-gray-400">A carregar...</div>
+          <div className="flex items-center justify-center h-48 text-gray-400">{tCommon('loading')}</div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
             <ClipboardCheck className="w-10 h-10 mb-2 opacity-30" />
-            <p>Nenhuma avaliação encontrada</p>
+            <p>{t('noAssessmentsFound')}</p>
             <button onClick={() => setShowModal(true)}
-              className="mt-3 text-sm text-blue-600 hover:underline">Criar primeira avaliação</button>
+              className="mt-3 text-sm text-blue-600 hover:underline">{t('createFirstAssessment')}</button>
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
-                <th className="text-left px-5 py-3 font-semibold text-gray-600">Fornecedor</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">Data Avaliação</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">Score</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">Risco</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">Avaliador</th>
-                <th className="text-left px-4 py-3 font-semibold text-gray-600">Notas</th>
+                <th className="text-left px-5 py-3 font-semibold text-gray-600">{t('colVendor')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('colAssessmentDate')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('colScore')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('riskColumn')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('colAssessor')}</th>
+                <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('notes')}</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -557,7 +572,7 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
                       <span className="font-medium text-gray-900">{a.vendor?.name ?? '—'}</span>
                     </td>
                     <td className="px-4 py-3 text-gray-600">
-                      {a.createdAt ? new Date(a.createdAt).toLocaleDateString('pt-PT') : '—'}
+                      {a.createdAt ? new Date(a.createdAt).toLocaleDateString(locale) : '—'}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
@@ -569,7 +584,7 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
                     </td>
                     <td className="px-4 py-3">
                       <span className={`text-xs font-semibold px-2 py-1 rounded-full ${RISK_COLORS[a.riskLevel] ?? ''}`}>
-                        {a.riskLevel === 'LOW' ? 'Baixo' : a.riskLevel === 'MEDIUM' ? 'Médio' : a.riskLevel === 'HIGH' ? 'Alto' : a.riskLevel === 'CRITICAL' ? 'Crítico' : '—'}
+                        {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(a.riskLevel) ? t(`riskLevels.${a.riskLevel}`) : '—'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-gray-600">{assessorName}</td>
@@ -609,6 +624,8 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
   vendor: any; onClose: () => void; onEdit: () => void; onAssess: () => void;
 }) {
   const t = useTranslations('vendors');
+  const categoryLabel = useCategoryLabel();
+  const locale = intlLocale(useLocale());
   const { data } = useQuery({
     queryKey: ['vendor', vendor.id],
     queryFn: () => vendorsApi.get(vendor.id).then(r => r.data),
@@ -624,7 +641,7 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
         <div className="flex items-center justify-between p-5 border-b sticky top-0 bg-white z-10">
           <div>
             <h2 className="text-lg font-bold text-gray-900">{v.name}</h2>
-            <p className="text-sm text-gray-500">{v.category}</p>
+            <p className="text-sm text-gray-500">{categoryLabel(v.category)}</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={onEdit} className="p-2 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-blue-50">
@@ -647,12 +664,12 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
               </span>
               {v.lastAssessedAt && (
                 <p className="text-xs text-gray-400 mt-1">
-                  {t('lastAssessment')}: {new Date(v.lastAssessedAt).toLocaleDateString()}
+                  {t('lastAssessment')}: {new Date(v.lastAssessedAt).toLocaleDateString(locale)}
                 </p>
               )}
               {addon && reviewState(v.nextReviewAt) && (
                 <p className={`text-xs mt-1 ${REVIEW_STYLE[reviewState(v.nextReviewAt)!]}`}>
-                  {t(`q.review.${reviewState(v.nextReviewAt)}`, { date: new Date(v.nextReviewAt).toLocaleDateString() })}
+                  {t(`q.review.${reviewState(v.nextReviewAt)}`, { date: new Date(v.nextReviewAt).toLocaleDateString(locale) })}
                 </p>
               )}
             </div>
@@ -676,13 +693,13 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
                 {v.contractStart && (
                   <div>
                     <span className="text-gray-500">{t('contractStart')}: </span>
-                    {new Date(v.contractStart).toLocaleDateString()}
+                    {new Date(v.contractStart).toLocaleDateString(locale)}
                   </div>
                 )}
                 {v.contractEnd && (
                   <div>
                     <span className="text-gray-500">{t('contractEnd')}: </span>
-                    {new Date(v.contractEnd).toLocaleDateString()}
+                    {new Date(v.contractEnd).toLocaleDateString(locale)}
                   </div>
                 )}
               </div>
@@ -728,7 +745,7 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
                       )}
                     </div>
                     <span className="text-xs text-gray-400">
-                      {new Date(a.createdAt).toLocaleDateString()}
+                      {new Date(a.createdAt).toLocaleDateString(locale)}
                     </span>
                   </div>
                 ))}
@@ -756,26 +773,33 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
 
 // ── CSV Export ────────────────────────────────────────────────────
 
-function exportCsv(vendors: any[]) {
-  const headers = ['Name', 'Category', 'Status', 'Risk Level', 'Risk Score', 'Contact Name', 'Contact Email', 'Website', 'Data Processor', 'Contract Start', 'Contract End', 'Countries', 'Notes'];
+function exportCsv(
+  vendors: any[],
+  t: (key: string) => string,
+  categoryLabel: (category?: string | null) => string | null | undefined,
+  locale: string,
+) {
+  const headers = ['name', 'category', 'status', 'riskLevel', 'riskScore', 'contactName', 'contactEmail', 'website', 'dataProcessor', 'contractStart', 'contractEnd', 'countries', 'notes']
+    .map(k => t(`csv.${k}`));
   const rows = vendors.map(v => [
     v.name ?? '',
-    v.category ?? '',
-    v.status ?? '',
-    v.riskLevel ?? '',
+    categoryLabel(v.category) ?? '',
+    v.status ? t(`status.${v.status}`) : '',
+    v.riskLevel ? t(`riskLevels.${v.riskLevel}`) : '',
     v.riskScore ?? '',
     v.contactName ?? '',
     v.contactEmail ?? '',
     v.website ?? '',
-    v.dataProcessor ? 'Yes' : 'No',
-    v.contractStart ? new Date(v.contractStart).toLocaleDateString('pt-PT') : '',
-    v.contractEnd ? new Date(v.contractEnd).toLocaleDateString('pt-PT') : '',
+    v.dataProcessor ? t('csv.yes') : t('csv.no'),
+    v.contractStart ? new Date(v.contractStart).toLocaleDateString(locale) : '',
+    v.contractEnd ? new Date(v.contractEnd).toLocaleDateString(locale) : '',
     v.countries ?? '',
     v.notes ?? '',
   ].map(cell => `"${String(cell).replace(/"/g, '""')}"`));
 
   const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  // BOM so that spreadsheet programs read the accents correctly.
+  const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -790,6 +814,8 @@ type Tab = 'vendors' | 'assessments' | 'templates';
 
 export default function VendorsPage() {
   const t = useTranslations('vendors');
+  const categoryLabel = useCategoryLabel();
+  const locale = intlLocale(useLocale());
   const addon = useVendorAddon();
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<Tab>('vendors');
@@ -840,8 +866,8 @@ export default function VendorsPage() {
   const d = dashboard ?? { total: 0, active: 0, highRisk: 0, expiring: 0, dataProcessors: 0 };
 
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: 'vendors', label: 'Fornecedores', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'assessments', label: 'Avaliações', icon: <ClipboardCheck className="w-4 h-4" /> },
+    { id: 'vendors', label: t('vendorsLabel'), icon: <Building2 className="w-4 h-4" /> },
+    { id: 'assessments', label: t('assessmentsTab'), icon: <ClipboardCheck className="w-4 h-4" /> },
     { id: 'templates', label: t('q.templatesTab'), icon: <FileQuestion className="w-4 h-4" /> },
   ];
 
@@ -859,10 +885,10 @@ export default function VendorsPage() {
         <div className="flex items-center gap-2">
           {activeTab === 'vendors' && (
             <>
-              <button onClick={() => exportCsv(filtered)}
+              <button onClick={() => exportCsv(filtered, t, categoryLabel, locale)}
                 className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50">
                 <Download className="w-4 h-4" />
-                Exportar CSV
+                {t('exportCsv')}
               </button>
               <button onClick={() => { setEditVendor(null); setShowModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
@@ -900,9 +926,9 @@ export default function VendorsPage() {
           <div className={`grid grid-cols-2 md:grid-cols-3 gap-4 ${addon ? 'lg:grid-cols-6' : 'lg:grid-cols-5'}`}>
             <StatCard label={t('statTotal')} value={d.total} color="blue" />
             <StatCard label={t('statActive')} value={d.active} color="green" />
-            <StatCard label={t('statHighRisk')} value={d.highRisk} color="red" sub="HIGH + CRITICAL" />
+            <StatCard label={t('statHighRisk')} value={d.highRisk} color="red" sub={t('highCriticalNote')} />
             <StatCard label={t('statExpiring')} value={d.expiring} color="yellow" sub={t('statExpiringNote')} />
-            <StatCard label={t('statDataProcessors')} value={d.dataProcessors} color="blue" sub="Art. 28 RGPD" />
+            <StatCard label={t('statDataProcessors')} value={d.dataProcessors} color="blue" sub={t('art28')} />
             {addon && <StatCard label={t('q.statReviews')} value={d.reviewsDue ?? 0} color="orange" sub={t('q.statReviewsNote')} />}
           </div>
 
@@ -933,7 +959,7 @@ export default function VendorsPage() {
             <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)}
               className="text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="">{t('allCategories')}</option>
-              {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+              {CATEGORIES.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
             </select>
 
             <button
@@ -967,9 +993,9 @@ export default function VendorsPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Building2}
-              title="Nenhum fornecedor registado"
-              description="Adicione o primeiro fornecedor para iniciar a gestão de terceiros."
-              actionLabel="Adicionar Fornecedor"
+              title={t('noneRegistered')}
+              description={t('noneRegisteredHint')}
+              actionLabel={t('addVendorAction')}
               onAction={() => { setEditVendor(null); setShowModal(true); }}
             />
           ) : (
@@ -983,7 +1009,7 @@ export default function VendorsPage() {
                     <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('riskLevel')}</th>
                     <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('colScore')}</th>
                     <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('colAssessments')}</th>
-                    <th className="text-left px-4 py-3 font-semibold text-gray-600">GDPR</th>
+                    <th className="text-left px-4 py-3 font-semibold text-gray-600">{t('gdprColumn')}</th>
                     <th className="px-4 py-3" />
                   </tr>
                 </thead>
@@ -1001,7 +1027,7 @@ export default function VendorsPage() {
                           </a>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-gray-600">{v.category}</td>
+                      <td className="px-4 py-3 text-gray-600">{categoryLabel(v.category)}</td>
                       <td className="px-4 py-3">
                         <span className={`text-xs font-medium px-2 py-1 rounded-full ${STATUS_COLORS[v.status]}`}>
                           {v.status && t(`status.${v.status}`)}
@@ -1026,7 +1052,7 @@ export default function VendorsPage() {
                         ) : <span className="text-xs text-gray-400">{t('noAssessment')}</span>}
                         {addon && (reviewState(v.nextReviewAt) === 'overdue' || reviewState(v.nextReviewAt) === 'soon') && (
                           <p className={`text-xs mt-1 ${REVIEW_STYLE[reviewState(v.nextReviewAt)!]}`}>
-                            {t(`q.review.${reviewState(v.nextReviewAt)}`, { date: new Date(v.nextReviewAt).toLocaleDateString() })}
+                            {t(`q.review.${reviewState(v.nextReviewAt)}`, { date: new Date(v.nextReviewAt).toLocaleDateString(locale) })}
                           </p>
                         )}
                       </td>
@@ -1036,6 +1062,7 @@ export default function VendorsPage() {
                       <td className="px-4 py-3">
                         {v.dataProcessor && (
                           <span className="text-xs font-medium px-2 py-1 rounded-full bg-purple-100 text-purple-800">
+                            {/* i18n-ignore */}
                             Art. 28
                           </span>
                         )}

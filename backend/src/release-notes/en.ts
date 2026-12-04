@@ -1,0 +1,305 @@
+// English texts of releases.ts. Same order of groups and items as the source.
+import type { ReleaseTexts } from '.';
+
+export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.26': {
+    title: "Screens in Portuguese, English, Spanish and French",
+    items: [
+      [
+        "Menus, screens, help, documentation, search and public pages follow the chosen language.",
+        "Release notes and error messages arrive in the same language, and dates follow the format of each one.",
+      ],
+      [
+        "Menu headings that appeared in English in the Portuguese version.",
+      ],
+    ],
+  },
+  '2026.12.25': {
+    title: 'Fundamental rights impact (Article 27 of the AI Act)',
+    items: [[
+      'FRIA Engine add-on: a guided questionnaire covering the six elements of Article 27, showing when the assessment is required.',
+      'Link to the system in the AI inventory and to the DPIA, affected fundamental rights, risks before and after the measures, human oversight and complaint mechanism.',
+      'Approval with every version kept, revision with the reason for the change, record of the notification to the authority and an alert before the review date.',
+      'PDF document of each version. What has been recorded remains visible and can be downloaded without the add-on.',
+    ]],
+  },
+  '2026.12.23': {
+    title: 'Your session now applies across all tabs',
+    items: [[
+      'Without "Remember me", opening the application in another tab of the same browser no longer asks you to sign in again. The session lasts while the browser is open; if the browser restores the previous session when reopened, it may be kept',
+      'Signing out in one tab also signs you out in the others',
+    ]],
+  },
+  '2026.12.22': {
+    title: 'Vulnerabilities: register, deadlines and proof of remediation',
+    items: [[
+      'Vulnerability Tracking add-on: record vulnerabilities with severity (CVSS), affected asset, owner and status, and see what is overdue.',
+      'Remediation deadlines by severity, set by your organisation, with a daily summary of alerts to the people responsible.',
+      'Import of CSV files from scanning tools, with preview; a later import does not duplicate entries and reopens what has reappeared.',
+      'Links to risks and evidence, remediation history, CSV export and a PDF report for the auditor.',
+    ]],
+  },
+  '2026.12.21': {
+    title: 'Price of the Signed Evidence add-on',
+    items: [['Signed Evidence add-on: €49 per month or €490 per year, excluding VAT.']],
+  },
+  '2026.12.20': {
+    title: 'Signed acceptance of the AI policy and other policies',
+    items: [[
+      'Signed Evidence add-on: from an approved policy, request signatures from people with and without an account (through a personal link sent by email), with an optional deadline.',
+      'Each request keeps a fixed copy of the text and attachments. Each signature has a PDF receipt, and the organisation sees who has signed, who is missing and whether any record has been altered.',
+      'For the AI policy, signatures appear as evidence in controls 5.2, 7.3, A.2.2 and A.2.4 of ISO/IEC 42001.',
+      'New Signatures page, where each person reads and signs what they have been asked to. Signing and consulting what has already been collected does not depend on the add-on. It is a simple electronic signature.',
+    ]],
+  },
+  '2026.12.19': {
+    title: 'IT dates and control statuses',
+    items: [[
+      'IT: the indicators of open changes, incidents and problems no longer always show zero',
+      'IT: a change with critical risk can now be recorded',
+      'IT: saving a change, an incident or a problem again no longer alters the approval, implementation, resolution and closure dates',
+      'Unified controls: a "Verified" control now counts as implemented in the percentages and in the coverage by standard',
+      'Unified controls: the "Gap" status now has a label and a filter, and the form shows the mapped standards down to the clause',
+      'Demo data: the Statement of Applicability uses the catalogue codes (A.5.1…) and can no longer duplicate controls',
+    ]],
+  },
+  '2026.12.18': {
+    title: 'Reason for the request in identity verification',
+    items: [[
+      'Where the personal data information is active, whoever requests a verification chooses the reason (law, contract, standard or legitimate interest) and the person being verified receives the notice already filled in with the organisation name, the legal basis and the retention periods.',
+      'A person whose name is only checked against sanctions lists also has their own notice, ready to copy and send.',
+    ]],
+  },
+  '2026.12.17': {
+    title: 'Reloading a page keeps you signed in',
+    items: [['Reloading a page while signed in no longer takes you back to the sign-in screen']],
+  },
+  '2026.12.16': {
+    title: 'Fixes to lists, statuses and optional fields',
+    items: [[
+      'Policies: when editing, the button now reads "Save", and the review and effective dates can be cleared',
+      'Unified controls: the ISO 27001 filter shows the controls again',
+      'Governance: the control library and the regulatory obligations show the correct status of each record and let you choose every status',
+      'In ISO 9001 controls, IT changes and incidents, clearing an optional field now empties it, and zero affected users is saved',
+      'Demo data: the Statement of Applicability controls appear again in the lists by theme',
+    ]],
+  },
+  '2026.12.15': {
+    title: 'Fixes to forms and lists',
+    items: [[
+      'Policies: every category on offer can be saved',
+      'Single sign-on (SSO): the form shows the saved configuration and saving again no longer deletes it',
+      'Audits: a finding can be recorded without a deadline, and major and critical findings create the automatic corrective action',
+      'SOC 2: criteria marked as compliant now count towards the score',
+      'Unified controls and regulatory obligations: creating a record and assigning a missing control work again',
+      'Regulatory changes: the lists of changes and calendar items appear again',
+      'The following are now saved: the owner and expected residual level of risk treatment, the notes of the quality CAPA, the median and gender gap of salary bands and the category of IT problems',
+      'In AML, SoA, NIS2, quality CAPA and IT problems, clearing an optional field now empties it',
+    ]],
+  },
+  '2026.12.14': {
+    title: 'API keys and webhooks',
+    items: [
+      [
+        "With the API Access add-on: your organisation's API keys with permissions, expiry, request limit, revocation and usage log",
+        'With the API Access add-on: other systems can read risks, tasks, projects, evidence and incidents, and create risks, tasks and incidents',
+        'With the API Access add-on: webhooks are now sent when things happen, signed and with retries',
+        'New incident events and examples in the API documentation',
+      ],
+      ['The webhooks page shows why deliveries failed and lets you copy the secret'],
+    ],
+  },
+  '2026.12.13': {
+    title: 'Data validation and error messages',
+    items: [
+      ['Stronger validation of the data entered throughout the application'],
+      [
+        'When a change is rejected, the application now shows the reason',
+        'A text that is too long is rejected with a warning instead of being cut short',
+        'An address typed without "https://" is completed automatically in link fields',
+      ],
+    ],
+  },
+  '2026.12.12': {
+    title: 'Information for the person verifying their identity',
+    items: [[
+      'We have prepared the personal data information for whoever is going to verify their identity: in the email with the link, on a dedicated page in Portuguese and English and in a text to copy. It becomes active after legal review',
+    ]],
+  },
+  '2026.12.11': {
+    title: 'Complete AI inventory',
+    items: [
+      [
+        'With the AI Inventory add-on: a full record for each system, with editing and retirement from the inventory without losing the history',
+        'With the AI Inventory add-on: guided AI Act questions, with a suggested risk level and justification of the decision',
+        'With the AI Inventory add-on: link from each system to ISO/IEC 42001 and to the impact assessments',
+        'With the AI Inventory add-on: export of the inventory to Excel and to a document to print or save as PDF',
+      ],
+      [
+        'The "New assessment" and "New risk" buttons in AI Governance now work',
+        'The inventory no longer shows only the 20 most recent systems',
+      ],
+      ['Stronger validation of AI governance records'],
+    ],
+  },
+  '2026.12.10': {
+    title: 'Guided impact assessments (DPIA)',
+    items: [
+      [
+        'With the DPIA Wizard add-on: questionnaire to decide whether the assessment is mandatory (Article 35 of the GDPR, the CNPD list and the European criteria)',
+        'With the DPIA Wizard add-on: risk matrix, before and after the measures, with a suggested outcome',
+        'With the DPIA Wizard add-on: link to the processing activity, views of data subjects and opinion of the data protection officer',
+        'With the DPIA Wizard add-on: complete assessment document to print or save as PDF and sign',
+      ],
+      [
+        'Changing the status of a DPIA no longer fails: the statuses are Draft, In Review and Completed',
+        'Changing a data breach to the notification status, now "Notifying", no longer fails',
+      ],
+      ['Stronger validation of privacy records'],
+    ],
+  },
+  '2026.12.9': {
+    title: 'Data subject requests from start to finish',
+    items: [
+      [
+        'In GDPR, on the DSAR tab, you have the address of the public form to copy into your privacy policy',
+        'With the DSAR Workflows add-on: an owner for each request, with reminders 7 and 3 days before the deadline and when it passes',
+        'With the DSAR Workflows add-on: record of how the identity of the requester was confirmed',
+        'With the DSAR Workflows add-on: extension of the deadline with justification, informing the data subject',
+        'With the DSAR Workflows add-on: reply to the data subject with attachments, sent by email or recorded when sent by other means, with proof and history',
+        'With the DSAR Workflows add-on: a file for each request to print or save as PDF, for audits',
+      ],
+      ['Stronger validation of data subject requests, including those received through the public form'],
+    ],
+  },
+  '2026.12.8': {
+    title: 'Complete vendor assessment',
+    items: [
+      [
+        'Under Vendors you see every answer of each questionnaire, with what needs attention, and you can print them',
+        'With the Vendor Security add-on: your own questionnaire templates, with your questions and weights',
+        'With the Vendor Security add-on: periodic reassessment of each vendor, with a reminder to administrators 14 days before and on the date',
+        'With the Vendor Security add-on: the vendor attaches certificates, policies and reports as proof',
+      ],
+      [
+        'The score takes the meaning of each answer into account (a "Yes" to "have you had incidents?" no longer counts in favour) and unanswered questions do not count in favour. For older questionnaires, the saved score only changes if you choose to apply the new one',
+        "The vendor's form now shows the last section, Compliance and Audit",
+      ],
+      ['Stronger validation of vendor and questionnaire data'],
+    ],
+  },
+  '2026.12.7': {
+    title: 'Subscription payment',
+    items: [
+      [
+        'When online payment is the agreed method, pay the subscription under Billing, by card or direct debit, with automatic renewal',
+        'If a renewal fails, the application warns you: everything stays as it is for 14 days, then becomes read-only and is suspended at 30 days; your data is kept',
+      ],
+      ['Plan changes are now handled with us, so that the proposal and terms are agreed before any charge'],
+      ['Stronger validation of notifications received from external services'],
+    ],
+  },
+  '2026.12.6': {
+    title: 'Clearer subscription and invoices',
+    items: [[
+      'Under Billing you see the subscription line by line (plan, extra modules and add-ons), VAT and the date of the next invoice',
+      'The invoice now shows the plan price and one line for each extra',
+    ]],
+  },
+  '2026.12.5': {
+    title: 'Changing pack without interruptions',
+    items: [[
+      'The identity verification pack is the one agreed with you; a change to the monthly fee or prices only applies from the next monthly fee (or the next annual period)',
+      'While a new proposal is awaiting acceptance, or has not yet started, automatic verification continues under the terms in force',
+    ]],
+  },
+  '2026.12.4': {
+    title: 'Legal notices and DPA on the platform',
+    items: [[
+      'The administrator reads and accepts the Data Processing Agreement on the platform itself',
+      'Changes to the DPA, to sub-processors and to privacy are announced here and by email, 30 days in advance and with the possibility to object',
+    ]],
+  },
+  '2026.12.3': {
+    title: 'Identity verification pricing',
+    items: [
+      [
+        'Automatic identity verification with a €15 monthly fee including €15 of usage; outside this pack there is a specific price per verification',
+        'The price list and what is included appear on the Identity Verification screen, with the amount for the month so far',
+      ],
+      ['The add-on catalogue always shows every add-on, and amounts in euros no longer appear empty or as "NaN"'],
+      ['Stronger permissions for linking organisations and for report sign-off'],
+    ],
+  },
+  '2026.12.2': {
+    title: 'ISO/IEC 42001 list corrected',
+    items: [
+      [
+        'The ISO/IEC 42001 list now follows the codes of the standard, with the 38 controls of Annex A; what you had already filled in is kept and the old items remain available for reference',
+        'Please confirm the controls marked as carried over from the previous list',
+      ],
+      ['Stronger permissions in AI Governance'],
+    ],
+  },
+  '2026.12.1': {
+    title: 'AI Copilot costs less with your own AI key',
+    items: [
+      [
+        "AI Copilot: €99/month; with your organisation's AI key it drops to €49/month (prices excluding VAT)",
+        "The platform's AI now uses OpenAI by default",
+      ],
+      ['Backup before each platform update', 'Components updated and security flaws fixed'],
+    ],
+  },
+  '2026.12': {
+    title: 'Simpler navigation, side assistant and your own AI',
+    items: [
+      [
+        'Two-column menu, with an area for each type of governance (optional: you can go back to the classic menu)',
+        'Assistant next to any page, with suggestions and shortcuts (Ctrl+J); you can widen it for long conversations',
+        'The assistant can tell you which version you are on and what is new',
+        'Use your own AI key (Anthropic or OpenAI): usage is billed to your account',
+        'Automatic identity verification with Didit for people, companies and sanctions lists',
+      ],
+      ['Identity verification of people: the document country is now accepted by the provider'],
+      ['Components updated and security flaws fixed'],
+    ],
+  },
+  '2026.11': {
+    title: 'Complete identity verification',
+    items: [
+      [
+        'Verification status updates, on request and automatic',
+        'Verification link sent to the person by email',
+        'Monthly usage cap and billing report',
+      ],
+      ['Security strengthened across the whole platform'],
+    ],
+  },
+  '2026.10': {
+    title: 'Seven new standards, ISO 14001, document management and global search',
+    items: [
+      [
+        'Seven standards with checklist, evidence per requirement and score: ISO 22000, ISO 13485, ISO 20000-1, ISO 27018, ISO 27036, NIST AI RMF and ISO 23894',
+        'ISO 14001 environmental management, with objectives linked to ESG metrics',
+        'Document management by standard, with versions, approval and documents shared between standards',
+        'Global search across all content (Ctrl+K)',
+        'Policy attachments, with version history',
+        'Provider-independent identity verification, with a manual mode from day one',
+        'Email notifications for support requests',
+      ],
+      ['Lists on the Anti-Bribery and TISAX pages', 'Initialisation of CSRD/GRI metrics'],
+      ['Security strengthened and components updated'],
+    ],
+  },
+  '1.0': {
+    title: 'Launch',
+    items: [[
+      'Executive dashboard, risks, projects, tasks and evidence',
+      'PDF and Excel reports and a public trust centre',
+      'GDPR, NIS2, ISO 27701, DORA, ESG, vendor and business continuity modules',
+      'Approvals, RACI matrix, intake forms, automations and auditor portal',
+      'AI assistant',
+    ]],
+  },
+};

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { orgProfileApi } from '@/lib/api';
 import {
@@ -17,21 +18,17 @@ const SECTORS = [
 const SIZES = ['MICRO','SMALL','MEDIUM','LARGE','ENTERPRISE'];
 
 const CONTACT_ROLES = [
-  { key: 'GENERAL',            label: 'Contacto Geral',          icon: Phone,       color: 'text-gray-600'   },
-  { key: 'BILLING',            label: 'Contacto Financeiro',     icon: DollarSign,  color: 'text-green-600'  },
-  { key: 'DPO',                label: 'DPO (Data Protection)',   icon: Shield,      color: 'text-blue-600'   },
-  { key: 'COMPLIANCE_OFFICER', label: 'Compliance Officer',      icon: Briefcase,   color: 'text-indigo-600' },
-  { key: 'SECURITY_OFFICER',   label: 'Security Officer (CISO)', icon: Lock,        color: 'text-red-600'    },
-  { key: 'AML_OFFICER',        label: 'AML Officer',             icon: Shield,      color: 'text-orange-600' },
-  { key: 'AI_GOVERNANCE_LEAD', label: 'AI Governance Lead',      icon: Brain,       color: 'text-purple-600' },
-  { key: 'HR_LEAD',            label: 'HR Lead',                 icon: HeartPulse,  color: 'text-pink-600'   },
+  { key: 'GENERAL',            icon: Phone,       color: 'text-gray-600'   },
+  { key: 'BILLING',            icon: DollarSign,  color: 'text-green-600'  },
+  { key: 'DPO',                icon: Shield,      color: 'text-blue-600'   },
+  { key: 'COMPLIANCE_OFFICER', icon: Briefcase,   color: 'text-indigo-600' },
+  { key: 'SECURITY_OFFICER',   icon: Lock,        color: 'text-red-600'    },
+  { key: 'AML_OFFICER',        icon: Shield,      color: 'text-orange-600' },
+  { key: 'AI_GOVERNANCE_LEAD', icon: Brain,       color: 'text-purple-600' },
+  { key: 'HR_LEAD',            icon: HeartPulse,  color: 'text-pink-600'   },
 ];
 
-const ADDRESS_TYPES = [
-  { key: 'HQ',          label: 'Sede (HQ)'   },
-  { key: 'BILLING',     label: 'Faturação'   },
-  { key: 'OPERATIONAL', label: 'Operacional' },
-];
+const ADDRESS_TYPES = ['HQ', 'BILLING', 'OPERATIONAL'];
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -48,6 +45,7 @@ function Section({ title, description, children }: { title: string; description?
 const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-colors';
 
 export default function OrganizationProfilePage() {
+  const t = useTranslations('orgPage');
   const qc = useQueryClient();
 
   const { data: profile, isLoading } = useQuery({
@@ -123,17 +121,17 @@ export default function OrganizationProfilePage() {
     <div className="max-w-3xl space-y-6">
 
       {/* ── Identification ──────────────────────────────────── */}
-      <Section title="Identificação da Organização">
+      <Section title={t('identification')}>
         <div className="grid grid-cols-2 gap-4">
           {[
-            { label: 'Nome Legal *', key: 'legalName',     ph: 'Nome legal completo',       type: 'text' },
-            { label: 'Nome Comercial', key: 'tradeName',   ph: 'Nome comercial / marca',    type: 'text' },
-            { label: 'NIF / VAT',    key: 'vatNumber',     ph: 'PT999999990',               type: 'text' },
-            { label: 'País',         key: 'country',       ph: 'PT',                        type: 'text' },
-            { label: 'Grupo Empresarial', key: 'groupName', ph: 'Nome do grupo (se aplic.)', type: 'text' },
-            { label: 'Website',      key: 'website',       ph: 'https://empresa.pt',        type: 'url'  },
-            { label: 'Telefone Geral', key: 'phone',       ph: '+351 21X XXX XXXX',         type: 'tel'  },
-            { label: 'Email Faturação', key: 'billingEmail', ph: 'financeiro@empresa.pt',   type: 'email' },
+            { label: t('legalName'),         key: 'legalName',    ph: t('legalNamePlaceholder'), type: 'text' },
+            { label: t('tradeName'),         key: 'tradeName',    ph: t('tradeNamePlaceholder'), type: 'text' },
+            { label: t('taxId'),             key: 'vatNumber',    ph: 'PT999999990',             type: 'text' },
+            { label: t('country'),           key: 'country',      ph: 'PT',                      type: 'text' },
+            { label: t('groupName'),         key: 'groupName',    ph: t('groupNamePlaceholder'), type: 'text' },
+            { label: t('website'),           key: 'website',      ph: t('websitePlaceholder'),   type: 'url'  },
+            { label: t('phone'),             key: 'phone',        ph: '+351 21X XXX XXXX',       type: 'tel'  },
+            { label: t('billingEmailShort'), key: 'billingEmail', ph: t('billingEmailExample'),  type: 'email' },
           ].map(({ label, key, ph, type }) => (
             <div key={key}>
               <label className="block text-xs font-medium text-gray-500 mb-1.5">{label}</label>
@@ -142,25 +140,25 @@ export default function OrganizationProfilePage() {
           ))}
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5">Setor de Atividade</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">{t('activitySector')}</label>
             <select className={inp} value={f('industry')} onChange={e => s('industry', e.target.value)}>
-              <option value="">Selecionar...</option>
-              {SECTORS.map(x => <option key={x} value={x}>{x.replace(/_/g, ' ')}</option>)}
+              <option value="">{t('select')}</option>
+              {SECTORS.map(x => <option key={x} value={x}>{t(`industry.${x}`)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5">Dimensão</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">{t('orgSize')}</label>
             <select className={inp} value={f('size')} onChange={e => s('size', e.target.value)}>
-              <option value="">Selecionar...</option>
-              {SIZES.map(x => <option key={x} value={x}>{x}</option>)}
+              <option value="">{t('select')}</option>
+              {SIZES.map(x => <option key={x} value={x}>{t(`size.${x}`)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5">Nº de Trabalhadores</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">{t('employees')}</label>
             <input type="number" className={inp} value={f('employeeCount')} onChange={e => s('employeeCount', e.target.value)} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5">Volume de Negócios (€/ano)</label>
+            <label className="block text-xs font-medium text-gray-500 mb-1.5">{t('revenue')}</label>
             <input type="number" className={inp} value={f('annualRevenue')} onChange={e => s('annualRevenue', e.target.value)} />
           </div>
         </div>
@@ -172,15 +170,15 @@ export default function OrganizationProfilePage() {
             className="flex items-center gap-2 bg-primary text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
           >
             {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-            {saved ? 'Guardado!' : 'Guardar'}
+            {saved ? t('savedShort') : t('save')}
           </button>
         </div>
       </Section>
 
       {/* ── Addresses ──────────────────────────────────────── */}
-      <Section title="Moradas" description="Defina a morada de sede, faturação e operacional.">
+      <Section title={t('addresses')} description={t('addressesSubtitle')}>
         <div className="space-y-3">
-          {ADDRESS_TYPES.map(({ key, label }) => {
+          {ADDRESS_TYPES.map(key => {
             const existing = (addresses as any[]).find(a => a.type === key);
             const isEdit   = editAddr?.type === key;
             return (
@@ -188,12 +186,12 @@ export default function OrganizationProfilePage() {
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-gray-400" />
-                    <span className="text-sm font-medium text-gray-700">{label}</span>
-                    {existing && <span className="text-xs text-green-600 bg-green-50 border border-green-100 px-2 py-0.5 rounded-full">Definida</span>}
+                    <span className="text-sm font-medium text-gray-700">{t(`addressType.${key}`)}</span>
+                    {existing && <span className="text-xs text-green-600 bg-green-50 border border-green-100 px-2 py-0.5 rounded-full">{t('addressSet')}</span>}
                   </div>
                   <button onClick={() => setEditAddr(isEdit ? null : (existing || { type: key, street: '', city: '', postalCode: '', region: '', country: 'PT' }))}
                     className="text-xs text-primary flex items-center gap-1 hover:underline">
-                    {isEdit ? <><X className="w-3 h-3" />Cancelar</> : <><Edit2 className="w-3 h-3" />{existing ? 'Editar' : 'Adicionar'}</>}
+                    {isEdit ? <><X className="w-3 h-3" />{t('cancel')}</> : <><Edit2 className="w-3 h-3" />{existing ? t('edit') : t('add')}</>}
                   </button>
                 </div>
                 {!isEdit && existing && (
@@ -201,15 +199,15 @@ export default function OrganizationProfilePage() {
                 )}
                 {isEdit && (
                   <div className="grid grid-cols-2 gap-3 mt-3">
-                    <div className="col-span-2"><input className={inp} value={editAddr.street || ''} onChange={e => setEditAddr((p: any) => ({ ...p, street: e.target.value }))} placeholder="Rua / Avenida, Nº, Andar" /></div>
-                    <input className={inp} value={editAddr.city || ''} onChange={e => setEditAddr((p: any) => ({ ...p, city: e.target.value }))} placeholder="Cidade" />
-                    <input className={inp} value={editAddr.postalCode || ''} onChange={e => setEditAddr((p: any) => ({ ...p, postalCode: e.target.value }))} placeholder="Código Postal" />
-                    <input className={inp} value={editAddr.region || ''} onChange={e => setEditAddr((p: any) => ({ ...p, region: e.target.value }))} placeholder="Distrito / Região" />
-                    <input className={inp} value={editAddr.country || 'PT'} onChange={e => setEditAddr((p: any) => ({ ...p, country: e.target.value }))} placeholder="País (ex: PT)" maxLength={2} />
+                    <div className="col-span-2"><input className={inp} value={editAddr.street || ''} onChange={e => setEditAddr((p: any) => ({ ...p, street: e.target.value }))} placeholder={t('street')} /></div>
+                    <input className={inp} value={editAddr.city || ''} onChange={e => setEditAddr((p: any) => ({ ...p, city: e.target.value }))} placeholder={t('city')} />
+                    <input className={inp} value={editAddr.postalCode || ''} onChange={e => setEditAddr((p: any) => ({ ...p, postalCode: e.target.value }))} placeholder={t('postalCode')} />
+                    <input className={inp} value={editAddr.region || ''} onChange={e => setEditAddr((p: any) => ({ ...p, region: e.target.value }))} placeholder={t('region')} />
+                    <input className={inp} value={editAddr.country || 'PT'} onChange={e => setEditAddr((p: any) => ({ ...p, country: e.target.value }))} placeholder={t('countryExample')} maxLength={2} />
                     <div className="col-span-2 flex justify-end gap-2">
-                      {existing && <button onClick={() => removeAddrMutation.mutate(existing.id)} className="text-xs text-red-500 flex items-center gap-1 hover:underline"><Trash2 className="w-3 h-3" />Remover</button>}
+                      {existing && <button onClick={() => removeAddrMutation.mutate(existing.id)} className="text-xs text-red-500 flex items-center gap-1 hover:underline"><Trash2 className="w-3 h-3" />{t('remove')}</button>}
                       <button onClick={() => addrMutation.mutate(editAddr)} disabled={addrMutation.isPending} className="flex items-center gap-1.5 bg-primary text-white px-3 py-1.5 rounded-lg text-xs font-medium">
-                        {addrMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} Guardar
+                        {addrMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} {t('save')}
                       </button>
                     </div>
                   </div>
@@ -221,10 +219,10 @@ export default function OrganizationProfilePage() {
       </Section>
 
       {/* ── Compliance Officers ─────────────────────────────── */}
-      <Section title="Compliance & Governance Officers"
-        description="Estes contactos alimentam workflows, notificações e atribuições de responsabilidade de governance em toda a plataforma.">
+      <Section title={t('officers')}
+        description={t('officersSubtitle')}>
         <div className="space-y-3">
-          {CONTACT_ROLES.map(({ key, label, icon: Icon, color }) => {
+          {CONTACT_ROLES.map(({ key, icon: Icon, color }) => {
             const existing = (contacts as any[]).find(c => c.role === key);
             const isEdit   = editContact?.role === key;
             return (
@@ -232,12 +230,12 @@ export default function OrganizationProfilePage() {
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
                     <Icon className={cn('w-4 h-4', color)} />
-                    <span className="text-sm font-medium text-gray-700">{label}</span>
+                    <span className="text-sm font-medium text-gray-700">{t(`contact.${key}`)}</span>
                     {existing && <span className="text-xs font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full">{existing.name}</span>}
                   </div>
                   <button onClick={() => setEditContact(isEdit ? null : (existing || { role: key, name: '', title: '', email: '', phone: '' }))}
                     className="text-xs text-primary flex items-center gap-1 hover:underline">
-                    {isEdit ? <><X className="w-3 h-3" />Cancelar</> : <><Edit2 className="w-3 h-3" />{existing ? 'Editar' : 'Designar'}</>}
+                    {isEdit ? <><X className="w-3 h-3" />{t('cancel')}</> : <><Edit2 className="w-3 h-3" />{existing ? t('edit') : t('appoint')}</>}
                   </button>
                 </div>
                 {!isEdit && existing && (
@@ -245,14 +243,14 @@ export default function OrganizationProfilePage() {
                 )}
                 {isEdit && (
                   <div className="grid grid-cols-2 gap-3 mt-3">
-                    <input className={inp} value={editContact.name || ''} onChange={e => setEditContact((p: any) => ({ ...p, name: e.target.value }))} placeholder="Nome completo *" />
-                    <input className={inp} value={editContact.title || ''} onChange={e => setEditContact((p: any) => ({ ...p, title: e.target.value }))} placeholder="Cargo / Título" />
-                    <input type="email" className={inp} value={editContact.email || ''} onChange={e => setEditContact((p: any) => ({ ...p, email: e.target.value }))} placeholder="Email" />
-                    <input className={inp} value={editContact.phone || ''} onChange={e => setEditContact((p: any) => ({ ...p, phone: e.target.value }))} placeholder="Telefone" />
+                    <input className={inp} value={editContact.name || ''} onChange={e => setEditContact((p: any) => ({ ...p, name: e.target.value }))} placeholder={t('fullName')} />
+                    <input className={inp} value={editContact.title || ''} onChange={e => setEditContact((p: any) => ({ ...p, title: e.target.value }))} placeholder={t('jobTitle')} />
+                    <input type="email" className={inp} value={editContact.email || ''} onChange={e => setEditContact((p: any) => ({ ...p, email: e.target.value }))} placeholder={t('email')} />
+                    <input className={inp} value={editContact.phone || ''} onChange={e => setEditContact((p: any) => ({ ...p, phone: e.target.value }))} placeholder={t('contactPhone')} />
                     <div className="col-span-2 flex justify-end gap-2">
-                      {existing && <button onClick={() => removeContactMutation.mutate(existing.id)} className="text-xs text-red-500 flex items-center gap-1 hover:underline"><Trash2 className="w-3 h-3" />Remover</button>}
+                      {existing && <button onClick={() => removeContactMutation.mutate(existing.id)} className="text-xs text-red-500 flex items-center gap-1 hover:underline"><Trash2 className="w-3 h-3" />{t('remove')}</button>}
                       <button onClick={() => contactMutation.mutate(editContact)} disabled={contactMutation.isPending} className="flex items-center gap-1.5 bg-primary text-white px-3 py-1.5 rounded-lg text-xs font-medium">
-                        {contactMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} Guardar
+                        {contactMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} {t('save')}
                       </button>
                     </div>
                   </div>

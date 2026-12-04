@@ -4,7 +4,8 @@
  *
  * Numbering by calendar: YYYY.MM (a second release in the same month is YYYY.MM.1, .2…).
  * Writing rules: say what the customer can now do, in plain words. Security fixes are mentioned without detail.
- * On every release: add an entry here AND set the same number in frontend/src/lib/releases.ts (a test checks it).
+ * On every release: add an entry here AND set the same number in frontend/src/lib/releases.ts (a test checks it),
+ * AND translate it in release-notes/en.ts, es.ts and fr.ts (release-notes.spec.ts checks it).
  */
 export type ChangeKind = 'novo' | 'melhorado' | 'corrigido' | 'seguranca';
 
@@ -16,6 +17,24 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+  {
+    version: '2026.12.26',
+    date: '2026-12-04',
+    title: 'Ecrãs em português, inglês, espanhol e francês',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Menus, ecrãs, ajuda, documentação, pesquisa e páginas públicas seguem o idioma escolhido.',
+          'As Novidades e as mensagens de erro chegam no mesmo idioma, e as datas seguem o formato de cada um.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: ['Títulos do menu que apareciam em inglês na versão portuguesa.'],
+      },
+    ],
+  },
   {
     version: '2026.12.25',
     date: '2026-12-03',

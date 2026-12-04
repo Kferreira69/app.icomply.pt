@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Columns2, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, MoreHorizontal, History } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LocaleSwitcher } from '@/i18n/locale-switcher';
@@ -34,6 +35,7 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
   onUseClassic: () => void;
 }) {
   const pathname = usePathname();
+  const t = useTranslations('nav');
   const { sections, allNavItems, flagsMap, userPlan } = useNavModel();
   const { starred, toggle: toggleStar, limitReached } = useStarred();
   const recents = useRecentPages(pathname, allNavItems);
@@ -54,8 +56,8 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
     const used = new Set<string>();
     const pick = (hrefs: string[]) => hrefs.flatMap(h => { const item = byHref.get(h); if (!item) return []; used.add(h); return [item]; });
     const fromDef = (a: NavAreaDef): Area => ({
-      key: a.key, label: a.label, icon: a.icon,
-      groups: a.groups.map(g => ({ label: g.label, items: pick(g.hrefs) })).filter(g => g.items.length),
+      key: a.key, label: t(`area.${a.label}`), icon: a.icon,
+      groups: a.groups.map(g => ({ label: g.label && t(`area.${g.label}`), items: pick(g.hrefs) })).filter(g => g.items.length),
     });
     // one area per governance of the classic menu (same name, icon, colour and pages)
     const governances: Area[] = (sections.find(s => s.key === 'conformidade')?.domains ?? []).map(d => ({
@@ -67,9 +69,9 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
       .filter(block => block.length);
     const built = blocks.flatMap((block, i) => block.map((a, j) => ({ ...a, startsBlock: i > 0 && j === 0 })));
     const rest = [...byHref.values()].filter(i => !used.has(i.href));
-    if (rest.length) built.push({ key: 'other', label: 'Outros', icon: MoreHorizontal, groups: [{ items: rest }], startsBlock: false });
+    if (rest.length) built.push({ key: 'other', label: t('area.other'), icon: MoreHorizontal, groups: [{ items: rest }], startsBlock: false });
     return built;
-  }, [byHref, sections]);
+  }, [byHref, sections, t]);
 
   const current = activeHref(pathname, [...byHref.keys()]);
   const currentArea = areas.find(a => a.groups.some(g => g.items.some(i => i.href === current)));
@@ -118,7 +120,7 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
         </Link>
         <button
           onClick={() => toggleStar(item.href)}
-          aria-label={isStarred ? `Tirar ${item.label} dos favoritos` : `Adicionar ${item.label} aos favoritos`}
+          aria-label={t(isStarred ? 'ui.favRemoveItem' : 'ui.favAddItem', { item: item.label.replace(/^↳\s*/, '') })}
           className={cn('absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 focus-visible:opacity-100',
             isStarred ? 'text-yellow-500' : 'text-gray-300 opacity-0 hover:text-yellow-500 group-hover/row:opacity-100')}
         >
@@ -146,7 +148,7 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
       {gatedPlan && <ProToast plan={gatedPlan} onDismiss={() => setGatedPlan(null)} />}
       {limitReached && (
         <div className="fixed bottom-6 left-1/2 z-[9999] -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-2.5 text-xs text-white shadow-2xl">
-          Limite de {MAX_STARRED} favoritos atingido. Remova um para adicionar outro.
+          {t('ui.favLimit', { max: MAX_STARRED })}
         </div>
       )}
 
@@ -157,9 +159,9 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
       >
         {/* ── rail ─────────────────────────────────────────────── */}
         {/* only the area list scrolls: the footer stays outside so the language menu is not clipped */}
-        <nav aria-label="Áreas" className="flex w-14 flex-col items-center bg-gray-900 py-2">
+        <nav aria-label={t('ui.areas')} className="flex w-14 flex-col items-center bg-gray-900 py-2">
           <div className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:#374151_transparent] [@media(max-height:800px)]:gap-0">
-          <button onClick={() => setQuickAdd(true)} title="Criar novo…" aria-label="Criar novo"
+          <button onClick={() => setQuickAdd(true)} title={t('quick.title')} aria-label={t('quick.button')}
             className={cn(railButton, 'mb-1 bg-blue-600 text-white hover:bg-blue-500 [@media(max-height:800px)]:mb-0')}>
             <Plus className="h-5 w-5" />
           </button>
@@ -190,7 +192,7 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
           <div className="flex flex-col items-center gap-1 pt-1">
             <button
               onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, metaKey: true, bubbles: true }))}
-              title="Pesquisar (Ctrl+K)" aria-label="Pesquisar" className={cn(railButton, railIdle)}>
+              title={t('ui.searchShortcut')} aria-label={t('ui.search')} className={cn(railButton, railIdle)}>
               <Search className="h-[18px] w-[18px]" />
             </button>
           </div>
@@ -203,11 +205,11 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
               : 'absolute left-14 top-0 h-full shadow-2xl')}>
             <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-3 py-3">
               <div className="min-w-0">
-                {shown.color && <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Governação</p>}
+                {shown.color && <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">{t('ui.governance')}</p>}
                 <h2 className="truncate text-sm font-bold text-gray-900" title={shown.label}>{shown.label}</h2>
               </div>
               <button onClick={() => { dismiss(); onTogglePanel(); }}
-                title={panelOpen ? 'Recolher o painel' : 'Fixar o painel'} aria-label={panelOpen ? 'Recolher o painel' : 'Fixar o painel'}
+                title={t(panelOpen ? 'ui.collapsePanel' : 'ui.pinPanel')} aria-label={t(panelOpen ? 'ui.collapsePanel' : 'ui.pinPanel')}
                 className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">
                 {panelOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
               </button>
@@ -220,19 +222,19 @@ export function NavRail({ panelOpen, onTogglePanel, onUseClassic }: {
                 </div>
               ))}
               {shown.key === 'home' && starredItems.length > 0 && (
-                <div>{heading('Favoritos')}<div className="space-y-0.5">{starredItems.map(i => row(i, 'fav'))}</div></div>
+                <div>{heading(t('ui.favourites'))}<div className="space-y-0.5">{starredItems.map(i => row(i, 'fav'))}</div></div>
               )}
               {shown.key === 'home' && recentItems.length > 0 && (
-                <div>{heading('Recentes')}<div className="space-y-0.5">{recentItems.map(i => row(i, 'rec'))}</div></div>
+                <div>{heading(t('ui.recents'))}<div className="space-y-0.5">{recentItems.map(i => row(i, 'rec'))}</div></div>
               )}
             </div>
             <div className="border-t border-gray-100 px-3 py-2">
               <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
                 <Link href="/changelog" className="flex items-center gap-1 hover:text-gray-900">
-                  <History className="h-3.5 w-3.5" /> Versão {APP_VERSION}
+                  <History className="h-3.5 w-3.5" /> {t('ui.version', { version: APP_VERSION })}
                 </Link>
                 <button onClick={onUseClassic} className="flex items-center gap-1 hover:text-gray-900">
-                  <Columns2 className="h-3.5 w-3.5" /> Menu clássico
+                  <Columns2 className="h-3.5 w-3.5" /> {t('ui.classicMenu')}
                 </button>
               </div>
               {/* the language switcher is drawn for a dark background */}
