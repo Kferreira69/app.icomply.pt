@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../permissions/permissions.guard';
@@ -12,6 +12,7 @@ describe('AuditsController routes', () => {
   const service = {
     findOne: jest.fn().mockResolvedValue({ id: 'a1' }),
     listFindings: jest.fn().mockResolvedValue([{ id: 'f1' }]),
+    createFinding: jest.fn().mockResolvedValue({ id: 'f2' }),
   };
   const allow = { canActivate: () => true };
 
@@ -24,6 +25,7 @@ describe('AuditsController routes', () => {
       .overrideGuard(PermissionsGuard).useValue(allow)
       .compile();
     app = module.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })); // as main.ts
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });
@@ -41,5 +43,15 @@ describe('AuditsController routes', () => {
     const res = await fetch(`${url}/audits/a1`);
     expect(await res.json()).toEqual({ id: 'a1' });
     expect(service.listFindings).not.toHaveBeenCalled();
+  });
+
+  it('POST /audits/:id/findings accepts a finding without a description', async () => {
+    const res = await fetch(`${url}/audits/a1/findings`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Sem MFA', severity: 'MINOR' }), // the form drops blank fields
+    });
+    expect(res.status).toBe(201);
+    expect(service.createFinding.mock.calls[0][1]).toMatchObject({ title: 'Sem MFA' });
   });
 });
