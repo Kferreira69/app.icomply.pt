@@ -2,26 +2,6 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
-  '2026.12.45': {
-    title: 'Nouveaux rapports, quatre langues et le Board Pack en PDF',
-    items: [
-      [
-        'Nouveaux rapports : état par norme et déclaration d’applicabilité, fournisseurs, politiques et acceptations, RGPD et incidents (NIS2, DORA et exploitation informatique).',
-        'Les fichiers PDF, Excel et JSON sont produits en portugais, anglais, espagnol ou français, au choix.',
-        'Le Board Pack a son propre PDF. À la demande d’approbation, le contenu est figé et les signataires disposant d’un compte sont prévenus par e-mail, lorsque l’envoi est configuré ; vous pouvez renvoyer ou retirer la demande.',
-        'Module complémentaire Advanced Reporting (59 €/mois) : tableau de bord exécutif, audits, constats et CAPA consolidés, rapports sur mesure, évolution par rapport à la période précédente et fichier joint aux envois planifiés.',
-      ],
-      [
-        'Les retards, les dates de clôture et les actions correctives se comptent de la même façon dans tous les rapports.',
-        'Le rapport d’un audit montre la preuve, les échéances dépassées et ce qui a été fait dans chaque action.',
-        'Chaque personne génère et voit les rapports des modules auxquels elle a accès.',
-      ],
-      [
-        'L’échéance du rapport final NIS2 est désormais d’un mois après la notification.',
-        'Les filtres qui ne s’appliquent pas à un rapport sont ignorés, et le fichier l’indique.',
-      ],
-    ],
-  },
   '2026.12.44': {
     title: 'Preuves et demandes de l’auditeur',
     items: [
@@ -68,6 +48,26 @@ export const RELEASES_FR: ReleaseTexts = {
         'Les noms de fichiers accentués sont conservés tels qu’ils ont été envoyés.',
       ],
       ['Protection renforcée de l’accès aux fichiers enregistrés.'],
+    ],
+  },
+  '2026.12.35': {
+    title: 'Nouveaux rapports, quatre langues et le Board Pack en PDF',
+    items: [
+      [
+        'Nouveaux rapports : état par norme et déclaration d’applicabilité, fournisseurs, politiques et acceptations, RGPD et incidents (NIS2, DORA et exploitation informatique).',
+        'Les fichiers PDF, Excel et JSON sont produits en portugais, anglais, espagnol ou français, au choix.',
+        'Le Board Pack a son propre PDF. À la demande d’approbation, le contenu est figé et les signataires disposant d’un compte sont prévenus par e-mail, lorsque l’envoi est configuré ; vous pouvez renvoyer ou retirer la demande.',
+        'Module complémentaire Advanced Reporting (59 €/mois) : tableau de bord exécutif, audits, constats et CAPA consolidés, rapports sur mesure, évolution par rapport à la période précédente et fichier joint aux envois planifiés.',
+      ],
+      [
+        'Les retards, les dates de clôture et les actions correctives se comptent de la même façon dans tous les rapports.',
+        'Le rapport d’un audit montre la preuve, les échéances dépassées et ce qui a été fait dans chaque action.',
+        'Chaque personne génère et voit les rapports des modules auxquels elle a accès.',
+      ],
+      [
+        'L’échéance du rapport final NIS2 est désormais d’un mois après la notification.',
+        'Les filtres qui ne s’appliquent pas à un rapport sont ignorés, et le fichier l’indique.',
+      ],
     ],
   },
   '2026.12.34': {

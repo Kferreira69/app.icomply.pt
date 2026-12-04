@@ -1,4 +1,4 @@
-# iComply 2026.12.45 — relatórios: conteúdos para o website
+# iComply 2026.12.35 — relatórios: conteúdos para o website
 
 Só descreve o que existe nesta versão. Substitui o que `20261204_relatorios.md` dizia sobre idiomas, PDF do board pack
 e emails. **Publicar apenas quando a versão estiver em produção.**
