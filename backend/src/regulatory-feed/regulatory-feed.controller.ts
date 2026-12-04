@@ -1,5 +1,5 @@
-import { Controller, Get, Put, Post, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
@@ -11,10 +11,70 @@ import { RegulatoryFeedService } from './regulatory-feed.service';
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('regulatory-feed')
 export class RegulatoryFeedController {
-  constructor(private svc: RegulatoryFeedService) {}
-  @Get()              @RequireModule('regulatoryChange', 1) list(@Query() q: any) { return this.svc.list(q); }
-  @Get('unread-count') @RequireModule('regulatoryChange', 1) unreadCount() { return this.svc.getUnreadCount().then(count => ({ count })); }
-  @Put(':id/read')    markRead(@Param('id') id: string) { return this.svc.markRead(id); }
-  @Put('read-all')    markAllRead() { return this.svc.markAllRead(); }
-  @Post('seed')       @RequireModule('regulatoryChange', 2) seed(@CurrentUser('organizationId') orgId: string) { return this.svc.seedSampleItems(orgId); }
+  constructor(private readonly service: RegulatoryFeedService) {}
+
+  @Get()
+  @RequireModule('regulatoryChange', 1)
+  list(@CurrentUser('organizationId') orgId: string) {
+    return this.service.list(orgId);
+  }
+
+  @Get('features')
+  @RequireModule('regulatoryChange', 1)
+  @ApiOperation({ summary: 'Add-on state, what is followed and the state of each source' })
+  features(@CurrentUser('organizationId') orgId: string) {
+    return this.service.features(orgId);
+  }
+
+  @Get('unread-count')
+  @RequireModule('regulatoryChange', 1)
+  unreadCount(@CurrentUser('organizationId') orgId: string) {
+    return this.service.unreadCount(orgId);
+  }
+
+  @Put('watch')
+  @RequireModule('regulatoryChange', 2)
+  @ApiOperation({ summary: 'Topics, sources and daily alerts (add-on)' })
+  saveWatch(@Body() dto: any, @CurrentUser() user: any) {
+    return this.service.saveWatch(user, dto);
+  }
+
+  @Post('refresh')
+  @RequireModule('regulatoryChange', 2)
+  @ApiOperation({ summary: 'Read the sources now (add-on)' })
+  refresh(@CurrentUser('organizationId') orgId: string) {
+    return this.service.refresh(orgId);
+  }
+
+  @Get('task-options')
+  @RequireModule('tasks', 2)
+  taskOptions(@CurrentUser('organizationId') orgId: string) {
+    return this.service.taskOptions(orgId);
+  }
+
+  @Put('read-all')
+  @RequireModule('regulatoryChange', 1)
+  markAllRead(@CurrentUser() user: any) {
+    return this.service.markAllRead(user);
+  }
+
+  @Put(':id/read')
+  @RequireModule('regulatoryChange', 1)
+  markRead(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.markRead(user, id);
+  }
+
+  @Post(':id/change')
+  @RequireModule('regulatoryChange', 2)
+  @ApiOperation({ summary: 'Put a publication in the register of changes (add-on)' })
+  registerChange(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.service.registerChange(user, id);
+  }
+
+  @Post(':id/task')
+  @RequireModule('tasks', 2)
+  @ApiOperation({ summary: 'Create a task from a publication (add-on)' })
+  createTask(@Param('id') id: string, @Body() dto: any, @CurrentUser() user: any) {
+    return this.service.createTask(user, id, dto);
+  }
 }

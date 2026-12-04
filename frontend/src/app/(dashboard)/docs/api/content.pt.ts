@@ -160,6 +160,22 @@ export const apiDocsPt = {
         'GET /fria/:id/report.pdf': 'PDF de uma versão: ?version=n',
       },
     },
+    regulatoryMonitoring: {
+      tag: 'Atualizações regulatórias',
+      desc: 'Publicações das fontes oficiais; seguir, alertar e criar trabalho requer o add-on Regulatory Monitoring',
+      endpoints: {
+        'GET /regulatory-feed': 'Publicações visíveis à organização',
+        'GET /regulatory-feed/features': 'Estado do add-on, escolhas e fontes',
+        'GET /regulatory-feed/unread-count': 'Número de não lidas',
+        'PUT /regulatory-feed/:id/read': 'Marcar uma como lida',
+        'PUT /regulatory-feed/read-all': 'Marcar todas como lidas',
+        'PUT /regulatory-feed/watch': 'Temas, fontes e alerta: topics, sources, emailAlerts (add-on)',
+        'POST /regulatory-feed/refresh': 'Ler as fontes agora (add-on)',
+        'GET /regulatory-feed/task-options': 'Projetos e pessoas para criar tarefas (add-on)',
+        'POST /regulatory-feed/:id/change': 'Registar como alteração (add-on)',
+        'POST /regulatory-feed/:id/task': 'Criar tarefa: projectId, title, assigneeId, dueDate (add-on)',
+      },
+    },
     auth: {
       tag: 'Autenticação',
       desc: 'Autenticação, tokens e 2FA',

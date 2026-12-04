@@ -374,6 +374,19 @@ export const helpContent: Record<string, HelpContent> = {
       'Se já tem uma DPIA, ligue-a e indique as secções para que remete.',
     ],
   },
+  'regulatory-feed': {
+    title: 'Atualizações regulatórias',
+    description: 'Publicações das fontes oficiais, filtradas pelos temas da organização.',
+    sections: [
+      { heading: 'Seguir', text: 'Em «O que seguir» escolha os temas, as fontes e se os administradores recebem um alerta diário (add-on).' },
+      { heading: 'Tratar', text: 'Registe uma publicação como alteração ou crie uma tarefa com responsável e prazo (add-on).' },
+      { heading: 'Ler', text: 'Marcar como lida vale para a sua organização. «Ver fonte» abre o texto original.' },
+    ],
+    tips: [
+      'A classificação por temas é automática: confirme sempre na fonte oficial.',
+      'A cobertura não é exaustiva; mantenha o acompanhamento das fontes que não constam da lista.',
+    ],
+  },
   vendors: {
     title: 'Fornecedores',
     description:

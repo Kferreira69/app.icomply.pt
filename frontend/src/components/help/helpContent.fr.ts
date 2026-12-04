@@ -359,6 +359,19 @@ const content: Record<string, HelpContent> = {
       'Si vous avez déjà une AIPD, reliez-la et indiquez les sections auxquelles elle renvoie.',
     ],
   },
+  'regulatory-feed': {
+    title: 'Actualités réglementaires',
+    description: 'Publications des sources officielles, filtrées par les thèmes de l’organisation.',
+    sections: [
+      { heading: 'Suivre', text: 'Dans « Ce qu’il faut suivre », choisissez les thèmes, les sources et l’alerte quotidienne aux administrateurs (add-on).' },
+      { heading: 'Traiter', text: 'Enregistrez une publication comme changement ou créez une tâche avec un responsable et une échéance (add-on).' },
+      { heading: 'Lire', text: 'Marquer comme lu vaut pour votre organisation. « Voir la source » ouvre le texte original.' },
+    ],
+    tips: [
+      'Les thèmes sont attribués automatiquement : vérifiez toujours à la source officielle.',
+      'La couverture n’est pas exhaustive ; continuez à suivre les sources absentes de la liste.',
+    ],
+  },
   vendors: {
     title: 'Fournisseurs',
     description:
