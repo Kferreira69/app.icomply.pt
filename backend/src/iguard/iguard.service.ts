@@ -3,9 +3,11 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { DeviceReportDto } from './dto/device-report.dto';
+import { DiscoveredDeviceDto } from './dto/probe-report.dto';
 import { DeviceAgent, DeviceReport, NetworkProbe, DiscoveredDevice } from '../generated/prisma/client';
 
 @Injectable()
@@ -248,7 +250,8 @@ export class IGuardService {
 
   async createProbe(orgId: string, name: string, subnetCIDR: string): Promise<NetworkProbe> {
     return this.prisma.networkProbe.create({
-      data: { organizationId: orgId, name, subnetCIDR },
+      // The token is the only credential of a public route: random, not the cuid default of the schema
+      data: { organizationId: orgId, name, subnetCIDR, probeToken: randomBytes(32).toString('hex') },
     });
   }
 
@@ -272,32 +275,19 @@ export class IGuardService {
     await this.prisma.networkProbe.delete({ where: { id: probeId } });
   }
 
+  /** `probeId` comes from ProbeTokenGuard, which authenticated the probe. */
   async submitProbeReport(
-    probeToken: string,
-    devices: Array<{
-      ipAddress: string;
-      hostname?: string;
-      macAddress?: string;
-      vendor?: string;
-      deviceCategory?: string;
-      os?: string;
-      firmwareVersion?: string;
-      openPorts?: number[];
-    }>,
+    probeId: string,
+    devices: DiscoveredDeviceDto[],
   ): Promise<{ ok: boolean; upserted: number }> {
-    const probe = await this.prisma.networkProbe.findUnique({
-      where: { probeToken },
-    });
-    if (!probe || probe.status === 'INACTIVE') {
-      throw new UnauthorizedException('Invalid or inactive probe token');
-    }
-
     let upserted = 0;
     for (const d of devices) {
+      // Prisma refuses a plain null on a Json column
+      const openPorts = d.openPorts ?? undefined;
       await this.prisma.discoveredDevice.upsert({
-        where: { probeId_ipAddress: { probeId: probe.id, ipAddress: d.ipAddress } },
+        where: { probeId_ipAddress: { probeId, ipAddress: d.ipAddress } },
         create: {
-          probeId: probe.id,
+          probeId,
           ipAddress: d.ipAddress,
           hostname: d.hostname,
           macAddress: d.macAddress,
@@ -305,7 +295,7 @@ export class IGuardService {
           deviceCategory: d.deviceCategory,
           os: d.os,
           firmwareVersion: d.firmwareVersion,
-          openPorts: d.openPorts as any,
+          openPorts,
           lastSeenAt: new Date(),
           firstSeenAt: new Date(),
         },
@@ -316,7 +306,7 @@ export class IGuardService {
           deviceCategory: d.deviceCategory,
           os: d.os,
           firmwareVersion: d.firmwareVersion,
-          openPorts: d.openPorts as any,
+          openPorts,
           lastSeenAt: new Date(),
         },
       });
@@ -324,7 +314,7 @@ export class IGuardService {
     }
 
     await this.prisma.networkProbe.update({
-      where: { id: probe.id },
+      where: { id: probeId },
       data: { lastScannedAt: new Date(), status: 'ACTIVE' },
     });
 

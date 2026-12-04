@@ -27,6 +27,8 @@ export const VALIDATION: Record<string, Record<Other, string>> = {
   '{p} must contain no more than {c} elements': { pt: '{p} não pode ter mais de {c} elementos', es: '{p} no puede tener más de {c} elementos', fr: '{p} ne doit pas contenir plus de {c} éléments' },
   '{p} must be equal to {c}': { pt: '{p} tem de ser igual a {c}', es: '{p} debe ser igual a {c}', fr: '{p} doit être égal à {c}' },
   '{p} must match {c} regular expression': { pt: '{p} não tem o formato esperado ({c})', es: '{p} no tiene el formato esperado ({c})', fr: '{p} n’a pas le format attendu ({c})' },
+  '{p} must be an ip address': { pt: '{p} tem de ser um endereço IP', es: '{p} debe ser una dirección IP', fr: '{p} doit être une adresse IP' },
+  '{p} must not contain a NUL character': { pt: '{p} não pode conter o carácter nulo', es: '{p} no puede contener el carácter nulo', fr: '{p} ne doit pas contenir le caractère nul' },
   'property {p} should not exist': { pt: 'o campo {p} não é aceite', es: 'el campo {p} no se admite', fr: 'le champ {p} n’est pas accepté' },
   'nested property {p} must be either object or array': { pt: '{p} tem de ser um objeto ou uma lista', es: '{p} debe ser un objeto o una lista', fr: '{p} doit être un objet ou une liste' },
   'an unknown value was passed to the validate function': { pt: 'o pedido não tem um formato reconhecido', es: 'la petición no tiene un formato reconocido', fr: 'la requête n’a pas un format reconnu' },

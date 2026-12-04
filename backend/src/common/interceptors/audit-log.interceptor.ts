@@ -22,6 +22,7 @@ const SKIP_BODY_LOG = [
   '/auth/accept-invite',
   '/ai-assistant/key', // the customer's AI API key
   '/public/intake/', // answers typed by people outside the platform
+  '/iguard/probe-report', // the customer's internal network: addresses, ports, firmware
 ];
 
 // Public side of the whistleblowing channel: not logged at all. The line would tie an address and a time to a report,

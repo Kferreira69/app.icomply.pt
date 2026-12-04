@@ -16,9 +16,13 @@ import {
   ApiOperation,
   ApiResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IGuardService } from './iguard.service';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { DeviceReportDto } from './dto/device-report.dto';
+import { ProbeReportDto } from './dto/probe-report.dto';
+import { ProbeTokenGuard } from './guards/probe-token.guard';
+import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { DeviceTokenGuard } from './guards/device-token.guard';
@@ -177,13 +181,23 @@ export class IGuardController {
     return this.service.getProbeDevices(id, orgId);
   }
 
+  // ─── Probe report (agent — probe token auth) ─────────────────
+
   @Post('probe-report')
+  @Public() // no user session: ProbeTokenGuard authenticates the probe
+  @UseGuards(ProbeTokenGuard)
+  // Per address, counted before the token is checked
+  @Throttle({
+    short: { limit: 2, ttl: 1_000 },
+    medium: { limit: 10, ttl: 60_000 },
+    long: { limit: 120, ttl: 3_600_000 },
+  })
   @ApiOperation({
     summary: 'Submit discovered devices from a network probe (probe token auth)',
-    description: 'Authenticate with `Authorization: Bearer <probeToken>`.',
+    description: 'Authenticate with `Authorization: Bearer <probeToken>`. No user JWT required.',
   })
-  submitProbeReport(@Body() body: { devices: any[] }, @Req() req: any) {
-    const probeToken: string = req.headers.authorization?.replace('Bearer ', '') ?? '';
-    return this.service.submitProbeReport(probeToken, body.devices);
+  @ApiResponse({ status: 201, description: '{ ok: true, upserted: number }' })
+  submitProbeReport(@Body() dto: ProbeReportDto, @Req() req: any) {
+    return this.service.submitProbeReport(req.probe.id, dto.devices);
   }
 }
