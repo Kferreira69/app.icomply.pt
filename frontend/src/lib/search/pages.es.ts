@@ -81,7 +81,7 @@ const text: PagesText = {
     '/standards/ISO_23894': ['ISO 23894 — Riesgo de IA', 'iso 31000 gestión del riesgo ia inteligencia artificial orientaciones norma lista de verificación'],
     '/environment': ['ISO 14001 · Gestión ambiental', 'esg sostenibilidad medio ambiente ambiental sga sistema de gestión ambiental aspectos e impactos ambientales objetivos metas requisitos legales residuos emisiones energía agua ruido licencias preparación emergencias evaluación del cumplimiento'],
     '/regulatory-change': ['Cambios regulatorios · Calendario', 'cambio regulatorio calendario plazos legislación nuevas leyes impacto'],
-    '/regulatory-feed': ['Feed regulatorio', 'noticias regulatorias novedades actualizaciones legislación'],
+    '/regulatory-feed': ['Feed regulatorio', 'noticias regulatorias novedades actualizaciones legislación vigilancia fuentes oficiales boe eur-lex alertas'],
     '/compliance-monitor': ['Monitor de cumplimiento', 'supervisión continua alertas puntuación tendencia'],
     '/board-reports': ['Informes para el consejo', 'board reports informes para la dirección órgano de gobierno ejecutivo'],
     '/management-body': ['Órgano de dirección', 'administración dirección consejo reuniones actas decisiones miembros'],

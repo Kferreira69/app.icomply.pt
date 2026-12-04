@@ -359,6 +359,19 @@ const content: Record<string, HelpContent> = {
       'If you already have a DPIA, link it and state the sections it refers to.',
     ],
   },
+  'regulatory-feed': {
+    title: 'Regulatory updates',
+    description: 'Publications from official sources, filtered by your organisation’s topics.',
+    sections: [
+      { heading: 'Follow', text: 'Under “What to follow” choose the topics, the sources and whether administrators get a daily alert (add-on).' },
+      { heading: 'Act', text: 'Register a publication as a change or create a task with an assignee and a due date (add-on).' },
+      { heading: 'Read', text: 'Marking as read applies to your organisation. “View source” opens the original text.' },
+    ],
+    tips: [
+      'Topics are assigned automatically: always confirm at the official source.',
+      'Coverage is not exhaustive; keep following the sources that are not in the list.',
+    ],
+  },
   vendors: {
     title: 'Vendors',
     description:

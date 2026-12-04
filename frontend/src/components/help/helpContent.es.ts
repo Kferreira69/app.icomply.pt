@@ -359,6 +359,19 @@ const content: Record<string, HelpContent> = {
       'Si ya tiene una DPIA, vincúlela e indique las secciones a las que remite.',
     ],
   },
+  'regulatory-feed': {
+    title: 'Actualidad regulatoria',
+    description: 'Publicaciones de las fuentes oficiales, filtradas por los temas de la organización.',
+    sections: [
+      { heading: 'Seguir', text: 'En «Qué seguir» elija los temas, las fuentes y si los administradores reciben una alerta diaria (add-on).' },
+      { heading: 'Tratar', text: 'Registre una publicación como cambio o cree una tarea con responsable y fecha límite (add-on).' },
+      { heading: 'Leer', text: 'Marcar como leída vale para su organización. «Ver fuente» abre el texto original.' },
+    ],
+    tips: [
+      'Los temas se asignan automáticamente: confirme siempre en la fuente oficial.',
+      'La cobertura no es exhaustiva; siga atento a las fuentes que no figuran en la lista.',
+    ],
+  },
   vendors: {
     title: 'Proveedores',
     description:
