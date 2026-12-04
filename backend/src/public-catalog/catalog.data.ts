@@ -56,7 +56,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
       { name: 'TISAX', status: 'available', appPath: '/tisax' },
       { name: 'ISO 20000-1', status: 'available', appPath: '/standards/ISO_20000' },
     ],
-    capabilities: ['Checklists por norma', 'Notificação de incidentes NIS2', 'Gestão de serviços de TI (incidentes, problemas, mudanças)', 'Monitorização de dispositivos (iGuard)'],
+    capabilities: ['Checklists por norma', 'Notificação de incidentes NIS2', 'Gestão de serviços de TI (incidentes, problemas, mudanças)', 'Monitorização de dispositivos (iGuard)', 'Add-on Vulnerability Tracking: registo de vulnerabilidades, prazos de correção por gravidade, importação CSV e relatório para auditor'],
     modules: ['soa', 'nis2', 'dora', 'cis', 'soc2', 'tisax', 'itsm', 'iguard'],
   },
   {

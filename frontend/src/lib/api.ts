@@ -1224,3 +1224,34 @@ export const environmentApi = {
     remove: (id: string) => api.delete(`/environment/obligations/${id}`),
   },
 };
+
+// ── Vulnerability Tracking ───────────────────────────────────
+const csvForm = (file: File, options: { mapping?: Record<string, string> | null; includeInfo?: boolean; sourceName?: string }) => {
+  const form = new FormData();
+  form.append('file', file);
+  if (options.mapping) form.append('mapping', JSON.stringify(options.mapping));
+  if (options.includeInfo) form.append('includeInfo', 'true');
+  if (options.sourceName) form.append('sourceName', options.sourceName);
+  return form;
+};
+const multipart = { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000 };
+
+export const vulnerabilitiesApi = {
+  features: () => api.get('/vulnerabilities/features'),
+  summary:  () => api.get('/vulnerabilities/summary'),
+  options:  () => api.get('/vulnerabilities/options'),
+  list:     (params?: Record<string, string | number>) => api.get('/vulnerabilities', { params }),
+  get:      (id: string) => api.get(`/vulnerabilities/${id}`),
+  create:   (data: Record<string, string>) => api.post('/vulnerabilities', data),
+  update:   (id: string, data: Record<string, string>) => api.patch(`/vulnerabilities/${id}`, data),
+  remove:   (id: string) => api.delete(`/vulnerabilities/${id}`),
+  addNote:  (id: string, text: string) => api.post(`/vulnerabilities/${id}/notes`, { text }),
+  linkEvidence:   (id: string, evidenceId: string) => api.post(`/vulnerabilities/${id}/evidences`, { evidenceId }),
+  unlinkEvidence: (id: string, evidenceId: string) => api.delete(`/vulnerabilities/${id}/evidences/${evidenceId}`),
+  setPolicy: (data: Record<string, string>) => api.put('/vulnerabilities/policy', data),
+  previewImport: (file: File, options: Parameters<typeof csvForm>[1]) => api.post('/vulnerabilities/import/preview', csvForm(file, options), multipart),
+  runImport:     (file: File, options: Parameters<typeof csvForm>[1]) => api.post('/vulnerabilities/import', csvForm(file, options), multipart),
+  undoImport:    (importId: string) => api.delete(`/vulnerabilities/imports/${importId}`),
+  exportCsv: () => api.get('/vulnerabilities/export.csv', { responseType: 'blob' }),
+  report:    () => api.get('/vulnerabilities/report.pdf', { responseType: 'blob' }),
+};

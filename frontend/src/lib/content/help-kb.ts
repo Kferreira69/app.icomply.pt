@@ -438,6 +438,26 @@ export const KB_CATEGORIES = [
     ],
   },
   {
+    id: 'vulnerabilidades',
+    label: 'Vulnerabilidades',
+    icon: Database,
+    color: 'bg-red-100 text-red-700',
+    articles: [
+      {
+        title: 'Como registar uma vulnerabilidade e acompanhar o prazo (add-on Vulnerability Tracking)',
+        body: 'Em Vulnerabilidades, clica "Nova vulnerabilidade" e indica o título, o ativo afetado e a gravidade (ou só a pontuação CVSS, e a gravidade segue a escala do CVSS). O prazo é calculado a partir da data de deteção com os dias que a organização definiu em "Prazos" (de início: crítica 7, alta 30, média 90, baixa 180; as informativas não têm prazo). Podes fixar um prazo à mão. Mudar os dias não altera prazos já definidos. Todos os dias, quem é responsável (ou os administradores, quando não há responsável) recebe um resumo do que está fora de prazo ou vence em 3 dias; o email leva apenas referências e datas.',
+      },
+      {
+        title: 'Como importar o CSV de uma ferramenta de análise',
+        body: 'Em Vulnerabilidades → "Importar CSV", escolhe o ficheiro (Nessus, Qualys, OpenVAS, Defender ou feito à mão; até 5000 linhas e 5 MB). Confirma as colunas e vê o que vai acontecer antes de gravar. Uma importação seguinte reconhece o que já está registado (mesmo identificador, ativo e porta) e não duplica nem altera o que decidiste; o que estava dado como corrigido e volta a aparecer é reaberto com novo prazo. Logo a seguir a uma importação podes anulá-la: saem apenas os registos em que ninguém mexeu.',
+      },
+      {
+        title: 'Como demonstrar o tratamento a um auditor',
+        body: 'Para fechar uma vulnerabilidade, escolhe o estado "Corrigida", "Risco aceite" ou "Falso positivo" e escreve a justificação; a aceitação de risco pede uma data para voltar a ser revista. Em cada registo podes ligar um risco e evidências e juntar notas, e o histórico mostra quem mudou o quê e quando. "Relatório (PDF)" resume a situação, o cumprimento dos prazos, o que está atrasado e os riscos aceites; "Exportar CSV" leva o registo completo. Sem o add-on, o que já foi registado continua visível e exportável em CSV.',
+      },
+    ],
+  },
+  {
     id: 'api',
     label: 'API & Integrações',
     icon: Database,
