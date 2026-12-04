@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { UnifiedControlsService } from '../unified-controls.service';
+import { FRAMEWORK_CATALOGUE, UnifiedControlsService } from '../unified-controls.service';
 
 const ORG = 'org-1';
 const echo = async ({ data }: any) => ({ id: 'x', ...data });
@@ -246,5 +246,38 @@ describe('UnifiedControlsService gap list', () => {
     expect(result.totalGaps).toBe(23);
     expect(result.gaps).toHaveLength(20);
     expect(result.gaps[0].controlId).toBe('G1');
+  });
+});
+
+describe('UnifiedControlsService AI Act code', () => {
+  const stored = [
+    { id: 'a', status: 'NOT_STARTED', frameworkMappings: ['AI_Act:Art9'] },
+    { id: 'b', status: 'IMPLEMENTED', frameworkMappings: ['EUAI_Act:Art9', 'GDPR:Art35'] },
+    { id: 'c', status: 'GAP', frameworkMappings: ['EUAI_Act'] },
+  ];
+  const withControls = () => {
+    const { service, prisma } = make();
+    prisma.unifiedControl.findMany = jest.fn().mockResolvedValue(stored);
+    return service;
+  };
+
+  it('uses a single code for the AI Act in the catalogue', () => {
+    const mappings = Object.values(FRAMEWORK_CATALOGUE).flat().flatMap((entry) => entry.mappings);
+    const aiAct = mappings.map((m) => m.split(':')[0]).filter((f) => /AI_?Act/i.test(f));
+    expect(new Set(aiAct)).toEqual(new Set(['AI_Act']));
+  });
+
+  it('counts controls imported with the old code under the same framework', async () => {
+    const coverage = await withControls().getCoverageMatrix(ORG);
+    expect(coverage.find((f) => f.framework === 'AI_Act')).toMatchObject({ total: 3, implemented: 1 });
+    expect(coverage.map((f) => f.framework)).not.toContain('EUAI_Act');
+
+    const impact = await withControls().getGapImpact(ORG);
+    expect(impact.frameworkImpact.map((f) => f.framework)).not.toContain('EUAI_Act');
+  });
+
+  it('lists the old code as the current one, keeping the clause', async () => {
+    const rows = await withControls().list(ORG);
+    expect(rows.map((r) => r.frameworkMappings)).toEqual([['AI_Act:Art9'], ['AI_Act:Art9', 'GDPR:Art35'], ['AI_Act']]);
   });
 });
