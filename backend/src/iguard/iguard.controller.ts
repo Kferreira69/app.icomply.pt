@@ -7,6 +7,7 @@ import {
   Param,
   Req,
   UseGuards,
+  UseInterceptors,
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ import { RegisterDeviceDto } from './dto/register-device.dto';
 import { DeviceReportDto } from './dto/device-report.dto';
 import { ProbeReportDto } from './dto/probe-report.dto';
 import { ProbeTokenGuard } from './guards/probe-token.guard';
+import { AgentReportInterceptor } from './agent-report.interceptor';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -121,16 +123,23 @@ export class IGuardController {
   // ─── Submit report (agent — device token auth) ───────────────
 
   @Post('report')
+  @Public() // no user session: DeviceTokenGuard authenticates the device
   @UseGuards(DeviceTokenGuard)
+  @UseInterceptors(AgentReportInterceptor)
+  // Per address, counted before the token is checked; the devices of an office report from the same one
+  @Throttle({
+    short: { limit: 5, ttl: 1_000 },
+    medium: { limit: 60, ttl: 60_000 },
+    long: { limit: 600, ttl: 3_600_000 },
+  })
   @ApiOperation({
     summary: 'Submit a compliance report (agent-auth via device token)',
     description:
       'Authenticate with `Authorization: Bearer <deviceToken>`. No user JWT required.',
   })
-  @ApiResponse({ status: 200, description: '{ ok: true }' })
+  @ApiResponse({ status: 201, description: '{ ok: true }' })
   submitReport(@Body() dto: DeviceReportDto, @Req() req: any) {
-    const deviceToken: string = req.device.deviceToken;
-    return this.service.submitReport(deviceToken, dto);
+    return this.service.submitReport(req.device, dto);
   }
 
   // ─── Network Probes (admin) ──────────────────────────────────

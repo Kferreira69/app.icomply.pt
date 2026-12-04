@@ -1,4 +1,4 @@
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -10,18 +10,14 @@ import {
   Max,
   MaxLength,
   Min,
-  NotContains,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AsSent, NoNul } from './agent-input';
 
 /** Devices in one report. A /22 network fits; a larger one is sent in several reports. */
 export const MAX_DEVICES_PER_REPORT = 1024;
 const MAX_PORTS_PER_DEVICE = 1024;
-// The global pipe converts implicitly (an object would arrive as "[object Object]"): validate what was sent
-const AsSent = () => Transform(({ obj, key }) => obj[key]);
-// PostgreSQL refuses the NUL character in text
-const NoNul = () => NotContains('\u0000', { message: '$property must not contain a NUL character' });
 
 export class DiscoveredDeviceDto {
   @ApiProperty({ example: '192.168.1.10' })

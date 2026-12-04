@@ -1,7 +1,6 @@
 import {
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -131,6 +130,8 @@ export class IGuardService {
       data: {
         organizationId: orgId,
         userId,
+        // The only credential of a public route: random, not the cuid default of the schema
+        deviceToken: randomBytes(32).toString('hex'),
         deviceName: dto.deviceName,
         hostname: dto.hostname,
         os: dto.os,
@@ -162,18 +163,13 @@ export class IGuardService {
 
   // ─── Agent method (device-token auth) ────────────────────────
 
+  /** `device` comes from DeviceTokenGuard, which authenticated it. */
   async submitReport(
-    deviceToken: string,
+    device: Pick<DeviceAgent, 'id' | 'deviceType' | 'agentVersion' | 'osVersion'>,
     dto: DeviceReportDto,
   ): Promise<{ ok: boolean }> {
-    const device = await this.prisma.deviceAgent.findUnique({
-      where: { deviceToken },
-    });
-
-    if (!device || device.status === 'REVOKED') {
-      throw new UnauthorizedException('Invalid or revoked device token');
-    }
-
+    // Prisma refuses a plain null on a Json column
+    const openPorts = dto.openPorts ?? undefined;
     const isServer = device.deviceType === 'SERVER';
     let score = 0;
 
@@ -201,13 +197,13 @@ export class IGuardService {
         diskEncryption: dto.diskEncryption ?? false,
         screenLock: dto.screenLock ?? false,
         antivirusEnabled: dto.antivirusEnabled ?? false,
-        osUpToDate: dto.osUpToDate,
+        osUpToDate: dto.osUpToDate ?? false,
         passwordManager: dto.passwordManager,
         screenLockTimeout: dto.screenLockTimeout,
         sshRootLoginDisabled: dto.sshRootLoginDisabled,
         firewallActive: dto.firewallActive,
         pendingPatches: dto.pendingPatches,
-        openPorts: dto.openPorts as any,
+        openPorts,
         complianceScore: score,
         rawData: dto.rawData ?? undefined,
       },
@@ -230,7 +226,7 @@ export class IGuardService {
         sshRootLoginDisabled: dto.sshRootLoginDisabled,
         firewallActive: dto.firewallActive,
         pendingPatches: dto.pendingPatches,
-        openPorts: dto.openPorts as any,
+        openPorts,
         complianceScore: score,
       },
     });
