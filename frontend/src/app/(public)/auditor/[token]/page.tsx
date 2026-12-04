@@ -37,7 +37,9 @@ export default function AuditorPortalPage() {
 
   const submitRequest = async () => {
     if (!requestForm.subject) return;
-    await auditorPortalApi.createRequest(params.token, requestForm);
+    const sent: any = await auditorPortalApi.createRequest(params.token, requestForm);
+    // the link expired or was revoked while the page was open
+    if (sent?.statusCode === 403) { setError(sent.message || t('invalidAccess')); return; }
     setShowRequestForm(false);
     setRequestForm({ subject: '', message: '', type: 'CLARIFICATION' });
     // Refresh

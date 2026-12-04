@@ -221,6 +221,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Questionário de obrigatoriedade inválido': ['Invalid screening questionnaire', 'Cuestionario de obligatoriedad no válido', 'Questionnaire d’obligation non valide'],
   'Riscos: lista inválida': ['Risks: invalid list', 'Riesgos: lista no válida', 'Risques : liste non valide'],
   'Risco inválido': ['Invalid risk', 'Riesgo no válido', 'Risque non valide'],
+  'Tarefa inválida': ['Invalid task', 'Tarea no válida', 'Tâche non valide'],
   'Disponível com o add-on DSAR Workflows.': ['Available with the DSAR Workflows add-on.', 'Disponible con el add-on DSAR Workflows.', 'Disponible avec le module DSAR Workflows.'],
   'O pedido está fechado. Reabra-o para continuar.': ['The request is closed. Reopen it to continue.', 'La solicitud está cerrada. Reábrala para continuar.', 'La demande est close. Rouvrez-la pour continuer.'],
   'Escolha uma verificação de identidade aprovada': ['Choose an approved identity verification', 'Elija una verificación de identidad aprobada', 'Choisissez une vérification d’identité approuvée'],
