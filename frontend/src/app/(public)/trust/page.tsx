@@ -43,12 +43,14 @@ interface TrustData {
     showVendors: boolean;
     showRisks: boolean;
   };
+  // null: the organisation hid that section, or (controls) records no controls at all.
   stats: {
     overallScore: number;
-    evidence: number;
-    audits: number;
-    policies: number;
-    vendors: number;
+    controlsImplemented: number | null;
+    evidence: number | null;
+    audits: number | null;
+    policies: number | null;
+    vendors: number | null;
     lastAudit: { completedAt: string; title: string } | null;
   };
   projects: TrustProject[];
@@ -80,6 +82,7 @@ const demoData = (t: Translator): TrustData => ({
   },
   stats: {
     overallScore: 87,
+    controlsImplemented: 142,
     evidence: 89,
     audits: 4,
     policies: 12,
@@ -278,18 +281,39 @@ function PolicyRow({ policy, t, dateLocale }: { policy: typeof DEMO_POLICIES[num
 
 // ─── Fetch helper ─────────────────────────────────────────────────────────────
 
-async function fetchTrustData(slug: string, locale: string): Promise<TrustData | null> {
+// unavailable: no public Trust Center at that address. failed: we could not find out (try again later).
+type TrustResult = { data: TrustData } | { error: 'unavailable' | 'failed' };
+
+async function fetchTrustData(slug: string, locale: string): Promise<TrustResult> {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
-    const res = await fetch(`${baseUrl}/api/v1/trust-center/public/${encodeURIComponent(slug)}`, {
+    // NEXT_PUBLIC_API_URL already ends in /api/v1
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
+    const res = await fetch(`${baseUrl}/trust-center/public/${encodeURIComponent(slug)}`, {
       headers: { 'Accept-Language': locale },
       next: { revalidate: 300 }, // ISR: revalidate every 5 min
     });
-    if (!res.ok) return null;
-    return res.json();
+    if (res.status === 404) return { error: 'unavailable' };
+    if (!res.ok) return { error: 'failed' };
+    return { data: await res.json() };
   } catch {
-    return null;
+    return { error: 'failed' };
   }
+}
+
+/** A real organisation was asked for and there is nothing to show: never the demo in its place. */
+function TrustError({ error, t }: { error: 'unavailable' | 'failed'; t: Translator }) {
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-6">
+      <div className="text-center max-w-md" role="alert">
+        <h1 className="text-xl font-semibold text-gray-700 mb-2">
+          {t(error === 'unavailable' ? 'unavailable' : 'loadError')}
+        </h1>
+        <p className="text-gray-500 text-sm">
+          {t(error === 'unavailable' ? 'unavailableText' : 'loadErrorText')}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -303,19 +327,22 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
   const slug = resolvedSearchParams?.org ?? '';
   const { t, locale } = await serverTranslator('trustCenter.public');
   const dateLocale = intlLocale(locale);
-  const fetched = slug ? await fetchTrustData(slug, locale) : null;
+  const result = slug ? await fetchTrustData(slug, locale) : null;
+  if (result && 'error' in result) return <TrustError error={result.error} t={t} />;
 
-  const isDemo = !fetched;
-  const data: TrustData = fetched ?? demoData(t);
+  // The demo is only for the address without ?org=
+  const isDemo = !result;
+  const data: TrustData = result ? result.data : demoData(t);
 
   const { organization: org, settings, stats, projects, updatedAt } = data;
   const accent = settings.accentColor ?? '#2563eb';
   const title = settings.customTitle ?? org.name;
 
-  // Framework count from projects
+  // Framework count from projects (the API sends none when the section is hidden, so the card goes too)
   const frameworkCount = projects.length;
-  // Controls = evidence proxy (no separate field in public API)
-  const controlsCount = stats.evidence > 0 ? Math.round(stats.evidence * 1.6) : 142;
+  const controlsCount = stats.controlsImplemented;
+  const showControls = typeof controlsCount === 'number';
+  const policyCount = stats.policies ?? 0;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -406,14 +433,18 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
             </div>
 
             <div className="grid grid-cols-2 gap-3 flex-1 w-full">
-              <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
-                <p className="text-2xl font-extrabold text-white">{frameworkCount}</p>
-                <p className="text-white/70 text-xs mt-0.5">{t('activeFrameworks')}</p>
-              </div>
-              <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
-                <p className="text-2xl font-extrabold text-white">{controlsCount}</p>
-                <p className="text-white/70 text-xs mt-0.5">{t('controlsImplemented')}</p>
-              </div>
+              {settings.showFrameworks && (
+                <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
+                  <p className="text-2xl font-extrabold text-white">{frameworkCount}</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('activeFrameworks')}</p>
+                </div>
+              )}
+              {showControls && (
+                <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
+                  <p className="text-2xl font-extrabold text-white">{controlsCount}</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('controlsImplemented')}</p>
+                </div>
+              )}
               {settings.showEvidence && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-extrabold text-white">{stats.evidence}</p>
@@ -439,9 +470,15 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
           <h2 className="text-lg font-bold text-gray-900 mb-5">{t('summary')}</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatCard value={`${stats.overallScore}%`} label={t('generalScore')} color={accent} />
-            <StatCard value={frameworkCount} label={t('activeFrameworksStat')} color={accent} />
-            <StatCard value={controlsCount} label={t('controlsImplemented')} color={accent} />
-            <StatCard value={stats.evidence} label={t('evidenceVerified')} color={accent} />
+            {settings.showFrameworks && (
+              <StatCard value={frameworkCount} label={t('activeFrameworksStat')} color={accent} />
+            )}
+            {showControls && (
+              <StatCard value={controlsCount} label={t('controlsImplemented')} color={accent} />
+            )}
+            {settings.showEvidence && (
+              <StatCard value={stats.evidence ?? 0} label={t('evidenceVerified')} color={accent} />
+            )}
           </div>
         </section>
 
@@ -463,7 +500,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
         )}
 
         {/* Recent Policies */}
-        {settings.showPolicies && (isDemo || stats.policies > 0) && (
+        {settings.showPolicies && (isDemo || policyCount > 0) && (
           <section>
             <h2 className="text-lg font-bold text-gray-900 mb-5 flex items-center gap-2">
               <svg className="w-5 h-5" style={{ color: accent }} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
@@ -502,7 +539,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
             ) : (
             <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm text-center text-gray-500 text-sm">
               {t.rich('approvedPolicies', {
-                count: stats.policies,
+                count: policyCount,
                 strong: (chunks) => <span className="font-semibold text-gray-700">{chunks}</span>,
               })}
             </div>
@@ -520,9 +557,9 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
               {t('lastAuditCompleted')}
             </h2>
             <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center gap-5">
-              <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                <svg className="w-6 h-6 text-green-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l3-3z" clipRule="evenodd"/>
+              <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                <svg className="w-6 h-6 text-gray-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
+                  <path fillRule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clipRule="evenodd"/>
                 </svg>
               </div>
               <div className="flex-1">
@@ -531,9 +568,6 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
                   {t('completedOn', { date: formatDate(stats.lastAudit.completedAt, dateLocale) })}
                 </p>
               </div>
-              <span className="bg-green-100 text-green-700 text-xs px-3 py-1.5 rounded-full font-medium self-start sm:self-auto">
-                {t('auditPassed')}
-              </span>
             </div>
           </section>
         )}

@@ -2,7 +2,7 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
-  '2026.12.31': {
+  '2026.12.38': {
     title: 'Descarga de evidencias y adjuntos',
     items: [
       ['En la pantalla Evidencias, se puede descargar cada archivo.'],
@@ -12,6 +12,33 @@ export const RELEASES_ES: ReleaseTexts = {
         'Los nombres de archivo con acentos se conservan tal como se cargaron.',
       ],
       ['Mayor protección en el acceso a los archivos guardados.'],
+    ],
+  },
+  '2026.12.34': {
+    title: "Los textos se corrigen sin esperar a una nueva versión",
+    items: [
+      [
+        "El equipo de iComply ya puede corregir un texto de la aplicación, en cualquier idioma, sin publicar una versión nueva.",
+        "La pantalla de traducciones deja de aparecer en el menú de las organizaciones cliente, donde los cambios no tenían efecto.",
+      ],
+      [
+        "Más control sobre quién puede cambiar los textos de la aplicación.",
+      ],
+    ],
+  },
+  '2026.12.30': {
+    title: "Trust Center público: solo los datos de su organización",
+    items: [
+      [
+        "La página pública se abre para quien no ha iniciado sesión y muestra los datos de su organización, en lugar de un ejemplo o de un aviso de no disponibilidad. Si lo tiene activado, compruebe en su configuración qué está visible",
+        "Los controles implementados pasan a ser los registrados. Sin controles registrados, la cifra no se muestra",
+        "Una auditoría completada deja de presentarse como «aprobada»",
+        "Las auditorías realizadas cuentan solo las completadas y los proveedores evaluados solo los que tienen evaluación",
+        "Si los datos no se pueden cargar, la página lo dice, en lugar de mostrar una organización de ejemplo",
+      ],
+      [
+        "Lo que la organización decide no mostrar deja de enviarse a la página pública",
+      ],
     ],
   },
   '2026.12.29': {

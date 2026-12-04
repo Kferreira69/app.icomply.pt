@@ -2,7 +2,7 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
-  '2026.12.31': {
+  '2026.12.38': {
     title: 'Downloading evidence and attachments',
     items: [
       ['On the Evidence screen, every file can be downloaded.'],
@@ -12,6 +12,33 @@ export const RELEASES_EN: ReleaseTexts = {
         'File names with accented characters are kept as they were uploaded.',
       ],
       ['Stronger protection of access to stored files.'],
+    ],
+  },
+  '2026.12.34': {
+    title: "Texts can be corrected without waiting for a new version",
+    items: [
+      [
+        "The iComply team can now correct a text of the application, in any language, without publishing a new version.",
+        "The Translations screen no longer appears in the menu of customer organisations, where changes had no effect.",
+      ],
+      [
+        "Tighter control over who can change the texts of the application.",
+      ],
+    ],
+  },
+  '2026.12.30': {
+    title: "Public Trust Center: only your organisation’s data",
+    items: [
+      [
+        "The public page opens for visitors who are not signed in and shows your organisation’s data, instead of an example or an unavailability notice. If you have it switched on, check in its settings what is visible",
+        "Implemented controls are now the ones recorded. With no controls recorded, the number is not shown",
+        "A completed audit is no longer presented as “passed”",
+        "Audits carried out counts completed ones only, and vendors assessed counts only those with an assessment",
+        "If the data cannot be loaded, the page says so instead of showing an example organisation",
+      ],
+      [
+        "What the organisation chooses not to show is no longer sent to the public page",
+      ],
     ],
   },
   '2026.12.29': {

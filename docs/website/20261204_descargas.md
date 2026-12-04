@@ -1,6 +1,6 @@
-# iComply 2026.12.31: descarga de evidências e anexos (conteúdos para o website)
+# iComply 2026.12.38: descarga de evidências e anexos (conteúdos para o website)
 
-Só descreve o que existe na versão 2026.12.31. **Publicar apenas depois de a versão estar em produção.** É sobretudo uma correção: não pede página nova, apenas uma nota nas novidades e, se se quiser, a pergunta frequente abaixo.
+Só descreve o que existe na versão 2026.12.38. **Publicar apenas depois de a versão estar em produção.** É sobretudo uma correção: não pede página nova, apenas uma nota nas novidades e, se se quiser, a pergunta frequente abaixo.
 
 ## Texto para a página de funcionalidades (PT)
 **Evidências à mão, para a equipa e para o auditor**
@@ -63,7 +63,7 @@ Every piece of evidence can be downloaded from the Evidence screen, under the na
 - Description (EN): Keep your compliance evidence and let auditors download it through a link with an expiry date, with no account and no public files.
 
 ## Checklist antes de publicar
-- [ ] Versão 2026.12.31 em produção
+- [ ] Versão 2026.12.38 em produção
 - [ ] Texto PT aprovado (Elementor) e tradução EN (WPML)
 - [ ] Limpar a cache do site
 - [ ] Confirmar que a página não promete mais do que a aplicação faz
