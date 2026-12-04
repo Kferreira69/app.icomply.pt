@@ -457,5 +457,11 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Cada lista só pode entrar uma vez': ['Each list can only be added once', 'Cada lista solo puede incluirse una vez', 'Chaque liste ne peut être ajoutée qu’une fois'],
   'O número de linhas vai de 1 a {max}': ['The number of rows goes from 1 to {max}', 'El número de filas va de 1 a {max}', 'Le nombre de lignes va de 1 à {max}'],
   'Escolha pelo menos um indicador ou uma lista': ['Choose at least one indicator or one list', 'Elija al menos un indicador o una lista', 'Choisissez au moins un indicateur ou une liste'],
+  // board reports
+  'Só é possível alterar um relatório em rascunho': ['Only a draft report can be changed', 'Solo se puede modificar un informe en borrador', 'Seul un rapport à l’état de brouillon peut être modifié'],
+  'A aprovação deste relatório já foi pedida': ['Approval of this report has already been requested', 'La aprobación de este informe ya se ha solicitado', 'L’approbation de ce rapport a déjà été demandée'],
+  'Este relatório não está a aguardar assinaturas': ['This report is not waiting for signatures', 'Este informe no está pendiente de firmas', 'Ce rapport n’est pas en attente de signatures'],
+  'Há signatários com o mesmo email': ['Some signatories have the same email', 'Hay firmantes con el mismo correo', 'Plusieurs signataires ont le même e-mail'],
+  'O pedido acabou de ser enviado. Aguarde uns minutos antes de reenviar.': ['The request has just been sent. Wait a few minutes before sending it again.', 'La solicitud acaba de enviarse. Espere unos minutos antes de reenviarla.', 'La demande vient d’être envoyée. Patientez quelques minutes avant de la renvoyer.'],
   'No máximo {max} relatórios guardados': ['At most {max} saved reports', 'Máximo {max} informes guardados', '{max} rapports enregistrés au maximum'],
 };

@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { LANGS } from '../../common/i18n/language';
 import { AdvancedReportingService } from '../advanced/advanced.service';
+import { boardDocuments, withApprovals } from '../report-board-pack';
+import { approvalDoneEmail, approvalRequestEmail } from '../report-email';
 import { conflicts, missing, translationsOf } from '../report-i18n';
 import { ALL_KINDS, ReportDoc } from '../report-model';
 import { reportPdf } from '../report-pdf';
@@ -125,6 +127,37 @@ describe('reports in four languages', () => {
         expect(docs[1].summary).not.toEqual(docs[0].summary);
         expect((await reportPdf(docs[3])).subarray(0, 4).toString()).toBe('%PDF');
         expect((await reportWorkbook(docs[2])).subarray(0, 2).toString()).toBe('PK');
+      }
+      expect([...missing]).toEqual([]);
+    },
+    120_000,
+  );
+
+  it.each([['with records', records()], ['with none', { organization: [{ name: 'Org' }] } as Record<string, any[]>]])(
+    'writes the board pack in every language %s',
+    async (_label, data) => {
+      missing.clear();
+      const prisma: any = (service(data) as any).prisma;
+      const docs = await boardDocuments(
+        { prisma, metrics: { getComplianceScore: async () => 72 }, organizationId: ORG, title: 'T', period: 'Q3', sections: [] },
+        LANGS,
+      );
+      for (const language of LANGS) {
+        const doc = withApprovals(
+          docs[language],
+          [{ name: 'Ana', email: 'a@x.pt', signedAt: past }, { name: 'Rui', email: 'r@x.pt' }],
+          { at: past, reference: 'abc' },
+        );
+        // the ten sections and the approvals
+        expect(doc.sections.length).toBe(11);
+        expect(text(doc)).not.toContain('undefined');
+        expect(text(doc)).not.toContain('NaN');
+        expect(text(doc)).not.toContain('Segredo');
+        expect(withApprovals(docs[language], []).notes.length).toBe(doc.notes.length);
+        expect((await reportPdf(doc)).subarray(0, 4).toString()).toBe('%PDF');
+        const notice = { lang: language, title: 'T', period: '', organization: 'O', link: 'https://x' };
+        approvalRequestEmail({ ...notice, requester: 'Ana' });
+        approvalDoneEmail(notice);
       }
       expect([...missing]).toEqual([]);
     },

@@ -72,7 +72,60 @@ export function scheduledReportEmail(o: {
   };
 }
 
+export interface BoardNotice {
+  lang: Lang;
+  title: string;
+  period: string;
+  organization: string;
+  link: string;
+}
+
+const boardName = (o: BoardNotice) => (o.period ? `${o.title} (${o.period})` : o.title);
+const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ');
+
+/** To a signatory: a document is waiting for their approval. The document itself is read in the application. */
+export function approvalRequestEmail(o: BoardNotice & { requester: string }): { subject: string; html: string } {
+  const tr = translator(o.lang);
+  return {
+    subject: oneLine(`[iComply] ${tr('Pedido de aprovação')} — ${o.title}`),
+    html: emailFrame(tr, {
+      subheading: tr('Relatórios para o Conselho'),
+      heading: tr('Pedido de aprovação'),
+      body: [
+        paragraph(tr('{requester} pede a sua aprovação do documento «{document}» de {organization}.', { requester: o.requester, document: boardName(o), organization: o.organization })),
+        paragraph(tr('Entre na aplicação com o seu utilizador, abra o documento, leia-o e assine.')),
+      ].join(''),
+      button: { label: tr('Abrir o documento'), link: o.link },
+      footer: tr('Recebe este email porque foi indicado como signatário. A aprovação só fica registada depois de assinar na aplicação.'),
+    }),
+  };
+}
+
+/** To who asked and who signed: every signature is in. */
+export function approvalDoneEmail(o: BoardNotice): { subject: string; html: string } {
+  const tr = translator(o.lang);
+  return {
+    subject: oneLine(`[iComply] ${tr('Documento aprovado')} — ${o.title}`),
+    html: emailFrame(tr, {
+      subheading: tr('Relatórios para o Conselho'),
+      heading: tr('Documento aprovado'),
+      body: paragraph(tr('O documento «{document}» de {organization} foi assinado por todos os signatários.', { document: boardName(o), organization: o.organization })),
+      button: { label: tr('Abrir o documento'), link: o.link },
+      footer: tr('Pode descarregar o PDF com o registo das assinaturas na página de Relatórios para o Conselho.'),
+    }),
+  };
+}
+
 register({
+  'Pedido de aprovação': ['Approval request', 'Solicitud de aprobación', 'Demande d’approbation'],
+  'Relatórios para o Conselho': ['Board reports', 'Informes para el Consejo', 'Rapports pour le Conseil'],
+  '{requester} pede a sua aprovação do documento «{document}» de {organization}.': ['{requester} is asking you to approve the document “{document}” of {organization}.', '{requester} solicita su aprobación del documento «{document}» de {organization}.', '{requester} demande votre approbation du document « {document} » de {organization}.'],
+  'Entre na aplicação com o seu utilizador, abra o documento, leia-o e assine.': ['Sign in to the application with your account, open the document, read it and sign.', 'Entre en la aplicación con su usuario, abra el documento, léalo y fírmelo.', 'Connectez-vous à l’application avec votre compte, ouvrez le document, lisez-le et signez.'],
+  'Abrir o documento': ['Open the document', 'Abrir el documento', 'Ouvrir le document'],
+  'Recebe este email porque foi indicado como signatário. A aprovação só fica registada depois de assinar na aplicação.': ['You receive this email because you were named as a signatory. The approval is only recorded once you sign in the application.', 'Recibe este correo porque ha sido indicado como firmante. La aprobación solo queda registrada cuando firme en la aplicación.', 'Vous recevez cet e-mail parce que vous avez été désigné signataire. L’approbation n’est enregistrée qu’après votre signature dans l’application.'],
+  'Documento aprovado': ['Document approved', 'Documento aprobado', 'Document approuvé'],
+  'O documento «{document}» de {organization} foi assinado por todos os signatários.': ['The document “{document}” of {organization} has been signed by every signatory.', 'El documento «{document}» de {organization} ha sido firmado por todos los firmantes.', 'Le document « {document} » de {organization} a été signé par tous les signataires.'],
+  'Pode descarregar o PDF com o registo das assinaturas na página de Relatórios para o Conselho.': ['You can download the PDF with the record of signatures on the Board reports page.', 'Puede descargar el PDF con el registro de firmas en la página de Informes para el Consejo.', 'Vous pouvez télécharger le PDF avec le relevé des signatures sur la page Rapports pour le Conseil.'],
   'diário': ['daily', 'diario', 'quotidien'],
   'semanal': ['weekly', 'semanal', 'hebdomadaire'],
   'mensal': ['monthly', 'mensual', 'mensuel'],

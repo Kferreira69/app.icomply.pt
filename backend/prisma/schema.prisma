@@ -4325,6 +4325,9 @@ model BoardReport {
   sections       Json?    // selected sections to include
   status         String   @default("DRAFT") // DRAFT | PENDING_APPROVAL | APPROVED | PUBLISHED
   pdfUrl         String?
+  snapshot       Json?    // the document as it was when approval was requested, in each language
+  snapshotAt     DateTime?
+  snapshotHash   String?
   approvedById   String?
   approvedAt     DateTime?
   publishedAt    DateTime?
@@ -4348,6 +4351,7 @@ model BoardReportSignoff {
   email     String
   role      String?
   signedAt  DateTime?
+  notifiedAt DateTime? // last request email sent
   ipAddress String?
   createdAt DateTime @default(now())
 

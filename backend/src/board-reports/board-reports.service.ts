@@ -1,29 +1,58 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
+import { Lang, LANGS } from '../common/i18n/language';
+import { MailService } from '../common/mail/mail.service';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { required, text, textList } from '../common/utils/input';
+import { PermissionsService } from '../permissions/permissions.service';
+import { boardDocuments, boardModules, withApprovals } from '../reports/report-board-pack';
+import { approvalDoneEmail, approvalRequestEmail } from '../reports/report-email';
+import { ReportDoc } from '../reports/report-model';
+import { reportPdf } from '../reports/report-pdf';
 
 const MAX_SIGNERS = 50;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The shortest wait between two request emails to the same person. */
+const RESEND_AFTER_MS = 5 * 60_000;
+
+export interface NotifyResult {
+  /** False when no email provider is configured: nothing leaves, whatever the lists say. */
+  emailConfigured: boolean;
+  notified: string[];
+  /** Signatories with no active account: they cannot sign yet, so they are not written to. */
+  withoutAccount: string[];
+  failed: string[];
+}
+
+// The frozen documents are only read through the PDF, which checks who is asking.
+const listed = ({ snapshot, ...report }: any) => ({ ...report, frozen: !!snapshot });
 
 @Injectable()
 export class BoardReportsService {
+  private readonly logger = new Logger(BoardReportsService.name);
+
   constructor(
     private prisma: PrismaService,
     private complianceMetrics: ComplianceMetricsService,
+    private mail: MailService,
+    private config: ConfigService,
+    private permissions: PermissionsService,
   ) {}
 
   async list(organizationId: string) {
-    return (this.prisma as any).boardReport.findMany({
+    const reports = await (this.prisma as any).boardReport.findMany({
       where: { organizationId },
       include: { signoffs: true },
       orderBy: { createdAt: 'desc' },
     });
+    return reports.map(listed);
   }
 
   // Only these fields can be set from a request. organizationId, createdById, status (workflow:
-  // DRAFT -> PENDING_APPROVAL -> APPROVED via request-signoff / sign), approvedById/At, publishedAt
-  // and pdfUrl are never taken from the body.
+  // DRAFT -> PENDING_APPROVAL -> APPROVED via request-signoff / sign), approvedById/At, publishedAt,
+  // pdfUrl and the frozen document are never taken from the body.
   private reportChanges(dto: any, creating: boolean) {
     const data: any = {};
     if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
@@ -33,12 +62,12 @@ export class BoardReportsService {
   }
 
   async create(organizationId: string, userId: string, dto: any) {
-    return (this.prisma as any).boardReport.create({
+    return listed(await (this.prisma as any).boardReport.create({
       data: { ...this.reportChanges(dto, true), organizationId, createdById: userId, status: 'DRAFT' },
-    });
+    }));
   }
 
-  async get(id: string, organizationId: string) {
+  private async own(id: string, organizationId: string) {
     const r = await (this.prisma as any).boardReport.findFirst({
       where: { id, organizationId },
       include: { signoffs: true },
@@ -47,46 +76,193 @@ export class BoardReportsService {
     return r;
   }
 
-  async update(id: string, organizationId: string, dto: any) {
-    const r = await (this.prisma as any).boardReport.findFirst({ where: { id, organizationId } });
-    if (!r) throw new NotFoundException();
-    return (this.prisma as any).boardReport.update({ where: { id }, data: this.reportChanges(dto, false) });
+  async get(id: string, organizationId: string) {
+    return listed(await this.own(id, organizationId));
   }
 
-  async requestSignoff(id: string, organizationId: string, signers: Array<{ name: string; email: string; role?: string }>) {
-    const r = await (this.prisma as any).boardReport.findFirst({ where: { id, organizationId } });
-    if (!r) throw new NotFoundException();
+  async update(id: string, organizationId: string, dto: any) {
+    const r = await this.own(id, organizationId);
+    if (r.status && r.status !== 'DRAFT') throw new BadRequestException('Só é possível alterar um relatório em rascunho');
+    return listed(await (this.prisma as any).boardReport.update({ where: { id }, data: this.reportChanges(dto, false) }));
+  }
+
+  // ── The document ──────────────────────────────────────────────
+
+  private async assertAccess(userId: string, sections: unknown) {
+    const levels = await this.permissions.getUserPermissions(userId);
+    if (!['reports', ...boardModules(sections)].every((m) => (levels?.[m] ?? 0) >= 1)) {
+      throw new ForbiddenException('Não tem acesso a um dos módulos deste relatório.');
+    }
+  }
+
+  private documents<L extends Lang>(report: any, languages: readonly L[]) {
+    return boardDocuments({
+      prisma: this.prisma,
+      metrics: this.complianceMetrics,
+      organizationId: report.organizationId,
+      title: report.title,
+      period: report.period,
+      sections: report.sections,
+    }, languages);
+  }
+
+  /**
+   * The PDF with the approvals as they are now. Once approval was requested everybody gets the content fixed at that
+   * moment; a signatory can always read it, others need the modules the document shows.
+   */
+  async pdf(id: string, organizationId: string, user: { id: string; email?: string }, language: Lang) {
+    const r = await this.own(id, organizationId);
+    const frozen = r.snapshot as Record<string, ReportDoc> | null | undefined;
+    const signatory = !!user.email && r.signoffs.some((s: any) => s.email.toLowerCase() === user.email!.toLowerCase());
+    if (!frozen || !signatory) await this.assertAccess(user.id, r.sections);
+
+    const doc: ReportDoc = frozen?.[language] ?? frozen?.pt ?? (await this.documents(r, [language]))[language];
+    const fixed = frozen && r.snapshotHash ? { at: r.snapshotAt, reference: r.snapshotHash.slice(0, 16) } : undefined;
+    const buffer = await reportPdf(withApprovals(doc, r.signoffs, fixed));
+    const day = new Date(r.snapshotAt ?? Date.now()).toISOString().slice(0, 10).replace(/-/g, '');
+    const name = String(r.title).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    return { filename: `${day}_BoardPack_${name.replace(/ /g, '_')}.pdf`, buffer };
+  }
+
+  // ── Approval ──────────────────────────────────────────────────
+
+  async requestSignoff(
+    id: string,
+    organizationId: string,
+    userId: string,
+    signers: Array<{ name: string; email: string; role?: string }>,
+    language: Lang = 'pt',
+  ) {
+    const r = await this.own(id, organizationId);
+    if (r.status && r.status !== 'DRAFT') throw new BadRequestException('A aprovação deste relatório já foi pedida');
     if (!Array.isArray(signers) || signers.length === 0) throw new BadRequestException('Indique pelo menos um signatário');
     if (signers.length > MAX_SIGNERS) throw new BadRequestException(`No máximo ${MAX_SIGNERS} signatários`);
     // Only name / email / role are taken from each signer (reportId, signedAt, memberId, ipAddress are ours).
-    const prepared = signers.map(s => {
+    const prepared = signers.map((s) => {
       const email = required(s?.email, 'Email do signatário', 200);
       if (!EMAIL_RE.test(email)) throw new BadRequestException('Email do signatário inválido');
       return { reportId: id, name: required(s?.name, 'Nome do signatário', 200), email, role: text(s?.role, 100) };
     });
-    // Create signoff records
-    const signoffs = await Promise.all(prepared.map(data =>
-      (this.prisma as any).boardReportSignoff.create({ data })
-    ));
-    await (this.prisma as any).boardReport.update({ where: { id }, data: { status: 'PENDING_APPROVAL' } });
-    return { signoffs };
+    if (new Set(prepared.map((s) => s.email.toLowerCase())).size !== prepared.length) {
+      throw new BadRequestException('Há signatários com o mesmo email');
+    }
+    await this.assertAccess(userId, r.sections);
+
+    // What is approved is fixed now, in every language, so that all signatories approve the same content.
+    const snapshot = await this.documents({ ...r, organizationId }, LANGS);
+    const snapshotHash = createHash('sha256').update(JSON.stringify(snapshot.pt)).digest('hex');
+    const claimed = await (this.prisma as any).boardReport.updateMany({
+      where: { id, organizationId, status: 'DRAFT' },
+      data: { status: 'PENDING_APPROVAL', snapshot, snapshotAt: new Date(), snapshotHash },
+    });
+    if (!claimed.count) throw new BadRequestException('A aprovação deste relatório já foi pedida');
+
+    const signoffs = await Promise.all(prepared.map((data) => (this.prisma as any).boardReportSignoff.create({ data })));
+    const delivery = await this.askToSign(r, organizationId, userId, signoffs, language);
+    return { signoffs, ...delivery };
   }
 
-  async sign(id: string, organizationId: string, email: string) {
+  /** Sends the request again to whoever has not signed. */
+  async resend(id: string, organizationId: string, userId: string, language: Lang = 'pt') {
+    const r = await this.own(id, organizationId);
+    if (r.status !== 'PENDING_APPROVAL') throw new BadRequestException('Este relatório não está a aguardar assinaturas');
+    const pending = r.signoffs.filter((s: any) => !s.signedAt);
+    const due = pending.filter((s: any) => !s.notifiedAt || Date.now() - new Date(s.notifiedAt).getTime() >= RESEND_AFTER_MS);
+    if (pending.length && !due.length) {
+      throw new BadRequestException('O pedido acabou de ser enviado. Aguarde uns minutos antes de reenviar.');
+    }
+    return this.askToSign(r, organizationId, userId, due, language);
+  }
+
+  private async accounts(organizationId: string, emails: string[]): Promise<Set<string>> {
+    if (!emails.length) return new Set();
+    const users = await this.prisma.user.findMany({
+      where: { organizationId, status: 'ACTIVE', OR: emails.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })) },
+      select: { email: true },
+    });
+    return new Set(users.map((u) => u.email.toLowerCase()));
+  }
+
+  private async notice(report: any, organizationId: string, language: Lang) {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
+    const base = this.config.get<string>('FRONTEND_URL', 'https://app.icomply.pt');
+    return {
+      lang: language,
+      title: report.title as string,
+      period: (report.period ?? '') as string,
+      organization: org?.name ?? '',
+      link: `${base}/board-reports?pack=${report.id}`,
+    };
+  }
+
+  // Only people with an account here are written to: they are the ones who can sign.
+  private async askToSign(report: any, organizationId: string, userId: string, signoffs: any[], language: Lang): Promise<NotifyResult> {
+    const result: NotifyResult = { emailConfigured: this.mail.getMode() !== 'stub', notified: [], withoutAccount: [], failed: [] };
+    const accounts = await this.accounts(organizationId, signoffs.map((s) => s.email));
+    const requester = await this.prisma.user.findFirst({ where: { id: userId, organizationId }, select: { firstName: true, lastName: true } });
+    const message = approvalRequestEmail({
+      ...(await this.notice(report, organizationId, language)),
+      requester: `${requester?.firstName ?? ''} ${requester?.lastName ?? ''}`.trim() || 'iComply',
+    });
+    for (const signoff of signoffs) {
+      if (!accounts.has(signoff.email.toLowerCase())) {
+        result.withoutAccount.push(signoff.email);
+        continue;
+      }
+      if (!result.emailConfigured) continue;
+      try {
+        await this.mail.sendDocument(signoff.email, message.subject, message.html);
+        await (this.prisma as any).boardReportSignoff.update({ where: { id: signoff.id }, data: { notifiedAt: new Date() } });
+        result.notified.push(signoff.email);
+      } catch (error: any) {
+        this.logger.error(`Approval request not sent (report ${report.id}, signature ${signoff.id}): ${error.message}`);
+        result.failed.push(signoff.email);
+      }
+    }
+    return result;
+  }
+
+  private async announceApproval(report: any, organizationId: string, signoffs: any[], language: Lang) {
+    if (this.mail.getMode() === 'stub') return;
+    try {
+      const author = report.createdById
+        ? await this.prisma.user.findFirst({ where: { id: report.createdById, organizationId, status: 'ACTIVE' }, select: { email: true } })
+        : null;
+      const accounts = await this.accounts(organizationId, signoffs.map((s) => s.email));
+      if (author) accounts.add(author.email.toLowerCase());
+      const message = approvalDoneEmail(await this.notice(report, organizationId, language));
+      for (const email of accounts) {
+        await this.mail.sendDocument(email, message.subject, message.html)
+          .catch((error) => this.logger.error(`Approval notice not sent (report ${report.id}): ${error.message}`));
+      }
+    } catch (error: any) {
+      // The signature is recorded; a notice that fails must not undo it.
+      this.logger.error(`Approval notice failed (report ${report.id}): ${error.message}`);
+    }
+  }
+
+  async sign(id: string, organizationId: string, email: string, language: Lang = 'pt') {
     if (!email) throw new NotFoundException('Signoff not found');
-    const signoff = await (this.prisma as any).boardReportSignoff.findFirst({
-      where: { reportId: id, email: { equals: email, mode: 'insensitive' }, report: { organizationId } },
-    });
+    const mine = { reportId: id, email: { equals: email, mode: 'insensitive' }, report: { organizationId } };
+    const signoff = await (this.prisma as any).boardReportSignoff.findFirst({ where: mine, include: { report: true } });
     if (!signoff) throw new NotFoundException('Signoff not found');
-    const updated = await (this.prisma as any).boardReportSignoff.update({
-      where: { id: signoff.id },
-      data: { signedAt: new Date() },
+    // The first signature stands: signing again changes nothing.
+    if (signoff.signedAt) return { id: signoff.id, signedAt: signoff.signedAt };
+
+    const signedAt = new Date();
+    await (this.prisma as any).boardReportSignoff.updateMany({
+      where: { reportId: id, email: { equals: email, mode: 'insensitive' }, signedAt: null },
+      data: { signedAt },
     });
-    // Check if all signed
     const all = await (this.prisma as any).boardReportSignoff.findMany({ where: { reportId: id } });
-    const allSigned = all.every((s: any) => s.signedAt);
-    if (allSigned) await (this.prisma as any).boardReport.update({ where: { id }, data: { status: 'APPROVED', approvedAt: new Date() } });
-    return updated;
+    if (all.every((s: any) => s.signedAt)) {
+      const approved = await (this.prisma as any).boardReport.updateMany({
+        where: { id, organizationId, status: { not: 'APPROVED' } },
+        data: { status: 'APPROVED', approvedAt: signedAt },
+      });
+      if (approved.count) await this.announceApproval(signoff.report, organizationId, all, language);
+    }
+    return { id: signoff.id, signedAt };
   }
 
   async generatePackData(id: string, organizationId: string) {
