@@ -65,6 +65,30 @@ export class ComplianceMetricsService {
     return total > 0 ? Math.round((done / total) * 100) : 0;
   }
 
+  // ── Implemented controls (number) ───────────────────────────────
+
+  /**
+   * How many applicable controls are implemented, from the same source as the score: unified controls,
+   * otherwise the SoA. null when the organisation records neither — there is no number to show then.
+   */
+  async getImplementedControlsCount(organizationId: string): Promise<number | null> {
+    const unifiedControls: Array<{ status: string }> = await (this.prisma as any).unifiedControl.findMany({
+      where: { organizationId, applicable: true },
+      select: { status: true },
+    });
+    if (unifiedControls.length > 0) {
+      return unifiedControls.filter((c) => c.status === 'IMPLEMENTED' || c.status === 'VERIFIED').length;
+    }
+
+    const soaControls: Array<{ status: string }> = await (this.prisma as any).soaControl.findMany({
+      where: { organizationId, applicable: true },
+      select: { status: true },
+    });
+    if (soaControls.length > 0) return soaControls.filter((c) => c.status === 'IMPLEMENTED').length;
+
+    return null;
+  }
+
   // ── Risk Counts by Level ────────────────────────────────────────
 
   async getRiskCounts(organizationId: string): Promise<RiskCounts> {

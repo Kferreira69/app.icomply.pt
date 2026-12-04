@@ -2,6 +2,21 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.30': {
+    title: "Trust Center público: solo los datos de su organización",
+    items: [
+      [
+        "La página pública se abre para quien no ha iniciado sesión y muestra los datos de su organización, en lugar de un ejemplo o de un aviso de no disponibilidad. Si lo tiene activado, compruebe en su configuración qué está visible",
+        "Los controles implementados pasan a ser los registrados. Sin controles registrados, la cifra no se muestra",
+        "Una auditoría completada deja de presentarse como «aprobada»",
+        "Las auditorías realizadas cuentan solo las completadas y los proveedores evaluados solo los que tienen evaluación",
+        "Si los datos no se pueden cargar, la página lo dice, en lugar de mostrar una organización de ejemplo",
+      ],
+      [
+        "Lo que la organización decide no mostrar deja de enviarse a la página pública",
+      ],
+    ],
+  },
   '2026.12.29': {
     title: "El panel principal muestra solo los datos de su organización",
     items: [[
