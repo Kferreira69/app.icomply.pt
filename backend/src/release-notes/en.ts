@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.41': {
+    title: "Files with accented names",
+    items: [[
+      "Uploading a file with accents in its name no longer fails: evidence, support attachments and policy attachments.",
+      "The “Evidence Gaps” and “Audit Report” reports are generated again.",
+    ]],
+  },
   '2026.12.40': {
     title: 'Regulatory updates from official sources',
     items: [
