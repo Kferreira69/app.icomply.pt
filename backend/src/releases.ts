@@ -40,7 +40,7 @@ export const RELEASES: Release[] = [
       {
         kind: 'corrigido',
         items: [
-          'Sem «Lembrar-me», abrir a aplicação noutro separador do mesmo navegador já não pede novo início de sessão; a sessão termina ao fechar o navegador',
+          'Sem «Lembrar-me», abrir a aplicação noutro separador do mesmo navegador já não pede novo início de sessão. A sessão dura enquanto o navegador estiver aberto; se o navegador restaurar a sessão anterior ao reabrir, pode manter-se',
           'Terminar sessão num separador termina-a também nos outros',
         ],
       },
