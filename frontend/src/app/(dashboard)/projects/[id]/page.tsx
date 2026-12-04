@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { projectsApi, tasksApi, risksApi, evidenceApi } from '@/lib/api';
 import {
@@ -12,9 +13,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { GanttChart, type GanttItem } from '@/components/gantt/GanttChart';
 
-const STATUS_LABELS: Record<string, string> = {
-  TODO: 'A Fazer', IN_PROGRESS: 'Em Curso', IN_REVIEW: 'Em Revisão', DONE: 'Concluído', CANCELLED: 'Cancelado',
-};
+const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'];
 
 const TASK_COLORS: Record<string, string> = {
   TODO:        'bg-gray-400',
@@ -46,6 +45,10 @@ export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [tab, setTab] = useState<'tasks' | 'risks' | 'evidence' | 'gantt'>('tasks');
   const qc = useQueryClient();
+  const t = useTranslations('projects');
+  const tTasks = useTranslations('tasks');
+  // Translated label for a code, or the code itself when there is none.
+  const label = (group: string, code?: string) => (code && t.has(`${group}.${code}`) ? t(`${group}.${code}`) : code);
 
   const { data: project, isLoading } = useQuery({
     queryKey: ['project', id],
@@ -121,12 +124,12 @@ export default function ProjectDetailPage() {
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-gray-900">{project.name}</h1>
               <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', getStatusColor(project.status))}>
-                {project.status}
+                {label('detail.projectStatus', project.status)}
               </span>
             </div>
             <p className="text-sm text-gray-500 mt-0.5">
-              {project.framework?.name || 'Sem framework'}
-              {project.dueDate && <> · Prazo: {formatDate(project.dueDate)}</>}
+              {project.framework?.name || t('detail.noFramework')}
+              {project.dueDate && <> · {t('detail.due', { date: formatDate(project.dueDate) })}</>}
             </p>
           </div>
         </div>
@@ -150,17 +153,17 @@ export default function ProjectDetailPage() {
             <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-gray-900">{score}%</span>
           </div>
           <div>
-            <p className="text-xs text-gray-500">Conformidade</p>
+            <p className="text-xs text-gray-500">{t('cardCompliance')}</p>
             <p className="text-sm font-semibold text-gray-900 mt-0.5">
-              {score >= 80 ? 'Bom' : score >= 50 ? 'Em progresso' : 'Atenção necessária'}
+              {score >= 80 ? t('detail.good') : score >= 50 ? t('detail.inProgress') : t('detail.needsAttention')}
             </p>
           </div>
         </div>
 
         {[
-          { icon: CheckSquare, label: 'Tarefas', value: project._count?.tasks ?? 0, color: 'text-blue-600', bg: 'bg-blue-50' },
-          { icon: AlertTriangle, label: 'Riscos', value: project._count?.risks ?? 0, color: 'text-orange-600', bg: 'bg-orange-50' },
-          { icon: FileText, label: 'Evidências', value: project._count?.evidences ?? 0, color: 'text-purple-600', bg: 'bg-purple-50' },
+          { icon: CheckSquare, label: t('cardTasks'), value: project._count?.tasks ?? 0, color: 'text-blue-600', bg: 'bg-blue-50' },
+          { icon: AlertTriangle, label: t('cardRisks'), value: project._count?.risks ?? 0, color: 'text-orange-600', bg: 'bg-orange-50' },
+          { icon: FileText, label: t('cardEvidence'), value: project._count?.evidences ?? 0, color: 'text-purple-600', bg: 'bg-purple-50' },
         ].map(c => (
           <div key={c.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
             <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', c.bg)}>
@@ -185,16 +188,16 @@ export default function ProjectDetailPage() {
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="flex items-center gap-1 p-2 border-b border-gray-100">
           <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')}>
-            <div className="flex items-center gap-1.5"><CheckSquare className="w-3.5 h-3.5" /> Tarefas</div>
+            <div className="flex items-center gap-1.5"><CheckSquare className="w-3.5 h-3.5" /> {t('cardTasks')}</div>
           </TabButton>
           <TabButton active={tab === 'gantt'} onClick={() => setTab('gantt')}>
             <div className="flex items-center gap-1.5"><BarChart2 className="w-3.5 h-3.5" /> Gantt</div>
           </TabButton>
           <TabButton active={tab === 'risks'} onClick={() => setTab('risks')}>
-            <div className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> Riscos</div>
+            <div className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5" /> {t('cardRisks')}</div>
           </TabButton>
           <TabButton active={tab === 'evidence'} onClick={() => setTab('evidence')}>
-            <div className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> Evidências</div>
+            <div className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> {t('cardEvidence')}</div>
           </TabButton>
         </div>
 
@@ -203,35 +206,35 @@ export default function ProjectDetailPage() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Tarefa', 'Estado', 'Prioridade', 'Responsável', 'Prazo'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                {['task', 'status', 'priority', 'assignee', 'due'].map(h => (
+                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t(`detail.col.${h}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {tasks.length === 0 ? (
-                <tr><td colSpan={5} className="text-center py-10 text-sm text-gray-400">Sem tarefas</td></tr>
-              ) : tasks.map((t: any) => (
-                <tr key={t.id} className={cn('border-b border-gray-100 hover:bg-gray-50', isOverdue(t.dueDate) && t.status !== 'DONE' && 'bg-red-50/30')}>
-                  <td className="px-4 py-3 text-sm font-medium text-gray-900">{t.title}</td>
+                <tr><td colSpan={5} className="text-center py-10 text-sm text-gray-400">{t('detail.noTasks')}</td></tr>
+              ) : tasks.map((task: any) => (
+                <tr key={task.id} className={cn('border-b border-gray-100 hover:bg-gray-50', isOverdue(task.dueDate) && task.status !== 'DONE' && 'bg-red-50/30')}>
+                  <td className="px-4 py-3 text-sm font-medium text-gray-900">{task.title}</td>
                   <td className="px-4 py-3">
                     <select
-                      value={t.status}
-                      onChange={e => updateTaskMutation.mutate({ taskId: t.id, status: e.target.value })}
-                      className={cn('text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer', getStatusColor(t.status))}
+                      value={task.status}
+                      onChange={e => updateTaskMutation.mutate({ taskId: task.id, status: e.target.value })}
+                      className={cn('text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer', getStatusColor(task.status))}
                     >
-                      {Object.entries(STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      {TASK_STATUSES.map(v => <option key={v} value={v}>{tTasks(`status.${v}`)}</option>)}
                     </select>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getPriorityColor(t.priority))}>{t.priority}</span>
+                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getPriorityColor(task.priority))}>{task.priority ? tTasks(`priorities.${task.priority}`) : null}</span>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">
-                    {t.assignee ? `${t.assignee.firstName} ${t.assignee.lastName}` : '—'}
+                    {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : '—'}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={cn('text-xs flex items-center gap-1', isOverdue(t.dueDate) && t.status !== 'DONE' ? 'text-red-600' : 'text-gray-500')}>
-                      <Calendar className="w-3 h-3" />{formatDate(t.dueDate)}
+                    <span className={cn('text-xs flex items-center gap-1', isOverdue(task.dueDate) && task.status !== 'DONE' ? 'text-red-600' : 'text-gray-500')}>
+                      <Calendar className="w-3 h-3" />{formatDate(task.dueDate)}
                     </span>
                   </td>
                 </tr>
@@ -245,7 +248,7 @@ export default function ProjectDetailPage() {
           <div className="p-4">
             <GanttChart
               items={ganttItems}
-              emptyMessage="Sem tarefas com datas configuradas"
+              emptyMessage={t('detail.ganttNoDates')}
             />
           </div>
         )}
@@ -255,26 +258,26 @@ export default function ProjectDetailPage() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Risco', 'Categoria', 'Nível', 'Score', 'Estado'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                {['risk', 'category', 'level', 'score', 'status'].map(h => (
+                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t(`detail.col.${h}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {risks.length === 0 ? (
-                <tr><td colSpan={5} className="text-center py-10 text-sm text-gray-400">Sem riscos</td></tr>
+                <tr><td colSpan={5} className="text-center py-10 text-sm text-gray-400">{t('detail.noRisks')}</td></tr>
               ) : risks.map((r: any) => (
                 <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3 text-sm font-medium text-gray-900">{r.title}</td>
                   <td className="px-4 py-3 text-xs text-gray-500">{r.category || '—'}</td>
                   <td className="px-4 py-3">
                     <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getRiskColor(r.inherentScore))}>
-                      {r.riskLevel}
+                      {label('detail.level', r.riskLevel)}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm font-semibold text-gray-700">{r.inherentScore}</td>
                   <td className="px-4 py-3">
-                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getStatusColor(r.status))}>{r.status}</span>
+                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getStatusColor(r.status))}>{label('detail.riskStatus', r.status)}</span>
                   </td>
                 </tr>
               ))}
@@ -287,14 +290,14 @@ export default function ProjectDetailPage() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Ficheiro', 'Estado', 'Carregado por', 'Data'].map(h => (
-                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                {['file', 'status', 'uploadedBy', 'date'].map(h => (
+                  <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t(`detail.col.${h}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {evidence.length === 0 ? (
-                <tr><td colSpan={4} className="text-center py-10 text-sm text-gray-400">Sem evidências</td></tr>
+                <tr><td colSpan={4} className="text-center py-10 text-sm text-gray-400">{t('detail.noEvidence')}</td></tr>
               ) : evidence.map((e: any) => (
                 <tr key={e.id} className="border-b border-gray-100 hover:bg-gray-50">
                   <td className="px-4 py-3">
@@ -304,7 +307,7 @@ export default function ProjectDetailPage() {
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getStatusColor(e.status))}>{e.status}</span>
+                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', getStatusColor(e.status))}>{label('detail.evidenceStatus', e.status)}</span>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">
                     {e.uploadedBy ? `${e.uploadedBy.firstName} ${e.uploadedBy.lastName}` : '—'}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect } from 'react';
 import { GitMerge, CheckCircle2, AlertTriangle, Minus, Clock, Shield } from 'lucide-react';
 import { unifiedControlsApi } from '@/lib/api';
@@ -14,9 +15,14 @@ const STATUS_SYMBOL: Record<string, { symbol: string; bg: string }> = {
   NOT_APPLICABLE: { symbol: '—', bg: 'bg-gray-800/70' },
 };
 
+const CONTROL_STATUSES = ['NOT_STARTED', 'PLANNED', 'IN_PROGRESS', 'IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE', 'GAP'];
+const DOMAINS = ['SECURITY', 'PRIVACY', 'AI_GOVERNANCE', 'ETHICS_SPEAKUP', 'WORKFORCE', 'THIRD_PARTY', 'AUDIT_ASSURANCE',
+  'REGULATORY_CHANGE', 'AML_FINANCIAL', 'ESG', 'DATA_RECORDS', 'RESILIENCE', 'QUALITY', 'CORPORATE'];
+
 const FRAMEWORKS = ['ISO27001', 'NIS2', 'DORA', 'GDPR', 'AI_Act', 'ISO42001', 'SOC2', 'CIS'];
 
 export default function CoverageMatrixPage() {
+  const t = useTranslations('governanceHub');
   const [controls, setControls] = useState<any[]>([]);
   const [frameworkSummary, setFrameworkSummary] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +43,7 @@ export default function CoverageMatrixPage() {
   if (loading) {
     return (
       <div className="p-6 flex items-center justify-center h-96 text-gray-500">
-        Building coverage matrix…
+        {t('buildingMatrix')}
       </div>
     );
   }
@@ -54,11 +60,11 @@ export default function CoverageMatrixPage() {
       <div className="p-6">
         <div className="flex items-center gap-2 mb-6">
           <GitMerge className="w-6 h-6 text-rose-400" />
-          <h1 className="text-2xl font-bold text-white">Coverage Matrix</h1>
+          <h1 className="text-2xl font-bold text-white">{t('matrixTitle')}</h1>
         </div>
         <div className="flex flex-col items-center justify-center h-64 text-center">
           <GitMerge className="w-12 h-12 text-gray-700 mb-4" />
-          <p className="text-gray-400">No controls found. Seed controls first in the Control Library.</p>
+          <p className="text-gray-400">{t('matrixEmpty')}</p>
         </div>
       </div>
     );
@@ -69,8 +75,8 @@ export default function CoverageMatrixPage() {
       <div className="flex items-center gap-2">
         <GitMerge className="w-6 h-6 text-rose-400" />
         <div>
-          <h1 className="text-2xl font-bold text-white">Coverage Matrix</h1>
-          <p className="text-gray-400 text-sm">How unified controls map across regulatory frameworks</p>
+          <h1 className="text-2xl font-bold text-white">{t('matrixTitle')}</h1>
+          <p className="text-gray-400 text-sm">{t('matrixSubtitle')}</p>
         </div>
       </div>
 
@@ -89,7 +95,7 @@ export default function CoverageMatrixPage() {
                   style={{ width: `${fw.coverage}%` }}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-1">{fw.implemented}/{fw.total} controls</p>
+              <p className="text-xs text-gray-500 mt-1">{fw.implemented}/{fw.total} {t('controlsWord')}</p>
             </div>
           ))}
         </div>
@@ -100,7 +106,7 @@ export default function CoverageMatrixPage() {
         {Object.entries(STATUS_SYMBOL).map(([k, v]) => (
           <div key={k} className="flex items-center gap-1.5 text-xs text-gray-400">
             <div className={`w-5 h-5 rounded text-center text-[10px] leading-5 text-white font-bold ${v.bg}`}>{v.symbol}</div>
-            <span>{k.replace('_', ' ')}</span>
+            <span>{CONTROL_STATUSES.includes(k) ? t(`controlStatus.${k}`) : k}</span>
           </div>
         ))}
       </div>
@@ -111,7 +117,7 @@ export default function CoverageMatrixPage() {
           <thead>
             <tr className="border-b border-gray-700">
               <th className="text-left py-3 px-3 text-gray-400 font-medium text-xs uppercase tracking-wider w-56 min-w-40 sticky left-0 bg-gray-950">
-                Control
+                {t('controlHeader')}
               </th>
               {cols.map(fw => (
                 <th key={fw} className="py-3 px-2 text-center text-gray-400 font-mono text-[11px] w-16 min-w-14">
@@ -129,7 +135,7 @@ export default function CoverageMatrixPage() {
                     <p className="text-gray-200 font-medium text-xs truncate max-w-52" title={ctrl.title}>
                       {ctrl.title}
                     </p>
-                    <p className="text-gray-600 text-[10px]">{ctrl.domain}</p>
+                    <p className="text-gray-600 text-[10px]">{DOMAINS.includes(ctrl.domain) ? t(`domain.${ctrl.domain}`) : ctrl.domain}</p>
                   </td>
                   {cols.map(fw => {
                     const mapping = (ctrl.frameworkMappings || []).find((m: string) => m.startsWith(fw + ':'));

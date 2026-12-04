@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { tisaxApi } from '@/lib/api';
@@ -7,29 +9,29 @@ import { Shield, CheckCircle2, Clock, Circle, Pencil, X, Plus, ChevronDown } fro
 
 // ── Maturity level config (0-3 scale) ────────────────────────
 const MATURITY_CONFIG: Record<number, { label: string; color: string; bg: string; ring: string }> = {
-  0: { label: 'Not Assessed', color: 'text-red-600',    bg: 'bg-red-100',    ring: 'ring-red-400' },
-  1: { label: 'Performed',    color: 'text-orange-600', bg: 'bg-orange-100', ring: 'ring-orange-400' },
-  2: { label: 'Managed',      color: 'text-yellow-600', bg: 'bg-yellow-100', ring: 'ring-yellow-400' },
-  3: { label: 'Established',  color: 'text-green-600',  bg: 'bg-green-100',  ring: 'ring-green-400' },
+  0: { label: 'maturityName.0', color: 'text-red-600',    bg: 'bg-red-100',    ring: 'ring-red-400' },
+  1: { label: 'maturityName.1',    color: 'text-orange-600', bg: 'bg-orange-100', ring: 'ring-orange-400' },
+  2: { label: 'maturityName.2',      color: 'text-yellow-600', bg: 'bg-yellow-100', ring: 'ring-yellow-400' },
+  3: { label: 'maturityName.3',  color: 'text-green-600',  bg: 'bg-green-100',  ring: 'ring-green-400' },
 };
 
 // ── TISAX chapter config ──────────────────────────────────────
 const CHAPTER_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  'IS-1':    { label: 'IS-1 — Information Security Policies',           color: 'text-blue-700',   bg: 'bg-blue-50' },
-  'IS-2':    { label: 'IS-2 — Organization of Information Security',    color: 'text-indigo-700', bg: 'bg-indigo-50' },
-  'IS-3':    { label: 'IS-3 — Human Resource Security',                 color: 'text-violet-700', bg: 'bg-violet-50' },
-  'IS-4':    { label: 'IS-4 — Asset Management',                        color: 'text-purple-700', bg: 'bg-purple-50' },
-  'IS-5':    { label: 'IS-5 — Access Control',                          color: 'text-fuchsia-700',bg: 'bg-fuchsia-50' },
-  'IS-6':    { label: 'IS-6 — Cryptography',                            color: 'text-pink-700',   bg: 'bg-pink-50' },
-  'IS-7':    { label: 'IS-7 — Physical & Environmental Security',        color: 'text-rose-700',   bg: 'bg-rose-50' },
-  'IS-8':    { label: 'IS-8 — Operations Security',                     color: 'text-red-700',    bg: 'bg-red-50' },
-  'IS-9':    { label: 'IS-9 — Communications Security',                 color: 'text-orange-700', bg: 'bg-orange-50' },
-  'IS-10':   { label: 'IS-10 — System Acquisition, Development & Maint.',color: 'text-amber-700',  bg: 'bg-amber-50' },
-  'IS-11':   { label: 'IS-11 — Supplier Relationships',                 color: 'text-yellow-700', bg: 'bg-yellow-50' },
-  'IS-12':   { label: 'IS-12 — Information Security Incident Management',color: 'text-lime-700',   bg: 'bg-lime-50' },
-  'IS-13':   { label: 'IS-13 — Business Continuity Management',         color: 'text-green-700',  bg: 'bg-green-50' },
-  'IS-14':   { label: 'IS-14 — Compliance',                             color: 'text-teal-700',   bg: 'bg-teal-50' },
-  'PROTO':   { label: 'PROTO — Prototype Protection',                   color: 'text-cyan-700',   bg: 'bg-cyan-50' },
+  'IS-1':    { label: 'chapters.IS-1',           color: 'text-blue-700',   bg: 'bg-blue-50' },
+  'IS-2':    { label: 'chapters.IS-2',    color: 'text-indigo-700', bg: 'bg-indigo-50' },
+  'IS-3':    { label: 'chapters.IS-3',                 color: 'text-violet-700', bg: 'bg-violet-50' },
+  'IS-4':    { label: 'chapters.IS-4',                        color: 'text-purple-700', bg: 'bg-purple-50' },
+  'IS-5':    { label: 'chapters.IS-5',                          color: 'text-fuchsia-700',bg: 'bg-fuchsia-50' },
+  'IS-6':    { label: 'chapters.IS-6',                            color: 'text-pink-700',   bg: 'bg-pink-50' },
+  'IS-7':    { label: 'chapters.IS-7',        color: 'text-rose-700',   bg: 'bg-rose-50' },
+  'IS-8':    { label: 'chapters.IS-8',                     color: 'text-red-700',    bg: 'bg-red-50' },
+  'IS-9':    { label: 'chapters.IS-9',                 color: 'text-orange-700', bg: 'bg-orange-50' },
+  'IS-10':   { label: 'chapters.IS-10',color: 'text-amber-700',  bg: 'bg-amber-50' },
+  'IS-11':   { label: 'chapters.IS-11',                 color: 'text-yellow-700', bg: 'bg-yellow-50' },
+  'IS-12':   { label: 'chapters.IS-12',color: 'text-lime-700',   bg: 'bg-lime-50' },
+  'IS-13':   { label: 'chapters.IS-13',         color: 'text-green-700',  bg: 'bg-green-50' },
+  'IS-14':   { label: 'chapters.IS-14',                             color: 'text-teal-700',   bg: 'bg-teal-50' },
+  'PROTO':   { label: 'chapters.PROTO',                   color: 'text-cyan-700',   bg: 'bg-cyan-50' },
 };
 
 // ── TISAX label config ────────────────────────────────────────
@@ -41,20 +43,21 @@ const LABEL_CONFIG: Record<string, { label: string; color: string; bg: string }>
 
 // ── Assessment status config ──────────────────────────────────
 const ASSESSMENT_STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  PLANNED:    { label: 'Planned',     color: 'text-blue-600',   bg: 'bg-blue-50' },
-  IN_PROGRESS:{ label: 'In Progress', color: 'text-yellow-600', bg: 'bg-yellow-50' },
-  COMPLETED:  { label: 'Completed',   color: 'text-green-600',  bg: 'bg-green-50' },
-  PASSED:     { label: 'Passed',      color: 'text-emerald-600',bg: 'bg-emerald-50' },
-  FAILED:     { label: 'Failed',      color: 'text-red-600',    bg: 'bg-red-50' },
+  PLANNED:    { label: 'assessmentStatus.PLANNED',     color: 'text-blue-600',   bg: 'bg-blue-50' },
+  IN_PROGRESS:{ label: 'assessmentStatus.IN_PROGRESS', color: 'text-yellow-600', bg: 'bg-yellow-50' },
+  COMPLETED:  { label: 'assessmentStatus.COMPLETED',   color: 'text-green-600',  bg: 'bg-green-50' },
+  PASSED:     { label: 'assessmentStatus.PASSED',      color: 'text-emerald-600',bg: 'bg-emerald-50' },
+  FAILED:     { label: 'assessmentStatus.FAILED',      color: 'text-red-600',    bg: 'bg-red-50' },
 };
 
 // ── Maturity dot ─────────────────────────────────────────────
 function MaturityDot({ level }: { level: number }) {
+  const t = useTranslations('tisax');
   const cfg = MATURITY_CONFIG[level] ?? MATURITY_CONFIG[0];
   return (
     <span
       className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ring-2 ${cfg.ring} ${cfg.bg} ${cfg.color}`}
-      title={cfg.label}
+      title={t(cfg.label)}
     >
       {level}
     </span>
@@ -71,6 +74,8 @@ function ControlEditModal({
   onClose: () => void;
   onSave: (data: any) => void;
 }) {
+  const t = useTranslations('tisax');
+  const tCommon = useTranslations('common');
   const [form, setForm] = useState({
     maturityLevel: control.maturityLevel ?? 0,
     evidence: control.evidence ?? '',
@@ -101,7 +106,7 @@ function ControlEditModal({
           {/* Maturity Level selector */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Maturity Level
+              {t('maturityLevelField')}
             </label>
             <div className="grid grid-cols-4 gap-2">
               {([0, 1, 2, 3] as const).map(lvl => {
@@ -123,35 +128,35 @@ function ControlEditModal({
                     >
                       {lvl}
                     </span>
-                    {cfg.label}
+                    {t(cfg.label)}
                   </button>
                 );
               })}
             </div>
             <div className="mt-2 flex items-center gap-2">
-              <span className="text-xs text-gray-500">Target:</span>
+              <span className="text-xs text-gray-500">{t('targetPrefix')}</span>
               <MaturityDot level={control.targetLevel ?? 3} />
-              <span className="text-xs text-gray-400">Level {control.targetLevel ?? 3}</span>
+              <span className="text-xs text-gray-400">{t('levelPrefix')} {control.targetLevel ?? 3}</span>
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidence</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidenceField')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
               rows={3}
-              placeholder="Describe evidence or link to artifacts..."
+              placeholder={t('evidencePlaceholder')}
               value={form.evidence}
               onChange={e => set('evidence', e.target.value)}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
               rows={2}
-              placeholder="Internal notes..."
+              placeholder={t('notesPlaceholder')}
               value={form.notes}
               onChange={e => set('notes', e.target.value)}
             />
@@ -163,7 +168,7 @@ function ControlEditModal({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
           >
-            Cancel
+            {tCommon('cancel')}
           </button>
           <button
             onClick={() =>
@@ -175,7 +180,7 @@ function ControlEditModal({
             }
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
           >
-            Save
+            {tCommon('save')}
           </button>
         </div>
       </div>
@@ -191,6 +196,8 @@ function NewAssessmentModal({
   onClose: () => void;
   onSave: (data: any) => void;
 }) {
+  const tCommon = useTranslations('common');
+  const t = useTranslations('tisax');
   const [form, setForm] = useState({
     assessmentScope: '',
     label: 'INFO',
@@ -207,7 +214,7 @@ function NewAssessmentModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
         <div className="p-5 border-b flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-900">New TISAX Assessment</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('newTisaxAssessment')}</h2>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded">
             <X className="w-4 h-4 text-gray-400" />
           </button>
@@ -216,12 +223,12 @@ function NewAssessmentModal({
         <div className="p-5 space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Assessment Scope <span className="text-red-500">*</span>
+              {t('assessmentScopeField')} <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="e.g. IT Infrastructure, Connected Vehicles Platform..."
+              placeholder={t('assessmentScopePlaceholder')}
               value={form.assessmentScope}
               onChange={e => set('assessmentScope', e.target.value)}
             />
@@ -229,46 +236,49 @@ function NewAssessmentModal({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Label</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('label')}</label>
               <select
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 value={form.label}
                 onChange={e => set('label', e.target.value)}
               >
+                {/* i18n-ignore */}
                 <option value="INFO">INFO</option>
+                {/* i18n-ignore */}
                 <option value="PROTO">PROTO</option>
+                {/* i18n-ignore */}
                 <option value="DATA_PROVIDER">DATA PROVIDER</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Target Level</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('targetLevelField')}</label>
               <select
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 value={form.targetLevel}
                 onChange={e => set('targetLevel', Number(e.target.value))}
               >
-                <option value={1}>1 — Performed</option>
-                <option value={2}>2 — Managed</option>
-                <option value={3}>3 — Established</option>
+                <option value={1}>{t('maturity_1')}</option>
+                <option value={2}>{t('maturity_2')}</option>
+                <option value={3}>{t('maturity_3')}</option>
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Audit Body</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('auditBodyField')}</label>
               <input
                 type="text"
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="e.g. TÜV Rheinland, DNV..."
+                placeholder={t('auditBodyPlaceholder')}
                 value={form.auditBody}
                 onChange={e => set('auditBody', e.target.value)}
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Assessment Date</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('assessmentDateField')}</label>
               <input
                 type="date"
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -279,11 +289,11 @@ function NewAssessmentModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
               rows={3}
-              placeholder="Additional context or notes..."
+              placeholder={t('contextPlaceholder')}
               value={form.notes}
               onChange={e => set('notes', e.target.value)}
             />
@@ -295,7 +305,7 @@ function NewAssessmentModal({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
           >
-            Cancel
+            {tCommon('cancel')}
           </button>
           <button
             disabled={!isValid}
@@ -311,7 +321,7 @@ function NewAssessmentModal({
             }
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Create Assessment
+            {t('createAssessment')}
           </button>
         </div>
       </div>
@@ -321,6 +331,9 @@ function NewAssessmentModal({
 
 // ── Main Page ─────────────────────────────────────────────────
 export default function TisaxPage() {
+  const locale = useLocale();
+  const t = useTranslations('tisax');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<'requirements' | 'assessments'>('requirements');
   const [editControl, setEditControl] = useState<any>(null);
@@ -388,41 +401,42 @@ export default function TisaxPage() {
           <Shield className="w-5 h-5 text-white" />
         </div>
         <div>
+          {/* i18n-ignore */}
           <h1 className="text-2xl font-bold text-gray-900">TISAX</h1>
-          <p className="text-sm text-gray-500">VDA ISA 6.0 — Automotive Information Security Assessment</p>
+          <p className="text-sm text-gray-500">{t('headerSubtitle')}</p>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="text-center py-16 text-gray-400">Loading...</div>
+        <div className="text-center py-16 text-gray-400">{tCommon('loading')}</div>
       ) : !dashboard ? null : (
         <>
           {/* Stat cards + average maturity */}
           <div className="grid grid-cols-5 gap-4">
             <div className="bg-gray-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-gray-500 uppercase mb-2">Total Requirements</div>
+              <div className="text-xs font-medium text-gray-500 uppercase mb-2">{t('totalRequirements')}</div>
               <div className="text-3xl font-bold text-gray-800">{stats.total ?? controls.length}</div>
             </div>
             <div className="bg-green-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-green-600 uppercase mb-2">Met Target</div>
+              <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('metTarget')}</div>
               <div className="text-3xl font-bold text-green-700">{stats.metTarget ?? 0}</div>
             </div>
             <div className="bg-yellow-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-yellow-600 uppercase mb-2">In Progress</div>
+              <div className="text-xs font-medium text-yellow-600 uppercase mb-2">{t('inProgress')}</div>
               <div className="text-3xl font-bold text-yellow-700">{stats.inProgress ?? 0}</div>
             </div>
             <div className="bg-red-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-red-500 uppercase mb-2">Not Assessed</div>
+              <div className="text-xs font-medium text-red-500 uppercase mb-2">{t('notAssessed')}</div>
               <div className="text-3xl font-bold text-red-600">{stats.notAssessed ?? 0}</div>
             </div>
 
             {/* Average maturity — prominent */}
             <div className="bg-blue-700 rounded-xl p-4 flex flex-col items-center justify-center text-center">
-              <div className="text-xs font-medium text-blue-200 uppercase mb-1">Avg Maturity</div>
+              <div className="text-xs font-medium text-blue-200 uppercase mb-1">{t('avgMaturity')}</div>
               <div className="text-4xl font-extrabold text-white leading-none">
                 {typeof avgMaturity === 'number' ? avgMaturity.toFixed(1) : '—'}
               </div>
-              <div className="text-xs text-blue-200 mt-1">out of 3</div>
+              <div className="text-xs text-blue-200 mt-1">{t('outOf3')}</div>
               {/* Simple maturity bar */}
               <div className="mt-2 w-full bg-blue-900 rounded-full h-1.5">
                 <div
@@ -446,7 +460,7 @@ export default function TisaxPage() {
                       : 'border-transparent text-gray-500 hover:text-gray-700'
                   }`}
                 >
-                  {tab === 'requirements' ? `Requirements (${controls.length})` : `Assessments (${assessments.length})`}
+                  {tab === 'requirements' ? t('tabRequirements', { count: controls.length }) : t('tabAssessments', { count: assessments.length })}
                 </button>
               ))}
             </nav>
@@ -456,7 +470,7 @@ export default function TisaxPage() {
           {activeTab === 'requirements' && (
             <div className="space-y-3">
               {sortedChapters.length === 0 && (
-                <div className="text-center py-12 text-gray-400">No requirements found.</div>
+                <div className="text-center py-12 text-gray-400">{t('noRequirements')}</div>
               )}
               {sortedChapters.map(chapter => {
                 const items = byChapter[chapter] ?? [];
@@ -472,10 +486,10 @@ export default function TisaxPage() {
                       onClick={() => toggleChapter(chapter)}
                     >
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-semibold ${cfg.color}`}>{cfg.label}</span>
-                        <span className={`text-xs ${cfg.color} opacity-70`}>({items.length} requirements)</span>
+                        <span className={`text-sm font-semibold ${cfg.color}`}>{CHAPTER_CONFIG[chapter] ? t(cfg.label) : cfg.label}</span>
+                        <span className={`text-xs ${cfg.color} opacity-70`}>({items.length} {t('requirementsSuffix')}</span>
                         <span className={`text-xs font-medium ml-1 ${cfg.color} opacity-80`}>
-                          {metCount}/{items.length} at target
+                          {metCount}/{items.length} {t('atTarget')}
                         </span>
                       </div>
                       <ChevronDown
@@ -513,7 +527,7 @@ export default function TisaxPage() {
 
                               {/* Target level indicator */}
                               <div className="flex items-center gap-1 flex-shrink-0">
-                                <span className="text-xs text-gray-400">Target</span>
+                                <span className="text-xs text-gray-400">{t('colTarget')}</span>
                                 <MaturityDot level={tgtLvl} />
                               </div>
 
@@ -558,13 +572,13 @@ export default function TisaxPage() {
                   className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
-                  New Assessment
+                  {t('buttonNewAssessment')}
                 </button>
               </div>
 
               {assessments.length === 0 && (
                 <div className="text-center py-16 text-gray-400">
-                  No assessments yet. Click &ldquo;New Assessment&rdquo; to create one.
+                  {t('noAssessments')}
                 </div>
               )}
 
@@ -581,7 +595,7 @@ export default function TisaxPage() {
                           {labelCfg.label}
                         </span>
                         <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusCfg.bg} ${statusCfg.color}`}>
-                          {statusCfg.label}
+                          {ASSESSMENT_STATUS_CONFIG[a.status] ? t(statusCfg.label) : statusCfg.label}
                         </span>
                       </div>
 
@@ -589,19 +603,19 @@ export default function TisaxPage() {
                       <div>
                         <p className="text-sm font-semibold text-gray-900 truncate">{a.assessmentScope}</p>
                         {a.auditBody && (
-                          <p className="text-xs text-gray-500 mt-0.5">Audit body: {a.auditBody}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">{t('auditBodyPrefix')} {a.auditBody}</p>
                         )}
                       </div>
 
                       {/* Target maturity + date */}
                       <div className="flex items-center justify-between text-xs text-gray-500">
                         <div className="flex items-center gap-1.5">
-                          <span>Target:</span>
+                          <span>{t('targetPrefix')}</span>
                           <MaturityDot level={a.targetLevel ?? 2} />
-                          <span className={tgtCfg.color}>{tgtCfg.label}</span>
+                          <span className={tgtCfg.color}>{t(tgtCfg.label)}</span>
                         </div>
                         {a.assessmentDate && (
-                          <span>{new Date(a.assessmentDate).toLocaleDateString()}</span>
+                          <span>{new Date(a.assessmentDate).toLocaleDateString(intlLocale(locale))}</span>
                         )}
                       </div>
 

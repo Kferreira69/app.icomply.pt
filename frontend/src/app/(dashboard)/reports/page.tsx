@@ -15,7 +15,7 @@ function StatusIcon({ status }: { status: string }) {
   return <Clock className="w-4 h-4 text-yellow-500 animate-pulse" />;
 }
 
-async function triggerDownload(report: any) {
+async function triggerDownload(report: any, t: ReturnType<typeof useTranslations>) {
   try {
     const res = await reportsApi.download(report.id);
     const ext: Record<string, string> = { PDF: 'pdf', EXCEL: 'xlsx', JSON: 'json' };
@@ -30,11 +30,13 @@ async function triggerDownload(report: any) {
     URL.revokeObjectURL(url);
   } catch (e: any) {
     console.error('Download failed', e);
-    alert(`Erro ao descarregar relatório: ${e?.response?.data?.message || e?.message || 'Erro desconhecido'}`);
+    alert(t('downloadError', { message: e?.response?.data?.message || e?.message || t('unknownError') }));
   }
 }
 
 function ScheduledReportsPanel() {
+  const t = useTranslations('reports');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [newSched, setNewSched] = useState({ name: '', type: 'COMPLIANCE_SUMMARY', format: 'PDF', frequency: 'MONTHLY', recipients: '' });
@@ -71,18 +73,19 @@ function ScheduledReportsPanel() {
     setEditingSchedule(s);
   };
 
-  const FREQ_LABELS: Record<string, string> = { DAILY: 'Diário', WEEKLY: 'Semanal', MONTHLY: 'Mensal', QUARTERLY: 'Trimestral' };
+  const FREQUENCIES = ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY'];
+  const SCHEDULE_TYPES = ['COMPLIANCE_SUMMARY', 'RISK_REGISTER', 'TASK_STATUS', 'EVIDENCE_GAP'];
   const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-          <CalendarClock className="w-4 h-4 text-gray-500" /> Relatórios Automáticos
+          <CalendarClock className="w-4 h-4 text-gray-500" /> {t('scheduled.title')}
         </h3>
         <button onClick={() => setShowForm(p => !p)}
           className="flex items-center gap-1.5 text-sm text-primary hover:underline">
-          <Plus className="w-4 h-4" /> Novo agendamento
+          <Plus className="w-4 h-4" /> {t('scheduled.new')}
         </button>
       </div>
 
@@ -90,29 +93,29 @@ function ScheduledReportsPanel() {
         <div className="bg-gray-50 rounded-xl p-4 mb-4 space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <input className={inp} value={newSched.name} onChange={e => setNewSched(p => ({ ...p, name: e.target.value }))} placeholder="Nome do agendamento (ex: Relatório Mensal GDPR)" />
+              <input className={inp} value={newSched.name} onChange={e => setNewSched(p => ({ ...p, name: e.target.value }))} placeholder={t('scheduled.namePlaceholderExample')} />
             </div>
             <select className={inp} value={newSched.type} onChange={e => setNewSched(p => ({ ...p, type: e.target.value }))}>
-              <option value="COMPLIANCE_SUMMARY">Resumo Conformidade</option>
-              <option value="RISK_REGISTER">Registo de Riscos</option>
-              <option value="TASK_STATUS">Estado de Tarefas</option>
-              <option value="EVIDENCE_GAP">Gap de Evidências</option>
+              <option value="COMPLIANCE_SUMMARY">{t('scheduled.types.COMPLIANCE_SUMMARY')}</option>
+              <option value="RISK_REGISTER">{t('scheduled.types.RISK_REGISTER')}</option>
+              <option value="TASK_STATUS">{t('scheduled.types.TASK_STATUS')}</option>
+              <option value="EVIDENCE_GAP">{t('scheduled.types.EVIDENCE_GAP')}</option>
             </select>
             <select className={inp} value={newSched.frequency} onChange={e => setNewSched(p => ({ ...p, frequency: e.target.value }))}>
-              {Object.entries(FREQ_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {FREQUENCIES.map(k => <option key={k} value={k}>{t(`scheduled.freq.${k}`)}</option>)}
             </select>
             <div className="col-span-2">
               <input className={inp} value={newSched.recipients}
                 onChange={e => setNewSched(p => ({ ...p, recipients: e.target.value }))}
-                placeholder="Emails dos destinatários (separados por vírgula)" />
+                placeholder={t('scheduled.recipientsPlaceholder')} />
             </div>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setShowForm(false)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-100">Cancelar</button>
+            <button onClick={() => setShowForm(false)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-100">{tc('cancel')}</button>
             <button onClick={() => createMutation.mutate({ ...newSched, recipients: newSched.recipients.split(',').map(e => e.trim()).filter(Boolean) })}
               disabled={!newSched.name || createMutation.isPending}
               className="flex-1 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
-              {createMutation.isPending ? 'A criar...' : 'Criar agendamento'}
+              {createMutation.isPending ? t('scheduled.creating') : t('scheduled.create')}
             </button>
           </div>
         </div>
@@ -122,17 +125,17 @@ function ScheduledReportsPanel() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
             <div className="border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Editar Agendamento</h2>
+              <h2 className="text-lg font-bold">{t('scheduled.editTitle')}</h2>
               <button onClick={() => setEditingSchedule(null)} className="p-2 hover:bg-gray-100 rounded-xl"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-3">
-              <input className={inp} value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} placeholder="Nome do agendamento" />
+              <input className={inp} value={editForm.name} onChange={e => setEditForm(p => ({ ...p, name: e.target.value }))} placeholder={t('scheduled.namePlaceholder')} />
               <div className="grid grid-cols-2 gap-3">
                 <select className={inp} value={editForm.type} onChange={e => setEditForm(p => ({ ...p, type: e.target.value }))}>
-                  <option value="COMPLIANCE_SUMMARY">Resumo Conformidade</option>
-                  <option value="RISK_REGISTER">Registo de Riscos</option>
-                  <option value="TASK_STATUS">Estado de Tarefas</option>
-                  <option value="EVIDENCE_GAP">Gap de Evidências</option>
+                  <option value="COMPLIANCE_SUMMARY">{t('scheduled.types.COMPLIANCE_SUMMARY')}</option>
+                  <option value="RISK_REGISTER">{t('scheduled.types.RISK_REGISTER')}</option>
+                  <option value="TASK_STATUS">{t('scheduled.types.TASK_STATUS')}</option>
+                  <option value="EVIDENCE_GAP">{t('scheduled.types.EVIDENCE_GAP')}</option>
                 </select>
                 <select className={inp} value={editForm.format} onChange={e => setEditForm(p => ({ ...p, format: e.target.value }))}>
                   <option value="PDF">PDF</option>
@@ -141,16 +144,16 @@ function ScheduledReportsPanel() {
                 </select>
               </div>
               <select className={inp} value={editForm.frequency} onChange={e => setEditForm(p => ({ ...p, frequency: e.target.value }))}>
-                {Object.entries(FREQ_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {FREQUENCIES.map(k => <option key={k} value={k}>{t(`scheduled.freq.${k}`)}</option>)}
               </select>
-              <input className={inp} value={editForm.recipients} onChange={e => setEditForm(p => ({ ...p, recipients: e.target.value }))} placeholder="Emails dos destinatários (separados por vírgula)" />
+              <input className={inp} value={editForm.recipients} onChange={e => setEditForm(p => ({ ...p, recipients: e.target.value }))} placeholder={t('scheduled.recipientsPlaceholder')} />
               <div className="flex gap-3 pt-2">
-                <button onClick={() => setEditingSchedule(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Cancelar</button>
+                <button onClick={() => setEditingSchedule(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
                 <button
                   onClick={() => updateMutation.mutate({ id: editingSchedule.id, data: { ...editForm, recipients: editForm.recipients.split(',').map((e: string) => e.trim()).filter(Boolean) } })}
                   disabled={!editForm.name || updateMutation.isPending}
                   className="flex-1 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold disabled:opacity-50 hover:bg-primary/90">
-                  {updateMutation.isPending ? 'A guardar...' : 'Guardar alterações'}
+                  {updateMutation.isPending ? tc('saving') : t('scheduled.saveChanges')}
                 </button>
               </div>
             </div>
@@ -159,7 +162,7 @@ function ScheduledReportsPanel() {
       )}
 
       {(schedules as any[]).length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-6">Sem agendamentos configurados</p>
+        <p className="text-sm text-gray-400 text-center py-6">{t('scheduled.empty')}</p>
       ) : (
         <div className="space-y-2">
           {(schedules as any[]).map((s: any) => (
@@ -168,7 +171,7 @@ function ScheduledReportsPanel() {
                 <div className={`w-2 h-2 rounded-full ${s.isActive ? 'bg-green-500' : 'bg-gray-300'}`} />
                 <div>
                   <p className="text-sm font-medium text-gray-900">{s.name}</p>
-                  <p className="text-xs text-gray-400">{s.type} · {FREQ_LABELS[s.frequency] || s.frequency}</p>
+                  <p className="text-xs text-gray-400">{SCHEDULE_TYPES.includes(s.type) ? t(`scheduled.types.${s.type}`) : s.type} · {FREQUENCIES.includes(s.frequency) ? t(`scheduled.freq.${s.frequency}`) : s.frequency}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -177,10 +180,10 @@ function ScheduledReportsPanel() {
                 )}
                 <button onClick={() => toggleMutation.mutate({ id: s.id, isActive: !s.isActive })}
                   className={`text-xs px-2 py-1 rounded-lg font-medium ${s.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
-                  {s.isActive ? 'Ativo' : 'Pausado'}
+                  {s.isActive ? tc('active') : t('scheduled.paused')}
                 </button>
                 <button onClick={() => openEdit(s)}
-                  className="p-1.5 hover:bg-blue-50 rounded-lg text-gray-400 hover:text-blue-500 transition-colors" title="Editar">
+                  className="p-1.5 hover:bg-blue-50 rounded-lg text-gray-400 hover:text-blue-500 transition-colors" title={tc('edit')}>
                   <Edit2 className="w-3.5 h-3.5" />
                 </button>
                 <button onClick={() => removeMutation.mutate(s.id)}
@@ -198,6 +201,8 @@ function ScheduledReportsPanel() {
 
 export default function ReportsPage() {
   const t = useTranslations('reports');
+  const tc = useTranslations('common');
+  const tTasks = useTranslations('tasks');
   const qc = useQueryClient();
 
   const { data: summary, isLoading } = useQuery({
@@ -220,7 +225,7 @@ export default function ReportsPage() {
   });
 
   const tasksData = summary?.tasks
-    ? Object.entries(summary.tasks).map(([status, count]) => ({ name: status.replace('_', ' '), value: count as number }))
+    ? Object.entries(summary.tasks).map(([status, count]) => ({ name: tTasks.has(`status.${status.toUpperCase()}`) ? tTasks(`status.${status.toUpperCase()}`) : status.replace('_', ' '), value: count as number }))
     : [];
 
   // risks is an array of risk objects — group by level for the chart
@@ -231,7 +236,7 @@ export default function ReportsPage() {
           acc[key] = (acc[key] ?? 0) + 1;
           return acc;
         }, {} as Record<string, number>)
-      ).map(([name, count]) => ({ name, value: count as number }))
+      ).map(([name, count]) => ({ name: t.has(`riskLevels.${name}`) ? t(`riskLevels.${name}`) : name, value: count as number }))
     : [];
 
   const COLORS = ['#1B4F8A', '#3B82F6', '#10B981', '#F59E0B', '#EF4444'];
@@ -262,7 +267,7 @@ export default function ReportsPage() {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-2xl font-bold text-gray-900">{summary?.complianceScore ?? 0}%</span>
-              <span className="text-xs text-gray-500">Score</span>
+              <span className="text-xs text-gray-500">{t('score')}</span>
             </div>
           </div>
           <p className="text-sm font-medium text-gray-700 mt-2">{t('complianceIndex')}</p>
@@ -368,9 +373,9 @@ export default function ReportsPage() {
                   <span className="text-xs text-gray-400">{formatDateTime(r.createdAt)}</span>
                   {r.status === 'READY' && (
                     <button
-                      onClick={() => triggerDownload(r)}
+                      onClick={() => triggerDownload(r, t)}
                       className="p-1.5 hover:bg-gray-100 rounded-lg"
-                      title="Download"
+                      title={tc('download')}
                     >
                       <Download className="w-4 h-4 text-gray-500" />
                     </button>

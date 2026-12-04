@@ -56,20 +56,21 @@ export function ProToast({ plan, onDismiss }: { plan: string; onDismiss: () => v
     return () => clearTimeout(t);
   }, [onDismiss]);
   const planLabel = PLAN_LABEL[plan] ?? plan;
+  const t = useTranslations('nav');
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] animate-in slide-in-from-bottom-2 fade-in">
       <div className="flex items-start gap-3 bg-gray-900 border border-amber-500/40 text-white rounded-2xl shadow-2xl px-4 py-3 max-w-xs">
         <span className="text-xs bg-amber-500 text-white font-bold px-1.5 py-0.5 rounded-md flex-shrink-0 mt-0.5">{PLAN_BADGE[plan] ?? 'PRO'}</span>
         <div>
-          <p className="text-sm font-semibold">Plano {planLabel} necessário</p>
+          <p className="text-sm font-semibold">{t('ui.planRequiredTitle', { plan: planLabel })}</p>
           <p className="text-xs text-gray-300 mt-0.5 leading-relaxed">
-            Esta funcionalidade requer o plano {planLabel} ou superior.{' '}
+            {t('ui.planRequiredBody', { plan: planLabel })}{' '}
             <a href="mailto:info@icomply.pt" className="text-amber-400 hover:underline">
-              Contacte info@icomply.pt
+              {t('ui.contactSales', { email: 'info@icomply.pt' })}
             </a>
           </p>
         </div>
-        <button onClick={onDismiss} className="p-0.5 text-gray-500 hover:text-gray-300 flex-shrink-0">
+        <button onClick={onDismiss} aria-label={t('ui.close')} className="p-0.5 text-gray-500 hover:text-gray-300 flex-shrink-0">
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -79,23 +80,24 @@ export function ProToast({ plan, onDismiss }: { plan: string; onDismiss: () => v
 
 /* ── Quick Add Modal ─────────────────────────────────────────── */
 const QUICK_CREATE = [
-  { label: 'Novo Risco',       href: '/risks',    icon: AlertTriangle,  color: 'bg-yellow-100 text-yellow-700' },
-  { label: 'Nova Evidência',   href: '/evidence', icon: FileText,       color: 'bg-blue-100 text-blue-700' },
-  { label: 'Nova Tarefa',      href: '/tasks',    icon: CheckSquare,    color: 'bg-green-100 text-green-700' },
-  { label: 'Nova Auditoria',   href: '/audits',   icon: Shield,         color: 'bg-indigo-100 text-indigo-700' },
-  { label: 'Nova CAPA',        href: '/capa',     icon: AlertOctagon,   color: 'bg-red-100 text-red-700' },
-  { label: 'Nova Política',    href: '/policies', icon: BookOpen,       color: 'bg-purple-100 text-purple-700' },
+  { key: 'risk',     href: '/risks',    icon: AlertTriangle,  color: 'bg-yellow-100 text-yellow-700' },
+  { key: 'evidence', href: '/evidence', icon: FileText,       color: 'bg-blue-100 text-blue-700' },
+  { key: 'task',     href: '/tasks',    icon: CheckSquare,    color: 'bg-green-100 text-green-700' },
+  { key: 'audit',    href: '/audits',   icon: Shield,         color: 'bg-indigo-100 text-indigo-700' },
+  { key: 'capa',     href: '/capa',     icon: AlertOctagon,   color: 'bg-red-100 text-red-700' },
+  { key: 'policy',   href: '/policies', icon: BookOpen,       color: 'bg-purple-100 text-purple-700' },
 ];
 
 export function QuickAddModal({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const t = useTranslations('nav');
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-xs p-4 z-10" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-bold text-gray-900">Criar novo…</h3>
-          <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4 text-gray-400" /></button>
+          <h3 className="text-sm font-bold text-gray-900">{t('quick.title')}</h3>
+          <button onClick={onClose} aria-label={t('ui.close')} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {QUICK_CREATE.map(item => {
@@ -106,7 +108,7 @@ export function QuickAddModal({ onClose }: { onClose: () => void }) {
                 <div className={cn('w-9 h-9 rounded-xl flex items-center justify-center', item.color)}>
                   <Icon className="w-[18px] h-[18px]" />
                 </div>
-                <span className="text-xs font-medium text-gray-700 leading-tight">{item.label}</span>
+                <span className="text-xs font-medium text-gray-700 leading-tight">{t(`quick.${item.key}`)}</span>
               </button>
             );
           })}
@@ -179,6 +181,7 @@ function NavItem({ item, pathname, collapsed, starred, onStar, size = 'md', flag
   userPlan?: string;
   onGatedClick?: (plan: string) => void;
 }) {
+  const t = useTranslations('nav');
   const Icon = item.icon;
   const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
   const isStarred = starred.includes(item.href);
@@ -237,7 +240,7 @@ function NavItem({ item, pathname, collapsed, starred, onStar, size = 'md', flag
       </Link>
       <button
         onClick={e => { e.preventDefault(); e.stopPropagation(); onStar(item.href); }}
-        title={isStarred ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+        title={isStarred ? t('ui.favRemove') : t('ui.favAdd')}
         className={cn(
           'absolute right-1 p-1 rounded-md transition-all flex-shrink-0',
           isStarred
@@ -310,6 +313,7 @@ function FlatSection({ items, pathname, collapsed, starred, onStar, overflowAfte
     ? items.slice(overflowAfter).some(i => pathname === i.href || pathname.startsWith(i.href + '/'))
     : false;
   const [showAll, setShowAll] = useState(hasActive);
+  const t = useTranslations('nav');
 
   const visible = overflowAfter ? items.slice(0, overflowAfter) : items;
   const overflow = overflowAfter ? items.slice(overflowAfter) : [];
@@ -331,7 +335,7 @@ function FlatSection({ items, pathname, collapsed, starred, onStar, overflowAfte
             className="flex items-center gap-2 px-3 py-1.5 text-xs text-gray-500 hover:text-gray-300 transition-colors w-full"
           >
             <ChevronRight className={cn('w-3 h-3 transition-transform', showAll && 'rotate-90')} />
-            {showAll ? 'Ver menos' : `Ver mais ${overflow.length}…`}
+            {showAll ? t('ui.seeLess') : t('ui.seeMore', { count: overflow.length })}
           </button>
         </>
       )}
@@ -390,6 +394,7 @@ function SortableSectionItem({ id, label, isFixed, isVisible, onToggle }: {
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id, disabled: !!isFixed });
+  const t = useTranslations('nav');
   const style = { transform: CSS.Transform.toString(transform), transition };
 
   return (
@@ -405,7 +410,7 @@ function SortableSectionItem({ id, label, isFixed, isVisible, onToggle }: {
         <button
           {...attributes} {...listeners}
           className="p-0.5 text-gray-600 hover:text-gray-400 cursor-grab active:cursor-grabbing touch-none flex-shrink-0"
-          title="Arrastar para reordenar">
+          title={t('ui.dragReorder')}>
           <GripVertical className="w-3.5 h-3.5" />
         </button>
       )}
@@ -431,6 +436,7 @@ function CustomizePanel({ sections, hidden, onToggle, onClose, order, onReorder 
   onToggle: (key: string) => void; onClose: () => void;
   order: string[]; onReorder: (o: string[]) => void;
 }) {
+  const t = useTranslations('nav');
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -457,10 +463,10 @@ function CustomizePanel({ sections, hidden, onToggle, onClose, order, onReorder 
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-sm font-bold text-white">Personalizar sidebar</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Arrasta para reordenar · toggle para esconder</p>
+            <h3 className="text-sm font-bold text-white">{t('ui.customize')}</h3>
+            <p className="text-xs text-gray-400 mt-0.5">{t('ui.customizeHint')}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-gray-700 rounded-lg">
+          <button onClick={onClose} aria-label={t('ui.close')} className="p-1.5 hover:bg-gray-700 rounded-lg">
             <X className="w-4 h-4 text-gray-400" />
           </button>
         </div>
@@ -485,7 +491,7 @@ function CustomizePanel({ sections, hidden, onToggle, onClose, order, onReorder 
         </DndContext>
 
         <p className="text-xs text-gray-500 mt-3">
-          Secções fixas não podem ser escondidas nem reordenadas.
+          {t('ui.fixedNote')}
         </p>
       </div>
     </div>
@@ -513,7 +519,7 @@ export function useNavModel() {
   });
   const supportWaiting = (supportStats?.open ?? 0) + (supportStats?.inProgress ?? 0);
   const supportItem: NavLeaf = {
-    href: '/admin/support', label: 'Suporte · Tickets', icon: LifeBuoy,
+    href: '/admin/support', label: t('item.supportTickets'), icon: LifeBuoy,
     badge: supportWaiting > 0 ? String(supportWaiting) : undefined,
   };
 
@@ -528,24 +534,24 @@ export function useNavModel() {
   });
 
   const INTELLIGENCE_ITEMS: NavLeaf[] = [
-    { href: '/approvals',          label: 'Aprovações',              icon: CheckSquare },
-    { href: '/portfolio',          label: 'Portfolio GRC',           icon: LayoutDashboard, flagKey: 'portfolio' },
-    { href: '/raci',               label: 'Matriz RACI',             icon: Grid3X3,         flagKey: 'raci' },
-    { href: '/intake',             label: 'Intake Forms',            icon: ClipboardList },
-    { href: '/action-plans',       label: 'Planos de Ação',          icon: GanttChart },
-    { href: '/board-reports',      label: 'Board Reports',           icon: BarChart2,        flagKey: 'board_reports' },
-    { href: '/program-templates',  label: 'Templates de Programa',   icon: BookTemplate,    flagKey: 'program_templates' },
-    { href: '/automation',         label: 'Motor de Automações',     icon: Zap,             flagKey: 'automation' },
-    { href: '/compliance-monitor', label: 'Compliance Monitor',      icon: Activity,        flagKey: 'compliance_monitor' },
-    { href: '/regulatory-feed',    label: 'Regulatory Intelligence', icon: Rss,             flagKey: 'regulatory_change' },
-    { href: '/management-body',    label: 'Órgão de Gestão',         icon: Users,           flagKey: 'management_body' },
-    { href: '/auditor-sessions',   label: 'Portal de Auditoria',     icon: ShieldCheck,     flagKey: 'auditor_sessions' },
-    { href: '/client-hub',         label: 'Client Hub',              icon: Building2,       flagKey: 'client_hub' },
-    { href: '/ai-tools',           label: 'AI Compliance Tools',     icon: Brain,           flagKey: 'ai_tools' },
-    { href: '/audit-templates',    label: 'Audit Templates',         icon: ClipboardList,   flagKey: 'audit_templates' },
-    { href: '/integrations',       label: 'Integration Hub',         icon: Plug2,           flagKey: 'integrations' },
-    { href: '/iguard',             label: 'iGuard',                  icon: ShieldAlert,     flagKey: 'iguard' },
-    { href: '/academy',            label: 'Centro de Formação',      icon: GraduationCap },
+    { href: '/approvals',          label: t('item.approvals'),         icon: CheckSquare },
+    { href: '/portfolio',          label: t('item.portfolio'),         icon: LayoutDashboard, flagKey: 'portfolio' },
+    { href: '/raci',               label: t('item.raci'),              icon: Grid3X3,         flagKey: 'raci' },
+    { href: '/intake',             label: t('item.intakeForms'),       icon: ClipboardList },
+    { href: '/action-plans',       label: t('item.actionPlans'),       icon: GanttChart },
+    { href: '/board-reports',      label: t('item.boardReports'),      icon: BarChart2,        flagKey: 'board_reports' },
+    { href: '/program-templates',  label: t('item.programTemplates'),  icon: BookTemplate,    flagKey: 'program_templates' },
+    { href: '/automation',         label: t('item.automation'),        icon: Zap,             flagKey: 'automation' },
+    { href: '/compliance-monitor', label: t('item.complianceMonitor'), icon: Activity,        flagKey: 'compliance_monitor' },
+    { href: '/regulatory-feed',    label: t('item.regulatoryFeed'),    icon: Rss,             flagKey: 'regulatory_change' },
+    { href: '/management-body',    label: t('item.managementBody'),    icon: Users,           flagKey: 'management_body' },
+    { href: '/auditor-sessions',   label: t('item.auditorSessions'),   icon: ShieldCheck,     flagKey: 'auditor_sessions' },
+    { href: '/client-hub',         label: t('item.clientHub'),         icon: Building2,       flagKey: 'client_hub' },
+    { href: '/ai-tools',           label: t('item.aiTools'),           icon: Brain,           flagKey: 'ai_tools' },
+    { href: '/audit-templates',    label: t('item.auditTemplates'),    icon: ClipboardList,   flagKey: 'audit_templates' },
+    { href: '/integrations',       label: t('item.integrations'),      icon: Plug2,           flagKey: 'integrations' },
+    { href: '/iguard',             label: 'iGuard',                    icon: ShieldAlert,     flagKey: 'iguard' },
+    { href: '/academy',            label: t('item.academy'),           icon: GraduationCap },
   ];
 
   const allSections: NavSection[] = [
@@ -563,13 +569,13 @@ export function useNavModel() {
     {
       key: 'gerir',
       type: 'domains',
-      label: 'Gerir',
+      label: t('section.manage'),
       domains: [
         {
           key: 'projects', label: t('projectsTasks'), icon: FolderOpen, color: 'bg-sky-600 text-white',
           items: [
             { href: '/projects', label: t('projects'),      icon: FolderOpen, flagKey: 'projects' },
-            { href: '/itsm',     label: 'IT Service Mgmt',  icon: Settings,   flagKey: 'itsm' },
+            { href: '/itsm',     label: t('item.itsm'), icon: Settings,   flagKey: 'itsm' },
           ],
         },
         {
@@ -589,20 +595,20 @@ export function useNavModel() {
           key: 'governance', label: t('policiesReports'), icon: BookOpen, color: 'bg-gray-600 text-white',
           items: [
             { href: '/policies',            label: t('policies'),         icon: BookOpen,  flagKey: 'policies' },
-            { href: '/quality/documents',   label: 'Gestão Documental (ISO)', icon: FileText },
-            { href: '/signatures',          label: 'Assinaturas',             icon: FileSignature },
+            { href: '/quality/documents',   label: t('item.documentManagement'), icon: FileText },
+            { href: '/signatures',          label: t('item.signatures'),      icon: FileSignature },
             { href: '/reports',            label: t('reports'),          icon: BarChart2, flagKey: 'reports' },
-            { href: '/reports/time-report', label: 'Relatório de Tempo',  icon: BarChart2, flagKey: 'reports' },
+            { href: '/reports/time-report', label: t('item.timeReport'), icon: BarChart2, flagKey: 'reports' },
           ],
         },
         {
           key: 'controls', label: t('unifiedControls'), icon: GitMerge, color: 'bg-rose-600 text-white',
           items: [
-            { href: '/unified-controls',         label: 'Biblioteca Unificada',  icon: Layers,  flagKey: 'unified_controls' },
-            { href: '/governance/controls',      label: 'Control Library',       icon: Layers },
-            { href: '/governance/framework-map', label: 'Framework Map',         icon: GitMerge },
-            { href: '/governance/gaps',          label: 'Gap & Impact',          icon: Zap },
-            { href: '/governance/obligations',   label: 'Regulatory Horizon',    icon: ScrollText },
+            { href: '/unified-controls',         label: t('item.unifiedLibrary'),    icon: Layers,  flagKey: 'unified_controls' },
+            { href: '/governance/controls',      label: t('item.controlLibrary'),    icon: Layers },
+            { href: '/governance/framework-map', label: t('item.frameworkMap'),      icon: GitMerge },
+            { href: '/governance/gaps',          label: t('item.gapImpact'),         icon: Zap },
+            { href: '/governance/obligations',   label: t('item.regulatoryHorizon'), icon: ScrollText },
           ],
         },
       ],
@@ -610,70 +616,70 @@ export function useNavModel() {
     {
       key: 'conformidade',
       type: 'domains',
-      label: 'Conformidade',
+      label: t('section.compliance'),
       domains: [
         {
           key: 'security', label: t('securityGovernance'), icon: ShieldCheck, color: 'bg-blue-600 text-white',
           items: [
-            { href: '/soa',            label: 'ISO 27001 — SoA',          icon: FileCheck2,   flagKey: 'audits' },
-            { href: '/nis2',           label: 'NIS2 Compliance',           icon: Network,      flagKey: 'nis2' },
-            { href: '/nis2/incidents', label: '↳ Notificações Incidentes', icon: AlertTriangle,flagKey: 'nis2' },
-            { href: '/dora',           label: 'DORA — Resiliência ICT',    icon: Activity,     flagKey: 'dora' },
-            { href: '/dora/register',  label: '↳ Register of Information', icon: Database,     flagKey: 'dora' },
-            { href: '/soc2',           label: 'SOC 2 — Trust Criteria',    icon: Award,        flagKey: 'soc2' },
+            { href: '/soa',            label: t('item.soa'),               icon: FileCheck2,   flagKey: 'audits' },
+            { href: '/nis2',           label: t('item.nis2'),              icon: Network,      flagKey: 'nis2' },
+            { href: '/nis2/incidents', label: `↳ ${t('item.nis2Incidents')}`, icon: AlertTriangle,flagKey: 'nis2' },
+            { href: '/dora',           label: t('item.dora'),              icon: Activity,     flagKey: 'dora' },
+            { href: '/dora/register',  label: `↳ ${t('item.doraRegister')}`, icon: Database,     flagKey: 'dora' },
+            { href: '/soc2',           label: t('item.soc2'),              icon: Award,        flagKey: 'soc2' },
             { href: '/cis',            label: 'CIS Controls v8',           icon: Shield,       flagKey: 'cis' },
-            { href: '/vulnerabilities', label: 'Vulnerabilidades',        icon: Bug },
+            { href: '/vulnerabilities', label: t('item.vulnerabilities'),   icon: Bug },
             { href: '/tisax',          label: 'TISAX — VDA ISA',           icon: Car,          flagKey: 'tisax' },
-            { href: '/standards/ISO_20000', label: 'ISO 20000-1 — Serviços de TI', icon: FileCheck2 },
+            { href: '/standards/ISO_20000', label: t('item.iso20000'), icon: FileCheck2 },
           ],
         },
         {
           key: 'privacy', label: t('privacyGovernance'), icon: Eye, color: 'bg-purple-600 text-white',
           items: [
-            { href: '/gdpr',     label: 'GDPR · ROPA · DPIA', icon: ShieldCheck, flagKey: 'gdpr_basic' },
+            { href: '/gdpr',     label: t('item.gdpr'), icon: ShieldCheck, flagKey: 'gdpr_basic' },
             { href: '/iso27701', label: 'ISO 27701 — PIMS',    icon: Eye,         flagKey: 'iso27701' },
-            { href: '/standards/ISO_27018', label: 'ISO 27018 — Dados em nuvem', icon: FileCheck2 },
+            { href: '/standards/ISO_27018', label: t('item.iso27018'), icon: FileCheck2 },
           ],
         },
         {
           key: 'ai', label: t('aiGovernanceDomain'), icon: Brain, color: 'bg-violet-600 text-white',
           items: [
-            { href: '/ai-governance', label: 'AI Act · ISO 42001', icon: Brain, flagKey: 'ai_governance' },
-            { href: '/fria', label: 'FRIA · Direitos fundamentais', icon: Scale, flagKey: 'ai_governance' },
+            { href: '/ai-governance', label: t('item.aiAct'), icon: Brain, flagKey: 'ai_governance' },
+            { href: '/fria', label: t('item.fria'), icon: Scale, flagKey: 'ai_governance' },
             { href: '/standards/NIST_AI_RMF', label: 'NIST AI RMF', icon: FileCheck2 },
-            { href: '/standards/ISO_23894', label: 'ISO 23894 — Risco de IA', icon: FileCheck2 },
+            { href: '/standards/ISO_23894', label: t('item.iso23894'), icon: FileCheck2 },
           ],
         },
         {
           key: 'ethics', label: t('ethicsSpeak'), icon: Scale, color: 'bg-orange-600 text-white',
           items: [
             { href: '/denuncias',    label: t('denuncias'),             icon: MessageSquareWarning },
-            { href: '/aml',          label: 'AML · KYC · Sanções',      icon: Scale,     flagKey: 'aml' },
-            { href: '/identity-verification', label: 'Verificação de Identidade', icon: UserCheck, flagKey: 'aml' },
-            { href: '/anti-bribery', label: 'ISO 37001 · Anti-Bribery', icon: Handshake, flagKey: 'anti_bribery' },
+            { href: '/aml',          label: t('item.aml'),               icon: Scale,     flagKey: 'aml' },
+            { href: '/identity-verification', label: t('item.identityVerification'), icon: UserCheck, flagKey: 'aml' },
+            { href: '/anti-bribery', label: t('item.antiBribery'),       icon: Handshake, flagKey: 'anti_bribery' },
           ],
         },
         {
           key: 'workforce', label: t('workforceGovernance'), icon: Briefcase, color: 'bg-green-600 text-white',
           items: [
             { href: '/hr-compliance', label: t('hrCompliance'),            icon: Briefcase, flagKey: 'hr_compliance' },
-            { href: '/workforce',     label: 'ISO 45001 · OHS Compliance', icon: HardHat,   flagKey: 'workforce' },
+            { href: '/workforce',     label: t('item.iso45001'),          icon: HardHat,   flagKey: 'workforce' },
           ],
         },
         {
           key: 'thirdparty', label: t('thirdPartyGovernance'), icon: Building2, color: 'bg-teal-600 text-white',
           items: [
             { href: '/vendors', label: t('vendors'), icon: Building2, flagKey: 'vendors' },
-            { href: '/standards/ISO_27036', label: 'ISO 27036 — Fornecedores', icon: FileCheck2 },
+            { href: '/standards/ISO_27036', label: t('item.iso27036'), icon: FileCheck2 },
           ],
         },
         {
           key: 'esg', label: t('esgSustainability'), icon: Leaf, color: 'bg-emerald-600 text-white',
           items: [
-            { href: '/esg', label: 'CSRD · GRI · ESG Metrics', icon: Leaf, flagKey: 'esg' },
+            { href: '/esg', label: t('item.esg'), icon: Leaf, flagKey: 'esg' },
             // ISO 14001 is part of the ESG & Sustainability domain (not a domain of its own)
-            { href: '/environment', label: 'ISO 14001 · Gestão Ambiental', icon: Recycle, flagKey: 'environment' },
-            { href: '/quality/documents?standard=ISO_14001', label: 'Documentos ISO 14001', icon: FileText },
+            { href: '/environment', label: t('item.iso14001'), icon: Recycle, flagKey: 'environment' },
+            { href: '/quality/documents?standard=ISO_14001', label: t('item.iso14001Docs'), icon: FileText },
           ],
         },
         {
@@ -684,21 +690,21 @@ export function useNavModel() {
           key: 'quality', label: t('qualityOps'), icon: ClipboardList, color: 'bg-cyan-600 text-white',
           items: [
             { href: '/quality', label: 'ISO 9001 · CAPA', icon: ClipboardList },
-            { href: '/standards/ISO_22000', label: 'ISO 22000 — Segurança Alimentar', icon: FileCheck2 },
-            { href: '/standards/ISO_13485', label: 'ISO 13485 — Dispositivos Médicos', icon: FileCheck2 },
-            { href: '/quality/documents', label: 'Gestão Documental (ISO)', icon: FileText },
+            { href: '/standards/ISO_22000', label: t('item.iso22000'), icon: FileCheck2 },
+            { href: '/standards/ISO_13485', label: t('item.iso13485'), icon: FileCheck2 },
+            { href: '/quality/documents', label: t('item.documentManagement'), icon: FileText },
           ],
         },
         {
           key: 'regulatory', label: t('regulatoryChangeDomain'), icon: CalendarDays, color: 'bg-pink-600 text-white',
-          items: [{ href: '/regulatory-change', label: 'Regulatory Horizon · Calendar', icon: CalendarDays, flagKey: 'regulatory_change' }],
+          items: [{ href: '/regulatory-change', label: t('item.regulatoryCalendar'), icon: CalendarDays, flagKey: 'regulatory_change' }],
         },
       ],
     },
     {
       key: 'intelligence',
       type: 'flat-overflow',
-      label: 'Intelligence & Insights',
+      label: t('section.intelligence'),
       items: INTELLIGENCE_ITEMS,
       overflowAfter: 6,
     },
@@ -711,10 +717,10 @@ export function useNavModel() {
         { href: '/excel-import', label: t('import'),      icon: Upload },
         ...(isCCAdmin ? [
           { href: '/backoffice/licensing',      label: t('backoffice'), icon: Layers },
-          { href: '/backoffice/feature-flags',  label: 'Feature Flags', icon: Flag   },
-          { href: '/backoffice/leads',          label: 'Leads do site', icon: Inbox  },
-          { href: '/backoffice/legal',          label: 'Avisos legais e DPA', icon: FileText },
-          { href: '/backoffice/kyc-terms',      label: 'KYC · Condições', icon: UserCheck },
+          { href: '/backoffice/feature-flags',  label: t('item.featureFlags'), icon: Flag },
+          { href: '/backoffice/leads',          label: t('item.leads'), icon: Inbox },
+          { href: '/backoffice/legal',          label: t('item.legalNotices'), icon: FileText },
+          { href: '/backoffice/kyc-terms',      label: t('item.kycTerms'), icon: UserCheck },
         ] : []),
         ...(isSupportStaff ? [supportItem] : []),
       ],
@@ -722,7 +728,7 @@ export function useNavModel() {
   ];
 
   const sections: NavSection[] = isSupportAgent
-    ? [{ key: 'support', type: 'flat', label: 'Suporte', fixed: true, items: [supportItem] }]
+    ? [{ key: 'support', type: 'flat', label: t('section.support'), fixed: true, items: [supportItem] }]
     : allSections;
 
   const allNavItems: NavLeaf[] = sections.flatMap(s => {
@@ -740,6 +746,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
   onTryRail?: () => void;
 } = {}) {
   const pathname = usePathname();
+  const t = useTranslations('nav');
   const [quickAdd, setQuickAdd] = useState(false);
   const [customize, setCustomize] = useState(false);
   const [proToastPlan, setProToastPlan] = useState<string | null>(null);
@@ -780,7 +787,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
       {limitReached && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] animate-in slide-in-from-bottom-2 fade-in">
           <div className="bg-gray-900 border border-gray-700 text-white text-xs rounded-xl shadow-2xl px-4 py-2.5">
-            Limite de {MAX_STARRED} favoritos atingido. Remova um para adicionar outro.
+            {t('ui.favLimit', { max: MAX_STARRED })}
           </div>
         </div>
       )}
@@ -821,7 +828,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
             <>
               <span className="text-base font-bold text-white truncate flex-1">iComply</span>
               {onTogglePin && (
-                <button onClick={onTogglePin} title={pinned ? 'Desprender' : 'Fixar aberto'}
+                <button onClick={onTogglePin} title={pinned ? t('ui.unpin') : t('ui.pin')}
                   className={cn('p-1.5 rounded-lg transition-colors flex-shrink-0',
                     pinned ? 'text-blue-400 bg-blue-900/40 hover:bg-blue-900/60' : 'text-gray-500 hover:text-white hover:bg-gray-700')}>
                   {pinned ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
@@ -838,9 +845,9 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
               'flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold transition-colors',
               collapsed ? 'w-10 h-10 justify-center mx-auto' : 'w-full px-3 py-2 text-sm',
             )}
-            title="Criar novo…">
+            title={t('quick.title')}>
             <Plus className="w-4 h-4 flex-shrink-0" />
-            {!collapsed && <span>Criar novo…</span>}
+            {!collapsed && <span>{t('quick.title')}</span>}
           </button>
         </div>
 
@@ -848,7 +855,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
         {!collapsed && starredItems.length > 0 && (
           <div className="px-2 pb-1 pt-1">
             <p className="px-3 text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1 flex items-center gap-1.5">
-              <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" /> Favoritos
+              <Star className="w-2.5 h-2.5 fill-yellow-500 text-yellow-500" /> {t('ui.favourites')}
             </p>
             <div className="space-y-0.5">
               {starredItems.map(item => (
@@ -864,7 +871,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
         {!collapsed && recents.length > 0 && (
           <div className="px-2 pb-1">
             <p className="px-3 text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1 flex items-center gap-1.5">
-              <Clock className="w-2.5 h-2.5" /> Recente
+              <Clock className="w-2.5 h-2.5" /> {t('ui.recent')}
             </p>
             <div className="space-y-0.5">
               {recents.map(r => {
@@ -933,7 +940,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
             <button onClick={onTryRail}
               className="flex w-full items-center justify-center gap-2 rounded-lg border border-blue-500/50 px-3 py-2 text-xs font-semibold text-blue-300 hover:bg-blue-900/40 hover:text-white">
               <Columns2 className="w-3.5 h-3.5 flex-shrink-0" />
-              Experimentar o menu novo
+              {t('ui.tryNewMenu')}
             </button>
           </div>
         )}
@@ -944,14 +951,15 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
             <LocaleSwitcher collapsed={collapsed} />
           </div>
           {onTryRail && collapsed && (
-            <button onClick={onTryRail} title="Experimentar o menu novo" aria-label="Experimentar o menu novo"
+            <button onClick={onTryRail} title={t('ui.tryNewMenu')} aria-label={t('ui.tryNewMenu')}
               className="p-1.5 rounded-lg transition-colors flex-shrink-0 text-gray-500 hover:text-gray-300 hover:bg-gray-800">
               <Columns2 className="w-3.5 h-3.5" />
             </button>
           )}
           <button
             onClick={() => setCustomize(v => !v)}
-            title="Personalizar sidebar"
+            title={t('ui.customize')}
+            aria-label={t('ui.customize')}
             className={cn(
               'p-1.5 rounded-lg transition-colors flex-shrink-0',
               customize ? 'bg-blue-900/40 text-blue-400' : 'text-gray-500 hover:text-gray-300 hover:bg-gray-800',
@@ -962,7 +970,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
 
         {!collapsed && (
           <Link href="/changelog" className="block px-4 py-2 text-xs text-gray-500 hover:text-gray-300 text-center flex-shrink-0">
-            Versão {APP_VERSION} · Novidades
+            {t('ui.versionNews', { version: APP_VERSION })}
           </Link>
         )}
       </aside>

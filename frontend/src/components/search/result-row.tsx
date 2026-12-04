@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import {
   AlertTriangle, BookOpen, Briefcase, Building2, CheckSquare, ClipboardList, Database, Eye, FileText,
   FolderOpen, GraduationCap, HelpCircle, Layers, Play, Scale, Shield, ShieldAlert, Brain, Compass,
@@ -75,6 +76,7 @@ interface RowProps {
 }
 
 export function ResultRow({ result: r, query, selected, onNavigate, onHover, size = 'sm' }: RowProps) {
+  const t = useTranslations('commandPalette');
   const { icon: Icon, tone } = iconFor(r.type);
   return (
     <Link
@@ -99,7 +101,7 @@ export function ResultRow({ result: r, query, selected, onNavigate, onHover, siz
           <p className="text-xs text-gray-500 truncate">
             {r.subtitle}
             {r.subtitle && r.matchedIn ? ' · ' : ''}
-            {r.matchedIn && <span className="text-gray-400">encontrado em {r.matchedIn}</span>}
+            {r.matchedIn && <span className="text-gray-400">{t('foundIn', { field: r.matchedIn })}</span>}
           </p>
         )}
         {r.snippet && (
@@ -115,8 +117,14 @@ export function ResultRow({ result: r, query, selected, onNavigate, onHover, siz
   );
 }
 
+/** A title or hint of a tier in the chosen language: a component, so TIER_TITLES stays a plain map to render. */
+function TierText({ id }: { id: string }) {
+  const t = useTranslations('commandPalette');
+  return <>{t(id)}</>;
+}
+
 export const TIER_TITLES = {
-  exact: { title: 'Correspondência exata', hint: 'contêm todas as palavras' },
-  partial: { title: 'Correspondência parcial', hint: 'contêm algumas das palavras' },
-  related: { title: 'Relacionados', hint: 'mesmo assunto, outras palavras' },
+  exact: { title: <TierText id="tier.exact.title" />, hint: <TierText id="tier.exact.hint" /> },
+  partial: { title: <TierText id="tier.partial.title" />, hint: <TierText id="tier.partial.hint" /> },
+  related: { title: <TierText id="tier.related.title" />, hint: <TierText id="tier.related.hint" /> },
 } as const;

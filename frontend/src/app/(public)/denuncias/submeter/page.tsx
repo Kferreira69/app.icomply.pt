@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { whistleblowApi } from '@/lib/api';
 import {
   Shield, AlertCircle, ChevronDown, ChevronUp, Plus, Trash2,
@@ -9,28 +11,13 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
+// codes sent to the API; their names are in the messages
 const CATEGORIES = [
-  { value: 'CORRUPTION', label: 'Corrupção' },
-  { value: 'FRAUD', label: 'Fraude' },
-  { value: 'BRIBERY', label: 'Suborno' },
-  { value: 'CONFLICT_OF_INTEREST', label: 'Conflito de interesses' },
-  { value: 'ABUSE_OF_POWER', label: 'Abuso de poder' },
-  { value: 'EMBEZZLEMENT', label: 'Desvio de fundos' },
-  { value: 'MISUSE_OF_INFORMATION', label: 'Uso indevido de informação' },
-  { value: 'DATA_BREACH', label: 'Violação de dados' },
-  { value: 'WORKPLACE_HARASSMENT', label: 'Assédio no trabalho' },
-  { value: 'SAFETY_VIOLATION', label: 'Violação de segurança' },
-  { value: 'ENVIRONMENTAL_VIOLATION', label: 'Violação ambiental' },
-  { value: 'OTHER', label: 'Outro' },
+  'CORRUPTION', 'FRAUD', 'BRIBERY', 'CONFLICT_OF_INTEREST', 'ABUSE_OF_POWER', 'EMBEZZLEMENT',
+  'MISUSE_OF_INFORMATION', 'DATA_BREACH', 'WORKPLACE_HARASSMENT', 'SAFETY_VIOLATION', 'ENVIRONMENTAL_VIOLATION', 'OTHER',
 ];
 
-const RELATIONS = [
-  { value: 'EMPLOYEE', label: 'Colaborador(a)' },
-  { value: 'CONTRACTOR', label: 'Prestador de serviços' },
-  { value: 'SUPPLIER', label: 'Fornecedor' },
-  { value: 'FORMER_EMPLOYEE', label: 'Ex-colaborador(a)' },
-  { value: 'OTHER', label: 'Outro' },
-];
+const RELATIONS = ['EMPLOYEE', 'CONTRACTOR', 'SUPPLIER', 'FORMER_EMPLOYEE', 'OTHER'];
 
 type Step = 'form' | 'success';
 
@@ -42,6 +29,8 @@ interface Person {
 }
 
 export default function SubmitWhistleblowPage() {
+  const t = useTranslations('whistleblow');
+  const locale = useLocale();
   // orgSlug can be passed via query param or embedded in URL
   const [orgSlug] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -91,15 +80,15 @@ export default function SubmitWhistleblowPage() {
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (!form.category) e.category = 'Seleccione uma categoria';
-    if (!form.subject.trim()) e.subject = 'O assunto é obrigatório';
-    if (form.subject.trim().length < 10) e.subject = 'Mínimo 10 caracteres';
-    if (!form.description.trim()) e.description = 'A descrição é obrigatória';
+    if (!form.category) e.category = t('public.error.category');
+    if (!form.subject.trim()) e.subject = t('public.error.subjectRequired');
+    if (form.subject.trim().length < 10) e.subject = t('public.error.subjectShort');
+    if (!form.description.trim()) e.description = t('public.error.descriptionRequired');
     if (form.description.trim().length < 50)
-      e.description = 'Forneça mais detalhes (mínimo 50 caracteres)';
+      e.description = t('public.error.descriptionShort');
     if (!isAnonymous) {
-      if (!form.reporterName.trim()) e.reporterName = 'O nome é obrigatório';
-      if (!form.reporterRelation) e.reporterRelation = 'Seleccione a sua relação com a organização';
+      if (!form.reporterName.trim()) e.reporterName = t('public.error.nameRequired');
+      if (!form.reporterRelation) e.reporterRelation = t('public.error.relationRequired');
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -118,7 +107,7 @@ export default function SubmitWhistleblowPage() {
       setResult(res.data);
       setStep('success');
     } catch (err: any) {
-      setErrors({ submit: err.response?.data?.message || 'Erro ao submeter a denúncia.' });
+      setErrors({ submit: err.response?.data?.message || t('public.error.submit') });
     }
     setSubmitting(false);
   };
@@ -131,28 +120,28 @@ export default function SubmitWhistleblowPage() {
             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
               <CheckCircle className="w-10 h-10 text-green-600" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900">Denúncia Recebida</h1>
+            <h1 className="text-2xl font-bold text-gray-900">{t('public.receivedTitle')}</h1>
             <p className="text-gray-500 mt-2 text-sm">
-              A sua denúncia foi registada com sucesso. Guarde os dados abaixo.
+              {t('public.receivedText')}
             </p>
           </div>
 
           <div className="space-y-4">
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
               <p className="text-xs text-blue-600 font-semibold uppercase tracking-wide mb-1">
-                Código de Referência (público)
+                {t('public.referencePublic')}
               </p>
               <p className="text-2xl font-mono font-bold text-blue-900">
                 {result.referenceCode}
               </p>
               <p className="text-xs text-blue-500 mt-1">
-                Use este código para identificar a sua denúncia.
+                {t('public.referenceHint')}
               </p>
             </div>
 
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
               <p className="text-xs text-amber-600 font-semibold uppercase tracking-wide mb-1 flex items-center gap-1">
-                <Lock className="w-3 h-3" /> Token Seguro (privado — não partilhe)
+                <Lock className="w-3 h-3" /> {t('public.tokenPrivate')}
               </p>
               <div className="flex items-center gap-2">
                 <p className="font-mono text-sm break-all text-amber-900 flex-1">
@@ -160,23 +149,23 @@ export default function SubmitWhistleblowPage() {
                 </p>
                 <button
                   onClick={() => setShowToken(!showToken)}
+                  aria-label={t(showToken ? 'public.hideToken' : 'public.showToken')}
                   className="text-amber-600 hover:text-amber-800"
                 >
                   {showToken ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               <p className="text-xs text-amber-600 mt-2">
-                ⚠️ Guarde este token. Sem ele não pode verificar o estado da denúncia.
+                {t('public.tokenWarning')}
               </p>
             </div>
 
             <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-600 space-y-1">
-              <p>📅 <strong>Prazo de acuse de recepção:</strong>{' '}
-                {new Date(result.ackDeadline).toLocaleDateString('pt-PT')} (7 dias úteis)
+              <p>📅 <strong>{t('public.ackDeadlineLabel')}</strong>{' '}
+                {new Date(result.ackDeadline).toLocaleDateString(intlLocale(locale))} {t('public.businessDays')}
               </p>
               <p className="text-xs text-gray-400 mt-2">
-                Conforme a Lei 93/2021 e a Directiva UE 2019/1937, receberá confirmação
-                de recepção dentro de 7 dias e resolução em até 3 meses.
+                {t('public.legalTimeline')}
               </p>
             </div>
           </div>
@@ -186,7 +175,7 @@ export default function SubmitWhistleblowPage() {
               href={`/denuncias/estado?token=${result.secureToken}`}
               className="inline-block px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
             >
-              Verificar estado da denúncia
+              {t('public.checkStatusLink')}
             </a>
           </div>
         </div>
@@ -203,9 +192,9 @@ export default function SubmitWhistleblowPage() {
             <Shield className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-white font-bold text-lg">Canal de Denúncias</h1>
+            <h1 className="text-white font-bold text-lg">{t('title')}</h1>
             <p className="text-white/60 text-xs">
-              Canal seguro e confidencial — Lei 93/2021 · Directiva UE 2019/1937
+              {t('public.channelSubtitle')}
             </p>
           </div>
         </div>
@@ -214,18 +203,16 @@ export default function SubmitWhistleblowPage() {
       <div className="max-w-2xl mx-auto p-4 pb-12">
         {/* Legal notice */}
         <div className="mt-6 mb-4 bg-blue-900/40 border border-blue-500/30 rounded-xl p-4 text-blue-100 text-sm">
-          <p className="font-semibold mb-1">🔒 A sua privacidade é protegida por lei</p>
+          <p className="font-semibold mb-1">{t('public.privacyTitle')}</p>
           <p className="text-blue-200 text-xs">
-            A sua identidade é protegida nos termos da Lei 93/2021 e da Directiva UE 2019/1937.
-            É proibida qualquer retaliação contra denunciantes. As informações são tratadas
-            com máxima confidencialidade.
+            {t('public.privacyText')}
           </p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
           {/* Anonymity toggle */}
           <div className="p-6 border-b border-gray-100">
-            <p className="text-sm font-semibold text-gray-700 mb-3">Como quer submeter?</p>
+            <p className="text-sm font-semibold text-gray-700 mb-3">{t('public.howSubmit')}</p>
             <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => setIsAnonymous(true)}
@@ -236,9 +223,9 @@ export default function SubmitWhistleblowPage() {
                     : 'border-gray-200 hover:border-gray-300',
                 )}
               >
-                <p className="font-semibold text-sm text-gray-800">🕵️ Anónimo</p>
+                <p className="font-semibold text-sm text-gray-800">🕵️ {t('anonymous')}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Sem identificação pessoal. Maior protecção.
+                  {t('public.anonymousHint')}
                 </p>
               </button>
               <button
@@ -250,9 +237,9 @@ export default function SubmitWhistleblowPage() {
                     : 'border-gray-200 hover:border-gray-300',
                 )}
               >
-                <p className="font-semibold text-sm text-gray-800">👤 Identificado</p>
+                <p className="font-semibold text-sm text-gray-800">👤 {t('identified')}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Com dados pessoais. Facilita o acompanhamento.
+                  {t('public.identifiedHint')}
                 </p>
               </button>
             </div>
@@ -262,11 +249,11 @@ export default function SubmitWhistleblowPage() {
             {/* Reporter info (if not anonymous) */}
             {!isAnonymous && (
               <div className="p-4 bg-gray-50 rounded-xl space-y-4">
-                <p className="text-sm font-semibold text-gray-700">Seus dados</p>
+                <p className="text-sm font-semibold text-gray-700">{t('public.yourData')}</p>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Nome completo *
+                      {t('public.fullNameRequired')}
                     </label>
                     <input
                       value={form.reporterName}
@@ -276,7 +263,7 @@ export default function SubmitWhistleblowPage() {
                         'w-full border rounded-lg px-3 py-2 text-sm',
                         errors.reporterName ? 'border-red-400' : 'border-gray-300',
                       )}
-                      placeholder="O seu nome"
+                      placeholder={t('public.yourName')}
                     />
                     {errors.reporterName && (
                       <p className="text-xs text-red-500 mt-1">{errors.reporterName}</p>
@@ -284,7 +271,7 @@ export default function SubmitWhistleblowPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Relação com a organização *
+                      {t('public.relationLabel')}
                     </label>
                     <select
                       value={form.reporterRelation}
@@ -294,9 +281,9 @@ export default function SubmitWhistleblowPage() {
                         errors.reporterRelation ? 'border-red-400' : 'border-gray-300',
                       )}
                     >
-                      <option value="">Seleccionar...</option>
+                      <option value="">{t('public.select')}</option>
                       {RELATIONS.map(r => (
-                        <option key={r.value} value={r.value}>{r.label}</option>
+                        <option key={r} value={r}>{t(`public.relation.${r}`)}</option>
                       ))}
                     </select>
                     {errors.reporterRelation && (
@@ -307,7 +294,7 @@ export default function SubmitWhistleblowPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      E-mail (opcional)
+                      {t('public.emailOptional')}
                     </label>
                     <input
                       type="email"
@@ -315,19 +302,19 @@ export default function SubmitWhistleblowPage() {
                       maxLength={254}
                       onChange={e => update('reporterEmail', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                      placeholder="email@exemplo.pt"
+                      placeholder={t('public.emailPlaceholder')}
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
-                      Departamento (opcional)
+                      {t('public.departmentOptional')}
                     </label>
                     <input
                       value={form.reporterDept}
                       maxLength={200}
                       onChange={e => update('reporterDept', e.target.value)}
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                      placeholder="Departamento"
+                      placeholder={t('public.department')}
                     />
                   </div>
                 </div>
@@ -337,7 +324,7 @@ export default function SubmitWhistleblowPage() {
             {/* Category */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Categoria da denúncia *
+                {t('public.categoryLabel')}
               </label>
               <select
                 value={form.category}
@@ -347,9 +334,9 @@ export default function SubmitWhistleblowPage() {
                   errors.category ? 'border-red-400' : 'border-gray-300',
                 )}
               >
-                <option value="">Seleccionar categoria...</option>
+                <option value="">{t('public.selectCategory')}</option>
                 {CATEGORIES.map(c => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                  <option key={c} value={c}>{t(`category.${c}`)}</option>
                 ))}
               </select>
               {errors.category && (
@@ -360,7 +347,7 @@ export default function SubmitWhistleblowPage() {
             {/* Subject */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Assunto / Resumo *
+                {t('public.subjectLabel')}
               </label>
               <input
                 value={form.subject}
@@ -370,7 +357,7 @@ export default function SubmitWhistleblowPage() {
                   'w-full border rounded-lg px-3 py-2 text-sm',
                   errors.subject ? 'border-red-400' : 'border-gray-300',
                 )}
-                placeholder="Resumo breve da situação (mínimo 10 caracteres)"
+                placeholder={t('public.subjectPlaceholder')}
               />
               {errors.subject && (
                 <p className="text-xs text-red-500 mt-1">{errors.subject}</p>
@@ -380,7 +367,7 @@ export default function SubmitWhistleblowPage() {
             {/* Description */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
-                Descrição detalhada *
+                {t('public.descriptionLabel')}
               </label>
               <textarea
                 rows={6}
@@ -391,13 +378,13 @@ export default function SubmitWhistleblowPage() {
                   'w-full border rounded-lg px-3 py-2 text-sm resize-none',
                   errors.description ? 'border-red-400' : 'border-gray-300',
                 )}
-                placeholder="Descreva os factos com o máximo de detalhe possível: o quê, quando, onde, quem, como... (mínimo 50 caracteres)"
+                placeholder={t('public.descriptionPlaceholder')}
               />
               <div className="flex justify-between mt-1">
                 {errors.description ? (
                   <p className="text-xs text-red-500">{errors.description}</p>
                 ) : <span />}
-                <p className="text-xs text-gray-400">{form.description.length} caracteres</p>
+                <p className="text-xs text-gray-400">{t('public.characters', { count: form.description.length })}</p>
               </div>
             </div>
 
@@ -405,7 +392,7 @@ export default function SubmitWhistleblowPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Data do incidente (se conhecida)
+                  {t('public.incidentDate')}
                 </label>
                 <input
                   type="date"
@@ -416,14 +403,14 @@ export default function SubmitWhistleblowPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Local do incidente
+                  {t('public.incidentLocation')}
                 </label>
                 <input
                   value={form.incidentLocation}
                   maxLength={300}
                   onChange={e => update('incidentLocation', e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                  placeholder="Departamento, escritório, online..."
+                  placeholder={t('public.locationPlaceholder')}
                 />
               </div>
             </div>
@@ -437,7 +424,7 @@ export default function SubmitWhistleblowPage() {
                 className="w-4 h-4 rounded text-blue-600"
               />
               <span className="text-sm text-gray-700">
-                Esta situação é recorrente / já aconteceu anteriormente
+                {t('public.recurring')}
               </span>
             </label>
 
@@ -449,7 +436,7 @@ export default function SubmitWhistleblowPage() {
                 className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-800"
               >
                 {showPersons ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                Pessoas envolvidas (opcional)
+                {t('public.personsInvolved')}
                 {persons.length > 0 && (
                   <span className="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">
                     {persons.length}
@@ -468,9 +455,9 @@ export default function SubmitWhistleblowPage() {
                             ? 'bg-red-100 text-red-700'
                             : 'bg-gray-100 text-gray-600',
                         )}>
-                          {p.role === 'ACCUSED' ? 'Visado' : 'Testemunha'}
+                          {t(p.role === 'ACCUSED' ? 'public.accused' : 'public.witness')}
                         </span>
-                        <button onClick={() => removePerson(i)}>
+                        <button onClick={() => removePerson(i)} aria-label={t('public.removePerson')}>
                           <Trash2 className="w-4 h-4 text-gray-400 hover:text-red-500" />
                         </button>
                       </div>
@@ -479,21 +466,21 @@ export default function SubmitWhistleblowPage() {
                           value={p.name}
                           maxLength={200}
                           onChange={e => updatePerson(i, 'name', e.target.value)}
-                          placeholder="Nome"
+                          placeholder={t('public.personName')}
                           className="border border-gray-300 rounded px-2 py-1 text-xs"
                         />
                         <input
                           value={p.jobTitle}
                           maxLength={200}
                           onChange={e => updatePerson(i, 'jobTitle', e.target.value)}
-                          placeholder="Cargo"
+                          placeholder={t('public.jobTitle')}
                           className="border border-gray-300 rounded px-2 py-1 text-xs"
                         />
                         <input
                           value={p.department}
                           maxLength={200}
                           onChange={e => updatePerson(i, 'department', e.target.value)}
-                          placeholder="Departamento"
+                          placeholder={t('public.department')}
                           className="border border-gray-300 rounded px-2 py-1 text-xs"
                         />
                       </div>
@@ -504,13 +491,13 @@ export default function SubmitWhistleblowPage() {
                       onClick={() => addPerson('ACCUSED')}
                       className="flex items-center gap-1 text-xs px-3 py-1.5 border border-red-200 text-red-600 rounded-lg hover:bg-red-50"
                     >
-                      <Plus className="w-3 h-3" /> Adicionar visado
+                      <Plus className="w-3 h-3" /> {t('public.addAccused')}
                     </button>
                     <button
                       onClick={() => addPerson('WITNESS')}
                       className="flex items-center gap-1 text-xs px-3 py-1.5 border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50"
                     >
-                      <Plus className="w-3 h-3" /> Adicionar testemunha
+                      <Plus className="w-3 h-3" /> {t('public.addWitness')}
                     </button>
                   </div>
                 </div>
@@ -531,11 +518,10 @@ export default function SubmitWhistleblowPage() {
                 disabled={submitting}
                 className="w-full py-3 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                {submitting ? 'A submeter...' : 'Submeter Denúncia'}
+                {submitting ? t('public.submitting') : t('submitReport')}
               </button>
               <p className="text-center text-xs text-gray-400 mt-3">
-                Ao submeter, aceita os termos de confidencialidade. A sua denúncia será
-                tratada com sigilo absoluto nos termos da legislação aplicável.
+                {t('public.acceptTerms')}
               </p>
             </div>
           </div>

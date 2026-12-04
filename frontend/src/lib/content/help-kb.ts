@@ -1,7 +1,12 @@
 // Help-centre content (FAQ + knowledge-base articles) — shared by the Help page and the global search.
+// This file holds the Portuguese text and the layout (ids, icons, colours); help-kb.{en,es,fr}.ts hold the
+// other languages, in the same order. Use getFaq(locale) / getKbCategories(locale).
 import {
 AlertTriangle, BarChart3, Brain, CheckCircle2, Database, FileText, Globe, Laptop, Recycle, Settings, Target
  } from 'lucide-react';
+import helpKbEn from './help-kb.en';
+import helpKbEs from './help-kb.es';
+import helpKbFr from './help-kb.fr';
 
 // ── FAQ ───────────────────────────────────────────────────────
 export const FAQ = [
@@ -502,3 +507,33 @@ export const KB_CATEGORIES = [
     ],
   },
 ];
+
+// ── Languages ─────────────────────────────────────────────────
+export interface HelpKbText {
+  faq: { q: string; a: string }[];
+  /** Keyed by category id; articles in the same order as the Portuguese ones. */
+  categories: Record<string, { label: string; articles: { title: string; body: string }[] }>;
+}
+
+const TRANSLATIONS: Record<string, HelpKbText> = { en: helpKbEn, es: helpKbEs, fr: helpKbFr };
+
+/** FAQ in the given language (Portuguese when a translation is missing). */
+export function getFaq(locale: string): typeof FAQ {
+  const text = TRANSLATIONS[locale];
+  return text ? FAQ.map((item, i) => text.faq[i] ?? item) : FAQ;
+}
+
+/** Knowledge-base categories in the given language; ids, icons and colours do not change. */
+export function getKbCategories(locale: string): typeof KB_CATEGORIES {
+  const text = TRANSLATIONS[locale];
+  if (!text) return KB_CATEGORIES;
+  return KB_CATEGORIES.map(cat => {
+    const translated = text.categories[cat.id];
+    if (!translated) return cat;
+    return {
+      ...cat,
+      label: translated.label,
+      articles: cat.articles.map((article, i) => translated.articles[i] ?? article),
+    };
+  });
+}

@@ -2,6 +2,7 @@
 import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { workforceApi, hrComplianceApi, usersApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
@@ -35,46 +36,63 @@ interface Training {
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
-const MAIN_TABS: { key: MainTab; label: string; icon: React.ElementType }[] = [
-  { key: 'controlos',    label: 'Controlos',     icon: CheckCircle2 },
-  { key: 'formacoes',    label: 'Formações',      icon: BookOpen },
-  { key: 'meus-cursos',  label: 'Os Meus Cursos', icon: Users },
-  { key: 'relatorio',    label: 'Relatório',      icon: BarChart2 },
+// Labels come from the messages: workforce.tabs, .frameworkFilter, .frameworkName, .complianceStatus, .trainingCategory
+const MAIN_TABS: { key: MainTab; icon: React.ElementType }[] = [
+  { key: 'controlos',    icon: CheckCircle2 },
+  { key: 'formacoes',    icon: BookOpen },
+  { key: 'meus-cursos',  icon: Users },
+  { key: 'relatorio',    icon: BarChart2 },
 ];
 
-const FRAMEWORK_FILTERS: { key: FilterFramework; label: string }[] = [
-  { key: 'ALL',            label: 'Todos' },
-  { key: 'ISO_45001',      label: 'ISO 45001' },
-  { key: 'HR_GDPR',        label: 'HR GDPR' },
-  { key: 'WORKING_TIME',   label: 'Tempo de Trabalho' },
-  { key: 'DISCRIMINATION', label: 'Discriminação' },
-];
+const FRAMEWORK_FILTERS: FilterFramework[] = ['ALL', 'ISO_45001', 'HR_GDPR', 'WORKING_TIME', 'DISCRIMINATION'];
 
-const FRAMEWORK_CONFIG: Record<string, { label: string; color: string; bg: string; border: string }> = {
-  ISO_45001:      { label: 'ISO 45001 OHS',  color: 'text-blue-700',   bg: 'bg-blue-50',   border: 'border-blue-200' },
-  HR_GDPR:        { label: 'HR GDPR',         color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
-  WORKING_TIME:   { label: 'Tempo de Trabalho', color: 'text-amber-700', bg: 'bg-amber-50',  border: 'border-amber-200' },
-  DISCRIMINATION: { label: 'Discriminação',   color: 'text-rose-700',   bg: 'bg-rose-50',   border: 'border-rose-200' },
-  HEALTH_SAFETY:  { label: 'Saúde & Segurança', color: 'text-teal-700', bg: 'bg-teal-50',   border: 'border-teal-200' },
+const FRAMEWORK_CONFIG: Record<string, { color: string; bg: string; border: string }> = {
+  ISO_45001:      { color: 'text-blue-700',   bg: 'bg-blue-50',   border: 'border-blue-200' },
+  HR_GDPR:        { color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
+  WORKING_TIME:   { color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200' },
+  DISCRIMINATION: { color: 'text-rose-700',   bg: 'bg-rose-50',   border: 'border-rose-200' },
+  HEALTH_SAFETY:  { color: 'text-teal-700',   bg: 'bg-teal-50',   border: 'border-teal-200' },
 };
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ElementType }> = {
-  NOT_ASSESSED:   { label: 'Não Avaliado', color: 'text-gray-500',  bg: 'bg-gray-100',  icon: Circle },
-  NON_COMPLIANT:  { label: 'Não Conforme', color: 'text-red-600',   bg: 'bg-red-100',   icon: XCircle },
-  PARTIAL:        { label: 'Parcial',      color: 'text-amber-600', bg: 'bg-amber-100', icon: AlertCircle },
-  COMPLIANT:      { label: 'Conforme',     color: 'text-green-600', bg: 'bg-green-100', icon: CheckCircle2 },
-  NOT_APPLICABLE: { label: 'N/A',          color: 'text-gray-400',  bg: 'bg-gray-50',   icon: MinusCircle },
+const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: React.ElementType }> = {
+  NOT_ASSESSED:   { color: 'text-gray-500',  bg: 'bg-gray-100',  icon: Circle },
+  NON_COMPLIANT:  { color: 'text-red-600',   bg: 'bg-red-100',   icon: XCircle },
+  PARTIAL:        { color: 'text-amber-600', bg: 'bg-amber-100', icon: AlertCircle },
+  COMPLIANT:      { color: 'text-green-600', bg: 'bg-green-100', icon: CheckCircle2 },
+  NOT_APPLICABLE: { color: 'text-gray-400',  bg: 'bg-gray-50',   icon: MinusCircle },
 };
 
+// Stored values (sent to the API as they are); only their labels are translated.
 const CATEGORY_OPTIONS = [
   'ISO 45001',
   'HR GDPR',
-  'Tempo de Trabalho',
-  'Discriminação',
-  'Saúde & Segurança',
-  'Ética & Conduta',
-  'Outro',
+  'Tempo de Trabalho', // i18n-ignore
+  'Discriminação', // i18n-ignore
+  'Saúde & Segurança', // i18n-ignore
+  'Ética & Conduta', // i18n-ignore
+  'Outro', // i18n-ignore
 ];
+
+// Training categories: the values stored by this page and the codes stored by HR compliance.
+const CATEGORY_KEYS: Record<string, string> = {
+  'HR GDPR': 'hrGdpr',
+  'Tempo de Trabalho': 'workingTime', // i18n-ignore
+  'Discriminação': 'discrimination', // i18n-ignore
+  'Saúde & Segurança': 'healthSafety', // i18n-ignore
+  'Ética & Conduta': 'ethics', // i18n-ignore
+  'Outro': 'other', // i18n-ignore
+  COMPLIANCE: 'compliance',
+  SAFETY: 'safety',
+  ONBOARDING: 'onboarding',
+  LEADERSHIP: 'leadership',
+  TECHNICAL: 'technical',
+  GENERAL: 'general',
+};
+
+function useCategoryLabel() {
+  const t = useTranslations('workforce');
+  return (value: string) => (CATEGORY_KEYS[value] ? t(`trainingCategory.${CATEGORY_KEYS[value]}`) : value);
+}
 
 // ── Shared helpers ─────────────────────────────────────────────────────────────
 
@@ -115,13 +133,16 @@ function EditControlModal({
   onClose: () => void;
   onSave: (d: any) => void;
 }) {
+  const t = useTranslations('workforce');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     status:   control.status   ?? 'NOT_ASSESSED',
     evidence: control.evidence ?? '',
     notes:    control.notes    ?? '',
   });
   const set = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
-  const fw = FRAMEWORK_CONFIG[control.framework] ?? { label: control.framework, color: 'text-gray-600', bg: 'bg-gray-50', border: '' };
+  const fw = FRAMEWORK_CONFIG[control.framework] ?? { color: 'text-gray-600', bg: 'bg-gray-50', border: '' };
+  const fwName = FRAMEWORK_CONFIG[control.framework] ? t(`frameworkName.${control.framework}`) : control.framework;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -131,7 +152,7 @@ function EditControlModal({
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xs font-mono text-gray-400">{control.controlCode}</span>
               <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${fw.bg} ${fw.color}`}>
-                {fw.label}
+                {fwName}
               </span>
             </div>
             <h2 className="text-sm font-semibold text-gray-900 max-w-md">{control.clauseTitle ?? control.title}</h2>
@@ -146,7 +167,7 @@ function EditControlModal({
             <p className="text-xs text-gray-500 bg-gray-50 rounded p-3">{control.description}</p>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Estado de Conformidade</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('complianceStatusLabel')}</label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {Object.entries(STATUS_CONFIG).map(([k, v]) => {
                 const Icon = v.icon;
@@ -161,41 +182,41 @@ function EditControlModal({
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 ${form.status === k ? v.color : 'text-gray-400'}`} />
-                    {v.label}
+                    {t(`complianceStatus.${k}`)}
                   </button>
                 );
               })}
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidência</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidence')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-300"
               rows={3}
               value={form.evidence}
               onChange={e => set('evidence', e.target.value)}
-              placeholder="Descreva a evidência que suporta este controlo..."
+              placeholder={t('evidencePlaceholder')}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notes')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-300"
               rows={2}
               value={form.notes}
               onChange={e => set('notes', e.target.value)}
-              placeholder="Notas adicionais ou acções a tomar..."
+              placeholder={t('notesPlaceholder')}
             />
           </div>
         </div>
 
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
           <Button
             size="sm"
             onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}
           >
-            Guardar
+            {tc('save')}
           </Button>
         </div>
       </div>
@@ -212,6 +233,9 @@ function CreateTrainingModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const t = useTranslations('workforce');
+  const tc = useTranslations('common');
+  const categoryLabel = useCategoryLabel();
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -228,7 +252,7 @@ function CreateTrainingModal({
 
   async function handleSubmit() {
     if (!form.title.trim() || !form.trainingDate) {
-      setError('Título e data são obrigatórios.');
+      setError(t('trainingForm.required'));
       return;
     }
     setSaving(true);
@@ -245,7 +269,7 @@ function CreateTrainingModal({
       });
       onCreated();
     } catch {
-      setError('Erro ao criar formação. Tente novamente.');
+      setError(t('trainingForm.error'));
     } finally {
       setSaving(false);
     }
@@ -255,7 +279,7 @@ function CreateTrainingModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-900">Nova Formação</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('trainingForm.title')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
 
@@ -264,39 +288,39 @@ function CreateTrainingModal({
             <div className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</div>
           )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.name')}</label>
             <input
               className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
               value={form.title}
               onChange={e => set('title', e.target.value)}
-              placeholder="ex: Sensibilização RGPD para colaboradores"
+              placeholder={t('trainingForm.namePlaceholder')}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.description')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-300"
               rows={2}
               value={form.description}
               onChange={e => set('description', e.target.value)}
-              placeholder="Objectivos e conteúdo da formação..."
+              placeholder={t('trainingForm.descriptionPlaceholder')}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
               <select
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
                 value={form.category}
                 onChange={e => set('category', e.target.value)}
               >
-                {CATEGORY_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
+                {CATEGORY_OPTIONS.map(c => <option key={c} value={c}>{categoryLabel(c)}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Duração (horas)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.duration')}</label>
               <input
                 type="number"
                 min="0.5"
@@ -304,34 +328,34 @@ function CreateTrainingModal({
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
                 value={form.durationHours}
                 onChange={e => set('durationHours', e.target.value)}
-                placeholder="ex: 2"
+                placeholder={t('trainingForm.durationPlaceholder')}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Formador</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.instructor')}</label>
               <input
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
                 value={form.instructor}
                 onChange={e => set('instructor', e.target.value)}
-                placeholder="Nome do formador"
+                placeholder={t('trainingForm.instructorPlaceholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Local</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.location')}</label>
               <input
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
                 value={form.location}
                 onChange={e => set('location', e.target.value)}
-                placeholder="Online / Sala A / ..."
+                placeholder={t('trainingForm.locationPlaceholder')}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Data da Formação *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.date')}</label>
             <input
               type="date"
               className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
@@ -342,10 +366,10 @@ function CreateTrainingModal({
         </div>
 
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
           <Button size="sm" onClick={handleSubmit} disabled={saving}>
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
-            Criar Formação
+            {t('createTraining')}
           </Button>
         </div>
       </div>
@@ -356,6 +380,7 @@ function CreateTrainingModal({
 // ── Tab: Controlos ─────────────────────────────────────────────────────────────
 
 function ControlosTab() {
+  const t = useTranslations('workforce');
   const qc = useQueryClient();
   const [editControl, setEditControl] = useState<any>(null);
   const [activeFilter, setActiveFilter] = useState<FilterFramework>('ALL');
@@ -414,44 +439,44 @@ function ControlosTab() {
       {/* Stat cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <div className="md:col-span-1 bg-blue-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-blue-600 uppercase mb-2">Pontuação</div>
+          <div className="text-xs font-medium text-blue-600 uppercase mb-2">{t('stats.score')}</div>
           <div className="text-3xl font-bold text-blue-700">{score}%</div>
         </div>
         <div className="bg-gray-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase mb-2">Total</div>
+          <div className="text-xs font-medium text-gray-500 uppercase mb-2">{t('stats.total')}</div>
           <div className="text-3xl font-bold text-gray-700">{total}</div>
         </div>
         <div className="bg-green-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-green-600 uppercase mb-2">Conforme</div>
+          <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('complianceStatus.COMPLIANT')}</div>
           <div className="text-3xl font-bold text-green-700">{compliant}</div>
         </div>
         <div className="bg-amber-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-amber-600 uppercase mb-2">Parcial</div>
+          <div className="text-xs font-medium text-amber-600 uppercase mb-2">{t('complianceStatus.PARTIAL')}</div>
           <div className="text-3xl font-bold text-amber-700">{partial}</div>
         </div>
         <div className="bg-red-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-red-600 uppercase mb-2">Não Conforme</div>
+          <div className="text-xs font-medium text-red-600 uppercase mb-2">{t('complianceStatus.NON_COMPLIANT')}</div>
           <div className="text-3xl font-bold text-red-700">{nonCompliant}</div>
         </div>
       </div>
 
       {/* Filter buttons */}
       <div className="flex flex-wrap items-center gap-2">
-        {FRAMEWORK_FILTERS.map(f => (
+        {FRAMEWORK_FILTERS.map(key => (
           <button
-            key={f.key}
-            onClick={() => setActiveFilter(f.key)}
+            key={key}
+            onClick={() => setActiveFilter(key)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              activeFilter === f.key
+              activeFilter === key
                 ? 'bg-blue-600 text-white shadow-sm'
                 : 'bg-white border border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-700'
             }`}
           >
-            {f.label}
+            {t(`frameworkFilter.${key}`)}
           </button>
         ))}
         <span className="ml-auto text-xs text-gray-400">
-          {filteredControls.length} controlo{filteredControls.length !== 1 ? 's' : ''}
+          {t('controlCount', { count: filteredControls.length })}
         </span>
       </div>
 
@@ -459,12 +484,13 @@ function ControlosTab() {
       {Object.keys(grouped).length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
-          title="Sem controlos"
-          description="Não existem controlos para o filtro seleccionado."
+          title={t('noControls')}
+          description={t('noControlsDesc')}
         />
       ) : (
         Object.entries(grouped).map(([fw, controls]) => {
-          const fwCfg = FRAMEWORK_CONFIG[fw] ?? { label: fw, color: 'text-gray-700', bg: 'bg-gray-50', border: 'border-gray-200' };
+          const fwCfg = FRAMEWORK_CONFIG[fw] ?? { color: 'text-gray-700', bg: 'bg-gray-50', border: 'border-gray-200' };
+          const fwLabel = FRAMEWORK_CONFIG[fw] ? t(`frameworkName.${fw}`) : fw;
           const isExpanded = expandedGroups[fw] !== false; // default open
           const fwCompliant = controls.filter((c: any) => c.status === 'COMPLIANT').length;
           const fwPct = controls.length > 0 ? Math.round((fwCompliant / controls.length) * 100) : 0;
@@ -474,7 +500,7 @@ function ControlosTab() {
                 onClick={() => toggleGroup(fw)}
                 className={`w-full px-4 py-3 ${fwCfg.bg} border-b flex items-center gap-2 hover:brightness-95 transition-all`}
               >
-                <span className={`text-sm font-semibold ${fwCfg.color}`}>{fwCfg.label}</span>
+                <span className={`text-sm font-semibold ${fwCfg.color}`}>{fwLabel}</span>
                 <span className={`text-xs ${fwCfg.color}`}>({controls.length})</span>
                 <span className={`ml-auto text-xs font-medium ${fwCfg.color}`}>{fwPct}%</span>
                 {isExpanded
@@ -486,7 +512,8 @@ function ControlosTab() {
               {isExpanded && (
                 <div className="divide-y divide-gray-100">
                   {controls.map((c: any) => {
-                    const st = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.NOT_ASSESSED;
+                    const stKey = STATUS_CONFIG[c.status] ? c.status : 'NOT_ASSESSED';
+                    const st = STATUS_CONFIG[stKey];
                     const StatusIcon = st.icon;
                     return (
                       <div key={c.id} className="flex items-start gap-3 px-4 py-4 hover:bg-gray-50 group">
@@ -504,7 +531,7 @@ function ControlosTab() {
                         </div>
                         <span className={`flex-shrink-0 text-xs px-2 py-1 rounded-full flex items-center gap-1 font-medium ${st.bg} ${st.color}`}>
                           <StatusIcon className="w-3 h-3" />
-                          {st.label}
+                          {t(`complianceStatus.${stKey}`)}
                         </span>
                         <button
                           onClick={() => setEditControl(c)}
@@ -536,6 +563,8 @@ function ControlosTab() {
 // ── Tab: Formações ─────────────────────────────────────────────────────────────
 
 function FormacoesTab() {
+  const t = useTranslations('workforce');
+  const categoryLabel = useCategoryLabel();
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -566,15 +595,15 @@ function FormacoesTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Catálogo de Formações</h3>
-          <p className="text-sm text-gray-500">Gerir formações obrigatórias de compliance e SST</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('catalogue.title')}</h3>
+          <p className="text-sm text-gray-500">{t('catalogue.subtitle')}</p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
           className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          Criar Formação
+          {t('createTraining')}
         </button>
       </div>
 
@@ -583,15 +612,15 @@ function FormacoesTab() {
           {!trainings?.length ? (
             <EmptyState
               icon={BookOpen}
-              title="Sem formações criadas"
-              description="Crie a primeira formação obrigatória para os seus colaboradores. Registe presença, acompanhe conclusões e gere relatórios de compliance."
+              title={t('catalogue.emptyTitle')}
+              description={t('catalogue.emptyBody')}
               action={
                 <button
                   onClick={() => setShowCreate(true)}
                   className="inline-flex items-center gap-1.5 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700"
                 >
                   <Plus className="w-4 h-4" />
-                  Criar Formação
+                  {t('createTraining')}
                 </button>
               }
             />
@@ -599,11 +628,11 @@ function FormacoesTab() {
             <div className="bg-white rounded-xl border overflow-hidden">
               {/* Table header */}
               <div className="hidden md:grid grid-cols-12 gap-2 px-4 py-2.5 bg-gray-50 border-b text-xs font-medium text-gray-500 uppercase tracking-wide">
-                <div className="col-span-4">Título</div>
-                <div className="col-span-2">Categoria</div>
-                <div className="col-span-2">Data</div>
-                <div className="col-span-1 text-center">Inscritos</div>
-                <div className="col-span-2">Conclusão</div>
+                <div className="col-span-4">{t('catalogue.colTitle')}</div>
+                <div className="col-span-2">{t('category')}</div>
+                <div className="col-span-2">{t('catalogue.colDate')}</div>
+                <div className="col-span-1 text-center">{t('catalogue.colEnrolled')}</div>
+                <div className="col-span-2">{t('catalogue.colCompletion')}</div>
                 <div className="col-span-1" />
               </div>
 
@@ -620,12 +649,12 @@ function FormacoesTab() {
                       <div className="col-span-12 md:col-span-4">
                         <p className="text-sm font-medium text-gray-900 truncate">{tr.title}</p>
                         {tr.instructor && (
-                          <p className="text-xs text-gray-400 mt-0.5 truncate">{tr.instructor} · {tr.location || 'Online'}</p>
+                          <p className="text-xs text-gray-400 mt-0.5 truncate">{tr.instructor} · {tr.location || t('online')}</p>
                         )}
                       </div>
                       <div className="col-span-6 md:col-span-2">
                         <span className="text-xs px-2 py-1 bg-blue-50 text-blue-700 rounded-full font-medium">
-                          {tr.category ?? '—'}
+                          {tr.category ? categoryLabel(tr.category) : '—'}
                         </span>
                       </div>
                       <div className="col-span-6 md:col-span-2 text-xs text-gray-500">
@@ -663,7 +692,7 @@ function FormacoesTab() {
 
                         <div className="mt-3">
                           <div className="flex items-center justify-between mb-2">
-                            <p className="text-xs font-medium text-gray-700 uppercase tracking-wide">Participantes</p>
+                            <p className="text-xs font-medium text-gray-700 uppercase tracking-wide">{t('participants.title')}</p>
                             {/* Enroll user button - shows dropdown of unenrolled users */}
                             {users && (
                               <select
@@ -676,7 +705,7 @@ function FormacoesTab() {
                                   }
                                 }}
                               >
-                                <option value="">+ Inscrever colaborador...</option>
+                                <option value="">{t('participants.enrol')}</option>
                                 {(Array.isArray(users) ? users : users?.data ?? []).map((u: any) => (
                                   <option key={u.id} value={u.id}>
                                     {u.firstName} {u.lastName}
@@ -687,7 +716,7 @@ function FormacoesTab() {
                           </div>
 
                           {!tr.enrollments?.length ? (
-                            <p className="text-xs text-gray-400 py-3 text-center">Sem participantes inscritos.</p>
+                            <p className="text-xs text-gray-400 py-3 text-center">{t('participants.none')}</p>
                           ) : (
                             <div className="space-y-1">
                               {tr.enrollments.map(e => (
@@ -696,11 +725,11 @@ function FormacoesTab() {
                                     ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
                                     : <Clock className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
                                   }
-                                  <span className="flex-1">{e.userId ?? 'Colaborador'}</span>
+                                  <span className="flex-1">{e.userId ?? t('employee')}</span>
                                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                     e.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                                   }`}>
-                                    {e.status === 'COMPLETED' ? 'Concluído' : 'Pendente'}
+                                    {e.status === 'COMPLETED' ? t('courseStatus.completed') : t('courseStatus.pending')}
                                   </span>
                                   {e.completedAt && (
                                     <span className="text-gray-400">{formatDate(e.completedAt)}</span>
@@ -736,6 +765,8 @@ function FormacoesTab() {
 // ── Tab: Os Meus Cursos ────────────────────────────────────────────────────────
 
 function MeusCursosTab() {
+  const t = useTranslations('workforce');
+  const categoryLabel = useCategoryLabel();
   const qc = useQueryClient();
   const user = useAuthStore(s => s.user);
 
@@ -760,15 +791,15 @@ function MeusCursosTab() {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-base font-semibold text-gray-900">Os Meus Cursos</h3>
-        <p className="text-sm text-gray-500">Formações atribuídas a si</p>
+        <h3 className="text-base font-semibold text-gray-900">{t('tabs.meus-cursos')}</h3>
+        <p className="text-sm text-gray-500">{t('myCourses.subtitle')}</p>
       </div>
 
       {!myTrainings.length ? (
         <EmptyState
           icon={BookOpen}
-          title="Sem formações atribuídas"
-          description="Não existem formações atribuídas a si neste momento. O seu gestor pode inscrevê-lo em novas formações de compliance."
+          title={t('myCourses.emptyTitle')}
+          description={t('myCourses.emptyBody')}
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -793,10 +824,10 @@ function MeusCursosTab() {
                       : overdue ? 'bg-red-100 text-red-700'
                       : 'bg-amber-100 text-amber-700',
                   )}>
-                    {done ? 'Concluído' : overdue ? 'Em atraso' : 'Pendente'}
+                    {done ? t('courseStatus.completed') : overdue ? t('courseStatus.overdue') : t('courseStatus.pending')}
                   </span>
                   {tr.category && (
-                    <span className="text-xs text-gray-400">{tr.category}</span>
+                    <span className="text-xs text-gray-400">{categoryLabel(tr.category)}</span>
                   )}
                 </div>
 
@@ -815,7 +846,7 @@ function MeusCursosTab() {
                     <span>{formatDate(tr.trainingDate)}</span>
                     {tr.durationHours && <span>· {tr.durationHours}h</span>}
                   </div>
-                  {tr.instructor && <p>{tr.instructor} · {tr.location || 'Online'}</p>}
+                  {tr.instructor && <p>{tr.instructor} · {tr.location || t('online')}</p>}
                 </div>
 
                 {/* Progress bar */}
@@ -837,13 +868,13 @@ function MeusCursosTab() {
                       ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       : <CheckCheck className="w-3.5 h-3.5" />
                     }
-                    Marcar como concluído
+                    {t('myCourses.markDone')}
                   </button>
                 )}
 
                 {done && myEnrollment?.completedAt && (
                   <p className="text-xs text-green-600 text-center">
-                    &#10003; Concluído em {formatDate(myEnrollment.completedAt)}
+                    &#10003; {t('myCourses.completedOn', { date: String(formatDate(myEnrollment.completedAt)) })}
                   </p>
                 )}
               </div>
@@ -858,6 +889,8 @@ function MeusCursosTab() {
 // ── Tab: Relatório ─────────────────────────────────────────────────────────────
 
 function RelatorioTab() {
+  const t = useTranslations('workforce');
+  const categoryLabel = useCategoryLabel();
   const { data: trainings, isLoading } = useQuery<Training[]>({
     queryKey: ['hr-trainings'],
     queryFn: () => hrComplianceApi.listTrainings().then(r => r.data),
@@ -902,17 +935,17 @@ function RelatorioTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-base font-semibold text-gray-900">Relatório de Conformidade</h3>
-        <p className="text-sm text-gray-500">Taxa de conclusão por formação e por colaborador</p>
+        <h3 className="text-base font-semibold text-gray-900">{t('report.title')}</h3>
+        <p className="text-sm text-gray-500">{t('report.subtitle')}</p>
       </div>
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Formações',          value: totalTrainings,   color: 'bg-blue-50 text-blue-700' },
-          { label: 'Inscrições totais',   value: totalEnrollments, color: 'bg-purple-50 text-purple-700' },
-          { label: 'Concluídas',          value: totalCompleted,   color: 'bg-green-50 text-green-700' },
-          { label: 'Taxa global',         value: `${overallPct}%`, color: overallPct >= 80 ? 'bg-green-50 text-green-700' : overallPct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700' },
+          { label: t('tabs.formacoes'),         value: totalTrainings,   color: 'bg-blue-50 text-blue-700' },
+          { label: t('report.totalEnrolments'), value: totalEnrollments, color: 'bg-purple-50 text-purple-700' },
+          { label: t('report.completedTrainings'), value: totalCompleted,   color: 'bg-green-50 text-green-700' },
+          { label: t('report.overallRate'),     value: `${overallPct}%`, color: overallPct >= 80 ? 'bg-green-50 text-green-700' : overallPct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700' },
         ].map(card => (
           <div key={card.label} className={`rounded-xl p-4 ${card.color.split(' ')[0]}`}>
             <div className={`text-xs font-medium uppercase mb-1 ${card.color.split(' ')[1]}`}>{card.label}</div>
@@ -924,14 +957,14 @@ function RelatorioTab() {
       {!trainingList.length ? (
         <EmptyState
           icon={BarChart2}
-          title="Sem dados de formação"
-          description="Crie formações e inscreva colaboradores para visualizar o relatório de conclusão."
+          title={t('report.emptyTitle')}
+          description={t('report.emptyBody')}
         />
       ) : (
         <>
           {/* Bar chart */}
           <div className="bg-white rounded-xl border p-5">
-            <h4 className="text-sm font-semibold text-gray-700 mb-4">Taxa de Conclusão por Formação</h4>
+            <h4 className="text-sm font-semibold text-gray-700 mb-4">{t('report.chartTitle')}</h4>
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={chartData} margin={{ top: 4, right: 16, left: 0, bottom: 4 }}>
@@ -939,7 +972,7 @@ function RelatorioTab() {
                   <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
                   <Tooltip
-                    formatter={(v: any) => [`${v}%`, 'Conclusão']}
+                    formatter={(v: any) => [`${v}%`, t('catalogue.colCompletion')]}
                     contentStyle={{ fontSize: 12, borderRadius: 8 }}
                   />
                   <Bar dataKey="pct" radius={[4, 4, 0, 0]} maxBarSize={48}>
@@ -953,24 +986,24 @@ function RelatorioTab() {
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <p className="text-xs text-gray-400 text-center py-8">Sem inscrições registadas.</p>
+              <p className="text-xs text-gray-400 text-center py-8">{t('report.noEnrolments')}</p>
             )}
           </div>
 
           {/* Per-training table */}
           <div className="bg-white rounded-xl border overflow-hidden">
             <div className="px-5 py-3.5 border-b">
-              <h4 className="text-sm font-semibold text-gray-700">Detalhe por Formação</h4>
+              <h4 className="text-sm font-semibold text-gray-700">{t('report.byTraining')}</h4>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Formação</th>
-                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Inscritos</th>
-                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Concluídos</th>
-                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Pendentes</th>
-                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Conclusão</th>
+                    <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.colTraining')}</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('catalogue.colEnrolled')}</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.colCompletedMasc')}</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.colPending')}</th>
+                    <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('catalogue.colCompletion')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -983,7 +1016,7 @@ function RelatorioTab() {
                       <tr key={tr.id} className="hover:bg-gray-50">
                         <td className="px-4 py-3">
                           <p className="font-medium text-gray-900 text-sm">{tr.title}</p>
-                          <p className="text-xs text-gray-400">{tr.category} · {formatDate(tr.trainingDate)}</p>
+                          <p className="text-xs text-gray-400">{tr.category ? categoryLabel(tr.category) : ''} · {formatDate(tr.trainingDate)}</p>
                         </td>
                         <td className="px-4 py-3 text-center text-gray-700">{total}</td>
                         <td className="px-4 py-3 text-center text-green-700 font-medium">{done}</td>
@@ -1012,17 +1045,17 @@ function RelatorioTab() {
           {userStats.length > 0 && (
             <div className="bg-white rounded-xl border overflow-hidden">
               <div className="px-5 py-3.5 border-b">
-                <h4 className="text-sm font-semibold text-gray-700">Detalhe por Colaborador</h4>
+                <h4 className="text-sm font-semibold text-gray-700">{t('report.byEmployee')}</h4>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 border-b">
                     <tr>
-                      <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Colaborador</th>
-                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Atribuídas</th>
-                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Concluídas</th>
-                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Pendentes</th>
-                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">Compliance</th>
+                      <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('employee')}</th>
+                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.colAssigned')}</th>
+                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.completedTrainings')}</th>
+                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.colPending')}</th>
+                      <th className="text-center px-4 py-2.5 text-xs font-medium text-gray-500 uppercase">{t('report.colCompliance')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -1060,6 +1093,7 @@ function RelatorioTab() {
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
 export default function WorkforcePage() {
+  const t = useTranslations('workforce');
   const [activeTab, setActiveTab] = useState<MainTab>('controlos');
 
   return (
@@ -1070,9 +1104,9 @@ export default function WorkforcePage() {
           <Users className="w-5 h-5 text-white" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Workforce Governance</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
           <p className="text-sm text-gray-500">
-            ISO 45001 OHS — Conformidade de RH — Tempo de Trabalho &amp; Discriminação
+            {t('pageSubtitle')}
           </p>
         </div>
       </div>
@@ -1095,7 +1129,7 @@ export default function WorkforcePage() {
               )}
             >
               <Icon className="w-4 h-4" />
-              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="hidden sm:inline">{t(`tabs.${tab.key}`)}</span>
             </button>
           );
         })}

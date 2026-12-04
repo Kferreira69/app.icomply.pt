@@ -2,12 +2,14 @@
 
 // The document to be signed and the form: the same for who signs with an account and by personal link.
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { CheckCircle2, Download, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cookieLocale, intlLocale } from '@/i18n/format';
 import type { SignatureAttachment, SigningDocument } from '@/lib/signatures-api';
 
-export const day = (iso: string) => new Date(iso).toLocaleDateString('pt-PT');
-export const moment = (iso: string) => new Date(iso).toLocaleString('pt-PT', { dateStyle: 'medium', timeStyle: 'short' });
+export const day = (iso: string) => new Date(iso).toLocaleDateString(intlLocale(cookieLocale()));
+export const moment = (iso: string) => new Date(iso).toLocaleString(intlLocale(cookieLocale()), { dateStyle: 'medium', timeStyle: 'short' });
 
 interface Props {
   doc: SigningDocument;
@@ -21,6 +23,7 @@ interface Props {
 }
 
 export function SigningView({ doc, askName, busy, error, onSign, onAttachment, onReceipt }: Props) {
+  const t = useTranslations('signatures');
   const [name, setName] = useState(askName ? doc.person.name : '');
   const [jobTitle, setJobTitle] = useState(doc.person.jobTitle ?? '');
   const [accepted, setAccepted] = useState(false);
@@ -32,7 +35,7 @@ export function SigningView({ doc, askName, busy, error, onSign, onAttachment, o
         <p className="text-xs text-gray-500">{doc.organizationName}</p>
         <h2 className="text-xl font-semibold text-gray-900">{doc.title}</h2>
         <p className="text-sm text-gray-500">
-          Versão {doc.version}{doc.dueDate ? ` · assinar até ${day(doc.dueDate)}` : ''}
+          {t('version', { version: doc.version })}{doc.dueDate ? ` · ${t('signBy', { date: day(doc.dueDate) })}` : ''}
         </p>
       </div>
 
@@ -42,7 +45,7 @@ export function SigningView({ doc, askName, busy, error, onSign, onAttachment, o
 
       {doc.attachments.length > 0 && (
         <div>
-          <p className="text-sm font-medium text-gray-700 mb-1">Anexos que fazem parte do documento</p>
+          <p className="text-sm font-medium text-gray-700 mb-1">{t('attachmentsPartOfDocument')}</p>
           <ul className="space-y-1">
             {doc.attachments.map(a => (
               <li key={a.id}>
@@ -55,20 +58,20 @@ export function SigningView({ doc, askName, busy, error, onSign, onAttachment, o
         </div>
       )}
 
-      <p className="text-[11px] text-gray-400 break-all">Impressão digital do documento (SHA-256): {doc.sha256}</p>
+      <p className="text-[11px] text-gray-400 break-all">{t('fingerprint', { hash: doc.sha256 })}</p>
 
       {doc.signed ? (
         <div className="bg-green-50 border border-green-200 rounded-lg p-4">
           <p className="flex items-center gap-2 text-sm font-semibold text-green-800">
-            <CheckCircle2 className="w-4 h-4" /> Assinado em {moment(doc.signed.at)}
+            <CheckCircle2 className="w-4 h-4" /> {t('signedAt', { date: moment(doc.signed.at) })}
           </p>
           <p className="text-sm text-green-800 mt-1">{doc.signed.name} · {doc.signed.role}</p>
           <Button size="sm" variant="outline" onClick={onReceipt} className="mt-3 gap-2">
-            <Download className="w-3.5 h-3.5" /> Descarregar comprovativo (PDF)
+            <Download className="w-3.5 h-3.5" /> {t('downloadReceipt')}
           </Button>
         </div>
       ) : !doc.open ? (
-        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">Este pedido está fechado e já não aceita assinaturas.</p>
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">{t('requestClosed')}</p>
       ) : (
         <form
           className="border rounded-lg p-4 space-y-3"
@@ -76,7 +79,7 @@ export function SigningView({ doc, askName, busy, error, onSign, onAttachment, o
         >
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="block text-sm">
-              <span className="block font-medium text-gray-700 mb-1">Nome completo</span>
+              <span className="block font-medium text-gray-700 mb-1">{t('fullName')}</span>
               <input
                 className="w-full border rounded-lg px-3 py-2 text-sm disabled:bg-gray-50"
                 value={askName ? name : doc.person.name}
@@ -87,7 +90,7 @@ export function SigningView({ doc, askName, busy, error, onSign, onAttachment, o
               />
             </label>
             <label className="block text-sm">
-              <span className="block font-medium text-gray-700 mb-1">Função na organização</span>
+              <span className="block font-medium text-gray-700 mb-1">{t('roleInOrganisation')}</span>
               <input
                 className="w-full border rounded-lg px-3 py-2 text-sm"
                 value={jobTitle}
@@ -102,11 +105,10 @@ export function SigningView({ doc, askName, busy, error, onSign, onAttachment, o
             <span>{doc.statement}</span>
           </label>
           <p className="text-xs text-gray-500">
-            Ao assinar ficam registados o seu nome, função, email ({doc.person.email}), a data e hora, o endereço IP e o navegador,
-            para {doc.organizationName} demonstrar quem aceitou este documento. É uma assinatura eletrónica simples.
+            {t('consent', { email: doc.person.email, organization: doc.organizationName })}
           </p>
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <Button type="submit" disabled={!ready} className="w-full sm:w-auto">{busy ? 'A registar…' : 'Assinar'}</Button>
+          <Button type="submit" disabled={!ready} className="w-full sm:w-auto">{busy ? t('signing') : t('sign')}</Button>
         </form>
       )}
     </div>

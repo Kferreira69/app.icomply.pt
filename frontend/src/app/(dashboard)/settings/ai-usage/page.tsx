@@ -3,6 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Brain, Zap, TrendingUp, Database, Loader2, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { api } from '@/lib/api';
 import { OwnAiKeyCard } from './own-ai-key';
 
@@ -12,6 +14,8 @@ const aiUsageApi = {
 };
 
 export default function AiUsagePage() {
+  const t = useTranslations('aiUsage');
+  const numberLocale = intlLocale(useLocale());
   const { data, isLoading } = useQuery({
     queryKey: ['ai-usage'],
     queryFn: () => aiUsageApi.getUsage().then(r => r.data).catch(() => null),
@@ -36,8 +40,8 @@ export default function AiUsagePage() {
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center"><Brain className="w-5 h-5 text-violet-600" /></div>
           <div>
-            <h2 className="text-base font-semibold text-gray-900">Utilização de IA</h2>
-            <p className="text-xs text-gray-500">Consumo de tokens e custos do AI Assistant</p>
+            <h2 className="text-base font-semibold text-gray-900">{t('title')}</h2>
+            <p className="text-xs text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
 
@@ -48,10 +52,10 @@ export default function AiUsagePage() {
             {/* Stats grid */}
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: 'Total de Tokens',    value: stats.totalTokens?.toLocaleString() || '0',    icon: Database, color: 'bg-violet-50 text-violet-600' },
-                { label: 'Pedidos Realizados', value: stats.requestCount?.toLocaleString() || '0',   icon: Zap,      color: 'bg-blue-50 text-blue-600' },
-                { label: 'Tokens de Entrada',  value: stats.inputTokens?.toLocaleString() || '0',    icon: TrendingUp, color: 'bg-green-50 text-green-600' },
-                { label: 'Custo Estimado',     value: `$${(stats.estimatedCostUsd || 0).toFixed(4)}`, icon: Brain,   color: 'bg-amber-50 text-amber-600' },
+                { label: t('totalTokens'),    value: stats.totalTokens?.toLocaleString(numberLocale) || '0',    icon: Database, color: 'bg-violet-50 text-violet-600' },
+                { label: t('requests'),       value: stats.requestCount?.toLocaleString(numberLocale) || '0',   icon: Zap,      color: 'bg-blue-50 text-blue-600' },
+                { label: t('inputTokens'),    value: stats.inputTokens?.toLocaleString(numberLocale) || '0',    icon: TrendingUp, color: 'bg-green-50 text-green-600' },
+                { label: t('cost'),           value: `$${(stats.estimatedCostUsd || 0).toFixed(4)}`, icon: Brain,   color: 'bg-amber-50 text-amber-600' },
               ].map(s => (
                 <div key={s.label} className="bg-gray-50 rounded-xl p-4">
                   <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center mb-2', s.color)}>
@@ -66,12 +70,12 @@ export default function AiUsagePage() {
             {/* By endpoint */}
             {stats.byEndpoint?.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Por Funcionalidade</p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('byFeature')}</p>
                 <div className="space-y-2">
                   {stats.byEndpoint.map((e: any) => (
                     <div key={e.endpoint} className="flex items-center justify-between py-2 border-b border-gray-50">
                       <span className="text-sm text-gray-700">{e.endpoint}</span>
-                      <span className="text-sm font-semibold text-gray-900">{e.tokens?.toLocaleString()} tokens</span>
+                      <span className="text-sm font-semibold text-gray-900">{t('tokens', { count: e.tokens?.toLocaleString(numberLocale) ?? '' })}</span>
                     </div>
                   ))}
                 </div>
@@ -84,16 +88,16 @@ export default function AiUsagePage() {
                 <>
                   <Brain className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-blue-900">Sem utilização ainda</p>
-                    <p className="text-xs text-blue-700 mt-1">Use o AI Assistant ou as AI Compliance Tools para começar a gerar documentos e análises.</p>
+                    <p className="text-sm font-semibold text-blue-900">{t('noUsageTitle')}</p>
+                    <p className="text-xs text-blue-700 mt-1">{t('noUsageText')}</p>
                   </div>
                 </>
               ) : (
                 <>
                   <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-900">Limites do plano</p>
-                    <p className="text-xs text-amber-700 mt-1">O limite de tokens depende do plano de subscrição. Actualize para Enterprise para uso ilimitado.</p>
+                    <p className="text-sm font-semibold text-amber-900">{t('limitsTitle')}</p>
+                    <p className="text-xs text-amber-700 mt-1">{t('limitsText')}</p>
                   </div>
                 </>
               )}

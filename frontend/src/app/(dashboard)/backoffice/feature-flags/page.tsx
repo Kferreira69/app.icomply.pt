@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { featureFlagsApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
@@ -50,6 +51,8 @@ interface FeatureFlag {
 // ── Component ─────────────────────────────────────────────────
 
 export default function FeatureFlagsPage() {
+  const t = useTranslations('backofficeFlags');
+  const categoryName = (cat: string) => (CATEGORY_COLORS[cat] ? t(`category.${cat}`) : cat);
   const { user } = useAuthStore();
   const qc = useQueryClient();
 
@@ -125,7 +128,7 @@ export default function FeatureFlagsPage() {
     return (
       <div className="flex items-center justify-center h-96 text-gray-500">
         <AlertCircle className="w-6 h-6 mr-2" />
-        Acesso restrito a superadmins.
+        {t('restricted')}
       </div>
     );
   }
@@ -139,8 +142,8 @@ export default function FeatureFlagsPage() {
             <Flag className="w-5 h-5 text-indigo-600" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">Feature Flags</h1>
-            <p className="text-sm text-gray-500">Configurar que funcionalidades estão disponíveis em cada plano</p>
+            <h1 className="text-xl font-bold text-gray-900">{t('title')}</h1>
+            <p className="text-sm text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
 
@@ -151,14 +154,14 @@ export default function FeatureFlagsPage() {
             className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium shadow-sm"
           >
             {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Guardar {dirtyCount} alteraç{dirtyCount === 1 ? 'ão' : 'ões'}
+            {t('saveChanges', { count: dirtyCount })}
           </button>
         )}
       </div>
 
       {/* Plan legend */}
       <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Planos:</span>
+        <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">{t('plans')}</span>
         {PLANS.map(plan => (
           <span key={plan} className={cn('px-3 py-1 rounded-full text-xs font-semibold ring-1', PLAN_COLORS[plan])}>
             {plan}
@@ -172,7 +175,7 @@ export default function FeatureFlagsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input
             type="text"
-            placeholder="Pesquisar funcionalidade..."
+            placeholder={t('search')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -191,7 +194,7 @@ export default function FeatureFlagsPage() {
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200',
               )}
             >
-              {cat === 'ALL' ? 'Todos' : cat}
+              {cat === 'ALL' ? t('all') : categoryName(cat)}
             </button>
           ))}
         </div>
@@ -201,15 +204,15 @@ export default function FeatureFlagsPage() {
       {isLoading ? (
         <div className="flex items-center justify-center h-48 text-gray-400">
           <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-          A carregar...
+          {t('loading')}
         </div>
       ) : (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           {/* Column headers */}
           <div className="grid grid-cols-[2fr_1fr_auto_repeat(4,1fr)] gap-px bg-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-            <div className="bg-gray-50 px-4 py-3">Funcionalidade</div>
-            <div className="bg-gray-50 px-4 py-3">Categoria</div>
-            <div className="bg-gray-50 px-4 py-3 text-center">Ativo</div>
+            <div className="bg-gray-50 px-4 py-3">{t('feature')}</div>
+            <div className="bg-gray-50 px-4 py-3">{t('categoryHeader')}</div>
+            <div className="bg-gray-50 px-4 py-3 text-center">{t('active')}</div>
             {PLANS.map(plan => (
               <div key={plan} className={cn('px-4 py-3 text-center', PLAN_COLORS[plan])}>
                 {plan}
@@ -222,7 +225,7 @@ export default function FeatureFlagsPage() {
             <div key={category}>
               {filterCategory === 'ALL' && (
                 <div className={cn('px-4 py-2 text-xs font-bold uppercase tracking-widest border-t border-gray-100', CATEGORY_COLORS[category] ?? 'bg-gray-50 text-gray-500')}>
-                  {category}
+                  {categoryName(category)}
                 </div>
               )}
               {items.map(flag => {
@@ -246,7 +249,7 @@ export default function FeatureFlagsPage() {
                     {/* Category */}
                     <div className={cn('bg-white px-4 py-3 flex items-center', isDirty && 'bg-amber-50/60')}>
                       <span className={cn('px-2 py-0.5 rounded-full text-xs font-medium', CATEGORY_COLORS[flag.category] ?? 'bg-gray-100 text-gray-500')}>
-                        {flag.category}
+                        {categoryName(flag.category)}
                       </span>
                     </div>
 
@@ -254,6 +257,7 @@ export default function FeatureFlagsPage() {
                     <div className={cn('bg-white px-4 py-3 flex items-center justify-center', isDirty && 'bg-amber-50/60')}>
                       <button
                         onClick={() => toggleMutation.mutate({ key: flag.key, isActive: !flag.isActive })}
+                        aria-label={t(flag.isActive ? 'toggleOff' : 'toggleOn', { name: flag.label })}
                         className="transition-colors"
                       >
                         {flag.isActive
@@ -294,7 +298,7 @@ export default function FeatureFlagsPage() {
 
           {filtered.length === 0 && (
             <div className="py-12 text-center text-gray-400 text-sm">
-              Nenhuma funcionalidade encontrada.
+              {t('empty')}
             </div>
           )}
         </div>
@@ -303,7 +307,7 @@ export default function FeatureFlagsPage() {
       {/* Stats footer */}
       {!isLoading && (
         <div className="flex items-center gap-6 text-sm text-gray-500 pt-2">
-          <span>{flags.length} funcionalidades no total</span>
+          <span>{t('total', { count: flags.length })}</span>
           {PLANS.map(plan => {
             const count = flags.filter(f => (dirty[f.key] ?? f.requiredPlan) === plan).length;
             return (

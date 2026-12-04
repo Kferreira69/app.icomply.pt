@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import {
   orgApi, tasksApi, risksApi, reportsApi, policiesApi, gdprApi,
   auditLogsApi, evidenceApi, auditsApi, capaApi,
@@ -16,13 +17,16 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/auth-store';
 import { format, formatDistanceToNow, differenceInDays, isValid, addDays } from 'date-fns';
-import { pt } from 'date-fns/locale';
+import { pt, enGB, es, fr } from 'date-fns/locale';
+import type { Locale } from 'date-fns';
 import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 import { HelpButton } from '@/components/help/HelpButton';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar, Cell,
 } from 'recharts';
+
+const DATE_LOCALES: Record<string, Locale> = { pt, en: enGB, es, fr };
 
 // ─────────────────────────────────────────────────────────────────
 // SECTION 1 — KPI Strip
@@ -40,6 +44,7 @@ interface KpiCardProps {
 }
 
 function KpiCard({ title, value, sub, icon: Icon, iconBg, iconColor, trend, href }: KpiCardProps) {
+  const t = useTranslations('dashboard');
   const inner = (
     <div className={cn(
       'bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col gap-3 transition-all',
@@ -61,7 +66,7 @@ function KpiCard({ title, value, sub, icon: Icon, iconBg, iconColor, trend, href
           trend > 0 ? 'text-red-500' : trend < 0 ? 'text-green-600' : 'text-gray-400',
         )}>
           {trend > 0 ? <TrendingUp className="w-3 h-3" /> : trend < 0 ? <TrendingDown className="w-3 h-3" /> : null}
-          {trend !== 0 ? `${trend > 0 ? '+' : ''}${trend} vs mês anterior` : 'Sem variação'}
+          {trend !== 0 ? t('exec.trend', { value: `${trend > 0 ? '+' : ''}${trend}` }) : t('noVariation')}
         </div>
       )}
     </div>
@@ -76,6 +81,7 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
   capaList: any[];
   auditList: any[];
 }) {
+  const t = useTranslations('dashboard');
   const complianceScore = summary?.complianceScore ?? dashData?.complianceScore ?? 0;
   const openRisks = dashData?.risks?.open ?? riskList.filter((r: any) => r.status !== 'CLOSED').length;
   const criticalRisks = riskList.filter((r: any) => r.level === 'CRITICAL').length;
@@ -99,53 +105,53 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
 
   const kpis: KpiCardProps[] = [
     {
-      title: 'Pontuação de Conformidade',
+      title: t('exec.complianceScore'),
       value: `${complianceScore}%`,
-      sub: complianceScore >= 80 ? 'Em conformidade' : complianceScore >= 60 ? 'Atenção necessária' : 'Nível crítico',
+      sub: complianceScore >= 80 ? t('exec.compliant') : complianceScore >= 60 ? t('exec.needsAttention') : t('exec.criticalLevel'),
       icon: ShieldCheck,
       iconBg: scoreColor.bg,
       iconColor: scoreColor.icon,
       href: '/reports',
     },
     {
-      title: 'Riscos Abertos',
+      title: t('kpi.openRisks'),
       value: openRisks,
-      sub: criticalRisks > 0 ? `${criticalRisks} crítico${criticalRisks !== 1 ? 's' : ''}` : 'Nenhum crítico',
+      sub: criticalRisks > 0 ? t('exec.criticalCount', { count: criticalRisks }) : t('exec.noneCritical'),
       icon: AlertTriangle,
       iconBg: criticalRisks > 0 ? 'bg-red-100' : 'bg-orange-100',
       iconColor: criticalRisks > 0 ? 'text-red-600' : 'text-orange-600',
       href: '/risks',
     },
     {
-      title: 'Auditorias Ativas',
+      title: t('exec.activeAudits'),
       value: activeAudits,
-      sub: `${auditList.length} total`,
+      sub: t('exec.totalCount', { count: auditList.length }),
       icon: Target,
       iconBg: 'bg-purple-100',
       iconColor: 'text-purple-600',
       href: '/audits',
     },
     {
-      title: 'CAPAs Pendentes',
+      title: t('exec.pendingCapas'),
       value: pendingCapas,
-      sub: pendingCapas > 0 ? 'Requer seguimento' : 'Tudo resolvido',
+      sub: pendingCapas > 0 ? t('exec.followUp') : t('exec.allResolved'),
       icon: AlertCircle,
       iconBg: pendingCapas > 0 ? 'bg-amber-100' : 'bg-green-100',
       iconColor: pendingCapas > 0 ? 'text-amber-600' : 'text-green-600',
       href: '/capa',
     },
     {
-      title: 'Prazos Próximos (30d)',
+      title: t('exec.upcoming30'),
       value: upcomingDeadlines,
-      sub: 'Itens nos próximos 30 dias',
+      sub: t('exec.next30Items'),
       icon: Clock,
       iconBg: upcomingDeadlines > 5 ? 'bg-orange-100' : 'bg-blue-100',
       iconColor: upcomingDeadlines > 5 ? 'text-orange-600' : 'text-blue-600',
     },
     {
-      title: 'Incidentes Críticos',
+      title: t('exec.criticalIncidents'),
       value: criticalIncidents,
-      sub: criticalIncidents > 0 ? 'Requer ação imediata' : 'Nenhum ativo',
+      sub: criticalIncidents > 0 ? t('exec.immediateAction') : t('exec.noneActive'),
       icon: Zap,
       iconBg: criticalIncidents > 0 ? 'bg-red-100' : 'bg-gray-100',
       iconColor: criticalIncidents > 0 ? 'text-red-600' : 'text-gray-500',
@@ -184,13 +190,15 @@ const FRAMEWORKS: FrameworkItem[] = [
 ];
 
 function FrameworkChip({ score }: { score: number }) {
-  if (score >= 80) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">Em Conformidade</span>;
-  if (score >= 50) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">Em Risco</span>;
-  if (score > 0)   return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">Crítico</span>;
-  return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Sem dados</span>;
+  const t = useTranslations('dashboard');
+  if (score >= 80) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">{t('exec.chipCompliant')}</span>;
+  if (score >= 50) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">{t('exec.chipAtRisk')}</span>;
+  if (score > 0)   return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">{t('exec.level.CRITICAL')}</span>;
+  return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{t('exec.noData')}</span>;
 }
 
 function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
+  const t = useTranslations('dashboard');
   const enriched = FRAMEWORKS.map(fw => {
     const match = domainScores.find(d =>
       d.domain?.toLowerCase().includes(fw.key.toLowerCase()) ||
@@ -203,7 +211,7 @@ function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-          <Shield className="w-4 h-4 text-blue-600" /> Cobertura por Framework
+          <Shield className="w-4 h-4 text-blue-600" /> {t('exec.frameworkCoverage')}
         </h2>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
@@ -243,27 +251,28 @@ function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
 // SECTION 3 — Charts
 // ─────────────────────────────────────────────────────────────────
 
-const TREND_FALLBACK = [
-  { month: 'Jan', score: 58 },
-  { month: 'Fev', score: 63 },
-  { month: 'Mar', score: 67 },
-  { month: 'Abr', score: 72 },
-  { month: 'Mai', score: 78 },
-  { month: 'Jun', score: 84 },
+// Sample series shown when the API sends no trend; month = 0-based month index.
+const TREND_SAMPLE_SCORES = [58, 63, 67, 72, 78, 84];
+type TrendPoint = { month: string; score: number };
+
+const sampleTrend = (locale: string): TrendPoint[] => TREND_SAMPLE_SCORES.map((score, i) => {
+  const month = new Date(2026, i, 1).toLocaleDateString(intlLocale(locale), { month: 'short' }).replace('.', '');
+  return { month: month.charAt(0).toUpperCase() + month.slice(1), score };
+});
+
+const RISK_SEVERITY = [
+  { level: 'CRITICAL', fill: '#dc2626' },
+  { level: 'HIGH',     fill: '#ea580c' },
+  { level: 'MEDIUM',   fill: '#ca8a04' },
+  { level: 'LOW',      fill: '#16a34a' },
 ];
 
-const RISK_SEVERITY_FALLBACK = [
-  { label: 'Crítico',  count: 0, fill: '#dc2626' },
-  { label: 'Alto',     count: 0, fill: '#ea580c' },
-  { label: 'Médio',    count: 0, fill: '#ca8a04' },
-  { label: 'Baixo',    count: 0, fill: '#16a34a' },
-];
-
-function ComplianceTrendChart({ trendData }: { trendData: typeof TREND_FALLBACK }) {
+function ComplianceTrendChart({ trendData }: { trendData: TrendPoint[] }) {
+  const t = useTranslations('dashboard');
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 h-full flex flex-col">
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <TrendingUp className="w-4 h-4 text-blue-600" /> Evolução de Conformidade — 6 Meses
+        <TrendingUp className="w-4 h-4 text-blue-600" /> {t('exec.trendTitle')}
       </h3>
       <div className="flex-1 min-h-0">
         <ResponsiveContainer width="100%" height={220}>
@@ -272,7 +281,7 @@ function ComplianceTrendChart({ trendData }: { trendData: typeof TREND_FALLBACK 
             <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
             <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}%`} />
             <Tooltip
-              formatter={(value: number) => [`${value}%`, 'Score']}
+              formatter={(value: number) => [`${value}%`, t('exec.score')]}
               contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e5e7eb', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.05)' }}
             />
             <Line
@@ -291,13 +300,11 @@ function ComplianceTrendChart({ trendData }: { trendData: typeof TREND_FALLBACK 
 }
 
 function RiskSeverityChart({ riskList }: { riskList: any[] }) {
-  const counts = RISK_SEVERITY_FALLBACK.map(item => ({
+  const t = useTranslations('dashboard');
+  const counts = RISK_SEVERITY.map(item => ({
     ...item,
-    count:
-      item.label === 'Crítico' ? riskList.filter((r: any) => r.level === 'CRITICAL').length :
-      item.label === 'Alto'    ? riskList.filter((r: any) => r.level === 'HIGH').length :
-      item.label === 'Médio'   ? riskList.filter((r: any) => r.level === 'MEDIUM').length :
-      riskList.filter((r: any) => r.level === 'LOW').length,
+    label: t(`exec.level.${item.level}`),
+    count: riskList.filter((r: any) => r.level === item.level).length,
   }));
 
   const total = counts.reduce((s, c) => s + c.count, 0);
@@ -305,12 +312,12 @@ function RiskSeverityChart({ riskList }: { riskList: any[] }) {
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col">
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <BarChart3 className="w-4 h-4 text-orange-500" /> Riscos por Severidade
+        <BarChart3 className="w-4 h-4 text-orange-500" /> {t('exec.risksBySeverity')}
       </h3>
       {total === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
           <CheckCircle2 className="w-8 h-8 text-green-400 mb-2" />
-          <p className="text-sm text-gray-400">Nenhum risco registado</p>
+          <p className="text-sm text-gray-400">{t('noRisksRegisteredShort')}</p>
         </div>
       ) : (
         <>
@@ -320,7 +327,7 @@ function RiskSeverityChart({ riskList }: { riskList: any[] }) {
               <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6b7280' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} allowDecimals={false} />
               <Tooltip
-                formatter={(value: number) => [value, 'Riscos']}
+                formatter={(value: number) => [value, t('exec.risks')]}
                 contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e5e7eb' }}
               />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>
@@ -350,6 +357,8 @@ function RiskSeverityChart({ riskList }: { riskList: any[] }) {
 // ─────────────────────────────────────────────────────────────────
 
 function RecentActivity() {
+  const t = useTranslations('dashboard');
+  const locale = useLocale();
   const { data } = useQuery({
     queryKey: ['audit-logs', 'recent'],
     queryFn: () => auditLogsApi.list({ limit: 8 }).then(r => r.data),
@@ -367,27 +376,26 @@ function RecentActivity() {
     DELETE: 'text-red-400',
   };
   const entityLabel = (entity: string) => {
-    const map: Record<string, string> = {
-      task: 'Tarefa', risk: 'Risco', project: 'Projeto', policy: 'Política',
-      dpia: 'DPIA', breach: 'Incidente', audit: 'Auditoria', capa: 'CAPA',
-      evidence: 'Evidência', user: 'Utilizador',
-    };
-    return map[entity?.toLowerCase()] ?? entity;
+    const code = entity?.toLowerCase();
+    if (code === 'breach') return t('exec.entityBreach');
+    return ['task', 'risk', 'project', 'policy', 'dpia', 'audit', 'capa', 'evidence', 'user'].includes(code)
+      ? t(`entity.${code}`)
+      : entity;
   };
   const actionLabel = (action: string) => {
-    if (action?.toLowerCase() === 'create') return 'criou';
-    if (action?.toLowerCase() === 'update') return 'atualizou';
-    return 'apagou';
+    if (action?.toLowerCase() === 'create') return t('exec.verb.create');
+    if (action?.toLowerCase() === 'update') return t('exec.verb.update');
+    return t('exec.verb.delete');
   };
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col">
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <Activity className="w-4 h-4 text-purple-600" /> Atividade Recente
+        <Activity className="w-4 h-4 text-purple-600" /> {t('recentActivity')}
       </h3>
       {logs.length === 0 ? (
         <div className="flex-1 flex items-center justify-center py-6">
-          <p className="text-sm text-gray-400">Sem atividade recente</p>
+          <p className="text-sm text-gray-400">{t('noActivity')}</p>
         </div>
       ) : (
         <div className="space-y-3 flex-1">
@@ -399,13 +407,13 @@ function RecentActivity() {
                 <Icon className={cn('w-3.5 h-3.5 mt-0.5 shrink-0', color)} />
                 <div className="flex-1 min-w-0">
                   <p className="text-xs text-gray-700 leading-snug">
-                    <span className="font-medium">{log.user?.firstName ?? 'Sistema'}</span>
+                    <span className="font-medium">{log.user?.firstName ?? t('exec.system')}</span>
                     {' '}{actionLabel(log.action)}{' '}
                     <span className="font-medium">{entityLabel(log.entity)}</span>
                     {log.entityName && <span className="text-gray-500"> — {log.entityName}</span>}
                   </p>
                   <p className="text-[10px] text-gray-400 mt-0.5">
-                    {log.createdAt ? formatDistanceToNow(new Date(log.createdAt), { addSuffix: true, locale: pt }) : ''}
+                    {log.createdAt ? formatDistanceToNow(new Date(log.createdAt), { addSuffix: true, locale: DATE_LOCALES[locale] ?? pt }) : ''}
                   </p>
                 </div>
               </div>
@@ -418,6 +426,7 @@ function RecentActivity() {
 }
 
 function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
+  const t = useTranslations('dashboard');
   const { user } = useAuthStore();
   const { data } = useQuery({
     queryKey: ['tasks', 'mine-dashboard'],
@@ -425,7 +434,7 @@ function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
     enabled: !!user?.id,
   });
   const tasks: any[] = data?.data ?? [];
-  const active = tasks.filter((t: any) => t.status !== 'DONE' && t.status !== 'CANCELLED');
+  const active = tasks.filter((x: any) => x.status !== 'DONE' && x.status !== 'CANCELLED');
 
   const STATUS_DOT: Record<string, string> = {
     TODO:        'bg-gray-300',
@@ -437,16 +446,16 @@ function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
-          <CheckSquare className="w-4 h-4 text-blue-600" /> As Minhas Tarefas
+          <CheckSquare className="w-4 h-4 text-blue-600" /> {t('exec.myTasks')}
         </h3>
         <Link href="/tasks" className="text-xs text-blue-600 hover:underline flex items-center gap-0.5">
-          Ver tudo <ChevronRight className="w-3 h-3" />
+          {t('exec.seeAll')} <ChevronRight className="w-3 h-3" />
         </Link>
       </div>
       {active.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
           <CheckCircle2 className="w-8 h-8 text-green-400 mb-2" />
-          <p className="text-sm text-gray-500">Em dia — sem tarefas abertas</p>
+          <p className="text-sm text-gray-500">{t('exec.noOpenTasks')}</p>
         </div>
       ) : (
         <div className="space-y-1 flex-1">
@@ -474,7 +483,7 @@ function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
           })}
           {active.length > 5 && (
             <Link href="/tasks" className="block text-center text-xs text-gray-400 hover:text-blue-600 pt-1 transition-colors">
-              + {active.length - 5} mais
+              {t('exec.moreTasks', { count: active.length - 5 })}
             </Link>
           )}
         </div>
@@ -484,17 +493,19 @@ function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
 }
 
 function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[]; capaList: any[]; auditList: any[] }) {
+  const t = useTranslations('dashboard');
+  const locale = useLocale();
   const now = new Date();
   const in14 = addDays(now, 14);
 
-  type DeadlineItem = { label: string; type: string; date: Date; href: string; daysLeft: number };
+  type DeadlineItem = { label: string; type: 'risk' | 'capa' | 'audit'; date: Date; href: string; daysLeft: number };
 
-  const items: DeadlineItem[] = [
+  const items = ([
     ...riskList
       .filter((r: any) => r.reviewDate && isValid(new Date(r.reviewDate)) && new Date(r.reviewDate) >= now && new Date(r.reviewDate) <= in14)
       .map((r: any) => ({
-        label: r.title ?? 'Risco',
-        type: 'Risco',
+        label: r.title ?? t('entity.risk'),
+        type: 'risk',
         date: new Date(r.reviewDate),
         href: '/risks',
         daysLeft: differenceInDays(new Date(r.reviewDate), now),
@@ -502,8 +513,8 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
     ...capaList
       .filter((c: any) => c.dueDate && isValid(new Date(c.dueDate)) && new Date(c.dueDate) >= now && new Date(c.dueDate) <= in14)
       .map((c: any) => ({
-        label: c.title ?? 'CAPA',
-        type: 'CAPA',
+        label: c.title ?? 'CAPA', // i18n-ignore
+        type: 'capa',
         date: new Date(c.dueDate),
         href: '/capa',
         daysLeft: differenceInDays(new Date(c.dueDate), now),
@@ -511,46 +522,46 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
     ...auditList
       .filter((a: any) => a.scheduledDate && isValid(new Date(a.scheduledDate)) && new Date(a.scheduledDate) >= now && new Date(a.scheduledDate) <= in14)
       .map((a: any) => ({
-        label: a.name ?? a.title ?? 'Auditoria',
-        type: 'Auditoria',
+        label: a.name ?? a.title ?? t('entity.audit'),
+        type: 'audit',
         date: new Date(a.scheduledDate),
         href: '/audits',
         daysLeft: differenceInDays(new Date(a.scheduledDate), now),
       })),
-  ].sort((a, b) => a.daysLeft - b.daysLeft);
+  ] as DeadlineItem[]).sort((a, b) => a.daysLeft - b.daysLeft);
 
   const TYPE_COLOR: Record<string, string> = {
-    Risco: 'bg-orange-100 text-orange-700',
-    CAPA:  'bg-amber-100 text-amber-700',
-    Auditoria: 'bg-purple-100 text-purple-700',
+    risk:  'bg-orange-100 text-orange-700',
+    capa:  'bg-amber-100 text-amber-700',
+    audit: 'bg-purple-100 text-purple-700',
   };
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col">
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <Calendar className="w-4 h-4 text-orange-500" /> Prazos dos Próximos 14 Dias
+        <Calendar className="w-4 h-4 text-orange-500" /> {t('exec.deadlines14')}
       </h3>
       {items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
           <CheckCircle2 className="w-8 h-8 text-green-400 mb-2" />
-          <p className="text-sm text-gray-500">Sem prazos nos próximos 14 dias</p>
+          <p className="text-sm text-gray-500">{t('exec.noDeadlines14')}</p>
         </div>
       ) : (
         <div className="space-y-2 flex-1">
           {items.map((item, i) => (
             <Link key={i} href={item.href} className="flex items-center gap-2.5 p-2 rounded-lg hover:bg-gray-50 transition-colors group">
               <div className="flex flex-col items-center justify-center w-9 h-9 bg-gray-50 rounded-lg shrink-0 border border-gray-100">
-                <span className="text-[10px] text-gray-400 leading-none">{format(item.date, 'MMM', { locale: pt })}</span>
+                <span className="text-[10px] text-gray-400 leading-none">{format(item.date, 'MMM', { locale: DATE_LOCALES[locale] ?? pt })}</span>
                 <span className="text-sm font-bold text-gray-700 leading-none">{format(item.date, 'dd')}</span>
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-gray-800 truncate group-hover:text-blue-600">{item.label}</p>
                 <span className={cn('text-[10px] font-medium px-1.5 py-0.5 rounded-full', TYPE_COLOR[item.type] ?? 'bg-gray-100 text-gray-500')}>
-                  {item.type}
+                  {t(`entity.${item.type}`)}
                 </span>
               </div>
               <span className={cn('text-xs font-semibold shrink-0', item.daysLeft <= 3 ? 'text-red-500' : item.daysLeft <= 7 ? 'text-orange-500' : 'text-gray-400')}>
-                {item.daysLeft === 0 ? 'Hoje' : `${item.daysLeft}d`}
+                {item.daysLeft === 0 ? t('exec.today') : t('exec.daysShort', { count: item.daysLeft })}
               </span>
             </Link>
           ))}
@@ -565,11 +576,12 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
 // ─────────────────────────────────────────────────────────────────
 
 function QuickActionsStrip() {
+  const t = useTranslations('dashboard');
   const actions = [
-    { href: '/risks?new=1',    label: '+ Novo Risco',     icon: AlertTriangle, color: 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-orange-100' },
-    { href: '/audits?new=1',   label: '+ Nova Auditoria', icon: Target,        color: 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-100' },
-    { href: '/capa?new=1',     label: '+ Nova CAPA',      icon: AlertCircle,   color: 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-100'    },
-    { href: '/evidence?new=1', label: '+ Nova Evidência', icon: FileText,      color: 'bg-green-50 text-green-700 hover:bg-green-100 border-green-100'   },
+    { href: '/risks?new=1',    label: t('exec.newRisk'),     icon: AlertTriangle, color: 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-orange-100' },
+    { href: '/audits?new=1',   label: t('exec.newAudit'), icon: Target,        color: 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-100' },
+    { href: '/capa?new=1',     label: t('exec.newCapa'),      icon: AlertCircle,   color: 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-100'    },
+    { href: '/evidence?new=1', label: t('exec.newEvidence'), icon: FileText,      color: 'bg-green-50 text-green-700 hover:bg-green-100 border-green-100'   },
   ];
   return (
     <div className="flex flex-col sm:flex-row gap-3">
@@ -595,6 +607,8 @@ function QuickActionsStrip() {
 // ─────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
+  const t = useTranslations('dashboard');
+  const locale = useLocale();
   const { user } = useAuthStore();
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
 
@@ -630,14 +644,14 @@ export default function DashboardPage() {
   const domainScores: any[] = dashData?.domainScores ?? [];
 
   // Build compliance trend from domainScores history or use fallback
-  const trendData: typeof TREND_FALLBACK = dashData?.scoreTrend ?? TREND_FALLBACK;
+  const trendData: TrendPoint[] = dashData?.scoreTrend ?? sampleTrend(locale);
 
   // Greeting
   const greeting = () => {
     const h = new Date().getHours();
-    if (h < 12) return 'Bom dia';
-    if (h < 19) return 'Boa tarde';
-    return 'Boa noite';
+    if (h < 12) return t('greeting.morning');
+    if (h < 19) return t('greeting.afternoon');
+    return t('greeting.evening');
   };
 
   if (isLoading) {
@@ -658,7 +672,7 @@ export default function DashboardPage() {
             {greeting()}{user?.firstName ? `, ${user.firstName}` : ''}
           </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Dashboard Executivo — {format(new Date(), "EEEE, d 'de' MMMM yyyy", { locale: pt })}
+            {t('exec.header', { date: new Date().toLocaleDateString(intlLocale(locale), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) })}
           </p>
         </div>
       </div>
@@ -694,7 +708,7 @@ export default function DashboardPage() {
 
       {/* ── Section 5: Quick Actions ───────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-        <p className="text-xs font-medium text-gray-500 mb-3 uppercase tracking-wider">Ações Rápidas</p>
+        <p className="text-xs font-medium text-gray-500 mb-3 uppercase tracking-wider">{t('quickActions')}</p>
         <QuickActionsStrip />
       </div>
 

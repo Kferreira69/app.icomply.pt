@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/auth-store';
 import { Link2, Check } from 'lucide-react';
 
@@ -22,6 +23,7 @@ export function TrustCenterAuthRedirect() {
 
 /** "Copiar link público" button with 2-second confirmation */
 export function CopyLinkButton({ accent }: { accent: string }) {
+  const t = useTranslations('trustCenter');
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -46,17 +48,17 @@ export function CopyLinkButton({ accent }: { accent: string }) {
     <button
       onClick={handleCopy}
       className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all bg-white/15 hover:bg-white/25 text-white backdrop-blur"
-      title="Copiar link público"
+      title={t('public.copyLink')}
     >
       {copied ? (
         <>
           <Check className="w-4 h-4" />
-          Copiado!
+          {t('public.copied')}
         </>
       ) : (
         <>
           <Link2 className="w-4 h-4" />
-          Copiar link público
+          {t('public.copyLink')}
         </>
       )}
     </button>

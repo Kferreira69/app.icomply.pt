@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { licensingApi } from '@/lib/api';
 import {
@@ -8,7 +10,7 @@ import {
   ExternalLink, Users, HardDrive, Brain,
   CheckCircle, ChevronDown, ChevronUp, Clock, AlertTriangle,
 } from 'lucide-react';
-import { cn, formatDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 // ── Constants ─────────────────────────────────────────────────
 
@@ -37,27 +39,25 @@ const INVOICE_STATUS: Record<string, string> = {
   CANCELLED: 'text-gray-400 bg-gray-50',
 };
 
-const MODULE_LABELS: Record<string, string> = {
-  dashboard: 'Dashboard', diagnostic: 'Diagnóstico', projects: 'Projetos & Tarefas',
-  risks: 'Gestão de Riscos', evidence: 'Evidências', audits: 'Auditorias & Findings',
-  capa: 'CAPA', reports: 'Relatórios PDF', policies: 'Políticas',
-  gdpr: 'GDPR / ROPA / DPIA', nis2: 'NIS2 Compliance', dora: 'DORA',
-  soa: 'ISO 27001 SoA', vendors: 'Fornecedores', whistleblow: 'Canal de Denúncias',
-  hr_compliance: 'HR Compliance', ai_governance: 'AI Governance',
-  aiAssistant: 'AI Assistant', trustCenter: 'Trust Center',
-  excelImport: 'Importação Excel', translations: 'Traduções',
-};
-
-const PLAN_DESCRIPTION: Record<string, string> = {
-  FREE:         'Diagnóstico e dashboard básico',
-  STARTER:      'Projetos, riscos e relatórios essenciais',
-  PROFESSIONAL: 'Governance completo com GDPR, ISO 27001 e auditorias',
-  ENTERPRISE:   'Todos os módulos + SSO + API + Multi-entity + suporte premium',
-};
+// labels are in the messages (namespace `billing`); these are the codes that have one
+const MODULES = [
+  'dashboard', 'diagnostic', 'projects', 'risks', 'evidence', 'audits', 'capa', 'reports', 'policies', 'gdpr', 'nis2',
+  'dora', 'soa', 'vendors', 'whistleblow', 'hr_compliance', 'ai_governance', 'aiAssistant', 'trustCenter', 'excelImport', 'translations',
+];
+const DESCRIBED_PLANS = ['FREE', 'STARTER', 'PROFESSIONAL', 'ENTERPRISE'];
+const EVENT_TYPES = [
+  'CREATED', 'UPGRADED', 'DOWNGRADED', 'RENEWED', 'SUSPENDED', 'REACTIVATED', 'CANCELLED', 'PAYMENT_SUCCEEDED', 'PAYMENT_FAILED',
+];
 
 // ─────────────────────────────────────────────────────────────
 
 export default function BillingPage() {
+  const t = useTranslations('billing');
+  const numberLocale = intlLocale(useLocale());
+  const formatDate = (value?: string | null) => value
+    ? new Date(value).toLocaleDateString(numberLocale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : '—';
+  const moduleName = (key: string) => (MODULES.includes(key) ? t(`module.${key}`) : key);
   const [showDisabled, setShowDisabled] = useState(false);
   // how Stripe sent the customer back, when it did
   const search = useSyncExternalStore(() => () => {}, () => window.location.search, () => '');
@@ -110,8 +110,9 @@ export default function BillingPage() {
   if (!license) return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-10 text-center max-w-lg mx-auto">
       <FileText className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-      <p className="text-gray-500 text-sm">Sem licença configurada. Contacte o suporte para activar a sua subscrição.</p>
+      <p className="text-gray-500 text-sm">{t('noLicenseText')}</p>
       <a href="mailto:support@icomply.pt" className="inline-flex items-center gap-1.5 mt-4 text-sm font-medium text-primary hover:underline">
+        {/* i18n-ignore */}
         support@icomply.pt →
       </a>
     </div>
@@ -125,7 +126,8 @@ export default function BillingPage() {
   const activeAddons    = (addons as any[]).filter(a => a.enabled);
   const lines           = (preview?.lines ?? []) as { reference: string; name: string; qty: number; unitPrice: number }[];
   const subtotal        = Number(preview?.subtotal ?? 0);
-  const money           = (n: number) => `${Number(n).toFixed(2).replace('.', ',')} €`;
+  const money           = (n: number) => new Intl.NumberFormat(numberLocale, { style: 'currency', currency: 'EUR' }).format(Number(n));
+  const cycle           = isAnnual ? 'annual' : 'monthly';
   const hasStripe       = !!payment?.portal;
   const errorOf         = (e: unknown) => (e as any)?.response?.data?.message as string | undefined;
 
@@ -135,55 +137,56 @@ export default function BillingPage() {
       {returned === 'success' && (
         <div className="flex items-start gap-3 bg-green-50 border border-green-100 rounded-xl p-4 text-sm text-green-800">
           <CheckCircle className="w-5 h-5 flex-shrink-0" />
-          <span>Pedido de pagamento entregue ao Stripe. A confirmação aparece aqui; no débito direto demora alguns dias úteis.</span>
+          <span>{t('returnedSuccess')}</span>
         </div>
       )}
       {returned === 'cancelled' && (
-        <div className="bg-gray-100 rounded-xl p-4 text-sm text-gray-600">O pagamento não foi concluído e nada foi cobrado.</div>
+        <div className="bg-gray-100 rounded-xl p-4 text-sm text-gray-600">{t('returnedCancelled')}</div>
       )}
 
       {/* ── Plan card ─────────────────────────────────────────── */}
       <div className={cn('rounded-xl p-6 text-white bg-gradient-to-br', PLAN_GRADIENT[license.plan] ?? 'from-primary to-primary/80')}>
         <div className="flex items-start justify-between mb-4">
           <div>
-            <p className="text-white/60 text-xs uppercase tracking-widest mb-1">Subscrição</p>
+            <p className="text-white/60 text-xs uppercase tracking-widest mb-1">{t('subscription')}</p>
             <p className="text-3xl font-bold tracking-tight">{license.plan}</p>
-            {PLAN_DESCRIPTION[license.plan] && (
-              <p className="text-white/70 text-sm mt-1">{PLAN_DESCRIPTION[license.plan]}</p>
+            {DESCRIBED_PLANS.includes(license.plan) && (
+              <p className="text-white/70 text-sm mt-1">{t(`planDesc.${license.plan}`)}</p>
             )}
           </div>
           <span className={cn('text-xs px-2.5 py-1 rounded-full font-medium', STATUS_STYLE[license.status] ?? 'text-white/80 bg-white/20')}>
-            {license.status}
+            {STATUS_STYLE[license.status] ? t(`licenseStatus.${license.status}`) : license.status}
           </span>
         </div>
 
         <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-white/75">
-          <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{isAnnual ? 'Anual' : 'Mensal'}{isAnnual && license.commitmentYears ? ` · fidelização de ${license.commitmentYears} anos` : ''}</span>
-          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" />{license.maxUsers} utilizadores</span>
+          <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{isAnnual && license.commitmentYears ? t('commitment', { cycle: t('cycleAnnual'), years: license.commitmentYears }) : t(isAnnual ? 'cycleAnnual' : 'cycleMonthly')}</span>
+          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" />{t('users', { count: license.maxUsers })}</span>
+          {/* i18n-ignore */}
           <span className="flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" />{license.maxStorageGb ?? 5} GB</span>
-          <span className="flex items-center gap-1.5"><Brain className="w-3.5 h-3.5" />{license.maxAiCredits ?? 100} AI credits</span>
+          <span className="flex items-center gap-1.5"><Brain className="w-3.5 h-3.5" />{t('aiCredits', { count: license.maxAiCredits ?? 100 })}</span>
         </div>
 
         {license.trialEndsAt && license.status === 'TRIAL' && (
           <div className="mt-3 flex items-center gap-2 text-yellow-200 text-sm bg-yellow-900/30 rounded-lg px-3 py-2">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
-            Trial termina em {formatDate(license.trialEndsAt)}
+            {t('trialEnds', { date: formatDate(license.trialEndsAt) })}
           </div>
         )}
 
         {subtotal > 0 && (
           <div className="mt-4 pt-4 border-t border-white/20 flex items-end justify-between">
             <div>
-              <p className="text-white/60 text-xs">Total subscrição (sem IVA)</p>
+              <p className="text-white/60 text-xs">{t('subscriptionTotal')}</p>
               <p className="text-xl font-semibold">
-                {money(subtotal)}<span className="text-sm font-normal text-white/60">/{isAnnual ? 'ano' : 'mês'}</span>
+                {money(subtotal)}<span className="text-sm font-normal text-white/60">/{t(isAnnual ? 'year' : 'month')}</span>
               </p>
             </div>
             {hasStripe && (
               <button onClick={() => portalMutation.mutate()} disabled={portalMutation.isPending}
                 className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 px-3 py-2 rounded-lg text-sm text-white transition-colors">
                 {portalMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
-                Gerir pagamento
+                {t('managePayment')}
                 <ExternalLink className="w-3 h-3" />
               </button>
             )}
@@ -194,18 +197,17 @@ export default function BillingPage() {
       {/* ── Pagamento online ─────────────────────────────────── */}
       {payment?.canPay && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h2 className="text-base font-semibold text-gray-900">Pagar a subscrição</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('payTitle')}</h2>
           <p className="text-sm text-gray-600 mt-1">
-            Cartão ou débito direto SEPA, através do Stripe, com renovação automática {isAnnual ? 'anual' : 'mensal'}
-            {preview?.total ? `: ${money(preview.total)} com IVA` : ''}.
+            {preview?.total ? t('payTextTotal', { cycle, total: money(preview.total) }) : t('payText', { cycle })}
           </p>
           <button onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}
             className="mt-4 inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
             {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
-            Pagar com Stripe
+            {t('payButton')}
           </button>
           {checkoutMutation.isError && (
-            <p className="text-sm text-red-600 mt-2">{errorOf(checkoutMutation.error) || 'Não foi possível iniciar o pagamento'}</p>
+            <p className="text-sm text-red-600 mt-2">{errorOf(checkoutMutation.error) || t('checkoutError')}</p>
           )}
         </div>
       )}
@@ -213,16 +215,16 @@ export default function BillingPage() {
         <p className="text-sm text-gray-500 bg-gray-100 rounded-xl p-4">{payment.reason}</p>
       )}
       {portalMutation.isError && (
-        <p className="text-sm text-red-600">{errorOf(portalMutation.error) || 'Não foi possível abrir o portal de pagamento'}</p>
+        <p className="text-sm text-red-600">{errorOf(portalMutation.error) || t('portalError')}</p>
       )}
 
       {/* ── O que é faturado ─────────────────────────────────── */}
       {lines.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h2 className="text-base font-semibold text-gray-900 mb-1">Detalhe da subscrição</h2>
+          <h2 className="text-base font-semibold text-gray-900 mb-1">{t('detailTitle')}</h2>
           <p className="text-xs text-gray-400 mb-3">
-            Faturada no início de cada {isAnnual ? 'ano' : 'mês'}
-            {preview?.nextBillingDate ? ` · próxima fatura a ${formatDate(preview.nextBillingDate)}` : ''}
+            {t('billedEach', { cycle })}
+            {preview?.nextBillingDate ? ` · ${t('nextInvoice', { date: formatDate(preview.nextBillingDate) })}` : ''}
           </p>
           <div className="space-y-1.5">
             {lines.map(l => (
@@ -233,23 +235,23 @@ export default function BillingPage() {
             ))}
           </div>
           <div className="mt-3 pt-3 border-t border-gray-100 text-right">
-            <p className="text-xs text-gray-500">IVA {preview.taxRate} %: {money(preview.taxAmount)}</p>
-            <p className="text-sm font-bold text-gray-900">Total {money(preview.total)}</p>
+            <p className="text-xs text-gray-500">{t('vat', { rate: preview.taxRate, amount: money(preview.taxAmount) })}</p>
+            <p className="text-sm font-bold text-gray-900">{t('totalAmount', { amount: money(preview.total) })}</p>
           </div>
         </div>
       )}
 
       {/* ── Active modules ────────────────────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-        <h2 className="text-base font-semibold text-gray-900 mb-4">Módulos activos ({enabledModules.length})</h2>
+        <h2 className="text-base font-semibold text-gray-900 mb-4">{t('activeModules', { count: enabledModules.length })}</h2>
         {enabledModules.length === 0 ? (
-          <p className="text-sm text-gray-400">Sem módulos activos</p>
+          <p className="text-sm text-gray-400">{t('noActiveModules')}</p>
         ) : (
           <div className="grid grid-cols-2 gap-2">
             {enabledModules.map((mod: any) => (
               <div key={mod.module} className="flex items-center gap-2 px-3 py-2.5 bg-green-50 rounded-lg border border-green-100">
                 <Check className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
-                <span className="text-sm text-gray-700 truncate flex-1">{MODULE_LABELS[mod.module] ?? mod.module}</span>
+                <span className="text-sm text-gray-700 truncate flex-1">{moduleName(mod.module)}</span>
               </div>
             ))}
           </div>
@@ -259,14 +261,14 @@ export default function BillingPage() {
           <div className="mt-3">
             <button onClick={() => setShowDisabled(p => !p)} className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600">
               {showDisabled ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              {showDisabled ? 'Ocultar' : 'Ver'} módulos não activos ({disabledModules.length})
+              {t(showDisabled ? 'hideInactive' : 'showInactive', { count: disabledModules.length })}
             </button>
             {showDisabled && (
               <div className="grid grid-cols-2 gap-2 mt-2">
                 {disabledModules.map((mod: any) => (
                   <div key={mod.module} className="flex items-center gap-2 px-3 py-2.5 bg-gray-50 rounded-lg border border-gray-100 opacity-60">
                     <span className="w-3.5 h-3.5 rounded-full border-2 border-gray-300 flex-shrink-0" />
-                    <span className="text-sm text-gray-400 truncate">{MODULE_LABELS[mod.module] ?? mod.module}</span>
+                    <span className="text-sm text-gray-400 truncate">{moduleName(mod.module)}</span>
                   </div>
                 ))}
               </div>
@@ -278,7 +280,7 @@ export default function BillingPage() {
       {/* ── Add-ons ───────────────────────────────────────────── */}
       {activeAddons.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h2 className="text-base font-semibold text-gray-900 mb-4">Add-ons activos</h2>
+          <h2 className="text-base font-semibold text-gray-900 mb-4">{t('activeAddons')}</h2>
           <div className="space-y-2">
             {activeAddons.map((addon: any) => {
               const info = catalogue?.addons?.find((a: any) => a.key === addon.addonKey);
@@ -286,7 +288,7 @@ export default function BillingPage() {
                 <div key={addon.addonKey} className="flex items-center gap-3 px-3 py-2.5 bg-violet-50 rounded-lg border border-violet-100">
                   <Package className="w-4 h-4 text-violet-600 flex-shrink-0" />
                   <span className="text-sm text-gray-700 flex-1">{info?.label || addon.addonKey}</span>
-                  <span className="text-xs text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">Activo</span>
+                  <span className="text-xs text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">{t('addonActive')}</span>
                 </div>
               );
             })}
@@ -297,21 +299,21 @@ export default function BillingPage() {
       {/* ── Invoice history ───────────────────────────────────── */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-900">Faturas e Recibos</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('invoicesReceipts')}</h2>
           {hasStripe && (
             <button onClick={() => portalMutation.mutate()} disabled={portalMutation.isPending}
               className="flex items-center gap-1 text-xs text-primary hover:underline">
-              <ExternalLink className="w-3.5 h-3.5" /> Portal de pagamento
+              <ExternalLink className="w-3.5 h-3.5" /> {t('paymentPortal')}
             </button>
           )}
         </div>
         {invoices.length === 0 ? (
-          <div className="px-6 py-8 text-center text-sm text-gray-400">Sem faturas</div>
+          <div className="px-6 py-8 text-center text-sm text-gray-400">{t('noInvoicesShort')}</div>
         ) : (
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Data', 'Descrição', 'Valor', 'Referência', 'Estado'].map(h => (
+                {[t('invoiceDate'), t('invoiceDesc'), t('invoiceAmount'), t('reference'), t('invoiceStatus')].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
@@ -323,15 +325,16 @@ export default function BillingPage() {
                   <td className="px-4 py-3 text-sm text-gray-700 max-w-[160px] truncate">
                     {inv.description || (inv.periodStart ? `${formatDate(inv.periodStart)} → ${formatDate(inv.periodEnd)}` : '—')}
                   </td>
-                  <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">€{Number(inv.totalAmount).toFixed(2)}</td>
+                  <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{money(inv.totalAmount)}</td>
                   <td className="px-4 py-3 text-xs text-gray-400">
-                    {inv.moloniDocNo && <span className="block text-blue-600">Fatura #{inv.moloniDocNo}</span>}
-                    {inv.moloniReceiptNo && <span className="block text-green-600">Recibo #{inv.moloniReceiptNo}</span>}
+                    {inv.moloniDocNo && <span className="block text-blue-600">{t('invoiceNo', { number: String(inv.moloniDocNo) })}</span>}
+                    {inv.moloniReceiptNo && <span className="block text-green-600">{t('receiptNo', { number: String(inv.moloniReceiptNo) })}</span>}
+                    {/* i18n-ignore */}
                     {inv.pdfUrl && <a href={inv.pdfUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">PDF</a>}
                   </td>
                   <td className="px-4 py-3">
                     <span className={cn('text-xs px-2 py-1 rounded-full font-medium', INVOICE_STATUS[inv.status] ?? 'text-gray-500 bg-gray-100')}>
-                      {inv.status}
+                      {INVOICE_STATUS[inv.status] ? t(`invoiceState.${inv.status}`) : inv.status}
                     </span>
                   </td>
                 </tr>
@@ -344,14 +347,14 @@ export default function BillingPage() {
       {/* ── Subscription events ───────────────────────────────── */}
       {(events as any[]).length > 0 && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h2 className="text-base font-semibold text-gray-900 mb-4">Histórico de subscrição</h2>
+          <h2 className="text-base font-semibold text-gray-900 mb-4">{t('historyTitle')}</h2>
           <div className="space-y-2">
             {(events as any[]).slice(0, 10).map((ev: any) => (
               <div key={ev.id} className="flex items-center gap-3 text-sm">
                 <div className={cn('w-2 h-2 rounded-full flex-shrink-0',
                   ev.type.includes('SUCCEEDED') || ev.type === 'CREATED' || ev.type === 'UPGRADED' ? 'bg-green-500' :
                   ev.type.includes('FAILED') || ev.type === 'SUSPENDED' || ev.type === 'CANCELLED' ? 'bg-red-500' : 'bg-blue-500')} />
-                <span className="text-gray-700 flex-1">{ev.type.replace(/_/g, ' ')}</span>
+                <span className="text-gray-700 flex-1">{EVENT_TYPES.includes(ev.type) ? t(`event.${ev.type}`) : ev.type.replace(/_/g, ' ')}</span>
                 {ev.fromPlan && <span className="text-xs text-gray-400">{ev.fromPlan} → {ev.toPlan}</span>}
                 <span className="text-xs text-gray-400 whitespace-nowrap">{formatDate(ev.createdAt)}</span>
               </div>
@@ -364,10 +367,11 @@ export default function BillingPage() {
       <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 flex items-start gap-4">
         <Mail className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-semibold text-blue-900">Mudar de plano ou personalizar</p>
-          <p className="text-sm text-blue-700 mt-1">Para mudar de plano, juntar add-ons ou pedir uma proposta, contacte-nos.</p>
+          <p className="text-sm font-semibold text-blue-900">{t('changeTitle')}</p>
+          <p className="text-sm text-blue-700 mt-1">{t('changeText')}</p>
           <a href="mailto:support@icomply.pt"
             className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-blue-700 hover:text-blue-900">
+            {/* i18n-ignore */}
             support@icomply.pt <span aria-hidden>→</span>
           </a>
         </div>

@@ -1,10 +1,13 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useHelp } from './HelpContext';
-import { helpContent } from './helpContent';
+import { getHelpContent } from './helpContent';
 
 export function HelpSidebar() {
   const { isOpen, currentPage, closeHelp } = useHelp();
+  const t = useTranslations('appShell');
+  const helpContent = getHelpContent(useLocale());
   const content = helpContent[currentPage] ?? helpContent['default'];
 
   return (
@@ -35,7 +38,7 @@ export function HelpSidebar() {
           <button
             onClick={closeHelp}
             className="text-white/80 hover:text-white transition-colors ml-4 shrink-0"
-            aria-label="Fechar ajuda"
+            aria-label={t('closeHelp')}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -70,7 +73,7 @@ export function HelpSidebar() {
           {content.tips.length > 0 && (
             <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 space-y-2">
               <h3 className="text-sm font-semibold text-blue-800 flex items-center gap-2">
-                <span aria-hidden="true">💡</span> Dicas
+                <span aria-hidden="true">💡</span> {t('tips')}
               </h3>
               <ul className="space-y-1.5">
                 {content.tips.map((tip, i) => (
@@ -87,7 +90,7 @@ export function HelpSidebar() {
         {/* Footer */}
         <div className="shrink-0 border-t border-gray-100 px-6 py-3">
           <p className="text-xs text-gray-500 text-center">
-            Precisa de mais ajuda?{' '}
+            {t('needMoreHelp')}{' '}
             <a
               href="mailto:suporte@icomply.pt"
               className="text-[#1e40af] hover:underline"

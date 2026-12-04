@@ -1,3 +1,4 @@
+import { cookieLocale } from '@/i18n/format';
 import axios from 'axios';
 import { api } from '@/lib/api';
 import { saveBlobResponse } from '@/lib/download';
@@ -76,6 +77,10 @@ export const signaturesApi = {
 const link = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1'}/signatures/link`,
   timeout: 30000,
+});
+link.interceptors.request.use(config => {
+  config.headers['Accept-Language'] = cookieLocale();
+  return config;
 });
 
 export const signatureLinkApi = {

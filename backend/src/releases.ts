@@ -4,7 +4,8 @@
  *
  * Numbering by calendar: YYYY.MM (a second release in the same month is YYYY.MM.1, .2…).
  * Writing rules: say what the customer can now do, in plain words. Security fixes are mentioned without detail.
- * On every release: add an entry here AND set the same number in frontend/src/lib/releases.ts (a test checks it).
+ * On every release: add an entry here AND set the same number in frontend/src/lib/releases.ts (a test checks it),
+ * AND translate it in release-notes/en.ts, es.ts and fr.ts (release-notes.spec.ts checks it).
  */
 export type ChangeKind = 'novo' | 'melhorado' | 'corrigido' | 'seguranca';
 

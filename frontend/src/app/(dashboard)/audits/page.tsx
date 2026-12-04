@@ -33,20 +33,13 @@ const FINDING_STATUS_COLORS: Record<string, string> = {
   CLOSED: 'bg-gray-100 text-gray-500',
 };
 
-const FINDING_SEVERITY_LABELS: Record<string, string> = {
-  CRITICAL: 'Crítico',
-  MAJOR: 'Major',
-  MINOR: 'Minor',
-  OBSERVATION: 'Observação',
-};
+const FINDING_SEVERITIES = ['CRITICAL', 'MAJOR', 'MINOR', 'OBSERVATION'];
+const FINDING_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'ACCEPTED', 'CLOSED'];
 
-const FINDING_STATUS_LABELS: Record<string, string> = {
-  OPEN: 'Aberto',
-  IN_PROGRESS: 'Em curso',
-  RESOLVED: 'Resolvido',
-  ACCEPTED: 'Aceite',
-  CLOSED: 'Fechado',
-};
+const findingLabels = (t: (key: string) => string) => ({
+  severity: Object.fromEntries(FINDING_SEVERITIES.map(v => [v, t(`listSeverity.${v}`)])) as Record<string, string>,
+  status: Object.fromEntries(FINDING_STATUSES.map(v => [v, t(`findingStatus.${v}`)])) as Record<string, string>,
+});
 
 function NewAuditModal({ onClose }: { onClose: () => void }) {
   const t = useTranslations('audits');
@@ -81,7 +74,7 @@ function NewAuditModal({ onClose }: { onClose: () => void }) {
             <input
               {...register('title', { required: true })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-              placeholder="Ex: Auditoria ISO 27001 Q1 2025"
+              placeholder={t('namePlaceholder')}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -155,6 +148,9 @@ interface FindingModalProps {
 }
 
 function FindingModal({ audits, finding, onClose }: FindingModalProps) {
+  const t = useTranslations('audits');
+  const tCommon = useTranslations('common');
+  const { severity: severityLabels, status: statusLabels } = findingLabels(t);
   const qc = useQueryClient();
   const isEdit = !!finding;
 
@@ -196,57 +192,57 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">
-            {isEdit ? 'Editar Finding' : 'Novo Finding'}
+            {isEdit ? t('editFindingTitle') : t('newFindingTitle')}
           </h3>
           <form onSubmit={handleSubmit(d => mutation.mutate(d))} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Auditoria *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldAudit')} *</label>
               <select
                 {...register('auditId', { required: true })}
                 disabled={isEdit}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none disabled:bg-gray-50"
               >
-                <option value="">Selecionar auditoria...</option>
+                <option value="">{t('selectAudit')}</option>
                 {audits.map((a: any) => <option key={a.id} value={a.id}>{a.title}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldTitle')} *</label>
               <input
                 {...register('title', { required: true })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-                placeholder="Ex: Ausência de política de controlo de acesso"
+                placeholder={t('findingExamplePlaceholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDescription')}</label>
               <textarea
                 {...register('description')}
                 rows={3}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
-                placeholder="Descrição detalhada do finding..."
+                placeholder={t('findingDescPlaceholder')}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Severidade</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldSeverity')}</label>
                 <select
                   {...register('severity')}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
                 >
-                  {Object.entries(FINDING_SEVERITY_LABELS).map(([v, l]) => (
+                  {Object.entries(severityLabels).map(([v, l]) => (
                     <option key={v} value={v}>{l}</option>
                   ))}
                 </select>
               </div>
               {isEdit && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('colStatus')}</label>
                   <select
                     {...register('status')}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
                   >
-                    {Object.entries(FINDING_STATUS_LABELS).map(([v, l]) => (
+                    {Object.entries(statusLabels).map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
                     ))}
                   </select>
@@ -254,16 +250,16 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Recomendação</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('recommendation')}</label>
               <textarea
                 {...register('requirement')}
                 rows={2}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
-                placeholder="Ação recomendada para resolução..."
+                placeholder={t('recommendationPlaceholder')}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Data limite</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDueDate')}</label>
               <input
                 {...register('dueDate')}
                 type="date"
@@ -272,12 +268,12 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
             </div>
             {mutation.isError && (
               <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                Erro ao guardar finding. Tente novamente.
+                {t('saveFindingError')}
               </p>
             )}
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
-                Cancelar
+                {tCommon('cancel')}
               </button>
               <button
                 type="submit"
@@ -285,7 +281,7 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
                 className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isEdit ? 'Guardar' : 'Criar Finding'}
+                {isEdit ? tCommon('save') : t('createFinding')}
               </button>
             </div>
           </form>
@@ -319,6 +315,8 @@ export default function AuditsPage() {
     COMPLETED: t('status.COMPLETED'),
     CANCELLED: t('status.CANCELLED'),
   };
+
+  const { severity: severityLabels, status: findingStatusLabels } = findingLabels(t);
 
   const { data, isLoading } = useQuery({
     queryKey: ['audits', statusFilter],
@@ -373,10 +371,10 @@ export default function AuditsPage() {
         ))}
 
         {tab === 'findings' && [
-          { label: 'Total Findings', value: findingsSummary.total, color: 'text-gray-600', bg: 'bg-gray-100' },
-          { label: 'Críticos em Aberto', value: findingsSummary.criticalOpen, color: 'text-red-600', bg: 'bg-red-50' },
-          { label: 'Major em Aberto', value: findingsSummary.majorOpen, color: 'text-orange-600', bg: 'bg-orange-50' },
-          { label: 'Resolvidos', value: findingsSummary.resolved, color: 'text-green-600', bg: 'bg-green-50' },
+          { label: t('totalFindingsList'), value: findingsSummary.total, color: 'text-gray-600', bg: 'bg-gray-100' },
+          { label: t('criticalOpen'), value: findingsSummary.criticalOpen, color: 'text-red-600', bg: 'bg-red-50' },
+          { label: t('majorOpen'), value: findingsSummary.majorOpen, color: 'text-orange-600', bg: 'bg-orange-50' },
+          { label: t('resolvedCount'), value: findingsSummary.resolved, color: 'text-green-600', bg: 'bg-green-50' },
         ].map(c => (
           <div key={c.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
             <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', c.bg)}>
@@ -401,7 +399,7 @@ export default function AuditsPage() {
             )}
           >
             <ClipboardList className="w-4 h-4" />
-            Auditorias
+            {t('title')}
           </button>
           <button
             onClick={() => setTab('findings')}
@@ -411,7 +409,7 @@ export default function AuditsPage() {
             )}
           >
             <ClipboardList className="w-4 h-4" />
-            Findings
+            {t('tabFindings')}
           </button>
         </div>
 
@@ -454,7 +452,7 @@ export default function AuditsPage() {
               onClick={() => { setEditFinding(null); setShowFindingModal(true); }}
               className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" /> Novo Finding
+              <Plus className="w-4 h-4" /> {t('newFindingTitle')}
             </button>
           )}
         </div>
@@ -476,7 +474,7 @@ export default function AuditsPage() {
             return (
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
                 <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-gray-500" /> Próximas Auditorias (90 dias)
+                  <Calendar className="w-4 h-4 text-gray-500" /> {t('upcoming')}
                 </h3>
                 <div className="space-y-2">
                   {upcoming.map((a: any) => {
@@ -501,7 +499,7 @@ export default function AuditsPage() {
                         </div>
                         {daysUntil !== null && daysUntil >= 0 && (
                           <span className={cn('text-xs font-medium px-2 py-1 rounded-lg flex-shrink-0', daysUntil <= 7 ? 'bg-red-50 text-red-600' : daysUntil <= 14 ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-600')}>
-                            {daysUntil === 0 ? 'Hoje' : `${daysUntil}d`}
+                            {daysUntil === 0 ? t('today') : t('daysShort', { n: daysUntil })}
                           </span>
                         )}
                         <Link href={`/audits/${a.id}`} className="text-gray-300 hover:text-primary flex-shrink-0">
@@ -600,7 +598,7 @@ export default function AuditsPage() {
               <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
-                    {['Auditoria', 'Título', 'Severidade', 'Estado', 'Data Limite', ''].map(h => (
+                    {[t('fieldAudit'), t('fieldTitle'), t('fieldSeverity'), t('colStatus'), t('colDueDate'), ''].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                     ))}
                   </tr>
@@ -610,7 +608,7 @@ export default function AuditsPage() {
                     <tr>
                       <td colSpan={6} className="text-center py-12 text-gray-400">
                         <ClipboardList className="w-8 h-8 mx-auto mb-2" />
-                        <p className="text-sm">Nenhum finding registado.</p>
+                        <p className="text-sm">{t('noFindingList')}</p>
                       </td>
                     </tr>
                   ) : findings.map((f: any) => (
@@ -626,12 +624,12 @@ export default function AuditsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className={cn('text-xs px-2 py-1 rounded-full font-medium', FINDING_SEVERITY_COLORS[f.severity] ?? 'bg-gray-100 text-gray-600')}>
-                          {FINDING_SEVERITY_LABELS[f.severity] ?? f.severity}
+                          {severityLabels[f.severity] ?? f.severity}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         <span className={cn('text-xs px-2 py-1 rounded-full font-medium', FINDING_STATUS_COLORS[f.status] ?? 'bg-gray-100 text-gray-600')}>
-                          {FINDING_STATUS_LABELS[f.status] ?? f.status}
+                          {findingStatusLabels[f.status] ?? f.status}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -657,7 +655,7 @@ export default function AuditsPage() {
                 </tbody>
               </table>
               <div className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
-                {findings.length} finding{findings.length !== 1 ? 's' : ''} no total
+                {t('findingsTotal', { count: findings.length })}
               </div>
             </div>
           )}

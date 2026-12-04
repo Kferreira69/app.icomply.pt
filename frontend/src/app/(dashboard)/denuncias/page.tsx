@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { whistleblowApi } from '@/lib/api';
 import {
   Shield, AlertTriangle, Clock, CheckCircle, Search,
@@ -35,6 +36,7 @@ type TabKey = 'dashboard' | 'reports' | 'analysis' | 'stats' | 'conduct' | 'trai
 
 export default function DenunciasPage() {
   const t = useTranslations('denuncias');
+  const intl = intlLocale(useLocale());
   const [tab, setTab] = useState<TabKey>('dashboard');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
@@ -370,22 +372,22 @@ export default function DenunciasPage() {
                         </td>
                         <td className="px-4 py-3 text-xs">
                           {r.acknowledgedAt ? (
-                            <span className="text-green-600">✓ {new Date(r.acknowledgedAt).toLocaleDateString()}</span>
+                            <span className="text-green-600">✓ {new Date(r.acknowledgedAt).toLocaleDateString(intl)}</span>
                           ) : ackOverdue ? (
                             <span className="text-red-600 font-semibold">⚠ {t('overdue')}</span>
                           ) : (
-                            <span className="text-gray-400">{new Date(r.ackDeadline).toLocaleDateString()}</span>
+                            <span className="text-gray-400">{new Date(r.ackDeadline).toLocaleDateString(intl)}</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs">
                           {resOverdue ? (
                             <span className="text-red-600 font-semibold">⚠ {t('overdue')}</span>
                           ) : (
-                            <span className="text-gray-400">{new Date(r.resolutionDeadline).toLocaleDateString()}</span>
+                            <span className="text-gray-400">{new Date(r.resolutionDeadline).toLocaleDateString(intl)}</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-500">
-                          {new Date(r.createdAt).toLocaleDateString()}
+                          {new Date(r.createdAt).toLocaleDateString(intl)}
                         </td>
                       </tr>
                     );
@@ -443,6 +445,7 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
   onUpdate: (data: any) => void; onNoteAdded: () => void;
 }) {
   const t = useTranslations('denuncias');
+  const intl = intlLocale(useLocale());
 
   return (
     <div>
@@ -480,13 +483,13 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
               <div>
                 <p className="text-xs text-gray-500">{t('submittedAt')}</p>
                 <p className="font-medium">
-                  {new Date(report.createdAt).toLocaleDateString()}
+                  {new Date(report.createdAt).toLocaleDateString(intl)}
                 </p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">{t('resolutionDeadlineLabel')}</p>
                 <p className="font-medium">
-                  {new Date(report.resolutionDeadline).toLocaleDateString()}
+                  {new Date(report.resolutionDeadline).toLocaleDateString(intl)}
                   {report.deadlineExtended && ` ${t('extended')}`}
                 </p>
               </div>
@@ -506,7 +509,7 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
               <div className="mt-3">
                 <p className="text-xs text-gray-500 mb-1">{t('incidentDateLabel')}</p>
                 <p className="text-sm">
-                  {new Date(report.incidentDate).toLocaleDateString()}
+                  {new Date(report.incidentDate).toLocaleDateString(intl)}
                   {report.incidentLocation && ` — ${report.incidentLocation}`}
                 </p>
               </div>
@@ -558,7 +561,7 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
                   <div className="pb-3">
                     <p className="text-sm text-gray-800">{entry.description}</p>
                     <p className="text-xs text-gray-400 mt-0.5">
-                      {new Date(entry.createdAt).toLocaleString()}
+                      {new Date(entry.createdAt).toLocaleString(intl)}
                       {entry.actor && ` — ${entry.actor.firstName} ${entry.actor.lastName}`}
                       {entry.actorRole && ` (${entry.actorRole})`}
                     </p>
@@ -713,6 +716,7 @@ function AnalysisTab({ reports, dash, onUpdate }: {
   onUpdate: (id: string, data: any) => void;
 }) {
   const t = useTranslations('denuncias');
+  const intl = intlLocale(useLocale());
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusEdits, setStatusEdits] = useState<Record<string, string>>({});
   const [notesEdits, setNotesEdits] = useState<Record<string, string>>({});
@@ -760,19 +764,19 @@ function AnalysisTab({ reports, dash, onUpdate }: {
       {/* KPIs */}
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-blue-50 rounded-xl p-4">
-          <p className="text-xs text-blue-600 font-medium mb-1">Tempo Médio Resolução</p>
-          <p className="text-2xl font-bold text-blue-900">{avgResolutionDays}<span className="text-sm font-normal ml-1">dias</span></p>
+          <p className="text-xs text-blue-600 font-medium mb-1">{t('analysis.avgResolution')}</p>
+          <p className="text-2xl font-bold text-blue-900">{avgResolutionDays}<span className="text-sm font-normal ml-1">{t('analysis.daysUnit', { count: avgResolutionDays })}</span></p>
         </div>
         <div className={cn('rounded-xl p-4', over30 > 0 ? 'bg-red-50' : 'bg-gray-50')}>
           <p className={cn('text-xs font-medium mb-1', over30 > 0 ? 'text-red-600' : 'text-gray-500')}>
-            Relatórios Abertos &gt;30 dias
+            {t('analysis.over30')}
           </p>
           <p className={cn('text-2xl font-bold', over30 > 0 ? 'text-red-700' : 'text-gray-700')}>
             {over30}
           </p>
         </div>
         <div className="bg-green-50 rounded-xl p-4">
-          <p className="text-xs text-green-600 font-medium mb-1">Resolvidos Este Trimestre</p>
+          <p className="text-xs text-green-600 font-medium mb-1">{t('analysis.resolvedQuarter')}</p>
           <p className="text-2xl font-bold text-green-800">{resolvedThisQuarter}</p>
         </div>
       </div>
@@ -781,14 +785,14 @@ function AnalysisTab({ reports, dash, onUpdate }: {
       <div>
         <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-gray-400" />
-          Relatórios em Aberto ({openReports.length})
+          {t('analysis.openReports', { count: openReports.length })}
         </h3>
 
         {openReports.length === 0 ? (
           <div className="bg-white border rounded-xl p-10 text-center text-gray-400">
             <CheckCircle className="w-10 h-10 mx-auto mb-2 text-green-400" />
-            <p className="font-medium text-gray-600">Sem relatórios em aberto</p>
-            <p className="text-sm mt-1">Todos os relatórios foram tratados.</p>
+            <p className="font-medium text-gray-600">{t('analysis.noOpen')}</p>
+            <p className="text-sm mt-1">{t('analysis.allHandled')}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -813,7 +817,7 @@ function AnalysisTab({ reports, dash, onUpdate }: {
                         </span>
                       </div>
                       <p className="text-xs text-gray-500">
-                        Recebido: {new Date(r.createdAt).toLocaleDateString('pt-PT')}
+                        {t('analysis.received', { date: new Date(r.createdAt).toLocaleDateString(intl) })}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -823,7 +827,7 @@ function AnalysisTab({ reports, dash, onUpdate }: {
                         days > 14 ? 'bg-amber-100 text-amber-700' :
                         'bg-gray-100 text-gray-600',
                       )}>
-                        {days} dias
+                        {t('analysis.days', { count: days })}
                       </span>
                       <ChevronRight className={cn('w-4 h-4 text-gray-400 transition-transform', isExpanded && 'rotate-90')} />
                     </div>
@@ -835,7 +839,7 @@ function AnalysisTab({ reports, dash, onUpdate }: {
                       <div className="grid grid-cols-2 gap-4">
                         {/* Status update */}
                         <div>
-                          <label className="block text-xs text-gray-500 mb-1 font-medium">Atualizar Estado</label>
+                          <label className="block text-xs text-gray-500 mb-1 font-medium">{t('analysis.updateStatus')}</label>
                           <select
                             value={statusEdits[r.id] ?? r.status}
                             onChange={e => setStatusEdits(p => ({ ...p, [r.id]: e.target.value }))}
@@ -850,25 +854,25 @@ function AnalysisTab({ reports, dash, onUpdate }: {
                         <div className="flex flex-col justify-end">
                           {r.assignedTo ? (
                             <p className="text-xs text-gray-500">
-                              Responsável: <span className="font-medium text-gray-800">
+                              {t('analysis.owner')} <span className="font-medium text-gray-800">
                                 {r.assignedTo.firstName} {r.assignedTo.lastName}
                               </span>
                             </p>
                           ) : (
-                            <p className="text-xs text-gray-400 italic">Sem responsável atribuído</p>
+                            <p className="text-xs text-gray-400 italic">{t('analysis.noOwner')}</p>
                           )}
                         </div>
                       </div>
                       {/* Resolution notes (internal, not shown to reporter) */}
                       <div>
                         <label className="block text-xs text-gray-500 mb-1 font-medium">
-                          Notas de Resolução <span className="text-gray-400 font-normal">(apenas administradores)</span>
+                          {t('analysis.resolutionNotes')} <span className="text-gray-400 font-normal">{t('analysis.adminsOnly')}</span>
                         </label>
                         <textarea
                           rows={3}
                           value={notesEdits[r.id] ?? r.internalNotes ?? ''}
                           onChange={e => setNotesEdits(p => ({ ...p, [r.id]: e.target.value }))}
-                          placeholder="Adicionar notas internas sobre o progresso da investigação..."
+                          placeholder={t('analysis.notesPlaceholder')}
                           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none bg-white"
                         />
                       </div>
@@ -878,7 +882,7 @@ function AnalysisTab({ reports, dash, onUpdate }: {
                           disabled={saving === r.id}
                           className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-40"
                         >
-                          {saving === r.id ? 'A guardar...' : 'Guardar Alterações'}
+                          {saving === r.id ? t('saving') : t('analysis.saveChanges')}
                         </button>
                       </div>
                     </div>
@@ -901,13 +905,13 @@ const CATEGORY_COLORS: string[] = [
   'bg-orange-500', 'bg-teal-500', 'bg-pink-500', 'bg-gray-400',
 ];
 
-const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTH_KEYS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; // i18n-ignore
 
 function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any; currentYear: number }) {
   const t = useTranslations('denuncias');
 
   if (!dash) {
-    return <p className="text-sm text-gray-400 py-8 text-center">A carregar estatísticas...</p>;
+    return <p className="text-sm text-gray-400 py-8 text-center">{t('stats.loading')}</p>;
   }
 
   const total = dash.total ?? 0;
@@ -916,10 +920,10 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
 
   // Status distribution
   const statusGroups = [
-    { label: 'Recebidos', statuses: ['RECEIVED'], color: 'bg-amber-400' },
-    { label: 'Em Investigação', statuses: ['ACKNOWLEDGED', 'UNDER_INVESTIGATION'], color: 'bg-blue-400' },
-    { label: 'Concluídos', statuses: ['CONCLUDED'], color: 'bg-green-500' },
-    { label: 'Infundados / Arquivados', statuses: ['UNFOUNDED', 'ARCHIVED'], color: 'bg-gray-400' },
+    { label: t('stats.groupReceived'), statuses: ['RECEIVED'], color: 'bg-amber-400' },
+    { label: t('stats.groupInvestigation'), statuses: ['ACKNOWLEDGED', 'UNDER_INVESTIGATION'], color: 'bg-blue-400' },
+    { label: t('stats.groupConcluded'), statuses: ['CONCLUDED'], color: 'bg-green-500' },
+    { label: t('stats.groupUnfounded'), statuses: ['UNFOUNDED', 'ARCHIVED'], color: 'bg-gray-400' },
   ].map(g => ({
     ...g,
     count: g.statuses.reduce((s, st) => s + (byStatus.find(b => b.status === st)?.count ?? 0), 0),
@@ -929,7 +933,7 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
   const now = new Date();
   const last6Months = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
-    return { month: d.getMonth() + 1, year: d.getFullYear(), label: MONTHS_PT[d.getMonth()] };
+    return { month: d.getMonth() + 1, year: d.getFullYear(), label: t(`month.${MONTH_KEYS[d.getMonth()]}`) };
   });
 
   const byMonth: { month: number; count: number }[] = statsData?.byMonth ?? [];
@@ -940,21 +944,21 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
       <div className="grid grid-cols-4 gap-4">
         <div className="bg-gray-50 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-gray-900">{total}</p>
-          <p className="text-xs text-gray-500 mt-1">Total de Denúncias</p>
+          <p className="text-xs text-gray-500 mt-1">{t('stats.total')}</p>
         </div>
         <div className="bg-amber-50 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-amber-700">{dash.open ?? 0}</p>
-          <p className="text-xs text-gray-500 mt-1">Em Aberto</p>
+          <p className="text-xs text-gray-500 mt-1">{t('stats.open')}</p>
         </div>
         <div className="bg-green-50 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-green-700">
             {byStatus.find(s => s.status === 'CONCLUDED')?.count ?? 0}
           </p>
-          <p className="text-xs text-gray-500 mt-1">Concluídas</p>
+          <p className="text-xs text-gray-500 mt-1">{t('stats.concluded')}</p>
         </div>
         <div className="bg-red-50 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-red-700">{dash.resolutionOverdue ?? 0}</p>
-          <p className="text-xs text-gray-500 mt-1">Prazo Excedido</p>
+          <p className="text-xs text-gray-500 mt-1">{t('stats.overdue')}</p>
         </div>
       </div>
 
@@ -962,10 +966,10 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
         {/* Breakdown by category */}
         <div className="bg-white border rounded-xl p-5">
           <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-            <BarChart2 className="w-4 h-4 text-gray-400" /> Por Categoria
+            <BarChart2 className="w-4 h-4 text-gray-400" /> {t('stats.byCategory')}
           </h3>
           {byCategory.length === 0 ? (
-            <p className="text-sm text-gray-400 py-4 text-center">Sem dados</p>
+            <p className="text-sm text-gray-400 py-4 text-center">{t('stats.noData')}</p>
           ) : (
             <div className="space-y-2.5">
               {byCategory
@@ -995,7 +999,7 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
         {/* Status distribution */}
         <div className="bg-white border rounded-xl p-5">
           <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-            <PieChart className="w-4 h-4 text-gray-400" /> Distribuição por Estado
+            <PieChart className="w-4 h-4 text-gray-400" /> {t('stats.byStatus')}
           </h3>
           <div className="space-y-3">
             {statusGroups.map(g => {
@@ -1059,17 +1063,17 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
       {/* Monthly trend */}
       <div className="bg-white border rounded-xl p-5">
         <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-gray-400" /> Tendência Mensal — Últimos 6 Meses ({currentYear})
+          <TrendingUp className="w-4 h-4 text-gray-400" /> {t('stats.trend', { year: String(currentYear) })}
         </h3>
         {!statsData ? (
-          <p className="text-sm text-gray-400 text-center py-4">A carregar tendência...</p>
+          <p className="text-sm text-gray-400 text-center py-4">{t('stats.loadingTrend')}</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-gray-500 border-b">
-                <th className="py-2 text-left">Mês</th>
-                <th className="py-2 text-right">Denúncias</th>
-                <th className="py-2 pl-4">Volume</th>
+                <th className="py-2 text-left">{t('stats.colMonth')}</th>
+                <th className="py-2 text-right">{t('stats.colReports')}</th>
+                <th className="py-2 pl-4">{t('stats.colVolume')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -1105,6 +1109,7 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
 
 function ConductTab() {
   const t = useTranslations('denuncias');
+  const intl = intlLocale(useLocale());
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ title: '', content: '', version: '1.0', requiresAck: true });
   const qc = useQueryClient();
@@ -1194,7 +1199,7 @@ function ConductTab() {
               <p className="text-xs text-gray-500">
                 v{doc.version} ·{' '}
                 {doc.publishedAt
-                  ? t('publishedAt', { date: new Date(doc.publishedAt).toLocaleDateString() })
+                  ? t('publishedAt', { date: new Date(doc.publishedAt).toLocaleDateString(intl) })
                   : t('draft')}{' '}
                 · {doc._count?.acknowledgments ?? 0} {t('ackCount')}
               </p>
@@ -1222,6 +1227,7 @@ function ConductTab() {
 
 function TrainingTab() {
   const t = useTranslations('denuncias');
+  const intl = intlLocale(useLocale());
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({
     title: '', description: '', trainingDate: '', durationMinutes: 60,
@@ -1350,13 +1356,13 @@ function TrainingTab() {
               <div>
                 <h3 className="font-semibold text-gray-900">{tr.title}</h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  {new Date(tr.trainingDate).toLocaleString(undefined, {
+                  {new Date(tr.trainingDate).toLocaleString(intl, {
                     day: '2-digit', month: 'short', year: 'numeric',
                     hour: '2-digit', minute: '2-digit',
                   })}
                   {tr.instructor && ` · ${tr.instructor}`}
                   {tr.location && ` · ${tr.location}`}
-                  {' · '}{tr.durationMinutes}min
+                  {' · '}{tr.durationMinutes}min{/* i18n-ignore */}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1404,6 +1410,7 @@ function TrainingTab() {
 
 function MenacTab() {
   const t = useTranslations('denuncias');
+  const intl = intlLocale(useLocale());
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
 
@@ -1545,7 +1552,7 @@ function MenacTab() {
                     <tr key={tr.id} className="border-b border-gray-50">
                       <td className="py-2">{tr.title}</td>
                       <td className="py-2 text-gray-500">
-                        {new Date(tr.date).toLocaleDateString()}
+                        {new Date(tr.date).toLocaleDateString(intl)}
                       </td>
                       <td className="py-2 text-right">{tr.attendees}</td>
                       <td className="py-2 text-right">{tr.mandatory ? '✓' : '—'}</td>

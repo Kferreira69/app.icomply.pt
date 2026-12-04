@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Play, Square, Plus, Trash2, Clock, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
@@ -42,9 +44,9 @@ function isToday(dateStr: string): boolean {
     d.getDate() === now.getDate();
 }
 
-function formatEntryDate(dateStr: string): string {
+function formatEntryDate(dateStr: string, locale: string): string {
   const d = new Date(dateStr);
-  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleDateString(intlLocale(locale), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 // ── timeTrackingApi ───────────────────────────────────────────
@@ -69,6 +71,9 @@ interface TimeTrackerProps {
 }
 
 export function TimeTracker({ taskId }: TimeTrackerProps) {
+  const t = useTranslations('timeTracking');
+  const tc = useTranslations('common');
+  const locale = useLocale();
   const qc = useQueryClient();
   const [elapsed, setElapsed] = useState(0);
   const [activeDescription, setActiveDescription] = useState('');
@@ -152,7 +157,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
       {/* Header */}
       <div className="flex items-center gap-2">
         <Clock className="w-4 h-4 text-gray-500" />
-        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Controlo de Tempo</h3>
+        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('title')}</h3>
       </div>
 
       {/* Timer controls */}
@@ -175,12 +180,12 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
               {stopMutation.isPending
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Square className="w-4 h-4 fill-white" />}
-              Parar
+              {t('stop')}
             </button>
           </div>
           <input
             type="text"
-            placeholder="Descrição (opcional)..."
+            placeholder={t('descriptionOptional')}
             value={activeDescription}
             onChange={e => setActiveDescription(e.target.value)}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
@@ -196,13 +201,13 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
             {startMutation.isPending
               ? <Loader2 className="w-4 h-4 animate-spin" />
               : <Play className="w-4 h-4 fill-white" />}
-            Iniciar timer
+            {t('startTimer')}
           </button>
           <button
             onClick={() => setShowManual(p => !p)}
             className="flex items-center gap-1.5 border border-gray-200 text-gray-600 hover:bg-gray-50 px-3 py-2 rounded-lg text-sm transition-colors"
           >
-            <Plus className="w-4 h-4" /> Entrada manual
+            <Plus className="w-4 h-4" /> {t('manualEntry')}
             {showManual ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
@@ -211,10 +216,10 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
       {/* Manual entry form */}
       {showManual && !activeEntry && (
         <div className="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Entrada Manual</p>
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('manualEntryTitle')}</p>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Início *</label>
+              <label className="block text-xs text-gray-500 mb-1">{t('start')} *</label>
               <input
                 type="datetime-local"
                 value={manualStart}
@@ -223,7 +228,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Fim *</label>
+              <label className="block text-xs text-gray-500 mb-1">{t('end')} *</label>
               <input
                 type="datetime-local"
                 value={manualEnd}
@@ -234,7 +239,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
           </div>
           <input
             type="text"
-            placeholder="Descrição (opcional)..."
+            placeholder={t('descriptionOptional')}
             value={manualDesc}
             onChange={e => setManualDesc(e.target.value)}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -244,7 +249,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
               onClick={() => { setShowManual(false); setManualStart(''); setManualEnd(''); setManualDesc(''); }}
               className="flex-1 border border-gray-200 rounded-lg py-2 text-sm text-gray-600 hover:bg-gray-100 transition-colors"
             >
-              Cancelar
+              {tc('cancel')}
             </button>
             <button
               onClick={() => manualMutation.mutate()}
@@ -252,7 +257,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
               className="flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-2 text-sm font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {manualMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Guardar
+              {tc('save')}
             </button>
           </div>
         </div>
@@ -261,11 +266,11 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
       {/* Summaries */}
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-blue-50 rounded-lg px-3 py-2">
-          <p className="text-xs text-blue-500 font-medium">Hoje</p>
+          <p className="text-xs text-blue-500 font-medium">{t('today')}</p>
           <p className="text-base font-bold text-blue-700">{formatMinutes(todayMinutes)}</p>
         </div>
         <div className="bg-gray-50 rounded-lg px-3 py-2">
-          <p className="text-xs text-gray-500 font-medium">Total</p>
+          <p className="text-xs text-gray-500 font-medium">{tc('total')}</p>
           <p className="text-base font-bold text-gray-700">{formatMinutes(totalMinutes)}</p>
         </div>
       </div>
@@ -273,7 +278,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
       {/* Recent entries */}
       {recentEntries.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Entradas recentes</p>
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{t('recentEntries')}</p>
           {recentEntries.map(entry => (
             <div key={entry.id} className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-gray-50 group">
               <div className="flex-1 min-w-0">
@@ -281,7 +286,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
                   <span className="text-xs font-medium text-gray-700">
                     {formatMinutes(entry.durationMinutes!)}
                   </span>
-                  <span className="text-xs text-gray-400">{formatEntryDate(entry.startedAt)}</span>
+                  <span className="text-xs text-gray-400">{formatEntryDate(entry.startedAt, locale)}</span>
                 </div>
                 {entry.description && (
                   <p className="text-xs text-gray-500 truncate mt-0.5">{entry.description}</p>
@@ -291,7 +296,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
                 onClick={() => deleteMutation.mutate(entry.id)}
                 disabled={deleteMutation.isPending}
                 className="p-1 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
-                title="Eliminar"
+                title={tc('delete')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>

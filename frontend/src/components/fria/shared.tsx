@@ -74,6 +74,7 @@ export function FriaAddonNotice() {
       const { data } = await api.post('/support-tickets', {
         category: 'ONBOARDING', priority: 'MEDIUM',
         subject: 'Ativar o add-on FRIA Engine',
+        // i18n-ignore
         description: 'Gostaríamos de ativar o add-on FRIA Engine (avaliação de impacto nos direitos fundamentais do artigo 27.º do Regulamento de IA, com aprovação, notificação, revisão e documento em PDF). Por favor contactem-nos com as condições.',
       });
       setTicket(data?.ticketNumber ?? '—');

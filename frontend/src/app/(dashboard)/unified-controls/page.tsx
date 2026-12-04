@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { unifiedControlsApi } from '@/lib/api';
@@ -12,27 +13,27 @@ import {
 // ── Constantes ────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { key: 'biblioteca', label: 'Biblioteca de Controlos', icon: BookOpen },
-  { key: 'matriz',     label: 'Matriz de Cobertura',     icon: Grid },
-  { key: 'gaps',       label: 'Gaps de Controlo',        icon: AlertTriangle },
+  { key: 'biblioteca', label: 'tabs.library', icon: BookOpen },
+  { key: 'matriz',     label: 'tabs.matrix',     icon: Grid },
+  { key: 'gaps',       label: 'tabs.gaps',        icon: AlertTriangle },
 ] as const;
 
 type TabKey = typeof TABS[number]['key'];
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ElementType }> = {
-  NOT_STARTED:    { label: 'Por Iniciar',     color: 'text-gray-600',   bg: 'bg-gray-100',   icon: Circle },
-  PLANNED:        { label: 'Planeado',        color: 'text-blue-600',   bg: 'bg-blue-100',   icon: Clock },
-  IN_PROGRESS:    { label: 'Em Progresso',    color: 'text-yellow-600', bg: 'bg-yellow-100', icon: Clock },
-  IMPLEMENTED:    { label: 'Implementado',    color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
-  VERIFIED:       { label: 'Verificado',      color: 'text-emerald-600',bg: 'bg-emerald-100',icon: CheckCircle2 },
-  NOT_APPLICABLE: { label: 'N/A',             color: 'text-gray-400',   bg: 'bg-gray-50',    icon: MinusCircle },
-  GAP:            { label: 'Lacuna',          color: 'text-red-600',    bg: 'bg-red-100',    icon: AlertTriangle },
+  NOT_STARTED:    { label: 'status.NOT_STARTED',     color: 'text-gray-600',   bg: 'bg-gray-100',   icon: Circle },
+  PLANNED:        { label: 'status.PLANNED',        color: 'text-blue-600',   bg: 'bg-blue-100',   icon: Clock },
+  IN_PROGRESS:    { label: 'status.IN_PROGRESS',    color: 'text-yellow-600', bg: 'bg-yellow-100', icon: Clock },
+  IMPLEMENTED:    { label: 'status.IMPLEMENTED',    color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
+  VERIFIED:       { label: 'status.VERIFIED',      color: 'text-emerald-600',bg: 'bg-emerald-100',icon: CheckCircle2 },
+  NOT_APPLICABLE: { label: 'status.NOT_APPLICABLE',             color: 'text-gray-400',   bg: 'bg-gray-50',    icon: MinusCircle },
+  GAP:            { label: 'status.GAP',          color: 'text-red-600',    bg: 'bg-red-100',    icon: AlertTriangle },
 };
 
 const AUTO_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  MANUAL:    { label: 'Manual',    color: 'text-orange-700', bg: 'bg-orange-100' },
-  PARTIAL:   { label: 'Parcial',   color: 'text-blue-700',   bg: 'bg-blue-100' },
-  AUTOMATED: { label: 'Automático',color: 'text-green-700',  bg: 'bg-green-100' },
+  MANUAL:    { label: 'automation.MANUAL',    color: 'text-orange-700', bg: 'bg-orange-100' },
+  PARTIAL:   { label: 'automation.PARTIAL',   color: 'text-blue-700',   bg: 'bg-blue-100' },
+  AUTOMATED: { label: 'automation.AUTOMATED',color: 'text-green-700',  bg: 'bg-green-100' },
 };
 
 // Framework badge colours (light theme)
@@ -63,20 +64,20 @@ const DOMAIN_CATEGORIES = [
   'REGULATORY_CHANGE', 'AML_FINANCIAL', 'ESG', 'DATA_RECORDS', 'RESILIENCE', 'QUALITY', 'CORPORATE',
 ];
 const DOMAIN_LABELS: Record<string, string> = {
-  SECURITY:       'Segurança',
-  PRIVACY:        'Privacidade',
-  AI_GOVERNANCE:  'Governança IA',
-  ETHICS_SPEAKUP: 'Ética e Denúncias',
-  WORKFORCE:      'Gestão de Pessoas',
-  THIRD_PARTY:    'Terceiros',
-  AUDIT_ASSURANCE:   'Auditoria',
-  REGULATORY_CHANGE: 'Alterações Regulatórias',
-  AML_FINANCIAL:  'AML e Financeiro',
-  ESG:            'ESG',
-  DATA_RECORDS:   'Dados e Registos',
-  RESILIENCE:     'Resiliência',
-  QUALITY:        'Qualidade',
-  CORPORATE:      'Governo Societário',
+  SECURITY:       'domain.SECURITY',
+  PRIVACY:        'domain.PRIVACY',
+  AI_GOVERNANCE:  'domain.AI_GOVERNANCE',
+  ETHICS_SPEAKUP: 'domain.ETHICS_SPEAKUP',
+  WORKFORCE:      'domain.WORKFORCE',
+  THIRD_PARTY:    'domain.THIRD_PARTY',
+  AUDIT_ASSURANCE:   'domain.AUDIT_ASSURANCE',
+  REGULATORY_CHANGE: 'domain.REGULATORY_CHANGE',
+  AML_FINANCIAL:  'domain.AML_FINANCIAL',
+  ESG:            'domain.ESG',
+  DATA_RECORDS:   'domain.DATA_RECORDS',
+  RESILIENCE:     'domain.RESILIENCE',
+  QUALITY:        'domain.QUALITY',
+  CORPORATE:      'domain.CORPORATE',
 };
 
 // Controls saved by an earlier version of this page spell ISO 27001 as "ISO_27001"; the catalogue uses "ISO27001".
@@ -109,6 +110,8 @@ function ControlModal({
   onSave: (data: any) => void;
   saving: boolean;
 }) {
+  const t = useTranslations('unifiedControls');
+  const tCommon = useTranslations('common');
   const editing = !!initial;
   const [form, setForm] = useState({
     domain:           initial?.domain           ?? 'SECURITY',
@@ -145,7 +148,7 @@ function ControlModal({
         {/* Header */}
         <div className="p-5 border-b flex items-center justify-between sticky top-0 bg-white z-10">
           <h2 className="text-base font-semibold text-gray-900">
-            {editing ? 'Editar Controlo' : 'Novo Controlo'}
+            {editing ? t('editControl') : t('newControl')}
           </h2>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded">
             <X className="w-4 h-4 text-gray-400" />
@@ -156,16 +159,16 @@ function ControlModal({
           {/* Código + Título */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Código *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldCode')}</label>
               <input
                 value={form.controlId}
                 onChange={e => s('controlId', e.target.value)}
-                placeholder="UC-001"
+                placeholder={t('codePlaceholder')}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               />
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldTitle')}</label>
               <input
                 value={form.title}
                 onChange={e => s('title', e.target.value)}
@@ -176,19 +179,19 @@ function ControlModal({
 
           {/* Domínio */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Domínio *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDomain')}</label>
             <select
               value={form.domain}
               onChange={e => s('domain', e.target.value)}
               className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             >
-              {DOMAIN_CATEGORIES.map(d => <option key={d} value={d}>{DOMAIN_LABELS[d]}</option>)}
+              {DOMAIN_CATEGORIES.map(d => <option key={d} value={d}>{t(DOMAIN_LABELS[d])}</option>)}
             </select>
           </div>
 
           {/* Descrição */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('description')}</label>
             <textarea
               value={form.description}
               onChange={e => s('description', e.target.value)}
@@ -199,7 +202,7 @@ function ControlModal({
 
           {/* Frameworks mapeados */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Frameworks Mapeados</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('mappedFrameworks')}</label>
             <div className="flex flex-wrap gap-2">
               {FRAMEWORKS_OPTIONS.map(fw => {
                 const active = form.frameworkMappings.some(ofFramework(fw.value));
@@ -224,27 +227,27 @@ function ControlModal({
           {/* Automation + Status */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nível de Automação</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('automationLevel')}</label>
               <select
                 value={form.automationLevel}
                 onChange={e => s('automationLevel', e.target.value)}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               >
-                <option value="">— Seleccionar —</option>
-                <option value="MANUAL">Manual</option>
-                <option value="PARTIAL">Parcial</option>
-                <option value="AUTOMATED">Automático</option>
+                <option value="">{t('selectOption')}</option>
+                <option value="MANUAL">{t('automation.MANUAL')}</option>
+                <option value="PARTIAL">{t('automation.PARTIAL')}</option>
+                <option value="AUTOMATED">{t('automation.AUTOMATED')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('status')}</label>
               <select
                 value={form.status}
                 onChange={e => s('status', e.target.value)}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               >
                 {Object.entries(STATUS_CONFIG).map(([k, v]) => (
-                  <option key={k} value={k}>{v.label}</option>
+                  <option key={k} value={k}>{t(v.label)}</option>
                 ))}
               </select>
             </div>
@@ -253,33 +256,33 @@ function ControlModal({
           {/* Owner + Frequência de teste */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Responsável</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('owner')}</label>
               <input
                 value={form.owner}
                 onChange={e => s('owner', e.target.value)}
-                placeholder="nome@empresa.com"
+                placeholder={t('ownerPlaceholder')}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Frequência de Teste</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('testingFrequency')}</label>
               <select
                 value={form.testingFrequency}
                 onChange={e => s('testingFrequency', e.target.value)}
                 className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
               >
-                <option value="">— Seleccionar —</option>
-                <option value="CONTINUOUS">Contínuo</option>
-                <option value="MONTHLY">Mensal</option>
-                <option value="QUARTERLY">Trimestral</option>
-                <option value="ANNUAL">Anual</option>
+                <option value="">{t('selectOption')}</option>
+                <option value="CONTINUOUS">{t('frequency.continuous')}</option>
+                <option value="MONTHLY">{t('frequency.monthly')}</option>
+                <option value="QUARTERLY">{t('frequency.quarterly')}</option>
+                <option value="ANNUAL">{t('frequency.annual')}</option>
               </select>
             </div>
           </div>
 
           {/* Notas de implementação */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea
               value={form.implementationNotes}
               onChange={e => s('implementationNotes', e.target.value)}
@@ -295,14 +298,14 @@ function ControlModal({
             onClick={onClose}
             className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
           >
-            Cancelar
+            {tCommon('cancel')}
           </button>
           <button
             disabled={!form.title.trim() || !form.controlId.trim() || saving}
             onClick={() => onSave(form)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
           >
-            {saving ? 'A guardar…' : 'Guardar'}
+            {saving ? t('saving') : tCommon('save')}
           </button>
         </div>
       </div>
@@ -323,6 +326,8 @@ function AssignModal({
   onSave: (data: { owner: string; targetDate: string }) => void;
   saving: boolean;
 }) {
+  const tCommon = useTranslations('common');
+  const t = useTranslations('unifiedControls');
   const [owner, setOwner] = useState(control.owner ?? '');
   const [targetDate, setTargetDate] = useState(
     control.targetDate ? control.targetDate.slice(0, 10) : '',
@@ -332,25 +337,25 @@ function AssignModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm">
         <div className="p-5 border-b flex items-center justify-between">
-          <h2 className="text-base font-semibold text-gray-900">Atribuir Controlo</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('assignControl')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-4">
           <p className="text-sm text-gray-600 font-medium">{control.title}</p>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              <User className="inline w-3.5 h-3.5 mr-1" />Responsável
+              <User className="inline w-3.5 h-3.5 mr-1" />{tCommon('owner')}
             </label>
             <input
               value={owner}
               onChange={e => setOwner(e.target.value)}
-              placeholder="nome@empresa.com"
+              placeholder={t('ownerPlaceholder')}
               className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              <Calendar className="inline w-3.5 h-3.5 mr-1" />Data Alvo
+              <Calendar className="inline w-3.5 h-3.5 mr-1" />{tCommon('targetDate')}
             </label>
             <input
               type="date"
@@ -362,14 +367,14 @@ function AssignModal({
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">
-            Cancelar
+            {tCommon('cancel')}
           </button>
           <button
             disabled={saving}
             onClick={() => onSave({ owner, targetDate })}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
           >
-            {saving ? 'A guardar…' : 'Atribuir'}
+            {saving ? t('saving') : t('assign')}
           </button>
         </div>
       </div>
@@ -380,6 +385,8 @@ function AssignModal({
 // ── Tab: Biblioteca de Controlos ──────────────────────────────────────────────
 
 function BibliotecaTab() {
+  const t = useTranslations('unifiedControls');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const [showModal, setShowModal]     = useState(false);
   const [editControl, setEditControl] = useState<any>(null);
@@ -428,7 +435,7 @@ function BibliotecaTab() {
             onChange={e => setFwFilter(e.target.value)}
             className="border rounded-lg px-3 py-2 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none"
           >
-            <option value="">Todos os Frameworks</option>
+            <option value="">{t('allFrameworks')}</option>
             {FRAMEWORKS_OPTIONS.map(fw => (
               <option key={fw.value} value={fw.value}>{fw.label}</option>
             ))}
@@ -441,7 +448,7 @@ function BibliotecaTab() {
                 statusFilter === '' ? 'bg-gray-800 text-white border-gray-800' : 'text-gray-600 border-gray-300 hover:border-gray-400'
               }`}
             >
-              Todos
+              {tCommon('all')}
             </button>
             {Object.entries(STATUS_CONFIG).map(([k, v]) => (
               <button
@@ -453,7 +460,7 @@ function BibliotecaTab() {
                     : 'text-gray-600 border-gray-300 hover:border-gray-400'
                 }`}
               >
-                {v.label}
+                {t(v.label)}
               </button>
             ))}
           </div>
@@ -467,7 +474,7 @@ function BibliotecaTab() {
               className="flex items-center gap-2 px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-sm font-medium"
             >
               <Zap className="w-4 h-4" />
-              {seedMut.isPending ? 'A importar…' : 'Importar Catálogo'}
+              {seedMut.isPending ? t('importing') : t('importCatalogue')}
             </button>
           )}
           <button
@@ -475,7 +482,7 @@ function BibliotecaTab() {
             className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
           >
             <Plus className="w-4 h-4" />
-            Novo Controlo
+            {t('newControl')}
           </button>
         </div>
       </div>
@@ -485,26 +492,26 @@ function BibliotecaTab() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 border-b">
             <tr>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide w-24">Código</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Título</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden lg:table-cell">Frameworks Mapeados</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Automação</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Responsável</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide w-24">{t('colCode')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{tCommon('title')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden lg:table-cell">{t('mappedFrameworks')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">{t('colAutomation')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{tCommon('status')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">{tCommon('owner')}</th>
               <th className="w-10" />
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {isLoading ? (
-              <tr><td colSpan={7} className="text-center py-12 text-gray-400">A carregar…</td></tr>
+              <tr><td colSpan={7} className="text-center py-12 text-gray-400">{t('loading')}</td></tr>
             ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={7} className="text-center py-16">
                   <Shield className="w-10 h-10 text-gray-200 mx-auto mb-3" />
                   <p className="text-gray-400 font-medium">
                     {(controls as any[]).length === 0
-                      ? 'Sem controlos. Clique em "Importar Catálogo" para começar.'
-                      : 'Nenhum controlo corresponde aos filtros.'}
+                      ? t('emptyLibrary')
+                      : t('emptyFiltered')}
                   </p>
                 </td>
               </tr>
@@ -535,13 +542,13 @@ function BibliotecaTab() {
                     <td className="px-4 py-3 hidden md:table-cell">
                       {auto ? (
                         <span className={`text-xs px-2 py-1 rounded-full font-medium ${auto.bg} ${auto.color}`}>
-                          {auto.label}
+                          {t(auto.label)}
                         </span>
                       ) : <span className="text-gray-300">—</span>}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>
-                        <StIcon className="w-3 h-3" />{st.label}
+                        <StIcon className="w-3 h-3" />{t(st.label)}
                       </span>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
@@ -593,12 +600,14 @@ function coverageColor(pct: number) {
 }
 
 function MatrizTab() {
+  const t = useTranslations('unifiedControls');
+  const tCommon = useTranslations('common');
   const { data: controls = [], isLoading } = useQuery({
     queryKey: ['unified-controls-list'],
     queryFn: listControls,
   });
 
-  if (isLoading) return <div className="text-center py-16 text-gray-400">A carregar…</div>;
+  if (isLoading) return <div className="text-center py-16 text-gray-400">{t('loading')}</div>;
 
   const list = controls as any[];
 
@@ -615,7 +624,7 @@ function MatrizTab() {
     return (
       <div className="text-center py-16 text-gray-400">
         <Grid className="w-10 h-10 text-gray-200 mx-auto mb-3" />
-        <p>Sem dados suficientes para apresentar a matriz.</p>
+        <p>{t('emptyMatrix')}</p>
       </div>
     );
   }
@@ -664,7 +673,7 @@ function MatrizTab() {
         <thead className="bg-gray-50 border-b">
           <tr>
             <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide min-w-[160px]">
-              Categoria
+              {t('colCategory')}
             </th>
             {frameworks.map(fw => (
               <th key={fw} className="px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide text-center min-w-[90px]">
@@ -677,7 +686,7 @@ function MatrizTab() {
           {domainsWithData.map(domain => (
             <tr key={domain} className="hover:bg-gray-50">
               <td className="px-4 py-3 font-medium text-gray-700">
-                {DOMAIN_LABELS[domain] ?? domain}
+                {DOMAIN_LABELS[domain] ? t(DOMAIN_LABELS[domain]) : domain}
               </td>
               {frameworks.map(fw => {
                 const cell = matrix[domain]?.[fw] ?? { total: 0, implemented: 0 };
@@ -699,7 +708,7 @@ function MatrizTab() {
 
           {/* Linha de totais */}
           <tr className="bg-gray-50 border-t-2 border-gray-200 font-semibold">
-            <td className="px-4 py-3 text-xs font-bold text-gray-700 uppercase">Total</td>
+            <td className="px-4 py-3 text-xs font-bold text-gray-700 uppercase">{tCommon('total')}</td>
             {frameworks.map(fw => {
               const cell = summaryRow[fw];
               const pct = cell.total > 0 ? Math.round((cell.implemented / cell.total) * 100) : 0;
@@ -717,7 +726,7 @@ function MatrizTab() {
 
       {/* Legenda */}
       <div className="px-4 py-3 border-t flex flex-wrap gap-3 bg-gray-50">
-        <span className="text-xs text-gray-500 font-medium">Legenda:</span>
+        <span className="text-xs text-gray-500 font-medium">{t('legend')}</span>
         {[
           { label: '100%', cls: 'bg-green-100 text-green-700' },
           { label: '75–99%', cls: 'bg-yellow-100 text-yellow-700' },
@@ -734,6 +743,8 @@ function MatrizTab() {
 // ── Tab: Gaps de Controlo ─────────────────────────────────────────────────────
 
 function GapsTab() {
+  const tCommon = useTranslations('common');
+  const t = useTranslations('unifiedControls');
   const qc = useQueryClient();
   const [assignControl, setAssignControl] = useState<any>(null);
 
@@ -750,7 +761,7 @@ function GapsTab() {
     },
   });
 
-  if (isLoading) return <div className="text-center py-16 text-gray-400">A carregar…</div>;
+  if (isLoading) return <div className="text-center py-16 text-gray-400">{t('loading')}</div>;
 
   const gaps: any[] = gapData?.gaps ?? [];
   const frameworkImpact: any[] = gapData?.frameworkImpact ?? [];
@@ -759,8 +770,8 @@ function GapsTab() {
     return (
       <div className="text-center py-16">
         <CheckCircle2 className="w-12 h-12 text-green-400 mx-auto mb-3" />
-        <p className="text-gray-700 font-semibold text-lg">Sem gaps identificados!</p>
-        <p className="text-gray-400 text-sm mt-1">Todos os controlos aplicáveis estão implementados.</p>
+        <p className="text-gray-700 font-semibold text-lg">{t('noGaps')}</p>
+        <p className="text-gray-400 text-sm mt-1">{t('noGapsDesc')}</p>
       </div>
     );
   }
@@ -780,13 +791,13 @@ function GapsTab() {
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4">
           <p className="text-sm font-semibold text-amber-800 mb-3">
             <AlertTriangle className="inline w-4 h-4 mr-1.5" />
-            {gapData?.totalGaps} gap(s) com impacto em {frameworkImpact.length} framework(s)
+            {t('impactSummary', { gaps: gapData?.totalGaps ?? 0, frameworks: frameworkImpact.length })}
           </p>
           <div className="flex flex-wrap gap-2">
             {frameworkImpact.map((fi: any) => (
               <span key={fi.framework} className="inline-flex items-center gap-1.5 text-xs px-3 py-1 bg-amber-100 text-amber-800 rounded-full font-medium border border-amber-200">
                 <span className="font-bold">{fi.framework}</span>
-                <span className="text-amber-600">{fi.gapCount} gap(s)</span>
+                <span className="text-amber-600">{t('gapCount', { count: fi.gapCount })}</span>
               </span>
             ))}
           </div>
@@ -797,17 +808,17 @@ function GapsTab() {
       {Object.entries(gapsByDomain).map(([domain, domainGaps]) => (
         <div key={domain} className="mb-4">
           <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wide mb-2 px-1">
-            {DOMAIN_LABELS[domain] ?? domain} ({domainGaps.length})
+            {DOMAIN_LABELS[domain] ? t(DOMAIN_LABELS[domain]) : domain} ({domainGaps.length})
           </h3>
           <div className="bg-white rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b">
                 <tr>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide w-24">Código</th>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Controlo</th>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Frameworks Afectados</th>
-                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado</th>
-                  <th className="w-24 px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Ação</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide w-24">{t('colCode')}</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('colControl')}</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">{t('colAffectedFrameworks')}</th>
+                  <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">{tCommon('status')}</th>
+                  <th className="w-24 px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('colAction')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -829,7 +840,7 @@ function GapsTab() {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>
-                          <StIcon className="w-3 h-3" />{st.label}
+                          <StIcon className="w-3 h-3" />{t(st.label)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -837,7 +848,7 @@ function GapsTab() {
                           onClick={() => setAssignControl(gap)}
                           className="text-xs px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-medium transition-colors"
                         >
-                          Atribuir
+                          {t('assign')}
                         </button>
                       </td>
                     </tr>
@@ -867,6 +878,7 @@ function GapsTab() {
 // ── Página principal ──────────────────────────────────────────────────────────
 
 export default function UnifiedControlsPage() {
+  const t = useTranslations('unifiedControls');
   const [activeTab, setActiveTab] = useState<TabKey>('biblioteca');
 
   // KPIs globais
@@ -883,9 +895,9 @@ export default function UnifiedControlsPage() {
           <Shield className="w-5 h-5 text-white" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Controlos Unificados</h1>
+          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
           <p className="text-sm text-gray-500">
-            Biblioteca cross-framework — ISO 27001 · NIS2 · DORA · SOC2 · CIS
+            {t('subtitle')}
           </p>
         </div>
       </div>
@@ -894,19 +906,19 @@ export default function UnifiedControlsPage() {
       {dashboard && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="bg-blue-50 rounded-xl p-4">
-            <div className="text-xs font-medium text-blue-600 uppercase mb-1">Conformidade Global</div>
+            <div className="text-xs font-medium text-blue-600 uppercase mb-1">{t('overallCompliance')}</div>
             <div className="text-3xl font-bold text-blue-700">{dashboard.overallCompliance ?? 0}%</div>
           </div>
           <div className="bg-gray-50 rounded-xl p-4">
-            <div className="text-xs font-medium text-gray-500 uppercase mb-1">Total de Controlos</div>
+            <div className="text-xs font-medium text-gray-500 uppercase mb-1">{t('totalControls')}</div>
             <div className="text-3xl font-bold text-gray-800">{dashboard.totalControls ?? 0}</div>
           </div>
           <div className="bg-green-50 rounded-xl p-4">
-            <div className="text-xs font-medium text-green-600 uppercase mb-1">Implementados</div>
+            <div className="text-xs font-medium text-green-600 uppercase mb-1">{t('implementedCount')}</div>
             <div className="text-3xl font-bold text-green-700">{dashboard.implementedControls ?? 0}</div>
           </div>
           <div className="bg-red-50 rounded-xl p-4">
-            <div className="text-xs font-medium text-red-600 uppercase mb-1">Obrigações em Atraso</div>
+            <div className="text-xs font-medium text-red-600 uppercase mb-1">{t('overdueObligations')}</div>
             <div className="text-3xl font-bold text-red-700">{dashboard.overdueObligations ?? 0}</div>
           </div>
         </div>
@@ -929,7 +941,7 @@ export default function UnifiedControlsPage() {
                 }`}
               >
                 <Icon className="w-4 h-4" />
-                {tab.label}
+                {t(tab.label)}
               </button>
             );
           })}

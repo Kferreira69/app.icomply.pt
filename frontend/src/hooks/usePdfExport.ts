@@ -1,12 +1,13 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useAuthStore } from '@/store/auth-store';
+import { useTranslations } from 'next-intl';
 
 function today(): string {
   return '2026-06-18';
 }
 
-function makeHeader(doc: jsPDF, title: string, orgName: string): number {
+function makeHeader(doc: jsPDF, title: string, orgName: string, generatedOn: string): number {
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Left: bold "iComply" + org name
@@ -26,7 +27,7 @@ function makeHeader(doc: jsPDF, title: string, orgName: string): number {
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(120, 120, 120);
-  doc.text(`Gerado em: ${today()}`, pageWidth - 14, 14, { align: 'right' });
+  doc.text(generatedOn, pageWidth - 14, 14, { align: 'right' });
   doc.setTextColor(0, 0, 0);
 
   // Horizontal separator
@@ -39,13 +40,17 @@ function makeHeader(doc: jsPDF, title: string, orgName: string): number {
 export function usePdfExport() {
   const orgName = useAuthStore(s => s.user?.organization?.name ?? 'iComply');
 
+  const t = useTranslations('reports.pdf');
+  const header = (doc: jsPDF, title: string) => makeHeader(doc, title, orgName, t('generatedOn', { date: today() }));
+  const cols = (...keys: string[]) => keys.map(k => t(`col.${k}`));
+
   function exportAudits(audits: any[]): void {
     const doc = new jsPDF({ orientation: 'landscape' });
-    makeHeader(doc, 'Relatório de Auditorias', orgName);
+    header(doc, t('auditsTitle'));
 
     autoTable(doc, {
       startY: 30,
-      head: [['Referência', 'Título', 'Tipo', 'Estado', 'Auditor Líder', 'Data', 'Pontuação']],
+      head: [cols('reference', 'title', 'type', 'status', 'leadAuditor', 'date', 'score')],
       body: audits.map((a: any) => [
         a.reference ?? a.id?.slice(0, 8) ?? '—',
         a.title ?? '—',
@@ -64,11 +69,11 @@ export function usePdfExport() {
 
   function exportRisks(risks: any[]): void {
     const doc = new jsPDF({ orientation: 'landscape' });
-    makeHeader(doc, 'Relatório de Riscos', orgName);
+    header(doc, t('risksTitle'));
 
     autoTable(doc, {
       startY: 30,
-      head: [['ID', 'Título', 'Categoria', 'Probabilidade', 'Impacto', 'Score', 'Estado', 'Responsável']],
+      head: [cols('id', 'title', 'category', 'likelihood', 'impact', 'riskScore', 'status', 'owner')],
       body: risks.map((r: any) => [
         r.id?.slice(0, 8) ?? '—',
         r.title ?? '—',
@@ -88,11 +93,11 @@ export function usePdfExport() {
 
   function exportCapas(capas: any[]): void {
     const doc = new jsPDF({ orientation: 'landscape' });
-    makeHeader(doc, 'Relatório de CAPA', orgName);
+    header(doc, t('capaTitle'));
 
     autoTable(doc, {
       startY: 30,
-      head: [['Ref.', 'Título', 'Tipo', 'Prioridade', 'Estado', 'Responsável', 'Prazo']],
+      head: [cols('ref', 'title', 'type', 'priority', 'status', 'owner', 'due')],
       body: capas.map((c: any) => [
         c.reference ?? c.id?.slice(0, 8) ?? '—',
         c.title ?? '—',

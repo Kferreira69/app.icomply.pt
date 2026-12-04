@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   GraduationCap, Play, Clock, Search, BookOpen,
   Shield, AlertTriangle, FileText, CheckSquare, BarChart2,
@@ -9,59 +10,68 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { VIDEOS } from '@/lib/content/academy-videos';
+import { VIDEOS, getVideos } from '@/lib/content/academy-videos';
 
 // ── Data ─────────────────────────────────────────────────────
 
+// Category and level values are codes; the text shown comes from getVideos(locale).
+const ALL = 'Todos'; // i18n-ignore
 
 const CATEGORIES = [
-  'Todos',
+  ALL,
   ...Array.from(new Set(VIDEOS.map(v => v.category))),
 ];
 
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
-  'Introdução':              GraduationCap,
+  'Introdução':              GraduationCap, // i18n-ignore
   'Riscos':                  AlertTriangle,
   'Documentos':              FileText,
   'Auditorias':              Shield,
   'RGPD':                    Eye,
   'Tarefas':                 CheckSquare,
-  'Evidências':              Database,
+  'Evidências':              Database, // i18n-ignore
   'NIS2':                    ShieldCheck,
   'ISO 27001':               BookOpen,
   'Dashboard':               BarChart2,
-  'Automações':              Zap,
-  'Formação':                Users,
+  'Automações':              Zap, // i18n-ignore
+  'Formação':                Users, // i18n-ignore
   'iGuard':                  ShieldCheck,
-  'Integrações':             Globe,
+  'Integrações':             Globe, // i18n-ignore
   'DORA':                    FolderOpen,
-  'Administração':           Settings,
-  'Inteligência Regulatória': Activity,
-  'Relatórios':              FileText,
+  'Administração':           Settings, // i18n-ignore
+  'Inteligência Regulatória': Activity, // i18n-ignore
+  'Relatórios':              FileText, // i18n-ignore
 };
 
 const LEVEL_COLORS: Record<string, string> = {
   'Iniciante':    'bg-green-100 text-green-700',
-  'Intermédio':   'bg-blue-100 text-blue-700',
-  'Avançado':     'bg-purple-100 text-purple-700',
+  'Intermédio':   'bg-blue-100 text-blue-700', // i18n-ignore
+  'Avançado':     'bg-purple-100 text-purple-700', // i18n-ignore
 };
 
 // ── Component ─────────────────────────────────────────────────
 
 export default function AcademyPage() {
+  const t = useTranslations('academyPage');
+  const locale = useLocale();
+  const videos = useMemo(() => getVideos(locale), [locale]);
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState('Todos');
+  const [activeCategory, setActiveCategory] = useState(ALL);
   const [activeLevel, setActiveLevel] = useState<string | null>(null);
 
-  const filtered = VIDEOS.filter(v => {
-    if (activeCategory !== 'Todos' && v.category !== activeCategory) return false;
+  const categoryLabel = (cat: string) =>
+    cat === ALL ? t('all') : videos.find(v => v.category === cat)?.categoryLabel ?? cat;
+  const levelLabel = (level: string) => videos.find(v => v.level === level)?.levelLabel ?? level;
+
+  const filtered = videos.filter(v => {
+    if (activeCategory !== ALL && v.category !== activeCategory) return false;
     if (activeLevel && v.level !== activeLevel) return false;
     if (search) {
       const q = search.toLowerCase();
       return (
         v.title.toLowerCase().includes(q) ||
         v.description.toLowerCase().includes(q) ||
-        v.topics.some(t => t.toLowerCase().includes(q))
+        v.topics.some(topic => topic.toLowerCase().includes(q))
       );
     }
     return true;
@@ -79,23 +89,24 @@ export default function AcademyPage() {
               <GraduationCap className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold">Centro de Formação iComply</h1>
-              <p className="text-indigo-200 text-sm">Domine a plataforma com vídeos curtos e objectivos</p>
+              <h1 className="text-2xl font-bold">{t('title')}</h1>
+              <p className="text-indigo-200 text-sm">{t('subtitle')}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-6 mt-6 text-sm">
             <div className="flex items-center gap-2">
               <Play className="w-4 h-4 text-indigo-300" />
-              <span><strong className="text-white">{VIDEOS.length}</strong> <span className="text-indigo-200">vídeos</span></span>
+              <span><strong className="text-white">{VIDEOS.length}</strong> <span className="text-indigo-200">{t('videosWord', { count: VIDEOS.length })}</span></span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-indigo-300" />
-              <span><strong className="text-white">~{totalMinutes} min</strong> <span className="text-indigo-200">de conteúdo</span></span>
+              {/* i18n-ignore: "min" is the same in the four languages */}
+              <span><strong className="text-white">~{totalMinutes} min</strong> <span className="text-indigo-200">{t('ofContent')}</span></span>
             </div>
             <div className="flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-indigo-300" />
-              <span><strong className="text-white">{CATEGORIES.length - 1}</strong> <span className="text-indigo-200">áreas temáticas</span></span>
+              <span><strong className="text-white">{CATEGORIES.length - 1}</strong> <span className="text-indigo-200">{t('topicAreas', { count: CATEGORIES.length - 1 })}</span></span>
             </div>
           </div>
         </div>
@@ -109,14 +120,14 @@ export default function AcademyPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input
               type="text"
-              placeholder="Pesquisar vídeos…"
+              placeholder={t('searchPlaceholder')}
               value={search}
               onChange={e => setSearch(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div className="flex gap-2">
-            {(['Iniciante', 'Intermédio', 'Avançado'] as const).map(level => (
+            {(['Iniciante', 'Intermédio', 'Avançado'] as const).map(level => ( // i18n-ignore
               <button
                 key={level}
                 onClick={() => setActiveLevel(activeLevel === level ? null : level)}
@@ -127,7 +138,7 @@ export default function AcademyPage() {
                     : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-gray-300'
                 )}
               >
-                {level}
+                {levelLabel(level)}
               </button>
             ))}
           </div>
@@ -146,21 +157,21 @@ export default function AcademyPage() {
                   : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-indigo-300 hover:text-indigo-600'
               )}
             >
-              {cat}
+              {categoryLabel(cat)}
             </button>
           ))}
         </div>
 
         {/* ── Results count ────────────────────────────── */}
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          {filtered.length} {filtered.length === 1 ? 'vídeo' : 'vídeos'} encontrado{filtered.length !== 1 ? 's' : ''}
+          {t('found', { count: filtered.length })}
         </p>
 
         {/* ── Video grid ───────────────────────────────── */}
         {filtered.length === 0 ? (
           <div className="text-center py-16">
             <HelpCircle className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-            <p className="text-sm text-gray-500">Nenhum vídeo encontrado para os filtros seleccionados.</p>
+            <p className="text-sm text-gray-500">{t('empty')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -191,10 +202,10 @@ export default function AcademyPage() {
                   <div className="p-4 flex-1 flex flex-col">
                     <div className="flex items-center gap-2 mb-2">
                       <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400">
-                        {video.category}
+                        {video.categoryLabel}
                       </span>
                       <span className={cn('text-[9px] font-medium px-1.5 py-0.5 rounded-full', LEVEL_COLORS[video.level])}>
-                        {video.level}
+                        {video.levelLabel}
                       </span>
                     </div>
 
@@ -208,9 +219,9 @@ export default function AcademyPage() {
 
                     {/* Topics */}
                     <div className="flex flex-wrap gap-1 mt-3">
-                      {video.topics.map(t => (
-                        <span key={t} className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                          {t}
+                      {video.topics.map(topic => (
+                        <span key={topic} className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                          {topic}
                         </span>
                       ))}
                     </div>
@@ -228,23 +239,23 @@ export default function AcademyPage() {
           </div>
           <div>
             <h3 className="text-sm font-semibold text-indigo-900 dark:text-indigo-200 mb-1">
-              Precisa de ajuda adicional?
+              {t('moreHelpTitle')}
             </h3>
             <p className="text-xs text-indigo-700 dark:text-indigo-300 mb-3">
-              A nossa equipa de sucesso do cliente está disponível para sessões personalizadas de onboarding e formação.
+              {t('moreHelpText')}
             </p>
             <div className="flex flex-wrap gap-2">
               <a
                 href="mailto:support@icomply.pt"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition-colors"
               >
-                Contactar Suporte
+                {t('contactSupport')}
               </a>
               <Link
                 href="/help"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-indigo-900/40 hover:bg-indigo-50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-medium transition-colors"
               >
-                Centro de Ajuda
+                {t('helpCentre')}
               </Link>
             </div>
           </div>

@@ -67,7 +67,7 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
   }, []);
 
   const settingsLinks = [
-    { href: '/settings/profile',      label: 'Perfil & Password',  icon: UserCircle },
+    { href: '/settings/profile',      label: t('top.profile'),     icon: UserCircle },
     { href: '/settings/organization', label: t('organization'), icon: Settings },
     { href: '/settings/billing',       label: t('billing'),       icon: CreditCard },
     { href: '/settings/notifications', label: t('notifications'), icon: Bell },
@@ -75,7 +75,7 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
     { href: '/settings/api',           label: 'API',              icon: KeyRound },
     { href: '/settings/roles',         label: t('roles'),         icon: ShieldCheck },
     { href: '/settings/sso',           label: 'SSO',              icon: Shield },
-    { href: '/settings/ai-usage',      label: 'Utilização IA',    icon: Brain },
+    { href: '/settings/ai-usage',      label: t('top.aiUsage'),   icon: Brain },
     { href: '/settings/users',         label: t('users'),         icon: Users },
     { href: '/settings/trust-center',  label: t('trustCenter'),   icon: Globe },
     { href: '/settings/translations',  label: t('translations'),  icon: ScrollText },
@@ -91,7 +91,8 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
             'p-2 rounded-xl transition-colors',
             pinned ? 'text-primary' : menuOpen ? 'text-gray-900' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700',
           )}
-          title={menuOpen ? 'Colapsar menu' : 'Expandir menu'}
+          title={t(menuOpen ? 'ui.collapseMenu' : 'ui.expandMenu')}
+          aria-label={t(menuOpen ? 'ui.collapseMenu' : 'ui.expandMenu')}
         >
           {menuOpen
             ? <PanelLeftClose className="w-5 h-5" />
@@ -108,7 +109,7 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
           onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, metaKey: true, bubbles: true }))}
           className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-xl text-gray-400 text-sm transition-colors">
           <Search className="w-3.5 h-3.5" />
-          <span className="text-xs text-gray-500">Pesquisar</span>
+          <span className="text-xs text-gray-500">{t('ui.search')}</span>
           <kbd className="text-[10px] bg-gray-200 px-1 rounded text-gray-400">⌘K</kbd>
         </button>
 

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { trustCenterApi } from '@/lib/api';
 import { CheckCircle2, Shield, FileText, Users, ClipboardCheck, Globe, Mail, AlertCircle } from 'lucide-react';
 
@@ -46,6 +48,8 @@ const FRAMEWORK_COLORS: Record<string, string> = {
 };
 
 export default function TrustCenterPage() {
+  const t = useTranslations('trustCenter.public');
+  const dateLocale = intlLocale(useLocale());
   const { slug } = useParams<{ slug: string }>();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +68,7 @@ export default function TrustCenterPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-500">A carregar Trust Center...</p>
+          <p className="text-gray-500">{t('loading')}</p>
         </div>
       </div>
     );
@@ -75,9 +79,9 @@ export default function TrustCenterPage() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center max-w-md">
           <AlertCircle className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-gray-700 mb-2">Trust Center não disponível</h2>
+          <h2 className="text-xl font-semibold text-gray-700 mb-2">{t('unavailable')}</h2>
           <p className="text-gray-500 text-sm">
-            Esta organização não tem um Trust Center público configurado, ou o link está incorrecto.
+            {t('unavailableText')}
           </p>
         </div>
       </div>
@@ -107,7 +111,7 @@ export default function TrustCenterPage() {
               <h1 className="text-3xl font-bold">{settings.customTitle || org.name}</h1>
               <p className="text-white/70 mt-0.5 flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5" />
-                {org.industry || 'Organização'} · {org.country}
+                {org.industry || t('organisation')} · {org.country}
               </p>
             </div>
           </div>
@@ -123,8 +127,8 @@ export default function TrustCenterPage() {
             <div className="bg-white/15 backdrop-blur rounded-2xl p-6 flex items-center gap-5">
               <ScoreRing score={stats.overallScore} size={88} color="white" />
               <div>
-                <p className="text-white font-bold text-lg">Pontuação Global</p>
-                <p className="text-white/70 text-sm">Conformidade média activa</p>
+                <p className="text-white font-bold text-lg">{t('overallScore')}</p>
+                <p className="text-white/70 text-sm">{t('averageActive')}</p>
               </div>
             </div>
 
@@ -132,25 +136,25 @@ export default function TrustCenterPage() {
               {settings.showEvidence && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-bold text-white">{stats.evidence}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Evidências aprovadas</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('approvedEvidence')}</p>
                 </div>
               )}
               {settings.showPolicies && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-bold text-white">{stats.policies}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Políticas activas</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('activePolicies')}</p>
                 </div>
               )}
               {settings.showAudits && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-bold text-white">{stats.audits}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Auditorias realizadas</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('auditsDone')}</p>
                 </div>
               )}
               {settings.showVendors && (
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-bold text-white">{stats.vendors}</p>
-                  <p className="text-white/70 text-xs mt-0.5">Fornecedores avaliados</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('vendorsAssessed')}</p>
                 </div>
               )}
             </div>
@@ -166,7 +170,7 @@ export default function TrustCenterPage() {
           <section>
             <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Shield className="w-5 h-5" style={{ color: accent }} />
-              Frameworks de Conformidade
+              {t('frameworksTitle')}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {projects.map((p: any) => {
@@ -201,12 +205,12 @@ export default function TrustCenterPage() {
                           p.complianceScore >= 50 ? 'bg-amber-100 text-amber-700' :
                           'bg-red-100 text-red-700'
                         }`}>
-                          {p.complianceScore >= 80 ? 'Em conformidade' :
-                           p.complianceScore >= 50 ? 'Em progresso' : 'Inicial'}
+                          {t(p.complianceScore >= 80 ? 'inCompliance' :
+                             p.complianceScore >= 50 ? 'inProgress' : 'initial')}
                         </span>
                         {p.targetDate && (
                           <span className="text-xs text-gray-400">
-                            Alvo: {new Date(p.targetDate).toLocaleDateString('pt-PT')}
+                            {t('target', { date: new Date(p.targetDate).toLocaleDateString(dateLocale) })}
                           </span>
                         )}
                       </div>
@@ -223,7 +227,7 @@ export default function TrustCenterPage() {
           <section>
             <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
               <ClipboardCheck className="w-5 h-5" style={{ color: accent }} />
-              Última Auditoria
+              {t('lastAudit')}
             </h2>
             <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex items-center gap-6">
               <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
@@ -232,14 +236,14 @@ export default function TrustCenterPage() {
               <div>
                 <p className="font-semibold text-gray-900">{stats.lastAudit.title}</p>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Concluída em {new Date(stats.lastAudit.completedAt).toLocaleDateString('pt-PT', {
+                  {t('completedOn', { date: new Date(stats.lastAudit.completedAt).toLocaleDateString(dateLocale, {
                     day: 'numeric', month: 'long', year: 'numeric',
-                  })}
+                  }) })}
                 </p>
               </div>
               <div className="ml-auto">
                 <span className="bg-green-100 text-green-700 text-xs px-3 py-1.5 rounded-full font-medium">
-                  ✓ Auditoria aprovada
+                  ✓ {t('auditPassed')}
                 </span>
               </div>
             </div>
@@ -250,14 +254,14 @@ export default function TrustCenterPage() {
         <section>
           <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
             <CheckCircle2 className="w-5 h-5" style={{ color: accent }} />
-            O que está verificado
+            {t('verifiedTitle')}
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              settings.showFrameworks && { icon: Shield, label: 'Frameworks activos', value: projects.length },
-              settings.showEvidence && { icon: FileText, label: 'Evidências', value: stats.evidence },
-              settings.showPolicies && { icon: ClipboardCheck, label: 'Políticas', value: stats.policies },
-              settings.showAudits && { icon: Users, label: 'Auditorias', value: stats.audits },
+              settings.showFrameworks && { icon: Shield, label: t('activeFrameworks'), value: projects.length },
+              settings.showEvidence && { icon: FileText, label: t('evidence'), value: stats.evidence },
+              settings.showPolicies && { icon: ClipboardCheck, label: t('policies'), value: stats.policies },
+              settings.showAudits && { icon: Users, label: t('audits'), value: stats.audits },
             ].filter(Boolean).map((item: any) => {
               const Icon = item.icon;
               return (
@@ -278,9 +282,9 @@ export default function TrustCenterPage() {
         {/* Contact */}
         {settings.contactEmail && (
           <section className="bg-white border border-gray-100 rounded-2xl p-8 text-center shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Questões sobre conformidade?</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">{t('questions')}</h2>
             <p className="text-gray-500 mb-4 text-sm">
-              Entre em contacto com o responsável de conformidade desta organização.
+              {t('contactOwner')}
             </p>
             <a
               href={`mailto:${settings.contactEmail}`}
@@ -296,12 +300,12 @@ export default function TrustCenterPage() {
         {/* Footer */}
         <footer className="text-center pt-4 pb-8 border-t border-gray-200">
           <p className="text-xs text-gray-400">
-            Última actualização: {new Date(updatedAt).toLocaleDateString('pt-PT')} ·{' '}
-            Powered by{' '}
+            {t('lastUpdate', { date: new Date(updatedAt).toLocaleDateString(dateLocale) })} ·{' '}
+            {t('poweredBy')}{' '}
             <a href="https://icomply.pt" className="text-blue-600 hover:underline font-medium">
               iComply
             </a>
-            {' '}— Plataforma de Gestão de Conformidade
+            {' '}— {t('platform')}
           </p>
         </footer>
       </div>

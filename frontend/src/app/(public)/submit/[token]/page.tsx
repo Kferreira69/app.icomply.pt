@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { intakeApi, IntakeField } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -12,6 +13,7 @@ function FieldInput({ field, value, onChange }: {
   value: any;
   onChange: (v: any) => void;
 }) {
+  const t = useTranslations('intakePublic');
   const base = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30';
 
   if (field.type === 'textarea') {
@@ -22,7 +24,7 @@ function FieldInput({ field, value, onChange }: {
   if (field.type === 'select') {
     return (
       <select value={value ?? ''} onChange={e => onChange(e.target.value)} className={cn(base, 'bg-white')}>
-        <option value="">Selecionar...</option>
+        <option value="">{t('select')}</option>
         {(field.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
       </select>
     );
@@ -68,6 +70,7 @@ function FieldInput({ field, value, onChange }: {
 }
 
 export default function SubmitPage() {
+  const t = useTranslations('intakePublic');
   const params = useParams<{ token: string }>();
   const [answers, setAnswers]   = useState<Record<string, any>>({});
   const [name, setName]         = useState('');
@@ -112,7 +115,7 @@ export default function SubmitPage() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-300 mx-auto mb-3" />
-          <p className="text-gray-600 font-medium">Formulário não encontrado ou inativo</p>
+          <p className="text-gray-600 font-medium">{t('notFound')}</p>
         </div>
       </div>
     );
@@ -125,8 +128,8 @@ export default function SubmitPage() {
           <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-8 h-8 text-green-600" />
           </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Submetido com sucesso</h2>
-          <p className="text-gray-500 text-sm">As suas respostas foram registadas. Obrigado pela colaboração.</p>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">{t('successTitle')}</h2>
+          <p className="text-gray-500 text-sm">{t('successText')}</p>
         </div>
       </div>
     );
@@ -156,16 +159,16 @@ export default function SubmitPage() {
           {/* Submitter info */}
           <div className="grid grid-cols-2 gap-3 pb-4 border-b border-gray-100">
             <div>
-              <label className="text-xs font-semibold text-gray-500 block mb-1">Nome (opcional)</label>
+              <label className="text-xs font-semibold text-gray-500 block mb-1">{t('nameOptional')}</label>
               <input value={name} onChange={e => setName(e.target.value)}
                 className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                placeholder="O seu nome" />
+                placeholder={t('namePlaceholder')} />
             </div>
             <div>
-              <label className="text-xs font-semibold text-gray-500 block mb-1">Email (opcional)</label>
+              <label className="text-xs font-semibold text-gray-500 block mb-1">{t('emailOptional')}</label>
               <input type="email" value={email} onChange={e => setEmail(e.target.value)}
                 className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                placeholder="email@exemplo.com" />
+                placeholder={t('emailPlaceholder')} />
             </div>
           </div>
 
@@ -183,16 +186,16 @@ export default function SubmitPage() {
           <button onClick={() => mutation.mutate()}
             disabled={!isValid || mutation.isPending}
             className="w-full py-3 bg-primary text-white font-semibold rounded-xl hover:opacity-90 disabled:opacity-40 flex items-center justify-center gap-2 mt-2">
-            {mutation.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> A enviar...</> : 'Enviar respostas'}
+            {mutation.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t('sending')}</> : t('send')}
           </button>
 
           {mutation.isError && (
-            <p className="text-center text-sm text-red-600">Ocorreu um erro. Tente novamente.</p>
+            <p className="text-center text-sm text-red-600">{t('error')}</p>
           )}
         </div>
 
         <p className="text-center text-xs text-gray-400 mt-4">
-          Formulário gerido por iComply · As suas respostas são confidenciais
+          {t('footer')}
         </p>
       </div>
     </div>

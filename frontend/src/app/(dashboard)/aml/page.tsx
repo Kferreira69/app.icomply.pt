@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { amlApi, licensingApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -13,55 +14,69 @@ import { format } from 'date-fns';
 
 // ─── Lookup maps ──────────────────────────────────────────────
 
-const CASE_TYPES: Record<string, string> = {
-  KYC: 'KYC', SAR: 'SAR — Atividade Suspeita', SANCTIONS: 'Sanções',
-  TRANSACTION: 'Transação Suspeita', PEP: 'PEP — Pessoa Politicamente Exposta',
+// Labels come from the messages (aml.caseTypes, .risk, .caseStatus, ...); the codes are what is stored.
+const CASE_TYPES = ['KYC', 'SAR', 'SANCTIONS', 'TRANSACTION', 'PEP'];
+const RISK_LEVELS: Record<string, { color: string; bg: string }> = {
+  LOW:       { color: 'text-green-600',  bg: 'bg-green-100' },
+  MEDIUM:    { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  HIGH:      { color: 'text-orange-600', bg: 'bg-orange-100' },
+  VERY_HIGH: { color: 'text-red-700',    bg: 'bg-red-100' },
 };
-const RISK_LEVELS: Record<string, { label: string; color: string; bg: string }> = {
-  LOW:       { label: 'Baixo',     color: 'text-green-600',  bg: 'bg-green-100' },
-  MEDIUM:    { label: 'Médio',     color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  HIGH:      { label: 'Alto',      color: 'text-orange-600', bg: 'bg-orange-100' },
-  VERY_HIGH: { label: 'Muito Alto', color: 'text-red-700',   bg: 'bg-red-100' },
+const CASE_STATUS: Record<string, { color: string; bg: string }> = {
+  OPEN:         { color: 'text-blue-600',   bg: 'bg-blue-100' },
+  UNDER_REVIEW: { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  ESCALATED:    { color: 'text-red-600',    bg: 'bg-red-100' },
+  CLOSED:       { color: 'text-gray-500',   bg: 'bg-gray-100' },
+  REPORTED:     { color: 'text-purple-600', bg: 'bg-purple-100' },
 };
-const CASE_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  OPEN:         { label: 'Aberto',        color: 'text-blue-600',   bg: 'bg-blue-100' },
-  UNDER_REVIEW: { label: 'Em Análise',    color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  ESCALATED:    { label: 'Escalado',      color: 'text-red-600',    bg: 'bg-red-100' },
-  CLOSED:       { label: 'Fechado',       color: 'text-gray-500',   bg: 'bg-gray-100' },
-  REPORTED:     { label: 'Reportado FIU', color: 'text-purple-600', bg: 'bg-purple-100' },
+const SCREENING_RESULT: Record<string, { color: string }> = {
+  CLEAR:           { color: 'text-green-600' },
+  HIT:             { color: 'text-red-600' },
+  POTENTIAL_MATCH: { color: 'text-orange-600' },
+  FALSE_POSITIVE:  { color: 'text-gray-500' },
+  PENDING:         { color: 'text-blue-600' }, // set by the automatic check; follows it until it is decided
 };
-const SCREENING_RESULT: Record<string, { label: string; color: string }> = {
-  CLEAR:           { label: 'Limpo',          color: 'text-green-600' },
-  HIT:             { label: 'Correspondência', color: 'text-red-600' },
-  POTENTIAL_MATCH: { label: 'Possível Match',  color: 'text-orange-600' },
-  FALSE_POSITIVE:  { label: 'Falso Positivo',  color: 'text-gray-500' },
-  PENDING:         { label: 'Em verificação',  color: 'text-blue-600' }, // set by the automatic check; follows it until it is decided
-};
+const SUBJECT_TYPES = ['INDIVIDUAL', 'ENTITY'];
+const SCREENING_TYPES = ['KYC', 'SANCTIONS', 'PEP', 'ADVERSE_MEDIA'];
 const POLICY_CATEGORIES = ['AML', 'KYC', 'SANCTIONS', 'BRIBERY', 'FRAUD'];
 const ENTITY_TYPES = ['CUSTOMER', 'SUPPLIER', 'PARTNER', 'EMPLOYEE', 'COUNTERPARTY'];
 const TRAINING_TYPES = ['AML_BASIC', 'AML_ADVANCED', 'KYC_DDC', 'SANCTIONS', 'FRAUD_PREVENTION', 'PEP'];
-const TRAINING_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  PENDING:    { label: 'Pendente',   color: 'text-yellow-700', bg: 'bg-yellow-100' },
-  COMPLETED:  { label: 'Concluído',  color: 'text-green-700',  bg: 'bg-green-100' },
-  EXPIRED:    { label: 'Expirado',   color: 'text-red-700',    bg: 'bg-red-100' },
-  IN_PROGRESS:{ label: 'Em curso',   color: 'text-blue-700',   bg: 'bg-blue-100' },
+const TRAINING_STATUS: Record<string, { color: string; bg: string }> = {
+  PENDING:    { color: 'text-yellow-700', bg: 'bg-yellow-100' },
+  COMPLETED:  { color: 'text-green-700',  bg: 'bg-green-100' },
+  EXPIRED:    { color: 'text-red-700',    bg: 'bg-red-100' },
+  IN_PROGRESS:{ color: 'text-blue-700',   bg: 'bg-blue-100' },
 };
-const REG_SOURCES = ['FATF', 'EBA', 'BdP', 'CMVM', 'ASF', 'Parlamento', 'Comissão Europeia', 'UIF', 'Outro'];
+// Stored values; the ones that are words (not acronyms) have a translated label.
+const REG_SOURCES = ['FATF', 'EBA', 'BdP', 'CMVM', 'ASF', 'Parlamento', 'Comissão Europeia', 'UIF', 'Outro']; // i18n-ignore
+const REG_SOURCE_KEYS: Record<string, string> = {
+  'Parlamento': 'parliament', 'Comissão Europeia': 'commission', 'UIF': 'fiu', 'Outro': 'other', // i18n-ignore
+};
 const REG_CATEGORIES = ['GUIDANCE', 'DIRECTIVE', 'REGULATION', 'CONSULTATION', 'ENFORCEMENT'];
-const REG_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  NEW:      { label: 'Novo',       color: 'text-blue-700',   bg: 'bg-blue-100' },
-  REVIEWED: { label: 'Analisado',  color: 'text-green-700',  bg: 'bg-green-100' },
-  ACTION_REQUIRED: { label: 'Ação Req.', color: 'text-red-700', bg: 'bg-red-100' },
-  CLOSED:   { label: 'Arquivado',  color: 'text-gray-500',   bg: 'bg-gray-100' },
+const REG_STATUS: Record<string, { color: string; bg: string }> = {
+  NEW:      { color: 'text-blue-700',   bg: 'bg-blue-100' },
+  REVIEWED: { color: 'text-green-700',  bg: 'bg-green-100' },
+  ACTION_REQUIRED: { color: 'text-red-700', bg: 'bg-red-100' },
+  CLOSED:   { color: 'text-gray-500',   bg: 'bg-gray-100' },
 };
 const AUDIT_CATEGORIES = ['GOVERNANCE', 'POLICIES', 'KYC_DDC', 'TRAINING', 'REPORTING', 'SYSTEMS', 'SANCTIONS', 'RECORDS'];
-const AUDIT_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  PENDING:        { label: 'Pendente',       color: 'text-yellow-700', bg: 'bg-yellow-100' },
-  COMPLIANT:      { label: 'Conforme',       color: 'text-green-700',  bg: 'bg-green-100' },
-  PARTIAL:        { label: 'Parcial',        color: 'text-orange-700', bg: 'bg-orange-100' },
-  NON_COMPLIANT:  { label: 'Não Conforme',   color: 'text-red-700',    bg: 'bg-red-100' },
-  NOT_APPLICABLE: { label: 'N/A',            color: 'text-gray-500',   bg: 'bg-gray-100' },
+const AUDIT_STATUS: Record<string, { color: string; bg: string }> = {
+  PENDING:        { color: 'text-yellow-700', bg: 'bg-yellow-100' },
+  COMPLIANT:      { color: 'text-green-700',  bg: 'bg-green-100' },
+  PARTIAL:        { color: 'text-orange-700', bg: 'bg-orange-100' },
+  NON_COMPLIANT:  { color: 'text-red-700',    bg: 'bg-red-100' },
+  NOT_APPLICABLE: { color: 'text-gray-500',   bg: 'bg-gray-100' },
 };
+
+/** Translated label for a stored code, falling back to the raw value for anything unknown. */
+function useCodeLabel() {
+  const t = useTranslations('aml');
+  return (group: string, known: string[], value: string) => (known.includes(value) ? t(`${group}.${value}`) : value);
+}
+function useRegSourceLabel() {
+  const t = useTranslations('aml');
+  return (value: string) => (REG_SOURCE_KEYS[value] ? t(`regSource.${REG_SOURCE_KEYS[value]}`) : value);
+}
 
 // ─── Modals ───────────────────────────────────────────────────
 
@@ -80,6 +95,8 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 }
 
 function CaseModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     subjectName: initial?.subjectName ?? '', subjectType: initial?.subjectType ?? 'INDIVIDUAL',
     caseType: initial?.caseType ?? 'KYC', riskLevel: initial?.riskLevel ?? 'MEDIUM',
@@ -88,44 +105,46 @@ function CaseModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
-    <ModalShell title={initial ? 'Editar Caso' : 'Novo Caso AML/KYC'} onClose={onClose}>
+    <ModalShell title={initial ? t('caseForm.edit') : t('caseForm.new')} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Nome do Sujeito *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('caseForm.subjectName')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectName} onChange={e => s('subjectName', e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Tipo Sujeito</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('subjectTypeLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectType} onChange={e => s('subjectType', e.target.value)}>
-              <option value="INDIVIDUAL">Individual</option><option value="ENTITY">Entidade</option></select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Caso</label>
+              <option value="INDIVIDUAL">{t('subject.INDIVIDUAL')}</option><option value="ENTITY">{t('subject.ENTITY')}</option></select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('caseTypeLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.caseType} onChange={e => s('caseType', e.target.value)}>
-              {Object.entries(CASE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+              {CASE_TYPES.map(k => <option key={k} value={k}>{t(`caseTypes.${k}`)}</option>)}</select></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Nível de Risco</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('caseForm.riskLevel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.riskLevel} onChange={e => s('riskLevel', e.target.value)}>
-              {Object.entries(RISK_LEVELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
-          {initial && <div><label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+              {Object.keys(RISK_LEVELS).map(k => <option key={k} value={k}>{t(`risk.${k}`)}</option>)}</select></div>
+          {initial && <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('statusLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-              {Object.entries(CASE_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>}
+              {Object.keys(CASE_STATUS).map(k => <option key={k} value={k}>{t(`caseStatus.${k}`)}</option>)}</select></div>}
         </div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('description')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.description} onChange={e => s('description', e.target.value)} /></div>
-        {initial && <div><label className="block text-sm font-medium text-gray-700 mb-1">Findings</label>
+        {initial && <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('caseForm.findings')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.findings} onChange={e => s('findings', e.target.value)} /></div>}
         <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
           <input type="checkbox" checked={form.reportedToFIU} onChange={e => s('reportedToFIU', e.target.checked)} className="rounded" />
-          Reportado à UIF (Unidade de Informação Financeira)
+          {t('caseForm.reportedToFiu')}
         </label>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-        <Button size="sm" disabled={!form.subjectName} onClick={() => onSave(form)}>Guardar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
+        <Button size="sm" disabled={!form.subjectName} onClick={() => onSave(form)}>{tc('save')}</Button>
       </div>
     </ModalShell>
   );
 }
 
 function ScreeningModal({ onClose, onSave }: { onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({ subjectName: '', subjectType: 'INDIVIDUAL', screeningType: 'KYC', result: 'CLEAR', notes: '', country: '', automated: false });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
 
@@ -136,45 +155,45 @@ function ScreeningModal({ onClose, onSave }: { onClose: () => void; onSave: (d: 
   const hasIdentityVerification = !!myAddons?.find((a: any) => a.addonKey === 'identity_verification' && a.enabled);
 
   return (
-    <ModalShell title="Novo Screening" onClose={onClose}>
+    <ModalShell title={t('newScreening')} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Nome *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('screeningForm.name')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectName} onChange={e => s('subjectName', e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('type')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.subjectType} onChange={e => s('subjectType', e.target.value)}>
-              <option value="INDIVIDUAL">Individual</option><option value="ENTITY">Entidade</option></select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Tipo Screening</label>
+              <option value="INDIVIDUAL">{t('subject.INDIVIDUAL')}</option><option value="ENTITY">{t('subject.ENTITY')}</option></select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('screeningTypeLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.screeningType} onChange={e => s('screeningType', e.target.value)}>
-              {['KYC','SANCTIONS','PEP','ADVERSE_MEDIA'].map(v => <option key={v} value={v}>{v}</option>)}</select></div>
+              {SCREENING_TYPES.map(v => <option key={v} value={v}>{t(`screeningKind.${v}`)}</option>)}</select></div>
         </div>
         {hasIdentityVerification ? (
           <>
             <div className="flex items-center gap-2 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
               <input type="checkbox" id="automated" checked={form.automated} onChange={e => s('automated', e.target.checked)} />
-              <label htmlFor="automated" className="text-sm text-blue-700 font-medium">Verificar automaticamente (KYC/KYB/AML)</label>
+              <label htmlFor="automated" className="text-sm text-blue-700 font-medium">{t('screeningForm.automated')}</label>
             </div>
             {form.automated && (
-              <div><label className="block text-sm font-medium text-gray-700 mb-1">País *</label>
+              <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('screeningForm.country')}</label>
                 <input placeholder="PT, BR, ES..." maxLength={2} className="w-full border rounded-lg px-3 py-2 text-sm uppercase" value={form.country} onChange={e => s('country', e.target.value.toUpperCase())} /></div>
             )}
           </>
         ) : (
-          <p className="text-xs text-gray-400">Verificação automática não disponível — addon &quot;Verificação de Identidade&quot; não está ativo para esta organização.</p>
+          <p className="text-xs text-gray-400">{t('screeningForm.noAddon')}</p>
         )}
         {!form.automated && (
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Resultado</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('resultLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.result} onChange={e => s('result', e.target.value)}>
-              {Object.entries(SCREENING_RESULT).filter(([k]) => k !== 'PENDING').map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
+              {Object.keys(SCREENING_RESULT).filter(k => k !== 'PENDING').map(k => <option key={k} value={k}>{t(`screeningResult.${k}`)}</option>)}</select></div>
         )}
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('notesLabel')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} /></div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
         <Button size="sm" disabled={!form.subjectName || (form.automated && !form.country)}
           onClick={() => onSave({ ...form, notes: form.notes || undefined, country: form.country || undefined })}>
-          {form.automated ? 'Verificar' : 'Registar'}
+          {form.automated ? t('screeningForm.verify') : t('screeningForm.register')}
         </Button>
       </div>
     </ModalShell>
@@ -182,6 +201,8 @@ function ScreeningModal({ onClose, onSave }: { onClose: () => void; onSave: (d: 
 }
 
 function RiskAssessmentModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     entityName: initial?.entityName ?? '', entityType: initial?.entityType ?? 'CUSTOMER',
     overallRisk: initial?.overallRisk ?? 'MEDIUM', score: initial?.score ?? 50,
@@ -190,39 +211,41 @@ function RiskAssessmentModal({ initial, onClose, onSave }: { initial?: any; onCl
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
-    <ModalShell title={initial ? 'Editar Avaliação de Risco' : 'Nova Avaliação de Risco'} onClose={onClose}>
+    <ModalShell title={initial ? t('riskForm.edit') : t('riskForm.new')} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Nome da Entidade *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('riskForm.entityName')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.entityName} onChange={e => s('entityName', e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Entidade</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('riskForm.entityType')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.entityType} onChange={e => s('entityType', e.target.value)}>
-              {ENTITY_TYPES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Risco Global</label>
+              {ENTITY_TYPES.map(v => <option key={v} value={v}>{t(`entityKind.${v}`)}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('riskForm.overallRisk')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.overallRisk} onChange={e => s('overallRisk', e.target.value)}>
-              {Object.entries(RISK_LEVELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
+              {Object.keys(RISK_LEVELS).map(k => <option key={k} value={k}>{t(`risk.${k}`)}</option>)}</select></div>
         </div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Score (0–100)</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('riskForm.score')}</label>
           <input type="number" min={0} max={100} className="w-full border rounded-lg px-3 py-2 text-sm" value={form.score} onChange={e => s('score', Number(e.target.value))} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Fatores de Risco</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('riskForm.factors')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.factors} onChange={e => s('factors', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Próxima Revisão</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('riskForm.nextReview')}</label>
           <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.nextReviewAt} onChange={e => s('nextReviewAt', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('notesLabel')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} /></div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
         <Button size="sm" disabled={!form.entityName} onClick={() => onSave({
           ...form,
           nextReviewAt: form.nextReviewAt ? new Date(form.nextReviewAt).toISOString() : null,
-        })}>Guardar</Button>
+        })}>{tc('save')}</Button>
       </div>
     </ModalShell>
   );
 }
 
 function TrainingModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     employeeName: initial?.employeeName ?? '', trainingTitle: initial?.trainingTitle ?? '',
     trainingType: initial?.trainingType ?? 'AML_BASIC', status: initial?.status ?? 'PENDING',
@@ -232,42 +255,45 @@ function TrainingModal({ initial, onClose, onSave }: { initial?: any; onClose: (
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
-    <ModalShell title={initial ? 'Editar Formação' : 'Registar Formação'} onClose={onClose}>
+    <ModalShell title={initial ? t('trainingForm.edit') : t('trainingForm.new')} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Colaborador *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.employee')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.employeeName} onChange={e => s('employeeName', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Título da Formação *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.title')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.trainingTitle} onChange={e => s('trainingTitle', e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('type')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.trainingType} onChange={e => s('trainingType', e.target.value)}>
-              {TRAINING_TYPES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+              {TRAINING_TYPES.map(v => <option key={v} value={v}>{t(`trainingType.${v}`)}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('statusLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-              {Object.keys(TRAINING_STATUS).map(k => <option key={k} value={k}>{TRAINING_STATUS[k].label}</option>)}</select></div>
+              {Object.keys(TRAINING_STATUS).map(k => <option key={k} value={k}>{t(`trainingStatus.${k}`)}</option>)}</select></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Data de Conclusão</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.completedAt')}</label>
             <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.completedAt} onChange={e => s('completedAt', e.target.value)} /></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Data de Expiração</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('trainingForm.expiresAt')}</label>
             <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.expiresAt} onChange={e => s('expiresAt', e.target.value)} /></div>
         </div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('notesLabel')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} /></div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
         <Button size="sm" disabled={!form.employeeName || !form.trainingTitle} onClick={() => onSave({
           ...form,
           completedAt: form.completedAt ? new Date(form.completedAt).toISOString() : null,
           expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
-        })}>Guardar</Button>
+        })}>{tc('save')}</Button>
       </div>
     </ModalShell>
   );
 }
 
 function RegulatoryModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
+  const regSourceLabel = useRegSourceLabel();
   const [form, setForm] = useState({
     title: initial?.title ?? '', source: initial?.source ?? 'FATF',
     category: initial?.category ?? 'GUIDANCE', impactLevel: initial?.impactLevel ?? 'MEDIUM',
@@ -277,47 +303,49 @@ function RegulatoryModal({ initial, onClose, onSave }: { initial?: any; onClose:
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
-    <ModalShell title={initial ? 'Editar Atualização Regulatória' : 'Nova Atualização Regulatória'} onClose={onClose}>
+    <ModalShell title={initial ? t('regForm.edit') : t('regForm.new')} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('titleRequired')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Fonte</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('regForm.source')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.source} onChange={e => s('source', e.target.value)}>
-              {REG_SOURCES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+              {REG_SOURCES.map(v => <option key={v} value={v}>{regSourceLabel(v)}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.category} onChange={e => s('category', e.target.value)}>
-              {REG_CATEGORIES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
+              {REG_CATEGORIES.map(v => <option key={v} value={v}>{t(`regCategory.${v}`)}</option>)}</select></div>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Impacto</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('regForm.impact')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.impactLevel} onChange={e => s('impactLevel', e.target.value)}>
-              {Object.entries(RISK_LEVELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+              {Object.keys(RISK_LEVELS).map(k => <option key={k} value={k}>{t(`risk.${k}`)}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('statusLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-              {Object.keys(REG_STATUS).map(k => <option key={k} value={k}>{REG_STATUS[k].label}</option>)}</select></div>
+              {Object.keys(REG_STATUS).map(k => <option key={k} value={k}>{t(`regStatus.${k}`)}</option>)}</select></div>
         </div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Data de Publicação</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('regForm.publishedAt')}</label>
           <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.publishedAt} onChange={e => s('publishedAt', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">URL</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('regForm.url')}</label>
           <input type="url" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.url} onChange={e => s('url', e.target.value)} placeholder="https://..." /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Resumo</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('regForm.summary')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.summary} onChange={e => s('summary', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Ações a Tomar</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('regForm.actions')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.actionNotes} onChange={e => s('actionNotes', e.target.value)} /></div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
         <Button size="sm" disabled={!form.title} onClick={() => onSave({
           ...form,
           publishedAt: new Date(form.publishedAt).toISOString(),
-        })}>Guardar</Button>
+        })}>{tc('save')}</Button>
       </div>
     </ModalShell>
   );
 }
 
 function AuditItemModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     category: initial?.category ?? 'GOVERNANCE', requirement: initial?.requirement ?? '',
     reference: initial?.reference ?? '', status: initial?.status ?? 'PENDING',
@@ -326,33 +354,33 @@ function AuditItemModal({ initial, onClose, onSave }: { initial?: any; onClose: 
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
-    <ModalShell title={initial ? 'Editar Item de Auditoria' : 'Novo Requisito de Auditoria'} onClose={onClose}>
+    <ModalShell title={initial ? t('auditForm.edit') : t('auditForm.new')} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Requisito *</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('auditForm.requirement')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.requirement} onChange={e => s('requirement', e.target.value)} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.category} onChange={e => s('category', e.target.value)}>
-              {AUDIT_CATEGORIES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+              {AUDIT_CATEGORIES.map(v => <option key={v} value={v}>{t(`auditCategory.${v}`)}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('statusLabel')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-              {Object.keys(AUDIT_STATUS).map(k => <option key={k} value={k}>{AUDIT_STATUS[k].label}</option>)}</select></div>
+              {Object.keys(AUDIT_STATUS).map(k => <option key={k} value={k}>{t(`auditStatus.${k}`)}</option>)}</select></div>
         </div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Referência Legal (ex: Art. 35.º Lei 83/2017)</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('auditForm.reference')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.reference} onChange={e => s('reference', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Evidência / Documento</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('auditForm.evidence')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.evidence} onChange={e => s('evidence', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Data Limite</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('auditForm.dueDate')}</label>
           <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.dueDate} onChange={e => s('dueDate', e.target.value)} /></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('notesLabel')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} /></div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
         <Button size="sm" disabled={!form.requirement} onClick={() => onSave({
           ...form,
           dueDate: form.dueDate ? new Date(form.dueDate).toISOString() : null,
-        })}>Guardar</Button>
+        })}>{tc('save')}</Button>
       </div>
     </ModalShell>
   );
@@ -361,18 +389,22 @@ function AuditItemModal({ initial, onClose, onSave }: { initial?: any; onClose: 
 // ─── Tabs config ──────────────────────────────────────────────
 
 const TABS = [
-  { id: 'cases',      label: 'Casos AML/KYC',  icon: AlertTriangle },
-  { id: 'screening',  label: 'Screenings',      icon: Search },
-  { id: 'policies',   label: 'Políticas',       icon: FileText },
-  { id: 'risk',       label: 'Risco',           icon: Shield },
-  { id: 'training',   label: 'Formação',        icon: GraduationCap },
-  { id: 'regulatory', label: 'Regulatório',     icon: Globe },
-  { id: 'audit',      label: 'Auditoria',       icon: ClipboardCheck },
+  { id: 'cases',      icon: AlertTriangle },
+  { id: 'screening',  icon: Search },
+  { id: 'policies',   icon: FileText },
+  { id: 'risk',       icon: Shield },
+  { id: 'training',   icon: GraduationCap },
+  { id: 'regulatory', icon: Globe },
+  { id: 'audit',      icon: ClipboardCheck },
 ];
 
 // ─── Page ─────────────────────────────────────────────────────
 
 export default function AmlPage() {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
+  const codeLabel = useCodeLabel();
+  const regSourceLabel = useRegSourceLabel();
   const qc = useQueryClient();
   const [tab, setTab] = useState('cases');
   const [showModal, setShowModal] = useState<string | null>(null);
@@ -400,7 +432,7 @@ export default function AmlPage() {
       setShowModal(link ? 'verification-link' : null);
       if (link) setVerificationLink(link);
     },
-    onError: (e: any) => alert(e?.response?.data?.message || e?.message || 'Erro inesperado'),
+    onError: (e: any) => alert(e?.response?.data?.message || e?.message || t('unexpectedError')),
   });
   const createPolicyMut = useMutation({ mutationFn: (d: any) => amlApi.createPolicy(d), onSuccess: () => { inv(['aml-policies']); setShowModal(null); } });
   const createRiskMut = useMutation({ mutationFn: (d: any) => amlApi.createRiskAssessment(d), onSuccess: () => { inv(['aml-risk', 'aml-dashboard']); setShowModal(null); } });
@@ -413,8 +445,8 @@ export default function AmlPage() {
   const updateAuditMut = useMutation({ mutationFn: ({ id, data }: any) => amlApi.updateAuditItem(id, data), onSuccess: () => { inv(['aml-audit']); setEditItem(null); } });
 
   const newLabel: Record<string, string> = {
-    cases: 'Novo Caso', screening: 'Novo Screening', policies: 'Nova Política',
-    risk: 'Nova Avaliação', training: 'Registar Formação', regulatory: 'Nova Atualização', audit: 'Novo Requisito',
+    cases: t('newCase'), screening: t('newScreening'), policies: t('newPolicy'),
+    risk: t('newAssessment'), training: t('trainingForm.new'), regulatory: t('newUpdate'), audit: t('newRequirement'),
   };
 
   return (
@@ -424,34 +456,34 @@ export default function AmlPage() {
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-rose-600 rounded-xl flex items-center justify-center"><Scale className="w-5 h-5 text-white" /></div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">AML / KYC / Compliance Financeiro</h1>
-            <p className="text-sm text-gray-500">Anti-Branqueamento · Avaliação de Risco · Formação · Regulatório · Auditoria</p>
+            <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+            <p className="text-sm text-gray-500">{t('pageSubtitle')}</p>
           </div>
         </div>
         <Button onClick={() => setShowModal(tab)}>
-          <Plus className="w-4 h-4 mr-1.5" />{newLabel[tab] ?? 'Novo'}
+          <Plus className="w-4 h-4 mr-1.5" />{newLabel[tab] ?? t('newGeneric')}
         </Button>
       </div>
 
       {/* KPI row */}
       {dashboard && (
         <div className="grid grid-cols-4 lg:grid-cols-8 gap-3">
-          <div className="bg-rose-50 rounded-xl p-3"><div className="text-xs font-medium text-rose-600 uppercase mb-1">Casos Abertos</div><div className="text-2xl font-bold text-rose-700">{dashboard.openCases ?? 0}</div></div>
-          <div className="bg-red-50 rounded-xl p-3"><div className="text-xs font-medium text-red-600 uppercase mb-1">Alto Risco</div><div className="text-2xl font-bold text-red-700">{dashboard.highRiskCases ?? 0}</div></div>
-          <div className="bg-purple-50 rounded-xl p-3"><div className="text-xs font-medium text-purple-600 uppercase mb-1">Reportados UIF</div><div className="text-2xl font-bold text-purple-700">{dashboard.reportedToFiu ?? 0}</div></div>
-          <div className="bg-gray-50 rounded-xl p-3"><div className="text-xs font-medium text-gray-600 uppercase mb-1">Total Casos</div><div className="text-2xl font-bold text-gray-700">{dashboard.totalCases ?? 0}</div></div>
-          <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs font-medium text-orange-600 uppercase mb-1">Entidades Alto Risco</div><div className="text-2xl font-bold text-orange-700">{dashboard.highRiskEntities ?? 0}</div></div>
-          <div className="bg-yellow-50 rounded-xl p-3"><div className="text-xs font-medium text-yellow-600 uppercase mb-1">Formações Pendentes</div><div className="text-2xl font-bold text-yellow-700">{dashboard.pendingTraining ?? 0}</div></div>
-          <div className="bg-blue-50 rounded-xl p-3"><div className="text-xs font-medium text-blue-600 uppercase mb-1">Novidades Reg.</div><div className="text-2xl font-bold text-blue-700">{dashboard.newRegulatoryUpdates ?? 0}</div></div>
-          <div className="bg-indigo-50 rounded-xl p-3"><div className="text-xs font-medium text-indigo-600 uppercase mb-1">Itens Não Conf.</div><div className="text-2xl font-bold text-indigo-700">{dashboard.nonCompliantAuditItems ?? 0}</div></div>
+          <div className="bg-rose-50 rounded-xl p-3"><div className="text-xs font-medium text-rose-600 uppercase mb-1">{t('openCases')}</div><div className="text-2xl font-bold text-rose-700">{dashboard.openCases ?? 0}</div></div>
+          <div className="bg-red-50 rounded-xl p-3"><div className="text-xs font-medium text-red-600 uppercase mb-1">{t('highRisk')}</div><div className="text-2xl font-bold text-red-700">{dashboard.highRiskCases ?? 0}</div></div>
+          <div className="bg-purple-50 rounded-xl p-3"><div className="text-xs font-medium text-purple-600 uppercase mb-1">{t('kpi.reportedFiu')}</div><div className="text-2xl font-bold text-purple-700">{dashboard.reportedToFiu ?? 0}</div></div>
+          <div className="bg-gray-50 rounded-xl p-3"><div className="text-xs font-medium text-gray-600 uppercase mb-1">{t('kpi.totalCases')}</div><div className="text-2xl font-bold text-gray-700">{dashboard.totalCases ?? 0}</div></div>
+          <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs font-medium text-orange-600 uppercase mb-1">{t('kpi.highRiskEntities')}</div><div className="text-2xl font-bold text-orange-700">{dashboard.highRiskEntities ?? 0}</div></div>
+          <div className="bg-yellow-50 rounded-xl p-3"><div className="text-xs font-medium text-yellow-600 uppercase mb-1">{t('kpi.pendingTraining')}</div><div className="text-2xl font-bold text-yellow-700">{dashboard.pendingTraining ?? 0}</div></div>
+          <div className="bg-blue-50 rounded-xl p-3"><div className="text-xs font-medium text-blue-600 uppercase mb-1">{t('kpi.regUpdates')}</div><div className="text-2xl font-bold text-blue-700">{dashboard.newRegulatoryUpdates ?? 0}</div></div>
+          <div className="bg-indigo-50 rounded-xl p-3"><div className="text-xs font-medium text-indigo-600 uppercase mb-1">{t('kpi.nonCompliant')}</div><div className="text-2xl font-bold text-indigo-700">{dashboard.nonCompliantAuditItems ?? 0}</div></div>
         </div>
       )}
 
       {/* Tabs */}
       <div className="flex gap-0.5 border-b border-gray-200 overflow-x-auto">
-        {TABS.map(t => { const Icon = t.icon; return (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${tab === t.id ? 'border-rose-600 text-rose-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
-            <Icon className="w-3.5 h-3.5" />{t.label}
+        {TABS.map(item => { const Icon = item.icon; return (
+          <button key={item.id} onClick={() => setTab(item.id)} className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${tab === item.id ? 'border-rose-600 text-rose-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>
+            <Icon className="w-3.5 h-3.5" />{t(`tabs.${item.id}`)}
           </button>); })}
       </div>
 
@@ -459,21 +491,23 @@ export default function AmlPage() {
       {tab === 'cases' && (
         <div className="bg-white rounded-xl border overflow-hidden">
           {(cases as any[]).length === 0 ? (
-            <div className="text-center py-12 text-gray-400"><AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhum caso registado.</p></div>
+            <div className="text-center py-12 text-gray-400"><AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.cases')}</p></div>
           ) : (
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
-              {['ID','Sujeito','Tipo','Risco','Estado','Data',''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
+              {['ID', t('col.subject'), t('type'), t('col.risk'), t('statusLabel'), t('col.date'), ''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
               {(cases as any[]).map((c: any) => {
-                const risk = RISK_LEVELS[c.riskLevel] || RISK_LEVELS.MEDIUM;
-                const st = CASE_STATUS[c.status] || CASE_STATUS.OPEN;
+                const riskKey = RISK_LEVELS[c.riskLevel] ? c.riskLevel : 'MEDIUM';
+                const risk = RISK_LEVELS[riskKey];
+                const stKey = CASE_STATUS[c.status] ? c.status : 'OPEN';
+                const st = CASE_STATUS[stKey];
                 return (
                   <tr key={c.id} className="hover:bg-gray-50 group">
                     <td className="px-4 py-3 text-xs font-mono text-gray-500">{c.caseId}</td>
-                    <td className="px-4 py-3"><p className="text-sm font-medium text-gray-900">{c.subjectName}</p><p className="text-xs text-gray-500">{c.subjectType}</p></td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{CASE_TYPES[c.caseType] || c.caseType}</td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${risk.bg} ${risk.color}`}>{risk.label}</span></td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span></td>
+                    <td className="px-4 py-3"><p className="text-sm font-medium text-gray-900">{c.subjectName}</p><p className="text-xs text-gray-500">{codeLabel('subject', SUBJECT_TYPES, c.subjectType)}</p></td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{codeLabel('caseTypes', CASE_TYPES, c.caseType)}</td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${risk.bg} ${risk.color}`}>{t(`risk.${riskKey}`)}</span></td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`caseStatus.${stKey}`)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{format(new Date(c.createdAt), 'dd/MM/yy')}</td>
                     <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'case', data: c })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
                   </tr>); })}
@@ -486,19 +520,19 @@ export default function AmlPage() {
       {tab === 'screening' && (
         <div className="bg-white rounded-xl border overflow-hidden">
           {(screenings as any[]).length === 0 ? (
-            <div className="text-center py-12 text-gray-400"><Search className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhum screening registado.</p></div>
+            <div className="text-center py-12 text-gray-400"><Search className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.screenings')}</p></div>
           ) : (
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
-              {['Nome','Tipo Sujeito','Tipo Screening','Resultado','Data'].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
+              {[t('col.name'), t('subjectTypeLabel'), t('screeningTypeLabel'), t('resultLabel'), t('col.date')].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
               {(screenings as any[]).map((s: any) => {
-                const res = SCREENING_RESULT[s.result] || { label: s.result, color: 'text-gray-500' };
+                const res = SCREENING_RESULT[s.result] || { color: 'text-gray-500' };
                 return (
                   <tr key={s.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{s.subjectName}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{s.subjectType}</td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{s.screeningType}</td>
-                    <td className="px-4 py-3"><span className={`text-xs font-semibold ${res.color}`}>{res.label}</span></td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{codeLabel('subject', SUBJECT_TYPES, s.subjectType)}</td>
+                    <td className="px-4 py-3 text-xs text-gray-600">{codeLabel('screeningKind', SCREENING_TYPES, s.screeningType)}</td>
+                    <td className="px-4 py-3"><span className={`text-xs font-semibold ${res.color}`}>{codeLabel('screeningResult', Object.keys(SCREENING_RESULT), s.result)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{format(new Date(s.screenedAt), 'dd/MM/yy HH:mm')}</td>
                   </tr>); })}
             </tbody></table>
@@ -510,14 +544,14 @@ export default function AmlPage() {
       {tab === 'policies' && (
         <div className="space-y-3">
           {(policies as any[]).length === 0 ? (
-            <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-400"><FileText className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhuma política AML. Clique em "Nova Política" para criar.</p></div>
+            <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-400"><FileText className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.policies', { button: t('newPolicy') })}</p></div>
           ) : (
             (policies as any[]).map((p: any) => (
               <div key={p.id} className="bg-white rounded-xl border p-4 flex items-center gap-4">
                 <FileText className="w-5 h-5 text-rose-400 flex-shrink-0" />
-                <div className="flex-1"><p className="text-sm font-semibold text-gray-900">{p.title}</p><p className="text-xs text-gray-500">{p.category} · v{p.version}</p></div>
+                <div className="flex-1"><p className="text-sm font-semibold text-gray-900">{p.title}</p><p className="text-xs text-gray-500">{codeLabel('policyCategory', POLICY_CATEGORIES, p.category)} · v{p.version}</p></div>
                 <span className={`text-xs px-2 py-1 rounded-full font-medium ${p.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : p.status === 'DRAFT' ? 'bg-gray-100 text-gray-600' : 'bg-red-100 text-red-600'}`}>
-                  {p.status === 'ACTIVE' ? 'Ativo' : p.status === 'DRAFT' ? 'Rascunho' : 'Arquivado'}
+                  {p.status === 'ACTIVE' ? t('policyStatus.ACTIVE') : p.status === 'DRAFT' ? t('policyStatus.DRAFT') : t('policyStatus.ARCHIVED')}
                 </span>
               </div>))
           )}
@@ -528,21 +562,22 @@ export default function AmlPage() {
       {tab === 'risk' && (
         <div className="bg-white rounded-xl border overflow-hidden">
           {(riskAssessments as any[]).length === 0 ? (
-            <div className="text-center py-12 text-gray-400"><Shield className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhuma avaliação de risco registada.</p></div>
+            <div className="text-center py-12 text-gray-400"><Shield className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.risk')}</p></div>
           ) : (
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
-              {['Entidade','Tipo','Risco','Score','Próx. Revisão','Estado',''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
+              {[t('col.entity'), t('type'), t('col.risk'), t('col.score'), t('col.nextReview'), t('statusLabel'), ''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
               {(riskAssessments as any[]).map((r: any) => {
-                const risk = RISK_LEVELS[r.overallRisk] || RISK_LEVELS.MEDIUM;
+                const riskKey = RISK_LEVELS[r.overallRisk] ? r.overallRisk : 'MEDIUM';
+                const risk = RISK_LEVELS[riskKey];
                 return (
                   <tr key={r.id} className="hover:bg-gray-50 group">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">{r.entityName}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{r.entityType}</td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${risk.bg} ${risk.color}`}>{risk.label}</span></td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{codeLabel('entityKind', ENTITY_TYPES, r.entityType)}</td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${risk.bg} ${risk.color}`}>{t(`risk.${riskKey}`)}</span></td>
                     <td className="px-4 py-3 text-sm font-semibold text-gray-700">{r.score}</td>
                     <td className="px-4 py-3 text-xs text-gray-500">{r.nextReviewAt ? format(new Date(r.nextReviewAt), 'dd/MM/yyyy') : '—'}</td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${r.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{r.status === 'ACTIVE' ? 'Ativo' : r.status}</span></td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${r.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{r.status === 'ACTIVE' ? t('policyStatus.ACTIVE') : r.status}</span></td>
                     <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'risk', data: r })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
                   </tr>); })}
             </tbody></table>
@@ -554,22 +589,23 @@ export default function AmlPage() {
       {tab === 'training' && (
         <div className="bg-white rounded-xl border overflow-hidden">
           {(training as any[]).length === 0 ? (
-            <div className="text-center py-12 text-gray-400"><GraduationCap className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhum registo de formação.</p></div>
+            <div className="text-center py-12 text-gray-400"><GraduationCap className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.training')}</p></div>
           ) : (
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
-              {['Colaborador','Formação','Tipo','Estado','Conclusão','Expiração',''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
+              {[t('col.employee'), t('col.training'), t('type'), t('statusLabel'), t('col.completion'), t('col.expiry'), ''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
-              {(training as any[]).map((t: any) => {
-                const st = TRAINING_STATUS[t.status] || TRAINING_STATUS.PENDING;
+              {(training as any[]).map((row: any) => {
+                const stKey = TRAINING_STATUS[row.status] ? row.status : 'PENDING';
+                const st = TRAINING_STATUS[stKey];
                 return (
-                  <tr key={t.id} className="hover:bg-gray-50 group">
-                    <td className="px-4 py-3 text-sm font-medium text-gray-900">{t.employeeName}</td>
-                    <td className="px-4 py-3 text-sm text-gray-700">{t.trainingTitle}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{t.trainingType}</td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span></td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{t.completedAt ? format(new Date(t.completedAt), 'dd/MM/yyyy') : '—'}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500">{t.expiresAt ? format(new Date(t.expiresAt), 'dd/MM/yyyy') : '—'}</td>
-                    <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'training', data: t })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+                  <tr key={row.id} className="hover:bg-gray-50 group">
+                    <td className="px-4 py-3 text-sm font-medium text-gray-900">{row.employeeName}</td>
+                    <td className="px-4 py-3 text-sm text-gray-700">{row.trainingTitle}</td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{codeLabel('trainingType', TRAINING_TYPES, row.trainingType)}</td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`trainingStatus.${stKey}`)}</span></td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{row.completedAt ? format(new Date(row.completedAt), 'dd/MM/yyyy') : '—'}</td>
+                    <td className="px-4 py-3 text-xs text-gray-500">{row.expiresAt ? format(new Date(row.expiresAt), 'dd/MM/yyyy') : '—'}</td>
+                    <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'training', data: row })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
                   </tr>); })}
             </tbody></table>
           )}
@@ -580,29 +616,31 @@ export default function AmlPage() {
       {tab === 'regulatory' && (
         <div className="space-y-3">
           {(regulatory as any[]).length === 0 ? (
-            <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-400"><Globe className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhuma atualização regulatória registada.</p></div>
+            <div className="text-center py-12 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 text-gray-400"><Globe className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.regulatory')}</p></div>
           ) : (
             (regulatory as any[]).map((r: any) => {
-              const st = REG_STATUS[r.status] || REG_STATUS.NEW;
-              const impact = RISK_LEVELS[r.impactLevel] || RISK_LEVELS.MEDIUM;
+              const stKey = REG_STATUS[r.status] ? r.status : 'NEW';
+              const st = REG_STATUS[stKey];
+              const impactKey = RISK_LEVELS[r.impactLevel] ? r.impactLevel : 'MEDIUM';
+              const impact = RISK_LEVELS[impactKey];
               return (
                 <div key={r.id} className="bg-white rounded-xl border p-4 group">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-semibold text-gray-500 uppercase">{r.source}</span>
+                        <span className="text-xs font-semibold text-gray-500 uppercase">{regSourceLabel(r.source)}</span>
                         <span className="text-xs text-gray-400">·</span>
-                        <span className="text-xs text-gray-500">{r.category}</span>
+                        <span className="text-xs text-gray-500">{codeLabel('regCategory', REG_CATEGORIES, r.category)}</span>
                         <span className="text-xs text-gray-400">·</span>
                         <span className="text-xs text-gray-500">{format(new Date(r.publishedAt), 'dd/MM/yyyy')}</span>
                       </div>
                       <p className="text-sm font-semibold text-gray-900">{r.title}</p>
                       {r.summary && <p className="text-xs text-gray-500 mt-1">{r.summary}</p>}
-                      {r.actionNotes && <p className="text-xs text-indigo-600 mt-1 font-medium">Ação: {r.actionNotes}</p>}
+                      {r.actionNotes && <p className="text-xs text-indigo-600 mt-1 font-medium">{t('actionPrefix', { text: String(r.actionNotes) })}</p>}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${impact.bg} ${impact.color}`}>{impact.label}</span>
-                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span>
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${impact.bg} ${impact.color}`}>{t(`risk.${impactKey}`)}</span>
+                      <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`regStatus.${stKey}`)}</span>
                       <button onClick={() => setEditItem({ type: 'regulatory', data: r })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>
                     </div>
                   </div>
@@ -615,19 +653,20 @@ export default function AmlPage() {
       {tab === 'audit' && (
         <div className="bg-white rounded-xl border overflow-hidden">
           {(auditItems as any[]).length === 0 ? (
-            <div className="text-center py-12 text-gray-400"><ClipboardCheck className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>Nenhum requisito de auditoria registado.</p></div>
+            <div className="text-center py-12 text-gray-400"><ClipboardCheck className="w-10 h-10 mx-auto mb-2 opacity-30" /><p>{t('empty.audit')}</p></div>
           ) : (
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
-              {['Categoria','Requisito','Referência Legal','Estado','Data Limite',''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
+              {[t('category'), t('col.requirement'), t('col.legalReference'), t('statusLabel'), t('auditForm.dueDate'), ''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
               {(auditItems as any[]).map((a: any) => {
-                const st = AUDIT_STATUS[a.status] || AUDIT_STATUS.PENDING;
+                const stKey = AUDIT_STATUS[a.status] ? a.status : 'PENDING';
+                const st = AUDIT_STATUS[stKey];
                 return (
                   <tr key={a.id} className="hover:bg-gray-50 group">
-                    <td className="px-4 py-3 text-xs font-semibold text-gray-500">{a.category}</td>
-                    <td className="px-4 py-3"><p className="text-sm text-gray-900">{a.requirement}</p>{a.evidence && <p className="text-xs text-gray-400 mt-0.5">Evidência: {a.evidence}</p>}</td>
+                    <td className="px-4 py-3 text-xs font-semibold text-gray-500">{codeLabel('auditCategory', AUDIT_CATEGORIES, a.category)}</td>
+                    <td className="px-4 py-3"><p className="text-sm text-gray-900">{a.requirement}</p>{a.evidence && <p className="text-xs text-gray-400 mt-0.5">{t('evidencePrefix', { text: String(a.evidence) })}</p>}</td>
                     <td className="px-4 py-3 text-xs text-gray-500 font-mono">{a.reference || '—'}</td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span></td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`auditStatus.${stKey}`)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{a.dueDate ? format(new Date(a.dueDate), 'dd/MM/yyyy') : '—'}</td>
                     <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'audit', data: a })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
                   </tr>); })}
@@ -639,21 +678,21 @@ export default function AmlPage() {
       {/* ── Create modals ── */}
       {showModal === 'cases' && <CaseModal onClose={() => setShowModal(null)} onSave={d => createCaseMut.mutate(d)} />}
       {showModal === 'verification-link' && verificationLink && (
-        <ModalShell title="Verificação criada" onClose={() => { setShowModal(null); setVerificationLink(null); }}>
+        <ModalShell title={t('link.title')} onClose={() => { setShowModal(null); setVerificationLink(null); }}>
           <div className="p-5 space-y-3 text-sm text-gray-700">
-            <p>Envie este link à pessoa para concluir a verificação (fotografar o documento e fazer uma selfie). O resultado aparece aqui sozinho.</p>
+            <p>{t('link.body')}</p>
             <input readOnly className="w-full border rounded-lg px-3 py-2 text-xs bg-gray-50" value={verificationLink} onFocus={e => e.currentTarget.select()} />
-            <p className="text-xs text-gray-500">Também o encontra, com a opção de o enviar por email, em Verificação de Identidade.</p>
+            <p className="text-xs text-gray-500">{t('link.hint')}</p>
           </div>
           <div className="p-5 border-t flex justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(verificationLink); }}>Copiar link</Button>
-            <Button size="sm" onClick={() => { setShowModal(null); setVerificationLink(null); }}>Fechar</Button>
+            <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(verificationLink); }}>{t('link.copy')}</Button>
+            <Button size="sm" onClick={() => { setShowModal(null); setVerificationLink(null); }}>{tc('close')}</Button>
           </div>
         </ModalShell>
       )}
       {showModal === 'screening' && <ScreeningModal onClose={() => setShowModal(null)} onSave={d => createScreeningMut.mutate(d)} />}
       {showModal === 'policies' && (
-        <ModalShell title="Nova Política AML" onClose={() => setShowModal(null)}>
+        <ModalShell title={t('policyForm.title')} onClose={() => setShowModal(null)}>
           <div className="p-5"><PolicyForm onClose={() => setShowModal(null)} onSave={d => createPolicyMut.mutate(d)} /></div>
         </ModalShell>
       )}
@@ -673,22 +712,24 @@ export default function AmlPage() {
 }
 
 function PolicyForm({ onClose, onSave }: { onClose: () => void; onSave: (d: any) => void }) {
+  const t = useTranslations('aml');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({ title: '', category: 'AML', version: '1.0', status: 'ACTIVE' });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
     <div className="space-y-3">
-      <div><label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+      <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('titleRequired')}</label>
         <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Categoria</label>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
           <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.category} onChange={e => s('category', e.target.value)}>
-            {POLICY_CATEGORIES.map(v => <option key={v} value={v}>{v}</option>)}</select></div>
-        <div><label className="block text-sm font-medium text-gray-700 mb-1">Versão</label>
+            {POLICY_CATEGORIES.map(v => <option key={v} value={v}>{t(`policyCategory.${v}`)}</option>)}</select></div>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">{t('versionLabel')}</label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.version} onChange={e => s('version', e.target.value)} /></div>
       </div>
       <div className="flex justify-end gap-2 pt-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-        <Button size="sm" disabled={!form.title} onClick={() => onSave(form)}>Criar</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
+        <Button size="sm" disabled={!form.title} onClick={() => onSave(form)}>{tc('create')}</Button>
       </div>
     </div>
   );

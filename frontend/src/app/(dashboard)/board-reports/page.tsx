@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import {
   boardReportsApi, risksApi, auditsApi,
   capaApi, policiesApi, orgApi,
@@ -21,40 +22,37 @@ import {
 import { cn, formatDate } from '@/lib/utils';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { pt } from 'date-fns/locale';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants / helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
-  DRAFT:            { label: 'Rascunho',          color: 'bg-gray-100 text-gray-600'     },
-  PENDING_APPROVAL: { label: 'Aguarda Aprovação', color: 'bg-yellow-100 text-yellow-700' },
-  APPROVED:         { label: 'Aprovado',          color: 'bg-green-100 text-green-700'   },
-  PUBLISHED:        { label: 'Publicado',         color: 'bg-blue-100 text-blue-700'     },
+const STATUS_CONFIG: Record<string, { color: string }> = {
+  DRAFT:            { color: 'bg-gray-100 text-gray-600'     },
+  PENDING_APPROVAL: { color: 'bg-yellow-100 text-yellow-700' },
+  APPROVED:         { color: 'bg-green-100 text-green-700'   },
+  PUBLISHED:        { color: 'bg-blue-100 text-blue-700'     },
 };
 
 const SECTIONS = [
-  { key: 'compliance_overview',  label: 'Visão Geral de Conformidade' },
-  { key: 'risk_summary',         label: 'Sumário de Riscos' },
-  { key: 'incident_overview',    label: 'Incidentes & CAPA' },
-  { key: 'audit_results',        label: 'Resultados de Auditorias' },
-  { key: 'vendor_risk',          label: 'Risco de Fornecedores' },
-  { key: 'policy_status',        label: 'Estado de Políticas' },
-  { key: 'nis2_compliance',      label: 'Conformidade NIS2' },
-  { key: 'dora_compliance',      label: 'Conformidade DORA' },
-  { key: 'gdpr_summary',         label: 'Resumo RGPD' },
-  { key: 'management_actions',   label: 'Ações do Órgão de Gestão' },
+  'compliance_overview', 'risk_summary', 'incident_overview', 'audit_results', 'vendor_risk',
+  'policy_status', 'nis2_compliance', 'dora_compliance', 'gdpr_summary', 'management_actions',
 ];
 
+// Sample series; the position in the list is the 0-based month index.
 const SCORE_TREND_6M = [
-  { month: 'Jan', iso27001: 62, gdpr: 58, nis2: 54 },
-  { month: 'Fev', iso27001: 67, gdpr: 61, nis2: 59 },
-  { month: 'Mar', iso27001: 71, gdpr: 66, nis2: 63 },
-  { month: 'Abr', iso27001: 75, gdpr: 70, nis2: 68 },
-  { month: 'Mai', iso27001: 80, gdpr: 74, nis2: 72 },
-  { month: 'Jun', iso27001: 87, gdpr: 78, nis2: 76 },
+  { iso27001: 62, gdpr: 58, nis2: 54 },
+  { iso27001: 67, gdpr: 61, nis2: 59 },
+  { iso27001: 71, gdpr: 66, nis2: 63 },
+  { iso27001: 75, gdpr: 70, nis2: 68 },
+  { iso27001: 80, gdpr: 74, nis2: 72 },
+  { iso27001: 87, gdpr: 78, nis2: 76 },
 ];
+
+const monthLabel = (index: number, locale: string) => {
+  const month = new Date(2026, index, 1).toLocaleDateString(intlLocale(locale), { month: 'short' }).replace('.', '');
+  return month.charAt(0).toUpperCase() + month.slice(1);
+};
 
 const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none';
 
@@ -123,6 +121,8 @@ type Tab = 'sumario' | 'score' | 'riscos' | 'frameworks' | 'acoes' | 'relatorios
 
 export default function BoardReportsPage() {
   const t = useTranslations('boardReports');
+  const tc = useTranslations('common');
+  const locale = useLocale();
   const qc = useQueryClient();
 
   const TABS: { key: Tab; label: string }[] = [
@@ -140,7 +140,7 @@ export default function BoardReportsPage() {
   // Board packs modal state
   const [showNew,     setShowNew]     = useState(false);
   const [selected,    setSelected]    = useState<any>(null);
-  const [newForm,     setNewForm]     = useState({ title: '', period: '', sections: SECTIONS.map(s => s.key) });
+  const [newForm,     setNewForm]     = useState({ title: '', period: '', sections: SECTIONS });
   const [signerForm,  setSignerForm]  = useState([{ name: '', email: '', role: '' }]);
   const [showEdit,    setShowEdit]    = useState(false);
   const [editForm,    setEditForm]    = useState({ title: '', period: '', sections: [] as string[] });
@@ -218,23 +218,23 @@ export default function BoardReportsPage() {
       ];
 
   // Action items for board
-  const actionItems: Array<{ priority: 'CRÍTICO' | 'ALTO' | 'MÉDIO'; description: string; owner?: string; deadline?: string; href: string }> = [
+  const actionItems: Array<{ priority: 'critical' | 'high' | 'medium'; description: string; owner?: string; deadline?: string; href: string }> = [
     ...overdueCapas.slice(0, 3).map((c: any) => ({
-      priority: 'CRÍTICO' as const,
-      description: `CAPA em atraso: ${c.title ?? c.description ?? c.id}`,
+      priority: 'critical' as const,
+      description: t('action.overdueCapa', { title: c.title ?? c.description ?? c.id }),
       owner: c.assignee?.firstName ? `${c.assignee.firstName} ${c.assignee.lastName ?? ''}` : undefined,
       deadline: c.dueDate,
       href: '/capa',
     })),
     ...criticalRisks.filter((r: any) => !resolveOwner(r)).slice(0, 2).map((r: any) => ({
-      priority: 'ALTO' as const,
-      description: `Risco crítico sem responsável: ${r.title ?? r.name}`,
+      priority: 'high' as const,
+      description: t('action.unownedRisk', { title: r.title ?? r.name }),
       deadline: undefined,
       href: '/risks',
     })),
     ...thisQtrAudits.filter((a: any) => a.status !== 'COMPLETED').slice(0, 2).map((a: any) => ({
-      priority: 'MÉDIO' as const,
-      description: `Auditoria pendente: ${a.title ?? a.name}`,
+      priority: 'medium' as const,
+      description: t('action.pendingAudit', { title: a.title ?? a.name }),
       owner: a.auditor?.firstName ?? undefined,
       deadline: a.scheduledAt,
       href: '/audits',
@@ -242,9 +242,9 @@ export default function BoardReportsPage() {
   ];
 
   const PRIORITY_BADGE: Record<string, string> = {
-    'CRÍTICO': 'bg-red-100 text-red-700 border border-red-300',
-    'ALTO':    'bg-orange-100 text-orange-700 border border-orange-300',
-    'MÉDIO':   'bg-amber-100 text-amber-700 border border-amber-300',
+    critical: 'bg-red-100 text-red-700 border border-red-300',
+    high:     'bg-orange-100 text-orange-700 border border-orange-300',
+    medium:   'bg-amber-100 text-amber-700 border border-amber-300',
   };
 
   // ── Mutations ──────────────────────────────────────────────────
@@ -328,7 +328,7 @@ export default function BoardReportsPage() {
           <div className="hidden print:block text-center mb-6">
             <h2 className="text-xl font-bold text-gray-900">{t('printTitle')}</h2>
             <p className="text-sm text-gray-500 mt-1">
-              Gerado em {format(now, "dd 'de' MMMM 'de' yyyy", { locale: pt })}
+              {t('generatedOn', { date: now.toLocaleDateString(intlLocale(locale), { day: '2-digit', month: 'long', year: 'numeric' }) })}
             </p>
           </div>
 
@@ -343,7 +343,7 @@ export default function BoardReportsPage() {
                 {scoreDelta >= 0
                   ? <TrendingUp className="w-4 h-4" />
                   : <TrendingDown className="w-4 h-4" />}
-                {scoreDelta >= 0 ? '+' : ''}{scoreDelta}% vs mês anterior
+                {t('vsLastMonth', { value: `${scoreDelta >= 0 ? '+' : ''}${scoreDelta}` })}
               </div>
             </div>
 
@@ -353,28 +353,28 @@ export default function BoardReportsPage() {
                 {
                   label: t('kpi.activeFrameworks'),
                   value: `${compliantFw} / ${activeFrameworks}`,
-                  sub: 'em conformidade',
+                  sub: t('compliantSub'),
                   icon: Shield,
                   color: 'bg-indigo-50 text-indigo-600',
                 },
                 {
                   label: t('kpi.criticalRisks'),
                   value: criticalRisks.length,
-                  sub: `+ ${highRisks.length} elevados`,
+                  sub: t('highCount', { count: highRisks.length }),
                   icon: AlertTriangle,
                   color: 'bg-red-50 text-red-600',
                 },
                 {
                   label: t('kpi.overdueCapas'),
                   value: overdueCapas.length,
-                  sub: `de ${capaList.length} totais`,
+                  sub: t('totalCount', { count: capaList.length }),
                   icon: Clock,
                   color: 'bg-orange-50 text-orange-600',
                 },
                 {
                   label: t('kpi.quarterlyAudits'),
                   value: thisQtrAudits.length,
-                  sub: `${thisQtrAudits.filter((a: any) => a.status === 'COMPLETED').length} concluídas`,
+                  sub: t('completedCount', { count: thisQtrAudits.filter((a: any) => a.status === 'COMPLETED').length }),
                   icon: Target,
                   color: 'bg-green-50 text-green-600',
                 },
@@ -400,10 +400,10 @@ export default function BoardReportsPage() {
           {(packData) && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label: 'Riscos Alto', value: packData.stats?.risks ?? 0, color: 'text-red-600', bg: 'bg-red-50' },
-                { label: 'CAPAs Abertos', value: packData.stats?.openCapas ?? 0, color: 'text-orange-600', bg: 'bg-orange-50' },
-                { label: 'Evidências Expirando', value: packData.stats?.evidenceExpiring ?? 0, color: 'text-amber-600', bg: 'bg-amber-50' },
-                { label: 'Auditorias Concluídas', value: packData.stats?.completedAudits ?? 0, color: 'text-green-600', bg: 'bg-green-50' },
+                { label: t('stats.highRisks'), value: packData.stats?.risks ?? 0, color: 'text-red-600', bg: 'bg-red-50' },
+                { label: t('stats.openCapas'), value: packData.stats?.openCapas ?? 0, color: 'text-orange-600', bg: 'bg-orange-50' },
+                { label: t('stats.expiringEvidence'), value: packData.stats?.evidenceExpiring ?? 0, color: 'text-amber-600', bg: 'bg-amber-50' },
+                { label: t('stats.completedAudits'), value: packData.stats?.completedAudits ?? 0, color: 'text-green-600', bg: 'bg-green-50' },
               ].map(s => (
                 <div key={s.label} className={cn('rounded-xl p-4 text-center', s.bg)}>
                   <p className={cn('text-3xl font-black', s.color)}>{s.value}</p>
@@ -417,14 +417,14 @@ export default function BoardReportsPage() {
           {policyData && (
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
               <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-500" /> Estado das Políticas
+                <FileText className="w-4 h-4 text-blue-500" /> {t('policyStatus')}
               </h3>
               <div className="flex flex-wrap gap-3">
                 {[
-                  { label: 'Aprovadas',   value: policyData.byStatus?.APPROVED ?? 0,   color: 'text-green-600',  bg: 'bg-green-50'  },
-                  { label: 'Em revisão',  value: policyData.byStatus?.IN_REVIEW ?? 0,  color: 'text-amber-600',  bg: 'bg-amber-50'  },
-                  { label: 'Rascunho',    value: policyData.byStatus?.DRAFT ?? 0,       color: 'text-gray-600',   bg: 'bg-gray-50'   },
-                  { label: 'Arquivadas',  value: policyData.byStatus?.ARCHIVED ?? 0,    color: 'text-red-600',    bg: 'bg-red-50'    },
+                  { label: t('policies.approved'),   value: policyData.byStatus?.APPROVED ?? 0,   color: 'text-green-600',  bg: 'bg-green-50'  },
+                  { label: t('policies.inReview'),  value: policyData.byStatus?.IN_REVIEW ?? 0,  color: 'text-amber-600',  bg: 'bg-amber-50'  },
+                  { label: t('policies.draft'),    value: policyData.byStatus?.DRAFT ?? 0,       color: 'text-gray-600',   bg: 'bg-gray-50'   },
+                  { label: t('policies.archived'),  value: policyData.byStatus?.ARCHIVED ?? 0,    color: 'text-red-600',    bg: 'bg-red-50'    },
                 ].map(s => (
                   <div key={s.label} className={cn('rounded-xl px-4 py-3 flex items-center gap-2', s.bg)}>
                     <span className={cn('text-xl font-black', s.color)}>{s.value}</span>
@@ -447,9 +447,9 @@ export default function BoardReportsPage() {
               <div>
                 <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-blue-600" />
-                  Evolução do Score de Conformidade
+                  {t('trendTitle')}
                 </h3>
-                <p className="text-xs text-gray-500 mt-0.5">Últimos 6 meses · por framework</p>
+                <p className="text-xs text-gray-500 mt-0.5">{t('trendSubtitle')}</p>
               </div>
               <div className="flex items-center gap-3 flex-wrap justify-end">
                 {[
@@ -464,13 +464,13 @@ export default function BoardReportsPage() {
                 ))}
                 <div className="flex items-center gap-1.5">
                   <div className="w-3 h-0.5 rounded border-t-2 border-dashed border-red-400" />
-                  <span className="text-xs text-gray-500">Limite 80%</span>
+                  <span className="text-xs text-gray-500">{t('threshold')}</span>
                 </div>
               </div>
             </div>
             <div className="min-w-0">
             <ResponsiveContainer width="100%" height={280} className="md:!h-[280px] !h-[192px]">
-              <LineChart data={SCORE_TREND_6M} margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
+              <LineChart data={SCORE_TREND_6M.map((point, i) => ({ month: monthLabel(i, locale), ...point }))} margin={{ top: 4, right: 16, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" />
                 <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#6b7280' }} tickLine={false} axisLine={false} />
                 <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#6b7280' }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
@@ -490,7 +490,7 @@ export default function BoardReportsPage() {
           {/* Domain scores horizontal bars */}
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
             <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-indigo-500" /> Score Atual por Framework
+              <BarChart3 className="w-4 h-4 text-indigo-500" /> {t('currentByFramework')}
             </h3>
             <div className="space-y-4">
               {frameworkScores.map((fw: any) => {
@@ -507,7 +507,7 @@ export default function BoardReportsPage() {
                             : fw.score >= 50 ? 'bg-amber-50 text-amber-700 border-amber-200'
                             : 'bg-red-50 text-red-700 border-red-200',
                         )}>
-                          {fw.score >= 80 ? 'Conforme' : fw.score >= 50 ? 'Parcial' : 'Não conforme'}
+                          {t(`conformity.${fw.score >= 80 ? 'yes' : fw.score >= 50 ? 'partial' : 'no'}`)}
                         </span>
                       </div>
                     </div>
@@ -538,12 +538,12 @@ export default function BoardReportsPage() {
                 </h3>
                 {(criticalRisks.length + highRisks.length) > 0 && (
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {criticalRisks.length + highRisks.length} riscos críticos/elevados requerem atenção da gestão de topo
+                    {t('topRisksSubtitle', { count: criticalRisks.length + highRisks.length })}
                   </p>
                 )}
               </div>
               <Link href="/risks" className="text-xs text-indigo-600 hover:underline flex items-center gap-1">
-                Ver todos <ChevronRight className="w-3.5 h-3.5" />
+                {t('viewAll')} <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
@@ -584,7 +584,7 @@ export default function BoardReportsPage() {
                       </div>
                       <div className="col-span-4 md:col-span-3">
                         <span className="text-xs text-gray-600">
-                          {resolveOwner(risk) ?? <span className="text-red-500 font-medium">Sem responsável</span>}
+                          {resolveOwner(risk) ?? <span className="text-red-500 font-medium">{t('noOwner')}</span>}
                         </span>
                       </div>
                       <div className="col-span-2">
@@ -594,9 +594,7 @@ export default function BoardReportsPage() {
                           risk.treatmentStatus === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-700' :
                           'bg-red-100 text-red-700',
                         )}>
-                          {risk.treatmentStatus === 'MITIGATED' ? 'Mitigado'
-                           : risk.treatmentStatus === 'IN_PROGRESS' ? 'Em curso'
-                           : 'Pendente'}
+                          {t(`treatment.${['MITIGATED', 'IN_PROGRESS'].includes(risk.treatmentStatus) ? risk.treatmentStatus : 'PENDING'}`)}
                         </span>
                       </div>
                     </div>
@@ -658,7 +656,7 @@ export default function BoardReportsPage() {
                           <div className="h-full rounded-full" style={{ width: `${fw.score}%`, backgroundColor: stroke }} />
                         </div>
                         <span className={cn('text-xs font-bold', text)}>
-                          {fw.score >= 80 ? 'Conforme' : fw.score >= 50 ? 'Parcial' : 'Não conforme'}
+                          {t(`conformity.${fw.score >= 80 ? 'yes' : fw.score >= 50 ? 'partial' : 'no'}`)}
                         </span>
                       </div>
                     </div>
@@ -678,24 +676,24 @@ export default function BoardReportsPage() {
           <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b bg-gray-50">
               <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                <Flag className="w-5 h-5 text-orange-500" /> Itens de Ação para Decisão do Conselho
+                <Flag className="w-5 h-5 text-orange-500" /> {t('decisionItems')}
               </h3>
               <p className="text-xs text-gray-500 mt-0.5">
-                {actionItems.length} {actionItems.length === 1 ? 'item requer' : 'itens requerem'} atenção ou decisão executiva
+                {t('itemsRequire', { count: actionItems.length })}
               </p>
             </div>
 
             {actionItems.length === 0 ? (
               <div className="p-12 text-center">
                 <CheckCircle className="w-10 h-10 text-green-300 mx-auto mb-3" />
-                <p className="text-gray-400 text-sm">Sem itens de ação pendentes para o Conselho</p>
+                <p className="text-gray-400 text-sm">{t('noDecisionItems')}</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-50">
                 {actionItems.map((item, i) => (
                   <div key={i} className="px-6 py-4 flex items-start gap-4 hover:bg-gray-50 transition-colors">
                     <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold mt-0.5 shrink-0', PRIORITY_BADGE[item.priority])}>
-                      {item.priority}
+                      {t(`priority.${item.priority}`)}
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900">{item.description}</p>
@@ -713,7 +711,7 @@ export default function BoardReportsPage() {
                           )}>
                             <Clock className="w-3 h-3 inline mr-0.5" />
                             {format(new Date(item.deadline), 'dd/MM/yyyy')}
-                            {new Date(item.deadline) < now && ' ⚠ Vencido'}
+                            {new Date(item.deadline) < now && ` ${t('overdueMark')}`}
                           </span>
                         )}
                       </div>
@@ -722,7 +720,7 @@ export default function BoardReportsPage() {
                       href={item.href}
                       className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium shrink-0 px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition-colors"
                     >
-                      Delegar <ArrowUpRight className="w-3.5 h-3.5" />
+                      {t('delegate')} <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
                 ))}
@@ -737,7 +735,7 @@ export default function BoardReportsPage() {
                 <Download className="w-5 h-5" /> {t('generateReport')}
               </h4>
               <p className="text-sm text-indigo-700/80 mt-0.5">
-                Crie um board pack PDF com todos os dados acima, aprovação digital e rastreio de assinaturas.
+                {t('packCta')}
               </p>
             </div>
             <button
@@ -778,14 +776,14 @@ export default function BoardReportsPage() {
                     <p className="text-xs text-gray-400 mt-0.5">{r.period}</p>
                   </div>
                   <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', STATUS_CONFIG[r.status]?.color || '')}>
-                    {STATUS_CONFIG[r.status]?.label}
+                    {STATUS_CONFIG[r.status] ? t(`status.${r.status}`) : null}
                   </span>
                 </div>
                 {r.signoffs?.length > 0 && (
                   <div className="flex items-center gap-1 mt-2">
                     <Users className="w-3.5 h-3.5 text-gray-400" />
                     <span className="text-xs text-gray-500">
-                      {r.signoffs.filter((s: any) => s.signedAt).length}/{r.signoffs.length} assinaturas
+                      {t('signaturesCount', { signed: r.signoffs.filter((s: any) => s.signedAt).length, total: r.signoffs.length })}
                     </span>
                   </div>
                 )}
@@ -803,14 +801,14 @@ export default function BoardReportsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold', STATUS_CONFIG[selected.status]?.color || '')}>
-                    {STATUS_CONFIG[selected.status]?.label}
+                    {STATUS_CONFIG[selected.status] ? t(`status.${selected.status}`) : null}
                   </span>
                   {selected.status === 'DRAFT' && (
                     <button
                       onClick={() => { setEditForm({ title: selected.title, period: selected.period, sections: selected.sections ?? [] }); setShowEdit(true); }}
                       className="flex items-center gap-1.5 text-xs text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-xl font-medium"
                     >
-                      <Edit2 className="w-3.5 h-3.5" /> Editar
+                      <Edit2 className="w-3.5 h-3.5" /> {tc('edit')}
                     </button>
                   )}
                 </div>
@@ -821,10 +819,10 @@ export default function BoardReportsPage() {
                 {packData && (
                   <div className="grid grid-cols-4 gap-3">
                     {[
-                      { label: 'Riscos Alto',          value: packData.stats?.risks ?? 0,             color: 'text-red-600 bg-red-50'     },
-                      { label: 'CAPAs Abertos',         value: packData.stats?.openCapas ?? 0,         color: 'text-orange-600 bg-orange-50' },
-                      { label: 'Evidências Expirando',  value: packData.stats?.evidenceExpiring ?? 0,  color: 'text-amber-600 bg-amber-50'  },
-                      { label: 'Auditorias Concluídas', value: packData.stats?.completedAudits ?? 0,   color: 'text-green-600 bg-green-50'  },
+                      { label: t('stats.highRisks'),          value: packData.stats?.risks ?? 0,             color: 'text-red-600 bg-red-50'     },
+                      { label: t('stats.openCapas'),         value: packData.stats?.openCapas ?? 0,         color: 'text-orange-600 bg-orange-50' },
+                      { label: t('stats.expiringEvidence'),  value: packData.stats?.evidenceExpiring ?? 0,  color: 'text-amber-600 bg-amber-50'  },
+                      { label: t('stats.completedAudits'), value: packData.stats?.completedAudits ?? 0,   color: 'text-green-600 bg-green-50'  },
                     ].map(s => (
                       <div key={s.label} className={cn('rounded-xl p-3 text-center', s.color.split(' ')[1])}>
                         <p className={cn('text-2xl font-black', s.color.split(' ')[0])}>{s.value}</p>
@@ -837,7 +835,7 @@ export default function BoardReportsPage() {
                 {/* Signoffs */}
                 {selected.signoffs?.length > 0 && (
                   <div>
-                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Assinaturas</p>
+                    <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('signatures')}</p>
                     <div className="space-y-2">
                       {selected.signoffs.map((s: any) => (
                         <div
@@ -859,7 +857,7 @@ export default function BoardReportsPage() {
                           </div>
                           {s.signedAt
                             ? <span className="text-xs text-green-600 font-medium">{formatDate(s.signedAt)}</span>
-                            : <span className="text-xs text-gray-400">Pendente</span>}
+                            : <span className="text-xs text-gray-400">{t('pending')}</span>}
                         </div>
                       ))}
                     </div>
@@ -869,12 +867,12 @@ export default function BoardReportsPage() {
                 {/* Request signoff */}
                 {selected.status === 'DRAFT' && (
                   <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 space-y-3">
-                    <p className="text-sm font-semibold text-indigo-900">Solicitar aprovação do Órgão de Gestão</p>
+                    <p className="text-sm font-semibold text-indigo-900">{t('requestSignoffTitle')}</p>
                     {signerForm.map((signer, i) => (
                       <div key={i} className="grid grid-cols-3 gap-2">
-                        <input className={inp} value={signer.name}  onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, name: e.target.value }  : s))} placeholder="Nome"  />
-                        <input className={inp} value={signer.email} onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, email: e.target.value } : s))} placeholder="Email" />
-                        <input className={inp} value={signer.role}  onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, role: e.target.value }  : s))} placeholder="Cargo" />
+                        <input className={inp} value={signer.name}  onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, name: e.target.value }  : s))} placeholder={t('signerName')}  />
+                        <input className={inp} value={signer.email} onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, email: e.target.value } : s))} placeholder={t('signerEmail')} />
+                        <input className={inp} value={signer.role}  onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, role: e.target.value }  : s))} placeholder={t('signerRole')} />
                       </div>
                     ))}
                     <div className="flex gap-2">
@@ -882,7 +880,7 @@ export default function BoardReportsPage() {
                         onClick={() => setSignerForm(p => [...p, { name: '', email: '', role: '' }])}
                         className="text-xs text-indigo-600 hover:underline"
                       >
-                        + Adicionar signatário
+                        {t('addSigner')}
                       </button>
                       <button
                         onClick={() => requestSignoffMutation.mutate({ id: selected.id, signers: signerForm.filter(s => s.name && s.email) })}
@@ -890,7 +888,7 @@ export default function BoardReportsPage() {
                         className="ml-auto flex items-center gap-1.5 bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-semibold"
                       >
                         {requestSignoffMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                        Enviar para aprovação
+                        {t('sendForApproval')}
                       </button>
                     </div>
                   </div>
@@ -913,28 +911,28 @@ export default function BoardReportsPage() {
       ════════════════════════════════════════════════════════ */}
       <div className="hidden print:block space-y-8 mt-8">
         <div className="page-break-inside-avoid">
-          <h2 className="text-lg font-bold text-gray-900 border-b pb-2 mb-4">Top Riscos</h2>
+          <h2 className="text-lg font-bold text-gray-900 border-b pb-2 mb-4">{t('tabs.risks')}</h2>
           {topRisks.length === 0 ? (
-            <p className="text-sm text-gray-400">Sem riscos críticos ou elevados.</p>
+            <p className="text-sm text-gray-400">{t('noCriticalRisks')}</p>
           ) : (
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="border-b bg-gray-50">
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Nível</th>
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Risco</th>
-                  <th className="text-center py-2 px-3 font-semibold text-gray-600">Prob.</th>
-                  <th className="text-center py-2 px-3 font-semibold text-gray-600">Impacto</th>
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Responsável</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('riskLevel.nível')}</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('riskLevel.risco')}</th>
+                  <th className="text-center py-2 px-3 font-semibold text-gray-600">{t('riskLevel.prob')}</th>
+                  <th className="text-center py-2 px-3 font-semibold text-gray-600">{t('riskLevel.impacto')}</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('riskLevel.responsável')}</th>
                 </tr>
               </thead>
               <tbody>
                 {topRisks.map((risk: any, i: number) => (
                   <tr key={i} className="border-b">
-                    <td className="py-2 px-3">{risk.level ?? risk.riskLevel}</td>
+                    <td className="py-2 px-3">{t.has(`level.${risk.level ?? risk.riskLevel}`) ? t(`level.${risk.level ?? risk.riskLevel}`) : risk.level ?? risk.riskLevel}</td>
                     <td className="py-2 px-3 font-medium">{risk.title ?? risk.name}</td>
                     <td className="py-2 px-3 text-center">{risk.likelihood ?? '—'}</td>
                     <td className="py-2 px-3 text-center">{risk.impact ?? '—'}</td>
-                    <td className="py-2 px-3 text-gray-500">{resolveOwner(risk) ?? 'Sem responsável'}</td>
+                    <td className="py-2 px-3 text-gray-500">{resolveOwner(risk) ?? t('noOwner')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -943,13 +941,13 @@ export default function BoardReportsPage() {
         </div>
 
         <div className="page-break-inside-avoid">
-          <h2 className="text-lg font-bold text-gray-900 border-b pb-2 mb-4">Conformidade por Framework</h2>
+          <h2 className="text-lg font-bold text-gray-900 border-b pb-2 mb-4">{t('conformFramework')}</h2>
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr className="border-b bg-gray-50">
-                <th className="text-left py-2 px-3 font-semibold text-gray-600">Framework</th>
-                <th className="text-right py-2 px-3 font-semibold text-gray-600">Score</th>
-                <th className="text-right py-2 px-3 font-semibold text-gray-600">Estado</th>
+                <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('framework')}</th>
+                <th className="text-right py-2 px-3 font-semibold text-gray-600">{t('score')}</th>
+                <th className="text-right py-2 px-3 font-semibold text-gray-600">{t('riskLevel.estado')}</th>
               </tr>
             </thead>
             <tbody>
@@ -958,7 +956,7 @@ export default function BoardReportsPage() {
                   <td className="py-2 px-3 font-medium">{fw.name}</td>
                   <td className="py-2 px-3 text-right">{fw.score}%</td>
                   <td className="py-2 px-3 text-right">
-                    {fw.score >= 80 ? 'Conforme' : fw.score >= 50 ? 'Parcial' : 'Não conforme'}
+                    {t(`conformity.${fw.score >= 80 ? 'yes' : fw.score >= 50 ? 'partial' : 'no'}`)}
                   </td>
                 </tr>
               ))}
@@ -967,23 +965,23 @@ export default function BoardReportsPage() {
         </div>
 
         <div className="page-break-inside-avoid">
-          <h2 className="text-lg font-bold text-gray-900 border-b pb-2 mb-4">Itens de Ação</h2>
+          <h2 className="text-lg font-bold text-gray-900 border-b pb-2 mb-4">{t('tabs.actions')}</h2>
           {actionItems.length === 0 ? (
-            <p className="text-sm text-gray-400">Sem itens de ação pendentes.</p>
+            <p className="text-sm text-gray-400">{t('noActions')}</p>
           ) : (
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="border-b bg-gray-50">
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Prioridade</th>
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Descrição</th>
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Responsável</th>
-                  <th className="text-left py-2 px-3 font-semibold text-gray-600">Prazo</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('col.priority')}</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('col.description')}</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('riskLevel.responsável')}</th>
+                  <th className="text-left py-2 px-3 font-semibold text-gray-600">{t('col.due')}</th>
                 </tr>
               </thead>
               <tbody>
                 {actionItems.map((item, i) => (
                   <tr key={i} className="border-b">
-                    <td className="py-2 px-3">{item.priority}</td>
+                    <td className="py-2 px-3">{t(`priority.${item.priority}`)}</td>
                     <td className="py-2 px-3">{item.description}</td>
                     <td className="py-2 px-3 text-gray-500">{item.owner ?? '—'}</td>
                     <td className="py-2 px-3 text-gray-500">
@@ -997,7 +995,7 @@ export default function BoardReportsPage() {
         </div>
 
         <p className="text-xs text-gray-400 text-center pt-4 border-t">
-          iComply · Confidencial · Gerado em {format(now, "dd/MM/yyyy 'às' HH:mm")}
+          {t('footer', { date: format(now, 'dd/MM/yyyy'), time: format(now, 'HH:mm') })}
         </p>
       </div>
 
@@ -1010,54 +1008,54 @@ export default function BoardReportsPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
             <div className="border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Editar Relatório</h2>
+              <h2 className="text-lg font-bold">{t('editReport')}</h2>
               <button onClick={() => setShowEdit(false)} className="p-2 hover:bg-gray-100 rounded-xl"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Título</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('fieldTitle')}</label>
                 <input className={inp} value={editForm.title} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Período</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('period')}</label>
                 <input className={inp} value={editForm.period} onChange={e => setEditForm(p => ({ ...p, period: e.target.value }))} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-2">Secções a incluir</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-2">{t('sectionsToInclude')}</label>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {SECTIONS.map(s => (
+                  {SECTIONS.map(key => (
                     <label
-                      key={s.key}
+                      key={key}
                       className={cn(
                         'flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer text-xs transition-colors',
-                        editForm.sections.includes(s.key)
+                        editForm.sections.includes(key)
                           ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
                           : 'bg-gray-50 border-gray-200 text-gray-600',
                       )}
                     >
                       <input
                         type="checkbox"
-                        checked={editForm.sections.includes(s.key)}
+                        checked={editForm.sections.includes(key)}
                         onChange={e => setEditForm(p => ({
                           ...p,
-                          sections: e.target.checked ? [...p.sections, s.key] : p.sections.filter((x: string) => x !== s.key),
+                          sections: e.target.checked ? [...p.sections, key] : p.sections.filter((x: string) => x !== key),
                         }))}
                         className="w-3.5 h-3.5"
                       />
-                      {s.label}
+                      {t(`sections.${key}`)}
                     </label>
                   ))}
                 </div>
               </div>
               <div className="flex gap-3">
-                <button onClick={() => setShowEdit(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Cancelar</button>
+                <button onClick={() => setShowEdit(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
                 <button
                   onClick={() => updateMutation.mutate(editForm)}
                   disabled={!editForm.title || updateMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-                  Guardar alterações
+                  {t('saveChanges')}
                 </button>
               </div>
             </div>
@@ -1070,54 +1068,54 @@ export default function BoardReportsPage() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
             <div className="border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Novo Board Pack</h2>
+              <h2 className="text-lg font-bold">{t('newBoardPack')}</h2>
               <button onClick={() => setShowNew(false)} className="p-2 hover:bg-gray-100 rounded-xl"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Título</label>
-                <input className={inp} value={newForm.title} onChange={e => setNewForm(p => ({ ...p, title: e.target.value }))} placeholder="Ex: Relatório Trimestral Q3 2025" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('fieldTitle')}</label>
+                <input className={inp} value={newForm.title} onChange={e => setNewForm(p => ({ ...p, title: e.target.value }))} placeholder={t('titlePlaceholder')} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Período</label>
-                <input className={inp} value={newForm.period} onChange={e => setNewForm(p => ({ ...p, period: e.target.value }))} placeholder="Ex: Q3 2025" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('period')}</label>
+                <input className={inp} value={newForm.period} onChange={e => setNewForm(p => ({ ...p, period: e.target.value }))} placeholder={t('periodPlaceholder')} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-2">Secções a incluir</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-2">{t('sectionsToInclude')}</label>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {SECTIONS.map(s => (
+                  {SECTIONS.map(key => (
                     <label
-                      key={s.key}
+                      key={key}
                       className={cn(
                         'flex items-center gap-2 px-3 py-2 rounded-xl border cursor-pointer text-xs transition-colors',
-                        newForm.sections.includes(s.key)
+                        newForm.sections.includes(key)
                           ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
                           : 'bg-gray-50 border-gray-200 text-gray-600',
                       )}
                     >
                       <input
                         type="checkbox"
-                        checked={newForm.sections.includes(s.key)}
+                        checked={newForm.sections.includes(key)}
                         onChange={e => setNewForm(p => ({
                           ...p,
-                          sections: e.target.checked ? [...p.sections, s.key] : p.sections.filter(x => x !== s.key),
+                          sections: e.target.checked ? [...p.sections, key] : p.sections.filter(x => x !== key),
                         }))}
                         className="w-3.5 h-3.5"
                       />
-                      {s.label}
+                      {t(`sections.${key}`)}
                     </label>
                   ))}
                 </div>
               </div>
               <div className="flex gap-3">
-                <button onClick={() => setShowNew(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Cancelar</button>
+                <button onClick={() => setShowNew(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
                 <button
                   onClick={() => createMutation.mutate({ ...newForm })}
                   disabled={!newForm.title || createMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-                  Criar Relatório
+                  {t('createReport')}
                 </button>
               </div>
             </div>

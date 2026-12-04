@@ -6,41 +6,44 @@ import { regulatoryChangeApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { BookOpen, Plus, Pencil, X, CalendarDays, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 
 // ── Config ────────────────────────────────────────────────────
 
-const CHANGE_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  DETECTED:               { label: 'Detected',               color: 'text-blue-600',   bg: 'bg-blue-100' },
-  UNDER_ANALYSIS:         { label: 'Under Analysis',         color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  IMPACT_ASSESSED:        { label: 'Impact Assessed',        color: 'text-orange-600', bg: 'bg-orange-100' },
-  IMPLEMENTATION_PLANNED: { label: 'Implementation Planned', color: 'text-purple-600', bg: 'bg-purple-100' },
-  IMPLEMENTED:            { label: 'Implemented',            color: 'text-green-600',  bg: 'bg-green-100' },
-  VERIFIED:               { label: 'Verified',               color: 'text-teal-600',   bg: 'bg-teal-100' },
-  NOT_APPLICABLE:         { label: 'N/A',                    color: 'text-gray-500',   bg: 'bg-gray-100' },
+// labels: changeStatus_<code>, impact_<code>, eventType_<code>, eventStatus_<code>
+const CHANGE_STATUS: Record<string, { color: string; bg: string }> = {
+  DETECTED:               { color: 'text-blue-600',   bg: 'bg-blue-100' },
+  UNDER_ANALYSIS:         { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  IMPACT_ASSESSED:        { color: 'text-orange-600', bg: 'bg-orange-100' },
+  IMPLEMENTATION_PLANNED: { color: 'text-purple-600', bg: 'bg-purple-100' },
+  IMPLEMENTED:            { color: 'text-green-600',  bg: 'bg-green-100' },
+  VERIFIED:               { color: 'text-teal-600',   bg: 'bg-teal-100' },
+  NOT_APPLICABLE:         { color: 'text-gray-500',   bg: 'bg-gray-100' },
 };
 
-const IMPACT_LEVEL: Record<string, { label: string; color: string; bg: string }> = {
-  CRITICAL: { label: 'Critical', color: 'text-red-700',    bg: 'bg-red-100' },
-  HIGH:     { label: 'High',     color: 'text-orange-600', bg: 'bg-orange-100' },
-  MEDIUM:   { label: 'Medium',   color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  LOW:      { label: 'Low',      color: 'text-green-600',  bg: 'bg-green-100' },
-  NONE:     { label: 'None',     color: 'text-gray-500',   bg: 'bg-gray-100' },
+const IMPACT_LEVEL: Record<string, { color: string; bg: string }> = {
+  CRITICAL: { color: 'text-red-700',    bg: 'bg-red-100' },
+  HIGH:     { color: 'text-orange-600', bg: 'bg-orange-100' },
+  MEDIUM:   { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  LOW:      { color: 'text-green-600',  bg: 'bg-green-100' },
+  NONE:     { color: 'text-gray-500',   bg: 'bg-gray-100' },
 };
 
-const EVENT_TYPE: Record<string, { label: string; color: string; bg: string }> = {
-  DEADLINE:  { label: 'Deadline',  color: 'text-red-700',    bg: 'bg-red-100' },
-  REPORTING: { label: 'Reporting', color: 'text-blue-600',   bg: 'bg-blue-100' },
-  AUDIT:     { label: 'Audit',     color: 'text-purple-600', bg: 'bg-purple-100' },
-  REVIEW:    { label: 'Review',    color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  TRAINING:  { label: 'Training',  color: 'text-green-600',  bg: 'bg-green-100' },
-  RENEWAL:   { label: 'Renewal',   color: 'text-orange-600', bg: 'bg-orange-100' },
+const EVENT_TYPE: Record<string, { color: string; bg: string }> = {
+  DEADLINE:  { color: 'text-red-700',    bg: 'bg-red-100' },
+  REPORTING: { color: 'text-blue-600',   bg: 'bg-blue-100' },
+  AUDIT:     { color: 'text-purple-600', bg: 'bg-purple-100' },
+  REVIEW:    { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  TRAINING:  { color: 'text-green-600',  bg: 'bg-green-100' },
+  RENEWAL:   { color: 'text-orange-600', bg: 'bg-orange-100' },
 };
 
-const EVENT_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  PENDING:    { label: 'Pending',    color: 'text-yellow-600', bg: 'bg-yellow-100' },
-  COMPLETED:  { label: 'Completed',  color: 'text-green-600',  bg: 'bg-green-100' },
-  OVERDUE:    { label: 'Overdue',    color: 'text-red-600',    bg: 'bg-red-100' },
-  CANCELLED:  { label: 'Cancelled',  color: 'text-gray-400',   bg: 'bg-gray-50' },
+const EVENT_STATUS: Record<string, { color: string; bg: string }> = {
+  PENDING:    { color: 'text-yellow-600', bg: 'bg-yellow-100' },
+  COMPLETED:  { color: 'text-green-600',  bg: 'bg-green-100' },
+  OVERDUE:    { color: 'text-red-600',    bg: 'bg-red-100' },
+  CANCELLED:  { color: 'text-gray-400',   bg: 'bg-gray-50' },
 };
 
 const ALL_CHANGE_STATUSES = ['DETECTED', 'UNDER_ANALYSIS', 'IMPACT_ASSESSED', 'IMPLEMENTATION_PLANNED', 'IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE'];
@@ -52,6 +55,7 @@ const RECURRENCES = ['NONE', 'MONTHLY', 'QUARTERLY', 'ANNUAL'];
 
 function ChangeModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
   const isEdit = !!initial;
+  const t = useTranslations('regulatoryChange');
   const [form, setForm] = useState({
     title:              initial?.title              ?? '',
     description:        initial?.description        ?? '',
@@ -99,78 +103,78 @@ function ChangeModal({ initial, onClose, onSave }: { initial?: any; onClose: () 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between sticky top-0 bg-white">
-          <h2 className="text-base font-semibold">{isEdit ? 'Edit Regulatory Change' : 'New Regulatory Change'}</h2>
+          <h2 className="text-base font-semibold">{isEdit ? t('editChange') : t('newChangeTitle')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-4">
           {!isEdit && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('titleRequired')}</label>
                 <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('description')}</label>
                 <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.description} onChange={e => s('description', e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Source</label>
-                  <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.source} onChange={e => s('source', e.target.value)} placeholder="e.g. EU Official Journal" />
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('source')}</label>
+                  <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.source} onChange={e => s('source', e.target.value)} placeholder={t('sourcePlaceholder')} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Jurisdiction</label>
-                  <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.jurisdiction} onChange={e => s('jurisdiction', e.target.value)} placeholder="e.g. EU, UK, US" />
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('jurisdiction')}</label>
+                  <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.jurisdiction} onChange={e => s('jurisdiction', e.target.value)} placeholder={t('jurisdictionPlaceholder')} />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Frameworks <span className="text-gray-400 font-normal">(comma-separated)</span></label>
-                <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.frameworks} onChange={e => s('frameworks', e.target.value)} placeholder="e.g. GDPR, ISO 27001, NIS2" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('frameworks')} <span className="text-gray-400 font-normal">{t('commaSeparated')}</span></label>
+                <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.frameworks} onChange={e => s('frameworks', e.target.value)} placeholder={t('frameworksPlaceholder')} />
               </div>
             </>
           )}
           <div className="grid grid-cols-2 gap-3">
             {isEdit && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('status')}</label>
                 <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-                  {ALL_CHANGE_STATUSES.map(v => <option key={v} value={v}>{CHANGE_STATUS[v]?.label ?? v}</option>)}
+                  {ALL_CHANGE_STATUSES.map(v => <option key={v} value={v}>{t(`changeStatus_${v}`)}</option>)}
                 </select>
               </div>
             )}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Impact</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('impact')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.impact} onChange={e => s('impact', e.target.value)}>
-                {ALL_IMPACTS.map(v => <option key={v} value={v}>{IMPACT_LEVEL[v]?.label ?? v}</option>)}
+                {ALL_IMPACTS.map(v => <option key={v} value={v}>{t(`impact_${v}`)}</option>)}
               </select>
             </div>
           </div>
           {isEdit && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Impact Analysis</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('impactAnalysis')}</label>
                 <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.impactAnalysis} onChange={e => s('impactAnalysis', e.target.value)} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Implementation Plan</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('implementationPlan')}</label>
                 <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={3} value={form.implementationPlan} onChange={e => s('implementationPlan', e.target.value)} />
               </div>
             </>
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Effective Date</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('effectiveDate')}</label>
               <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.effectiveDate} onChange={e => s('effectiveDate', e.target.value)} />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Deadline Date</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('deadlineDate')}</label>
               <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.deadlineDate} onChange={e => s('deadlineDate', e.target.value)} />
             </div>
           </div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!isEdit && !form.title} onClick={handleSave}>Save</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{t('cancel')}</Button>
+          <Button size="sm" disabled={!isEdit && !form.title} onClick={handleSave}>{t('save')}</Button>
         </div>
       </div>
     </div>
@@ -179,6 +183,7 @@ function ChangeModal({ initial, onClose, onSave }: { initial?: any; onClose: () 
 
 function CalendarModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
   const isEdit = !!initial;
+  const t = useTranslations('regulatoryChange');
   const [form, setForm] = useState({
     title:      initial?.title      ?? '',
     description: initial?.description ?? '',
@@ -209,54 +214,54 @@ function CalendarModal({ initial, onClose, onSave }: { initial?: any; onClose: (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between sticky top-0 bg-white">
-          <h2 className="text-base font-semibold">{isEdit ? 'Edit Calendar Event' : 'New Calendar Event'}</h2>
+          <h2 className="text-base font-semibold">{isEdit ? t('editEvent') : t('newEventTitle')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Title *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('titleRequired')}</label>
             <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.title} onChange={e => s('title', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('description')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.description} onChange={e => s('description', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Frameworks <span className="text-gray-400 font-normal">(comma-separated)</span></label>
-            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.frameworks} onChange={e => s('frameworks', e.target.value)} placeholder="e.g. GDPR, ISO 27001" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('frameworks')} <span className="text-gray-400 font-normal">{t('commaSeparated')}</span></label>
+            <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.frameworks} onChange={e => s('frameworks', e.target.value)} placeholder={t('calendarFrameworksPlaceholder')} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Event Type</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('eventType')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.eventType} onChange={e => s('eventType', e.target.value)}>
-                {EVENT_TYPES.map(v => <option key={v} value={v}>{EVENT_TYPE[v]?.label ?? v}</option>)}
+                {EVENT_TYPES.map(v => <option key={v} value={v}>{t(`eventType_${v}`)}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Event Date</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('eventDate')}</label>
               <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.eventDate} onChange={e => s('eventDate', e.target.value)} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Recurrence</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('recurrence')}</label>
               <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.recurrence} onChange={e => s('recurrence', e.target.value)}>
-                {RECURRENCES.map(v => <option key={v} value={v}>{v.charAt(0) + v.slice(1).toLowerCase()}</option>)}
+                {RECURRENCES.map(v => <option key={v} value={v}>{t(`recurrence_${v}`)}</option>)}
               </select>
             </div>
             {isEdit && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('status')}</label>
                 <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.status} onChange={e => s('status', e.target.value)}>
-                  {Object.entries(EVENT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  {Object.keys(EVENT_STATUS).map(k => <option key={k} value={k}>{t(`eventStatus_${k}`)}</option>)}
                 </select>
               </div>
             )}
           </div>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" disabled={!form.title} onClick={handleSave}>Save</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{t('cancel')}</Button>
+          <Button size="sm" disabled={!form.title} onClick={handleSave}>{t('save')}</Button>
         </div>
       </div>
     </div>
@@ -266,8 +271,8 @@ function CalendarModal({ initial, onClose, onSave }: { initial?: any; onClose: (
 // ── Tabs config ───────────────────────────────────────────────
 
 const TABS = [
-  { id: 'changes',  label: 'Regulatory Changes',   icon: BookOpen },
-  { id: 'calendar', label: 'Compliance Calendar',  icon: CalendarDays },
+  { id: 'changes',  labelKey: 'changes',     icon: BookOpen },
+  { id: 'calendar', labelKey: 'calendarTab', icon: CalendarDays },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -287,12 +292,12 @@ function frameworkColor(fw: string) {
   return FRAMEWORK_COLORS[Math.abs(hash) % FRAMEWORK_COLORS.length];
 }
 
-function groupByMonth(items: any[]) {
+function groupByMonth(items: any[], locale: string, noDate: string) {
   const map: Record<string, any[]> = {};
   for (const item of items) {
     const key = item.eventDate
-      ? format(new Date(item.eventDate), 'MMMM yyyy')
-      : 'No Date';
+      ? new Date(item.eventDate).toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+      : noDate;
     if (!map[key]) map[key] = [];
     map[key].push(item);
   }
@@ -303,6 +308,8 @@ function groupByMonth(items: any[]) {
 
 export default function RegulatoryChangePage() {
   const qc = useQueryClient();
+  const t = useTranslations('regulatoryChange');
+  const locale = useLocale();
   const [tab, setTab] = useState('changes');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [impactFilter, setImpactFilter] = useState('ALL');
@@ -374,7 +381,7 @@ export default function RegulatoryChangePage() {
     return new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime();
   });
 
-  const eventsByMonth = groupByMonth(sortedEvents);
+  const eventsByMonth = groupByMonth(sortedEvents, intlLocale(locale), t('noDate'));
 
   return (
     <div className="space-y-6">
@@ -385,18 +392,18 @@ export default function RegulatoryChangePage() {
             <BookOpen className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Regulatory Change Governance</h1>
-            <p className="text-sm text-gray-500">Monitor regulatory changes and manage compliance calendar</p>
+            <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+            <p className="text-sm text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
         {tab === 'changes' && (
           <Button onClick={() => setShowNewChange(true)}>
-            <Plus className="w-4 h-4 mr-1.5" />New Change
+            <Plus className="w-4 h-4 mr-1.5" />{t('newChange')}
           </Button>
         )}
         {tab === 'calendar' && (
           <Button onClick={() => setShowNewEvent(true)}>
-            <Plus className="w-4 h-4 mr-1.5" />New Event
+            <Plus className="w-4 h-4 mr-1.5" />{t('newEvent')}
           </Button>
         )}
       </div>
@@ -404,38 +411,38 @@ export default function RegulatoryChangePage() {
       {/* Stats */}
       <div className="grid grid-cols-5 gap-3">
         <div className="bg-blue-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-blue-600 font-medium mb-1">Total Changes</div>
+          <div className="text-xs text-blue-600 font-medium mb-1">{t('totalChanges')}</div>
           <div className="text-2xl font-bold text-blue-700">{stats.total}</div>
         </div>
         <div className="bg-yellow-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-yellow-600 font-medium mb-1">Open Changes</div>
+          <div className="text-xs text-yellow-600 font-medium mb-1">{t('openChanges')}</div>
           <div className="text-2xl font-bold text-yellow-700">{stats.open}</div>
         </div>
         <div className="bg-purple-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-purple-600 font-medium mb-1">Upcoming (30d)</div>
+          <div className="text-xs text-purple-600 font-medium mb-1">{t('upcoming30')}</div>
           <div className="text-2xl font-bold text-purple-700">{stats.upcomingDeadlines}</div>
         </div>
         <div className="bg-red-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-red-600 font-medium mb-1">Overdue</div>
+          <div className="text-xs text-red-600 font-medium mb-1">{t('overdue')}</div>
           <div className="text-2xl font-bold text-red-700">{stats.overdue}</div>
         </div>
         <div className="bg-orange-50 rounded-xl p-3 text-center">
-          <div className="text-xs text-orange-600 font-medium mb-1">Critical</div>
+          <div className="text-xs text-orange-600 font-medium mb-1">{t('critical')}</div>
           <div className="text-2xl font-bold text-orange-700">{stats.critical}</div>
         </div>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200">
-        {TABS.map(t => {
-          const Icon = t.icon;
+        {TABS.map(item => {
+          const Icon = item.icon;
           return (
             <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === item.id ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
             >
-              <Icon className="w-4 h-4" />{t.label}
+              <Icon className="w-4 h-4" />{t(item.labelKey)}
             </button>
           );
         })}
@@ -455,7 +462,7 @@ export default function RegulatoryChangePage() {
                     onClick={() => setStatusFilter(f)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${statusFilter === f ? (st ? `${st.bg} ${st.color} ring-1 ring-inset ring-current` : 'bg-gray-900 text-white') : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                   >
-                    {f === 'ALL' ? 'All Statuses' : (st?.label ?? f)}
+                    {f === 'ALL' ? t('allStatuses') : t(`changeStatus_${f}`)}
                   </button>
                 );
               })}
@@ -470,7 +477,7 @@ export default function RegulatoryChangePage() {
                     onClick={() => setImpactFilter(f)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${impactFilter === f ? (imp ? `${imp.bg} ${imp.color} ring-1 ring-inset ring-current` : 'bg-gray-900 text-white') : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
                   >
-                    {f === 'ALL' ? 'All Impacts' : (imp?.label ?? f)}
+                    {f === 'ALL' ? t('allImpacts') : t(`impact_${f}`)}
                   </button>
                 );
               })}
@@ -482,21 +489,23 @@ export default function RegulatoryChangePage() {
             {filteredChanges.length === 0 ? (
               <div className="text-center py-12 text-gray-400">
                 <BookOpen className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                <p>No regulatory changes match the selected filters.</p>
+                <p>{t('noMatches')}</p>
               </div>
             ) : (
               <table className="w-full">
                 <thead className="bg-gray-50 border-b">
                   <tr>
-                    {['Ref', 'Title', 'Source / Jurisdiction', 'Frameworks', 'Impact', 'Status', 'Deadline', ''].map(h => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
+                    {['colRef', 'title_col', 'colSourceJurisdiction', 'frameworks', 'impact', 'status', 'colDeadline', ''].map(h => (
+                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h && t(h)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filteredChanges.map((item: any) => {
-                    const st = CHANGE_STATUS[item.status] ?? CHANGE_STATUS.DETECTED;
-                    const imp = IMPACT_LEVEL[item.impact] ?? IMPACT_LEVEL.MEDIUM;
+                    const stCode = CHANGE_STATUS[item.status] ? item.status : 'DETECTED';
+                    const impCode = IMPACT_LEVEL[item.impact] ? item.impact : 'MEDIUM';
+                    const st = CHANGE_STATUS[stCode];
+                    const imp = IMPACT_LEVEL[impCode];
                     const isOverdue = item.deadlineDate && new Date(item.deadlineDate) < now && !['IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE'].includes(item.status);
                     const fws: string[] = Array.isArray(item.frameworks) ? item.frameworks : [];
                     return (
@@ -517,10 +526,10 @@ export default function RegulatoryChangePage() {
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${imp.bg} ${imp.color}`}>{imp.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${imp.bg} ${imp.color}`}>{t(`impact_${impCode}`)}</span>
                         </td>
                         <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{st.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`changeStatus_${stCode}`)}</span>
                         </td>
                         <td className="px-4 py-3 text-xs whitespace-nowrap">
                           {item.deadlineDate ? (
@@ -554,7 +563,7 @@ export default function RegulatoryChangePage() {
           {sortedEvents.length === 0 ? (
             <div className="bg-white rounded-xl border text-center py-12 text-gray-400">
               <CalendarDays className="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p>No calendar events. Click "New Event" to add one.</p>
+              <p>{t('noEvents')}</p>
             </div>
           ) : (
             Object.entries(eventsByMonth).map(([month, events]) => (
@@ -562,8 +571,10 @@ export default function RegulatoryChangePage() {
                 <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-2">{month}</h3>
                 <div className="space-y-2">
                   {(events as any[]).map((ev: any) => {
-                    const et = EVENT_TYPE[ev.eventType] ?? { label: ev.eventType, color: 'text-gray-600', bg: 'bg-gray-100' };
-                    const est = EVENT_STATUS[ev.status] ?? EVENT_STATUS.PENDING;
+                    const et = EVENT_TYPE[ev.eventType] ?? { color: 'text-gray-600', bg: 'bg-gray-100' };
+                    const typeLabel = EVENT_TYPE[ev.eventType] ? t(`eventType_${ev.eventType}`) : ev.eventType;
+                    const estCode = EVENT_STATUS[ev.status] ? ev.status : 'PENDING';
+                    const est = EVENT_STATUS[estCode];
                     const isOverdue = ev.eventDate && new Date(ev.eventDate) < now && ev.status !== 'COMPLETED' && ev.status !== 'CANCELLED';
                     const fws: string[] = Array.isArray(ev.frameworks) ? ev.frameworks : [];
                     return (
@@ -582,15 +593,17 @@ export default function RegulatoryChangePage() {
                               ))}
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${et.bg} ${et.color}`}>{et.label}</span>
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${et.bg} ${et.color}`}>{typeLabel}</span>
                               {ev.recurrence && ev.recurrence !== 'NONE' && (
-                                <span className="text-xs text-gray-400">{ev.recurrence.charAt(0) + ev.recurrence.slice(1).toLowerCase()}</span>
+                                <span className="text-xs text-gray-400">
+                                  {RECURRENCES.includes(ev.recurrence) ? t(`recurrence_${ev.recurrence}`) : ev.recurrence}
+                                </span>
                               )}
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${est.bg} ${est.color}`}>{est.label}</span>
+                          <span className={`text-xs px-2 py-1 rounded-full font-medium ${est.bg} ${est.color}`}>{t(`eventStatus_${estCode}`)}</span>
                           {ev.eventDate && (
                             <span className={`text-xs ${isOverdue ? 'text-red-600 font-semibold' : 'text-gray-500'}`}>
                               {format(new Date(ev.eventDate), 'dd/MM/yyyy')}

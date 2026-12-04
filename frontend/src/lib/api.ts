@@ -1,6 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore, secondsUntilExpiry } from '@/store/auth-store';
 import { markBrowserSession } from '@/lib/browser-session';
+import { cookieLocale } from '@/i18n/format';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
@@ -22,6 +23,9 @@ let isRefreshing = false;
 /** Queue of request resolvers waiting for the refresh to complete. */
 let refreshSubscribers: Array<(token: string) => void> = [];
 
+/** The chosen language, sent with every request so the backend can answer in it. */
+const languageHeader = () => ({ 'Accept-Language': cookieLocale() });
+
 function onRefreshSuccess(token: string) {
   refreshSubscribers.forEach((cb) => cb(token));
   refreshSubscribers = [];
@@ -36,7 +40,7 @@ async function doTokenRefresh(): Promise<string | null> {
   if (!refreshToken) return null;
 
   try {
-    const res = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken });
+    const res = await axios.post(`${BASE_URL}/auth/refresh`, { refreshToken }, { headers: languageHeader() });
     const { accessToken, refreshToken: newRefreshToken } = res.data;
     const nextRefresh = newRefreshToken || refreshToken;
     // Preserve the rememberMe flag across refreshes
@@ -53,6 +57,8 @@ async function doTokenRefresh(): Promise<string | null> {
 // ── Request interceptor: attach JWT + proactive refresh ─────
 api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   if (typeof window === 'undefined') return config;
+
+  config.headers['Accept-Language'] = cookieLocale();
 
   const { accessToken } = useAuthStore.getState();
   if (!accessToken) return config;
@@ -311,19 +317,19 @@ export const notificationsApi = {
 export const vendorQuestionnaireApi = {
   create:       (vendorId: string, data: any) => api.post(`/vendor-questionnaires/vendors/${vendorId}`, data),
   list:         (vendorId: string)            => api.get(`/vendor-questionnaires/vendors/${vendorId}`),
-  getPublic:    (token: string)               => fetch(`${BASE_URL}/vendor-questionnaires/public/${token}`).then(r => r.json()),
+  getPublic:    (token: string)               => fetch(`${BASE_URL}/vendor-questionnaires/public/${token}`, { headers: languageHeader() }).then(r => r.json()),
   submitPublic: (token: string, data: any)    => fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/submit`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...languageHeader() },
     body: JSON.stringify(data),
   }).then(r => r.json()),
   uploadPublic: (token: string, file: File) => {
     const body = new FormData();
     body.append('file', file);
-    return fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/attachments`, { method: 'POST', body }).then(r => r.json());
+    return fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/attachments`, { method: 'POST', headers: languageHeader(), body }).then(r => r.json());
   },
   removePublic: (token: string, attachmentId: string) =>
-    fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/attachments/${attachmentId}`, { method: 'DELETE' }).then(r => r.json()),
+    fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/attachments/${attachmentId}`, { method: 'DELETE', headers: languageHeader() }).then(r => r.json()),
   applyScore:     (id: string) => api.post(`/vendor-questionnaires/${id}/apply-score`),
   download:       (id: string, attachmentId: string) =>
     api.get<Blob>(`/vendor-questionnaires/${id}/attachments/${attachmentId}`, { responseType: 'blob' }),
@@ -428,8 +434,8 @@ export const gdprApi = {
     },
     download:     (id: string, fileId: string) => api.get(`/gdpr/dsar/${id}/attachments/${fileId}`, { responseType: 'blob' }),
     removeFile:   (id: string, fileId: string) => api.delete(`/gdpr/dsar/${id}/attachments/${fileId}`),
-    publicInfo:   (orgSlug: string)         => fetch(`${BASE_URL}/gdpr/dsar/public/${orgSlug}`).then(r => r.json()),
-    submitPublic: (orgSlug: string, data: any) => fetch(`${BASE_URL}/gdpr/dsar/public/${orgSlug}/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
+    publicInfo:   (orgSlug: string)         => fetch(`${BASE_URL}/gdpr/dsar/public/${orgSlug}`, { headers: languageHeader() }).then(r => r.json()),
+    submitPublic: (orgSlug: string, data: any) => fetch(`${BASE_URL}/gdpr/dsar/public/${orgSlug}/submit`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...languageHeader() }, body: JSON.stringify(data) }).then(r => r.json()),
   },
   // Consent Records
   consent: {
@@ -695,8 +701,8 @@ export const auditorPortalApi = {
   deactivate:     (id: string)                    => api.delete(`/auditor-portal/sessions/${id}`),
   resendInvite:   (id: string)                    => api.post(`/auditor-portal/sessions/${id}/resend`),
   respond:        (id: string, response: string)  => api.put(`/auditor-portal/requests/${id}/respond`, { response }),
-  getPortal:      (token: string)                 => fetch(`${BASE_URL}/auditor-portal/public/${token}`).then(r => r.json()),
-  createRequest:  (token: string, data: any)      => fetch(`${BASE_URL}/auditor-portal/public/${token}/request`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then(r => r.json()),
+  getPortal:      (token: string)                 => fetch(`${BASE_URL}/auditor-portal/public/${token}`, { headers: languageHeader() }).then(r => r.json()),
+  createRequest:  (token: string, data: any)      => fetch(`${BASE_URL}/auditor-portal/public/${token}/request`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...languageHeader() }, body: JSON.stringify(data) }).then(r => r.json()),
 };
 
 // ── Management Body Liability ─────────────────────────────────

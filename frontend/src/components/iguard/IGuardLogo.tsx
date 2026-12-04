@@ -6,7 +6,7 @@ export function IGuardLogo({ size = 48 }: { size?: number }) {
       viewBox="0 0 48 48"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="iGuard — iComply Endpoint Agent"
+      aria-label="iGuard — iComply Endpoint Agent" // i18n-ignore (product name)
     >
       {/* iComply shield */}
       <path
@@ -37,7 +37,7 @@ export function IGuardLogo({ size = 48 }: { size?: number }) {
         fontWeight="bold"
         fontFamily="system-ui, -apple-system, sans-serif"
       >
-        iG
+        iG{/* i18n-ignore */}
       </text>
       <defs>
         <linearGradient id="shieldGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">

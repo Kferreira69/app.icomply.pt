@@ -282,6 +282,7 @@ export function DsarManageModal({ id, features, onClose, onChanged }: {
                       <button type="button" onClick={() => download(f.id, f.fileName)} className="inline-flex items-center gap-1.5 text-blue-600 hover:underline">
                         <Paperclip className="w-3.5 h-3.5" /> {f.fileName}
                       </button>
+                      {/* i18n-ignore */}
                       <span className="text-xs text-gray-400">{Math.max(1, Math.round(f.size / 1024))} KB</span>
                       {f.messageId ? (
                         <span className="text-xs text-green-700">{t('sentFile')}</span>

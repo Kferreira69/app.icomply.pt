@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   DndContext,
   DragEndEvent,
@@ -18,11 +19,11 @@ import { cn, formatDate, getPriorityColor, isOverdue } from '@/lib/utils';
 // ── Column definitions ────────────────────────────────────────
 
 const COLUMNS = [
-  { id: 'TODO',        label: 'A Fazer',     color: 'bg-gray-100 text-gray-700',  dot: 'bg-gray-400' },
-  { id: 'IN_PROGRESS', label: 'Em Curso',    color: 'bg-blue-50 text-blue-700',   dot: 'bg-blue-500' },
-  { id: 'IN_REVIEW',  label: 'Em Revisão',  color: 'bg-purple-50 text-purple-700', dot: 'bg-purple-500' },
-  { id: 'DONE',       label: 'Concluído',   color: 'bg-green-50 text-green-700', dot: 'bg-green-500' },
-  { id: 'CANCELLED',  label: 'Cancelado',   color: 'bg-gray-50 text-gray-400',   dot: 'bg-gray-300' },
+  { id: 'TODO',        color: 'bg-gray-100 text-gray-700',  dot: 'bg-gray-400' },
+  { id: 'IN_PROGRESS', color: 'bg-blue-50 text-blue-700',   dot: 'bg-blue-500' },
+  { id: 'IN_REVIEW',  color: 'bg-purple-50 text-purple-700', dot: 'bg-purple-500' },
+  { id: 'DONE',       color: 'bg-green-50 text-green-700', dot: 'bg-green-500' },
+  { id: 'CANCELLED',  color: 'bg-gray-50 text-gray-400',   dot: 'bg-gray-300' },
 ] as const;
 
 // ── Task Card ─────────────────────────────────────────────────
@@ -38,6 +39,8 @@ function TaskCard({
   onOpenDetail?: (taskId: string) => void;
   isDragging?: boolean;
 }) {
+  const t = useTranslations('tasks');
+  const tc = useTranslations('common');
   const overdue = isOverdue(task.dueDate) && task.status !== 'DONE';
 
   return (
@@ -61,7 +64,7 @@ function TaskCard({
         <button
           onClick={(e) => { e.stopPropagation(); onEdit(task); }}
           className="p-1 text-gray-300 hover:text-primary rounded flex-shrink-0 transition-colors"
-          title="Editar"
+          title={tc('edit')}
         >
           <Pencil className="w-3.5 h-3.5" />
         </button>
@@ -75,7 +78,7 @@ function TaskCard({
       {/* Priority + Due date */}
       <div className="flex items-center justify-between">
         <span className={cn('text-[10px] px-2 py-0.5 rounded-full font-semibold', getPriorityColor(task.priority))}>
-          {task.priority}
+          {task.priority ? t(`priorities.${task.priority}`) : null}
         </span>
         {task.dueDate && (
           <div className={cn('flex items-center gap-1 text-[11px]', overdue ? 'text-red-600 font-semibold' : 'text-gray-400')}>
@@ -113,7 +116,7 @@ function TaskCard({
           )}
           {task._count?.evidences > 0 && (
             <span className="text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded">
-              {task._count.evidences} ev.
+              {t('evidenceShort', { n: task._count.evidences })}
             </span>
           )}
         </div>
@@ -152,6 +155,7 @@ function KanbanColumn({
   onEdit: (task: any) => void;
   onOpenDetail?: (id: string) => void;
 }) {
+  const t = useTranslations('tasks');
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
   return (
@@ -159,7 +163,7 @@ function KanbanColumn({
       {/* Column header */}
       <div className={cn('flex items-center gap-2 px-3 py-2.5 rounded-xl mb-3', column.color)}>
         <span className={cn('w-2 h-2 rounded-full flex-shrink-0', column.dot)} />
-        <span className="text-sm font-semibold flex-1">{column.label}</span>
+        <span className="text-sm font-semibold flex-1">{t(`status.${column.id}`)}</span>
         <span className="text-xs font-medium bg-white/60 px-2 py-0.5 rounded-full">
           {tasks.length}
         </span>
@@ -178,7 +182,7 @@ function KanbanColumn({
         ))}
         {tasks.length === 0 && !isOver && (
           <div className="flex items-center justify-center h-20 text-xs text-gray-300 italic">
-            Sem tarefas
+            {t('noColumnTasks')}
           </div>
         )}
       </div>

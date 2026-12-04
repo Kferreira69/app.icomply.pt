@@ -3,12 +3,14 @@
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
+import { useTranslations } from 'next-intl';
 import { authApi } from '@/lib/api';
 import { useState } from 'react';
 import { Loader2, UserCheck, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 
 function AcceptInviteForm() {
+  const t = useTranslations('auth');
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = searchParams.get('token') || '';
@@ -27,15 +29,15 @@ function AcceptInviteForm() {
       setDone(true);
       setTimeout(() => router.push('/login'), 3000);
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Convite inválido ou expirado.');
+      setError(e?.response?.data?.message || t('inviteInvalidOrExpired'));
     }
   };
 
   if (!token) {
     return (
       <div className="text-center space-y-2">
-        <p className="text-sm text-red-600">Link de convite inválido.</p>
-        <Link href="/login" className="text-sm text-primary hover:underline block">Voltar ao login</Link>
+        <p className="text-sm text-red-600">{t('invalidInviteLink')}</p>
+        <Link href="/login" className="text-sm text-primary hover:underline block">{t('backToSignInLink')}</Link>
       </div>
     );
   }
@@ -47,8 +49,8 @@ function AcceptInviteForm() {
           <CheckCircle className="w-7 h-7 text-green-500" />
         </div>
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Conta ativada!</h2>
-          <p className="text-sm text-gray-500 mt-1">A sua conta foi criada. A redirecionar para o login...</p>
+          <h2 className="text-lg font-bold text-gray-900">{t('accountActivated')}</h2>
+          <p className="text-sm text-gray-500 mt-1">{t('accountCreated')}</p>
         </div>
       </div>
     );
@@ -60,17 +62,17 @@ function AcceptInviteForm() {
         <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <UserCheck className="w-7 h-7 text-primary" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900">Aceitar Convite</h2>
-        <p className="text-sm text-gray-500 mt-1">Defina a sua palavra-passe para ativar a conta.</p>
+        <h2 className="text-2xl font-bold text-gray-900">{t('acceptInviteTitle')}</h2>
+        <p className="text-sm text-gray-500 mt-1">{t('acceptInviteIntro')}</p>
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Palavra-passe *</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('passwordRequiredLabel')}</label>
           <input
             {...register('password', {
               required: true,
-              minLength: { value: 8, message: 'Mínimo 8 caracteres' },
+              minLength: { value: 8, message: t('minPassword') },
             })}
             type="password"
             autoFocus
@@ -79,11 +81,11 @@ function AcceptInviteForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Confirmar Palavra-passe *</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('confirmRequiredLabel')}</label>
           <input
             {...register('confirmPassword', {
               required: true,
-              validate: v => v === watch('password') || 'As palavras-passe não coincidem',
+              validate: v => v === watch('password') || t('passwordsDontMatch'),
             })}
             type="password"
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none"
@@ -103,7 +105,7 @@ function AcceptInviteForm() {
           className="w-full bg-primary text-white rounded-lg py-2.5 text-sm font-semibold hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-          Ativar Conta
+          {t('activateAccount')}
         </button>
       </form>
     </div>

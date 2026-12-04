@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { qualityDocumentsApi } from '@/lib/api';
 import { saveBlobResponse } from '@/lib/download';
@@ -16,26 +17,15 @@ import { format } from 'date-fns';
 
 // Main clauses 4-10 are the same in every ISO management-system standard (high-level structure)
 // and are the folders consultants already think in.
-const CLAUSE_TITLES: Record<string, string> = {
-  '4': 'Contexto da organização',
-  '5': 'Liderança',
-  '6': 'Planeamento',
-  '7': 'Suporte',
-  '8': 'Operacionalização',
-  '9': 'Avaliação do desempenho',
-  '10': 'Melhoria',
-};
+const CLAUSES = ['4', '5', '6', '7', '8', '9', '10'];
 
-const DOC_TYPES: Record<string, string> = {
-  MANUAL: 'Manual', PROCEDURE: 'Procedimento', INSTRUCTION: 'Instrução de trabalho',
-  FORM: 'Formulário / Modelo', RECORD: 'Registo', OTHER: 'Outro',
-};
+const DOC_TYPES = ['MANUAL', 'PROCEDURE', 'INSTRUCTION', 'FORM', 'RECORD', 'OTHER'];
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  DRAFT:     { label: 'Rascunho',   cls: 'bg-gray-100 text-gray-600' },
-  IN_REVIEW: { label: 'Em revisão', cls: 'bg-amber-100 text-amber-700' },
-  APPROVED:  { label: 'Aprovado',   cls: 'bg-green-100 text-green-700' },
-  OBSOLETE:  { label: 'Obsoleto',   cls: 'bg-red-100 text-red-600' },
+const STATUS: Record<string, string> = {
+  DRAFT:     'bg-gray-100 text-gray-600',
+  IN_REVIEW: 'bg-amber-100 text-amber-700',
+  APPROVED:  'bg-green-100 text-green-700',
+  OBSOLETE:  'bg-red-100 text-red-600',
 };
 
 const ACCEPT = '.pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp,.txt,.png,.jpg,.jpeg,.vsdx';
@@ -49,7 +39,7 @@ const clauseSort = (a: string, b: string) => {
   }
   return 0;
 };
-const errMsg = (e: any) => e?.response?.data?.message || e?.message || 'Erro inesperado';
+const errMsg = (e: any, fallback: string) => e?.response?.data?.message || e?.message || fallback;
 const fmtSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -70,12 +60,13 @@ function ModalShell({ title, onClose, children }: { title: string; onClose: () =
 function AlsoStandards({ standards, primary, value, onChange }: {
   standards: Standard[]; primary: string; value: string[]; onChange: (v: string[]) => void;
 }) {
+  const t = useTranslations('qualityDocuments');
   const options = standards.filter(x => x.canWrite && x.key !== primary);
   if (!options.length) return null;
   const toggle = (k: string) => onChange(value.includes(k) ? value.filter(x => x !== k) : [...value, k]);
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">Aplica-se também a <span className="text-gray-400 font-normal">(o mesmo documento, partilhado)</span></label>
+      <label className="block text-sm font-medium text-gray-700 mb-1">{t('alsoAppliesTo')} <span className="text-gray-400 font-normal">{t('sameDocumentShared')}</span></label>
       <div className="flex flex-wrap gap-1.5">
         {options.map(x => {
           const on = value.includes(x.key);
@@ -87,7 +78,7 @@ function AlsoStandards({ standards, primary, value, onChange }: {
           );
         })}
       </div>
-      <p className="text-[11px] text-gray-400 mt-1">Um procedimento comum (ex.: controlo de documentos) fica num só sítio, com uma só versão e aprovação, e aparece nas listas de cada norma. Só a norma principal o pode alterar.</p>
+      <p className="text-[11px] text-gray-400 mt-1">{t('sharedHelp')}</p>
     </div>
   );
 }
@@ -95,18 +86,20 @@ function AlsoStandards({ standards, primary, value, onChange }: {
 function ShareModal({ doc, standards, onClose, onSave, busy }: {
   doc: any; standards: Standard[]; onClose: () => void; onSave: (also: string[]) => void; busy: boolean;
 }) {
+  const t = useTranslations('qualityDocuments');
+  const tCommon = useTranslations('common');
   const [also, setAlso] = useState<string[]>(doc.alsoStandards ?? []);
   // keep standards already shared that this user cannot write to (they can be removed but not added)
   const known = standards.filter(x => x.key !== doc.standard);
   return (
-    <ModalShell title={`Partilhar — ${doc.title}`} onClose={onClose}>
+    <ModalShell title={t('shareTitle', { title: doc.title })} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <p className="text-xs text-gray-500">Norma principal: <b>{standards.find(x => x.key === doc.standard)?.label ?? doc.standard}</b>. A cláusula {doc.clause} é a mesma nas normas ISO de gestão (estrutura de alto nível).</p>
+        <p className="text-xs text-gray-500">{t.rich('primaryStandard', { standard: standards.find(x => x.key === doc.standard)?.label ?? doc.standard, clause: doc.clause, b: chunks => <b>{chunks}</b> })}</p>
         <AlsoStandards standards={known.map(x => ({ ...x, canWrite: x.canWrite || also.includes(x.key) }))} primary={doc.standard} value={also} onChange={setAlso} />
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-        <Button size="sm" disabled={busy} onClick={() => onSave(also)}>{busy ? 'A guardar…' : 'Guardar'}</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
+        <Button size="sm" disabled={busy} onClick={() => onSave(also)}>{busy ? tCommon('saving') : tCommon('save')}</Button>
       </div>
     </ModalShell>
   );
@@ -116,6 +109,8 @@ function NewDocumentModal({ onClose, onSave, busy, standards, initialStandard }:
   onClose: () => void; onSave: (f: FormData) => void; busy: boolean;
   standards: Standard[]; initialStandard: string;
 }) {
+  const t = useTranslations('qualityDocuments');
+  const tCommon = useTranslations('common');
   const [form, setForm] = useState({ standard: initialStandard, clause: '', title: '', code: '', docType: 'MANUAL', description: '', version: '1.0', reviewDate: '', tags: '' });
   const [also, setAlso] = useState<string[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -132,10 +127,10 @@ function NewDocumentModal({ onClose, onSave, busy, standards, initialStandard }:
   }
 
   return (
-    <ModalShell title="Novo documento" onClose={onClose}>
+    <ModalShell title={t('newDocument')} onClose={onClose}>
       <div className="p-5 space-y-3">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Sistema de gestão *</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('managementSystem')}</label>
           <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.standard} onChange={e => s('standard', e.target.value)}>
             {standards.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
@@ -143,52 +138,54 @@ function NewDocumentModal({ onClose, onSave, busy, standards, initialStandard }:
         <AlsoStandards standards={standards} primary={form.standard} value={also} onChange={setAlso} />
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Cláusula *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('clauseLabel')}</label>
             <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="4, 5.3, 7.5…" value={form.clause} onChange={e => s('clause', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Código</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('code')}</label>
             <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="MQ-01" value={form.code} onChange={e => s('code', e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Versão</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('version')}</label>
             <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.version} onChange={e => s('version', e.target.value)} />
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
-          <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Manual da Qualidade, Procedimento de gestão de resíduos…" value={form.title} onChange={e => s('title', e.target.value)} />
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('titleLabel')}</label>
+          <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder={t('titlePlaceholder')} value={form.title} onChange={e => s('title', e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('type')}</label>
             <select className="w-full border rounded-lg px-3 py-2 text-sm" value={form.docType} onChange={e => s('docType', e.target.value)}>
-              {Object.entries(DOC_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {DOC_TYPES.map(k => <option key={k} value={k}>{t(`docType.${k}`)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Próxima revisão</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('nextReview')}</label>
             <input type="date" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.reviewDate} onChange={e => s('reviewDate', e.target.value)} />
           </div>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('description')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.description} onChange={e => s('description', e.target.value)} />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Ficheiro * <span className="text-gray-400 font-normal">(máx. 25 MB)</span></label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('fileRequired')} <span className="text-gray-400 font-normal">{t('maxSize')}</span></label>
           <input type="file" accept={ACCEPT} onChange={e => setFile(e.target.files?.[0] ?? null)} className="w-full text-sm" />
         </div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-        <Button size="sm" disabled={!valid || busy} onClick={submit}>{busy ? 'A carregar…' : 'Criar'}</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
+        <Button size="sm" disabled={!valid || busy} onClick={submit}>{busy ? t('uploading') : tCommon('create')}</Button>
       </div>
     </ModalShell>
   );
 }
 
 function NewVersionModal({ doc, onClose, onSave, busy }: { doc: any; onClose: () => void; onSave: (f: FormData) => void; busy: boolean }) {
+  const t = useTranslations('qualityDocuments');
+  const tCommon = useTranslations('common');
   const [version, setVersion] = useState('');
   const [changeNote, setChangeNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -202,36 +199,37 @@ function NewVersionModal({ doc, onClose, onSave, busy }: { doc: any; onClose: ()
   }
 
   return (
-    <ModalShell title={`Nova versão — ${doc.title}`} onClose={onClose}>
+    <ModalShell title={t('newVersionTitle', { title: doc.title })} onClose={onClose}>
       <div className="p-5 space-y-3">
-        <p className="text-xs text-gray-500">Versão atual: {doc.currentVersion}. O documento volta a rascunho e tem de ser aprovado de novo.</p>
+        <p className="text-xs text-gray-500">{t('currentVersion', { version: doc.currentVersion })}</p>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Nº da versão <span className="text-gray-400 font-normal">(vazio = automático)</span></label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('versionNumber')} <span className="text-gray-400 font-normal">{t('emptyAutomatic')}</span></label>
           <input className="w-full border rounded-lg px-3 py-2 text-sm" value={version} onChange={e => setVersion(e.target.value)} />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Nota de alteração</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('changeNote')}</label>
           <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={changeNote} onChange={e => setChangeNote(e.target.value)} />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Ficheiro *</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('fileRequired')}</label>
           <input type="file" accept={ACCEPT} onChange={e => setFile(e.target.files?.[0] ?? null)} className="w-full text-sm" />
         </div>
       </div>
       <div className="p-5 border-t flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
-        <Button size="sm" disabled={!file || busy} onClick={submit}>{busy ? 'A carregar…' : 'Carregar versão'}</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
+        <Button size="sm" disabled={!file || busy} onClick={submit}>{busy ? t('uploading') : t('uploadVersion')}</Button>
       </div>
     </ModalShell>
   );
 }
 
 function VersionHistory({ id, onDownload }: { id: string; onDownload: (id: string, versionId?: string) => void }) {
+  const t = useTranslations('qualityDocuments');
   const { data: doc } = useQuery({
     queryKey: ['quality-document', id],
     queryFn: () => qualityDocumentsApi.get(id).then(r => r.data),
   });
-  if (!doc) return <p className="text-xs text-gray-400 px-4 py-2">A carregar…</p>;
+  if (!doc) return <p className="text-xs text-gray-400 px-4 py-2">{t('loading')}</p>;
   return (
     <div className="bg-gray-50 px-4 py-3 space-y-1.5">
       {doc.versions.map((v: any) => (
@@ -241,7 +239,7 @@ function VersionHistory({ id, onDownload }: { id: string; onDownload: (id: strin
           <span className="text-gray-400 whitespace-nowrap">
             {v.uploadedBy?.firstName} {v.uploadedBy?.lastName} · {format(new Date(v.createdAt), 'dd/MM/yyyy')}
           </span>
-          <button title="Descarregar" className="text-primary hover:text-primary/70" onClick={() => onDownload(id, v.id)}>
+          <button title={t('download')} className="text-primary hover:text-primary/70" onClick={() => onDownload(id, v.id)}>
             <Download className="w-4 h-4" />
           </button>
         </div>
@@ -253,6 +251,8 @@ function VersionHistory({ id, onDownload }: { id: string; onDownload: (id: strin
 interface Standard { key: string; label: string; canWrite: boolean }
 
 function DocumentsInner() {
+  const t = useTranslations('qualityDocuments');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const params = useSearchParams();
   const [standard, setStandard] = useState(params.get('standard') ?? '');
@@ -292,7 +292,7 @@ function DocumentsInner() {
     qc.invalidateQueries({ queryKey: ['quality-documents'] });
     qc.invalidateQueries({ queryKey: ['quality-document'] });
   };
-  const onError = (e: any) => alert(errMsg(e));
+  const onError = (e: any) => alert(errMsg(e, t('unexpectedError')));
 
   const createMut = useMutation({ mutationFn: (f: FormData) => qualityDocumentsApi.create(f), onSuccess: () => { refresh(); setShowNew(false); }, onError });
   const versionMut = useMutation({ mutationFn: ({ id, f }: { id: string; f: FormData }) => qualityDocumentsApi.addVersion(id, f), onSuccess: () => { refresh(); setVersionFor(null); }, onError });
@@ -323,31 +323,31 @@ function DocumentsInner() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Gestão Documental</h1>
-          <p className="text-sm text-gray-500">Documentos controlados (informação documentada, §7.5), organizados por cláusula, com versões e aprovação.</p>
+          <h1 className="text-xl font-bold text-gray-900">{t('title')}</h1>
+          <p className="text-sm text-gray-500">{t('subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select className="border rounded-lg px-3 py-2 text-sm font-medium bg-white" value={standard} onChange={e => setStandard(e.target.value)}>
             {standards.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
           <select className="border rounded-lg px-3 py-2 text-sm" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-            <option value="">Todos os estados</option>
-            {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            <option value="">{t('allStatuses')}</option>
+            {Object.keys(STATUS).map(k => <option key={k} value={k}>{t(`status.${k}`)}</option>)}
           </select>
           <select className="border rounded-lg px-3 py-2 text-sm" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
-            <option value="">Todos os tipos</option>
-            {Object.entries(DOC_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">{t('allTypes')}</option>
+            {DOC_TYPES.map(k => <option key={k} value={k}>{t(`docType.${k}`)}</option>)}
           </select>
-          {canWrite && <Button size="sm" onClick={() => setShowNew(true)}><Plus className="w-4 h-4 mr-1" /> Novo documento</Button>}
+          {canWrite && <Button size="sm" onClick={() => setShowNew(true)}><Plus className="w-4 h-4 mr-1" /> {t('newDocument')}</Button>}
         </div>
       </div>
 
       {loadingStandards || (current && isLoading) ? (
         <TableSkeleton rows={5} cols={5} />
       ) : !current ? (
-        <EmptyState icon={FileText} title="Sem acesso a documentos" description="A sua função não tem acesso a documentos de nenhum sistema de gestão." />
+        <EmptyState icon={FileText} title={t('noAccessTitle')} description={t('noAccessDesc')} />
       ) : orderedGroups.length === 0 ? (
-        <EmptyState icon={FileText} title={`Sem documentos — ${current.label}`} description="Carregue o manual, procedimentos, instruções e registos, organizados por cláusula." />
+        <EmptyState icon={FileText} title={t('emptyTitle', { standard: current.label })} description={t('emptyDesc')} />
       ) : (
         orderedGroups.map(([clause, items]) => {
           const open = expanded[clause] ?? true;
@@ -356,11 +356,11 @@ function DocumentsInner() {
               <button className="w-full flex items-center gap-2 px-5 py-3 bg-gray-50 border-b text-left"
                 onClick={() => setExpanded(p => ({ ...p, [clause]: !open }))}>
                 {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                <span className="font-semibold text-gray-900">Cláusula {clause}{CLAUSE_TITLES[clause] ? ` — ${CLAUSE_TITLES[clause]}` : ''}</span>
-                <span className="text-xs text-gray-400">{items.length} documento{items.length === 1 ? '' : 's'}</span>
+                <span className="font-semibold text-gray-900">{t('clauseGroup', { clause })}{CLAUSES.includes(clause) ? ` — ${t(`clauses.${clause}`)}` : ''}</span>
+                <span className="text-xs text-gray-400">{t('documentCount', { count: items.length })}</span>
               </button>
               {open && items.map((d: any) => {
-                const st = STATUS[d.status] ?? STATUS.DRAFT;
+                const status = STATUS[d.status] ? d.status : 'DRAFT';
                 const showHist = history[d.id];
                 const canWrite = !!d.canWrite; // per document: a shared document is changed by its primary standard's team
                 const sharedFrom = d.standard !== standard ? standards.find(x => x.key === d.standard)?.label.split(' · ')[0] ?? d.standard.replace('_', ' ') : null;
@@ -373,26 +373,26 @@ function DocumentsInner() {
                       <div className="flex-1 min-w-[200px]">
                         <p className="text-sm font-medium text-gray-900">
                           {d.code ? `${d.code} · ` : ''}{d.title}
-                          {sharedFrom && <span title="Documento da norma indicada, partilhado com esta" className="ml-2 align-middle text-[10px] font-medium rounded-full px-2 py-0.5 bg-violet-100 text-violet-700">Partilhado de {sharedFrom}</span>}
-                          {alsoLabels.length > 0 && <span title="Este documento também serve estas normas" className="ml-2 align-middle text-[10px] font-medium rounded-full px-2 py-0.5 bg-blue-50 text-blue-700">Também: {alsoLabels.join(', ')}</span>}
+                          {sharedFrom && <span title={t('sharedFromHint')} className="ml-2 align-middle text-[10px] font-medium rounded-full px-2 py-0.5 bg-violet-100 text-violet-700">{t('sharedFrom', { standard: sharedFrom })}</span>}
+                          {alsoLabels.length > 0 && <span title={t('alsoHint')} className="ml-2 align-middle text-[10px] font-medium rounded-full px-2 py-0.5 bg-blue-50 text-blue-700">{t('also', { standards: alsoLabels.join(', ') })}</span>}
                         </p>
                         <p className="text-xs text-gray-400">
-                          {DOC_TYPES[d.docType] ?? d.docType} · v{d.currentVersion} · {d.owner?.firstName} {d.owner?.lastName}
-                          {d.reviewDate ? ` · revisão ${format(new Date(d.reviewDate), 'dd/MM/yyyy')}` : ''}
+                          {DOC_TYPES.includes(d.docType) ? t(`docType.${d.docType}`) : d.docType} · v{d.currentVersion} · {d.owner?.firstName} {d.owner?.lastName}
+                          {d.reviewDate ? ` · ${t('reviewOn', { date: format(new Date(d.reviewDate), 'dd/MM/yyyy') })}` : ''}
                         </p>
                       </div>
-                      <span className={`text-xs font-medium rounded-full px-2.5 py-0.5 ${st.cls}`}>{st.label}</span>
+                      <span className={`text-xs font-medium rounded-full px-2.5 py-0.5 ${STATUS[status]}`}>{t(`status.${status}`)}</span>
                       <div className="flex items-center gap-1">
-                        <button title="Descarregar versão atual" className="p-1.5 rounded hover:bg-gray-100" onClick={() => download(d.id)}><Download className="w-4 h-4" /></button>
-                        <button title="Histórico de versões" className="p-1.5 rounded hover:bg-gray-100" onClick={() => setHistory(p => ({ ...p, [d.id]: !showHist }))}><History className="w-4 h-4" /></button>
-                        {canWrite && <button title="Partilhar com outras normas" className="p-1.5 rounded hover:bg-gray-100" onClick={() => setShareFor(d)}><Share2 className="w-4 h-4" /></button>}
-                        {canWrite && <button title="Nova versão" className="p-1.5 rounded hover:bg-gray-100" onClick={() => setVersionFor(d)}><Upload className="w-4 h-4" /></button>}
-                        {canWrite && d.status === 'DRAFT' && <button title="Submeter para revisão" className="p-1.5 rounded hover:bg-amber-50 text-amber-600" onClick={() => actionMut.mutate({ id: d.id, action: 'submit' })}><Send className="w-4 h-4" /></button>}
-                        {canWrite && d.status === 'IN_REVIEW' && <button title="Aprovar" className="p-1.5 rounded hover:bg-green-50 text-green-600" onClick={() => actionMut.mutate({ id: d.id, action: 'approve' })}><CheckCircle2 className="w-4 h-4" /></button>}
-                        {canWrite && d.status !== 'OBSOLETE' && <button title="Marcar obsoleto" className="p-1.5 rounded hover:bg-red-50 text-red-500" onClick={() => actionMut.mutate({ id: d.id, action: 'obsolete' })}><Ban className="w-4 h-4" /></button>}
-                        {canWrite && d.status !== 'DRAFT' && <button title="Voltar a rascunho" className="p-1.5 rounded hover:bg-gray-100" onClick={() => actionMut.mutate({ id: d.id, action: 'revert' })}><RotateCcw className="w-4 h-4" /></button>}
-                        {canWrite && <button title="Eliminar" className="p-1.5 rounded hover:bg-red-50 text-red-500"
-                          onClick={() => { if (confirm(`Eliminar "${d.title}" e todas as suas versões?`)) actionMut.mutate({ id: d.id, action: 'remove' }); }}><Trash2 className="w-4 h-4" /></button>}
+                        <button title={t('downloadCurrent')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => download(d.id)}><Download className="w-4 h-4" /></button>
+                        <button title={t('versionHistory')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => setHistory(p => ({ ...p, [d.id]: !showHist }))}><History className="w-4 h-4" /></button>
+                        {canWrite && <button title={t('shareWithStandards')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => setShareFor(d)}><Share2 className="w-4 h-4" /></button>}
+                        {canWrite && <button title={t('newVersion')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => setVersionFor(d)}><Upload className="w-4 h-4" /></button>}
+                        {canWrite && d.status === 'DRAFT' && <button title={t('submitForReview')} className="p-1.5 rounded hover:bg-amber-50 text-amber-600" onClick={() => actionMut.mutate({ id: d.id, action: 'submit' })}><Send className="w-4 h-4" /></button>}
+                        {canWrite && d.status === 'IN_REVIEW' && <button title={t('approve')} className="p-1.5 rounded hover:bg-green-50 text-green-600" onClick={() => actionMut.mutate({ id: d.id, action: 'approve' })}><CheckCircle2 className="w-4 h-4" /></button>}
+                        {canWrite && d.status !== 'OBSOLETE' && <button title={t('markObsolete')} className="p-1.5 rounded hover:bg-red-50 text-red-500" onClick={() => actionMut.mutate({ id: d.id, action: 'obsolete' })}><Ban className="w-4 h-4" /></button>}
+                        {canWrite && d.status !== 'DRAFT' && <button title={t('revertToDraft')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => actionMut.mutate({ id: d.id, action: 'revert' })}><RotateCcw className="w-4 h-4" /></button>}
+                        {canWrite && <button title={tCommon('delete')} className="p-1.5 rounded hover:bg-red-50 text-red-500"
+                          onClick={() => { if (confirm(t('deleteConfirm', { title: d.title }))) actionMut.mutate({ id: d.id, action: 'remove' }); }}><Trash2 className="w-4 h-4" /></button>}
                       </div>
                     </div>
                     {showHist && <VersionHistory id={d.id} onDownload={download} />}
