@@ -18,6 +18,27 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.30',
+    date: '2026-12-04',
+    title: 'Centro de Confiança público: só os dados da sua organização',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A página pública abre para quem não tem sessão iniciada e mostra os dados da sua organização, em vez de um exemplo ou de um aviso de indisponibilidade. Se o tem ativado, confirme nas definições o que está visível',
+          'Os controlos implementados passam a ser os que estão registados. Sem controlos registados, o número não é mostrado',
+          'Uma auditoria concluída deixa de ser apresentada como «aprovada»',
+          'As auditorias realizadas contam só as concluídas e os fornecedores avaliados só os que têm avaliação',
+          'Se os dados não puderem ser carregados, a página diz isso mesmo, em vez de mostrar uma organização de exemplo',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['O que a organização escolhe não mostrar deixa de ser enviado à página pública'],
+      },
+    ],
+  },
+  {
     version: '2026.12.29',
     date: '2026-12-04',
     title: 'O painel principal mostra apenas dados da sua organização',

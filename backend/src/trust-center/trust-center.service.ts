@@ -25,29 +25,30 @@ export class TrustCenterService {
       },
     });
 
-    if (!org) throw new NotFoundException('Organisation not found');
-    if (!org.trustCenter?.isPublic) throw new NotFoundException('Trust Center not enabled');
+    // One answer for both, so that an anonymous visitor cannot find out which organisations exist.
+    if (!org?.trustCenter?.isPublic) throw new NotFoundException('Trust Center not enabled');
 
     const tc = org.trustCenter;
 
-    // Gather stats
-    const [evidenceCount, auditCount, policyCount, vendorCount, lastAudit] = await Promise.all([
+    // Gather stats. These numbers are published: each one has to be what its label on the page says.
+    const [evidenceCount, auditCount, policyCount, vendorCount, lastAudit, controlsImplemented] = await Promise.all([
       this.prisma.evidence.count({
         where: {
           uploadedBy: { organizationId: org.id },
           status: 'APPROVED',
         },
       }),
-      this.prisma.audit.count({ where: { organizationId: org.id } }),
+      this.prisma.audit.count({ where: { organizationId: org.id, status: 'COMPLETED' } }),
       this.prisma.policy.count({
         where: { organizationId: org.id, status: 'APPROVED' },
       }),
-      this.prisma.vendor.count({ where: { organizationId: org.id } }),
+      this.prisma.vendor.count({ where: { organizationId: org.id, lastAssessedAt: { not: null } } }),
       this.prisma.audit.findFirst({
-        where: { organizationId: org.id, status: 'COMPLETED' },
+        where: { organizationId: org.id, status: 'COMPLETED', completedAt: { not: null } },
         orderBy: { completedAt: 'desc' },
         select: { completedAt: true, title: true },
       }),
+      this.complianceMetrics.getImplementedControlsCount(org.id),
     ]);
 
     // Compute per-project compliance: task DONE ratio per project
@@ -100,13 +101,15 @@ export class TrustCenterService {
         showVendors: tc.showVendors,
         showRisks: tc.showRisks,
       },
+      // A section the organisation hid is not sent at all (null), not merely left out of the page.
       stats: {
         overallScore,
-        evidence: evidenceCount,
-        audits: auditCount,
-        policies: policyCount,
-        vendors: vendorCount,
-        lastAudit,
+        controlsImplemented,
+        evidence: tc.showEvidence ? evidenceCount : null,
+        audits: tc.showAudits ? auditCount : null,
+        policies: tc.showPolicies ? policyCount : null,
+        vendors: tc.showVendors ? vendorCount : null,
+        lastAudit: tc.showAudits ? lastAudit : null,
       },
       projects: tc.showFrameworks ? projectStats : [],
       updatedAt: tc.updatedAt,

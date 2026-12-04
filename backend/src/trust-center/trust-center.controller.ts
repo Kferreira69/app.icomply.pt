@@ -5,13 +5,17 @@ import { TrustCenterService } from './trust-center.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { Public } from '../common/decorators/public.decorator';
 
 @Controller('trust-center')
 export class TrustCenterController {
   constructor(private readonly trustCenterService: TrustCenterService) {}
 
   // ── Public ────────────────────────────────────────────────────
+  // Anonymous visitors: @Public() lifts the global JWT guard. The service only answers for an organisation
+  // that switched its Trust Center on, and only with the sections it chose to show.
 
+  @Public()
   @Get('public/:slug')
   getPublicProfile(@Param('slug') slug: string) {
     return this.trustCenterService.getPublicProfile(slug);
