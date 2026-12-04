@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations, useLocale } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
-import { whistleblowApi } from '@/lib/api';
+import { orgApi, whistleblowApi } from '@/lib/api';
 import {
   Shield, AlertTriangle, Clock, CheckCircle, Search,
   Eye, ChevronRight, Users, BookOpen, FileBarChart2, GraduationCap,
@@ -88,8 +88,15 @@ export default function DenunciasPage() {
     },
   });
 
+  // The public link carries the organisation's own slug: it decides who receives the report.
+  const { data: org } = useQuery({
+    queryKey: ['my-organization'],
+    queryFn: () => orgApi.getCurrent().then(r => r.data),
+  });
+  const slug: string | undefined = org?.slug;
+
   const copyLink = () => {
-    const slug = (window as any).__orgSlug || 'demo';
+    if (!slug) return;
     navigator.clipboard.writeText(`${window.location.origin}/denuncias/submeter?org=${slug}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -121,7 +128,8 @@ export default function DenunciasPage() {
           </div>
           <button
             onClick={copyLink}
-            className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
+            disabled={!slug}
+            className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
           >
             {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
             {copied ? t('copied') : t('copyLink')}

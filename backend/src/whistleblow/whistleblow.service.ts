@@ -7,7 +7,7 @@ import {
 import { PrismaService } from '../common/prisma/prisma.service';
 import { WhistleblowStatus, WhistleblowTimelineEvent } from '../generated/prisma/client';
 import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 
 const WB_CATEGORIES = [
   'CORRUPTION', 'FRAUD', 'BRIBERY', 'CONFLICT_OF_INTEREST', 'ABUSE_OF_POWER', 'EMBEZZLEMENT',
@@ -20,10 +20,16 @@ const WB_CONCLUSION_TYPES = ['SUBSTANTIATED', 'UNSUBSTANTIATED', 'INSUFFICIENT_E
 const MAX_PERSONS = 20;
 const MAX_ATTENDEES = 500;
 
+// Once concluded, the reporter reads the outcome; before that, whatever the manager is drafting stays internal.
+const WB_CLOSED = ['CONCLUDED', 'UNFOUNDED', 'ARCHIVED'];
+
 // ── Reference code generator ──────────────────────────────────
-function generateReferenceCode(seq: number): string {
-  const year = new Date().getFullYear();
-  return `DEN-${year}-${String(seq).padStart(4, '0')}`;
+// Random, not a counter: the column is unique across every organisation (a per-organisation counter made the second
+// organisation collide with the first), and a counter tells an anonymous reporter how many reports there are.
+const REFERENCE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // no 0/O or 1/I: people copy it by hand
+function generateReferenceCode(): string {
+  const suffix = Array.from({ length: 6 }, () => REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)]).join('');
+  return `DEN-${new Date().getFullYear()}-${suffix}`;
 }
 
 function generateSecureToken(): string {
@@ -36,23 +42,55 @@ export class WhistleblowService {
 
   // ── Public: Submit Report ────────────────────────────────────
 
+  /**
+   * The anonymous channel of an organisation. The body is checked before the organisation is looked up, so a
+   * request without a valid report does not tell whether a slug exists.
+   */
+  async submitBySlug(orgSlug: string, dto: any) {
+    const input = this.parseReport(dto);
+    const org = await this.prisma.organization.findFirst({
+      where: { slug: orgSlug, isActive: true },
+      select: { id: true },
+    });
+    // Never answer 2xx here: the page would tell the reporter that the report was received.
+    if (!org) throw new NotFoundException('Organização não encontrada.');
+    return this.createReport(org.id, input);
+  }
+
   async submitReport(organizationId: string, dto: any) {
-    // Validate and normalise the public body first. Reporter identity is only ever kept for non-anonymous
-    // reports (anonymous is the default, also when the flag is missing).
+    return this.createReport(organizationId, this.parseReport(dto));
+  }
+
+  // Validate and normalise the public body: only the fields below are ever read from it. Reporter identity is
+  // only ever kept for non-anonymous reports (anonymous is the default, also when the flag is missing).
+  private parseReport(dto: any) {
     const isAnonymous = dto?.isAnonymous === undefined || dto?.isAnonymous === null
       ? true
       : boolStrict(dto.isAnonymous, 'isAnonymous');
-    const category = oneOf(dto?.category, WB_CATEGORIES, 'Categoria');
-    const subject = required(dto?.subject, 'Assunto', 300);
-    const description = required(dto?.description, 'Descrição', 20000);
-    const incidentDate = date(dto?.incidentDate, 'Data do incidente');
-    const persons = this.cleanPersons(dto?.persons);
+    return {
+      persons: this.cleanPersons(dto?.persons),
+      data: {
+        isAnonymous,
+        category: oneOf(dto?.category, WB_CATEGORIES, 'Categoria'),
+        subject: required(dto?.subject, 'Assunto', 300),
+        description: required(dto?.description, 'Descrição', 20000),
+        incidentDate: date(dto?.incidentDate, 'Data do incidente') ?? undefined,
+        incidentLocation: text(dto?.incidentLocation, 300),
+        repeatOffense: dto?.repeatOffense === undefined || dto?.repeatOffense === null ? false : boolStrict(dto.repeatOffense, 'repeatOffense'),
+        witnesses: text(dto?.witnesses, 2000),
+        // Reporter info (only if not anonymous). The relation too: the page only asks for it when identified.
+        reporterName: isAnonymous ? null : text(dto?.reporterName, 200),
+        reporterEmail: isAnonymous ? null : text(dto?.reporterEmail, 254),
+        reporterPhone: isAnonymous ? null : text(dto?.reporterPhone, 50),
+        reporterDept: isAnonymous ? null : text(dto?.reporterDept, 200),
+        reporterRelation: isAnonymous ? null : text(dto?.reporterRelation, 50),
+      },
+    };
+  }
 
-    // Count existing reports to generate sequential reference code
-    const count = await this.prisma.whistleblowReport.count({
-      where: { organizationId },
-    });
-    const referenceCode = generateReferenceCode(count + 1);
+  private async createReport(organizationId: string, { data, persons }: ReturnType<WhistleblowService['parseReport']>) {
+    const { isAnonymous } = data;
+    const referenceCode = generateReferenceCode();
     const secureToken = generateSecureToken();
 
     const now = new Date();
@@ -61,23 +99,10 @@ export class WhistleblowService {
 
     const report = await this.prisma.whistleblowReport.create({
       data: {
+        ...data,
         organizationId,
         referenceCode,
         secureToken,
-        isAnonymous,
-        category,
-        subject,
-        description,
-        incidentDate: incidentDate ?? undefined,
-        incidentLocation: text(dto?.incidentLocation, 300),
-        repeatOffense: dto?.repeatOffense === undefined || dto?.repeatOffense === null ? false : boolStrict(dto.repeatOffense, 'repeatOffense'),
-        witnesses: text(dto?.witnesses, 2000),
-        // Reporter info (only if not anonymous)
-        reporterName: isAnonymous ? null : text(dto?.reporterName, 200),
-        reporterEmail: isAnonymous ? null : text(dto?.reporterEmail, 254),
-        reporterPhone: isAnonymous ? null : text(dto?.reporterPhone, 50),
-        reporterDept: isAnonymous ? null : text(dto?.reporterDept, 200),
-        reporterRelation: text(dto?.reporterRelation, 50),
         ackDeadline,
         resolutionDeadline,
       },
@@ -148,6 +173,7 @@ export class WhistleblowService {
       },
     });
     if (!report) throw new NotFoundException('Denúncia não encontrada.');
+    if (!WB_CLOSED.includes(report.status)) return { ...report, conclusionSummary: null, conclusionType: null };
     return report;
   }
 

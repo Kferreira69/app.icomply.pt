@@ -1,7 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { whistleblowApi } from '@/lib/api';
@@ -31,13 +30,12 @@ interface Person {
 export default function SubmitWhistleblowPage() {
   const t = useTranslations('whistleblow');
   const locale = useLocale();
-  // orgSlug can be passed via query param or embedded in URL
-  const [orgSlug] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('org') || 'default';
-    }
-    return 'default';
-  });
+  // Which organisation's channel this is comes in the link (?org=). There is no fallback: a report must never
+  // reach an organisation the reporter did not choose. null = not read yet.
+  const [orgSlug, setOrgSlug] = useState<string | null>(null);
+  useEffect(() => {
+    setOrgSlug(new URLSearchParams(window.location.search).get('org')?.trim() ?? '');
+  }, []);
 
   const [step, setStep] = useState<Step>('form');
   const [isAnonymous, setIsAnonymous] = useState(true);
@@ -95,7 +93,7 @@ export default function SubmitWhistleblowPage() {
   };
 
   const handleSubmit = async () => {
-    if (!validate()) return;
+    if (!orgSlug || !validate()) return;
     setSubmitting(true);
     try {
       const res = await whistleblowApi.submit(orgSlug, {
@@ -104,10 +102,20 @@ export default function SubmitWhistleblowPage() {
         persons: persons.filter(p => p.name.trim()),
         incidentDate: form.incidentDate || undefined,
       });
-      setResult(res.data);
-      setStep('success');
+      // Only an answer with the reporter's token means the report was recorded.
+      if (res.data?.secureToken) {
+        setResult(res.data);
+        setStep('success');
+      } else {
+        setErrors({ submit: t('public.error.submit') });
+      }
     } catch (err: any) {
-      setErrors({ submit: err.response?.data?.message || t('public.error.submit') });
+      const status = err.response?.status;
+      setErrors({
+        submit: status === 404 ? t('public.error.orgNotFound')
+          : status === 429 ? t('public.error.tooMany')
+          : err.response?.data?.message || t('public.error.submit'),
+      });
     }
     setSubmitting(false);
   };
@@ -172,12 +180,24 @@ export default function SubmitWhistleblowPage() {
 
           <div className="mt-6 text-center">
             <a
-              href={`/denuncias/estado?token=${result.secureToken}`}
+              href={`/denuncias/estado?token=${result.secureToken}&org=${encodeURIComponent(orgSlug ?? '')}`}
               className="inline-block px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
             >
               {t('public.checkStatusLink')}
             </a>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (orgSlug === '') {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8 text-center">
+          <AlertCircle className="w-10 h-10 text-amber-500 mx-auto mb-4" />
+          <h1 className="text-xl font-bold text-gray-900">{t('public.noOrgTitle')}</h1>
+          <p className="text-gray-500 mt-2 text-sm">{t('public.noOrgText')}</p>
         </div>
       </div>
     );

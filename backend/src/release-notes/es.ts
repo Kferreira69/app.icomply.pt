@@ -70,6 +70,20 @@ export const RELEASES_ES: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.31': {
+    title: "Canal de denuncias y formularios abiertos a quien no tiene cuenta",
+    items: [
+      [
+        "Quien no tiene cuenta puede volver a presentar una denuncia, consultar su estado y responder a un formulario compartido por enlace.",
+        "«Copiar enlace público» copia ahora el enlace del canal de su organización. Si difundió un enlace copiado antes, sustitúyalo.",
+        "Una denuncia que no queda registrada deja de darse por recibida.",
+        "Las respuestas a los formularios se verifican: campos obligatorios y opciones previstas.",
+      ],
+      [
+        "Más privacidad para quien denuncia, también con los nuevos códigos de referencia, que dejan de ser consecutivos.",
+      ],
+    ],
+  },
   '2026.12.30': {
     title: "Trust Center público: solo los datos de su organización",
     items: [
