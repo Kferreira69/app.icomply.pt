@@ -59,8 +59,9 @@ export class StorageService implements OnModuleInit {
     mimeType: string,
     folder = 'evidence',
   ): Promise<{ key: string; url: string | null; size: number }> {
-    const ext = (originalName.split('.').pop() || 'bin').toLowerCase();
-    const key = `${folder}/${uuid()}.${ext}`;
+    // The key is ours: only a plain extension is taken from the name the user gave.
+    const given = (originalName.split('.').pop() || '').toLowerCase();
+    const key = `${folder}/${uuid()}.${/^[a-z0-9]{1,12}$/.test(given) ? given : 'bin'}`;
 
     if (this.useS3 && this.s3) {
       await this.s3.send(new PutObjectCommand({
@@ -68,7 +69,8 @@ export class StorageService implements OnModuleInit {
         Key: key,
         Body: buffer,
         ContentType: mimeType,
-        Metadata: { originalName },
+        // Metadata travels in HTTP headers: anything outside ASCII makes the storage server refuse the whole upload.
+        Metadata: { originalname: encodeURIComponent(Array.from(originalName).slice(0, 150).join('')) },
       }));
       const url = await this.getPresignedUrl(key);
       return { key, url, size: buffer.length };

@@ -17,7 +17,7 @@ Every piece of evidence can be downloaded from the Evidence screen, under the na
 
 - Novo botão para descarregar cada evidência.
 - A descarga no Portal do Auditor e nos pedidos de suporte volta a funcionar.
-- Os nomes de ficheiros com acentos ficam como foram carregados.
+- Os ficheiros com acentos no nome carregam sem erro (2026.12.41) e ficam com o nome com que foram carregados.
 - Acesso aos ficheiros apenas com sessão iniciada ou com uma ligação de auditor válida.
 
 ## News / LinkedIn (EN)
@@ -25,7 +25,7 @@ Every piece of evidence can be downloaded from the Evidence screen, under the na
 
 - A new button downloads each piece of evidence.
 - Downloads in the Auditor Portal and in support requests work again.
-- File names with accents are kept as uploaded.
+- Files with accented names upload without errors (2026.12.41) and keep the name they were uploaded with.
 - Files are only reachable when signed in or with a valid auditor link.
 
 ## FAQ (PT)
@@ -63,7 +63,7 @@ Every piece of evidence can be downloaded from the Evidence screen, under the na
 - Description (EN): Keep your compliance evidence and let auditors download it through a link with an expiry date, with no account and no public files.
 
 ## Checklist antes de publicar
-- [ ] Versão 2026.12.38 em produção
+- [ ] Versões 2026.12.38 e 2026.12.41 em produção
 - [ ] Texto PT aprovado (Elementor) e tradução EN (WPML)
 - [ ] Limpar a cache do site
 - [ ] Confirmar que a página não promete mais do que a aplicação faz

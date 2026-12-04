@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.41': {
+    title: "Fichiers avec des accents dans le nom",
+    items: [[
+      "Le téléversement d’un fichier dont le nom contient des accents ne provoque plus d’erreur : preuves, pièces jointes du support et des politiques.",
+      "Les rapports « Lacunes de preuves » et « Rapport d’audit » sont de nouveau générés.",
+    ]],
+  },
   '2026.12.38': {
     title: 'Téléchargement des preuves et des pièces jointes',
     items: [

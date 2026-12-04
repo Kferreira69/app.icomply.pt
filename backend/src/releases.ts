@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.41',
+    date: '2026-12-04',
+    title: 'Ficheiros com acentos no nome',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Carregar um ficheiro com acentos no nome deixa de dar erro: evidências, anexos de suporte e anexos de políticas.',
+          'Os relatórios «Lacunas de Evidência» e «Relatório de Auditoria» voltam a ser gerados.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.38',
     date: '2026-12-04',
     title: 'Descarga de evidências e anexos',
