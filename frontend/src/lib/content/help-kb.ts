@@ -186,7 +186,7 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como descarregar ficheiros: evidências, portal do auditor e anexos de suporte',
-        body: 'Evidências: cada linha com ficheiro tem o botão de descarregar no fim. O ficheiro sai com o nome com que foi carregado.\n\nPortal do auditor: quem recebe a ligação descarrega as evidências sem conta, se a sessão incluir a permissão Evidências. A ligação deixa de servir quando a sessão expira ou é desativada.\n\nSuporte: em Ajuda → Suporte, abre o pedido e clica no nome do anexo. A equipa de suporte descarrega-o da mesma forma.\n\nOs ficheiros não têm endereço público: é preciso ter sessão iniciada ou uma ligação de auditor válida.',
+        body: 'Evidências: cada linha com ficheiro tem o botão de descarregar no fim. O ficheiro sai com o nome com que foi carregado.\n\nPortal do auditor: quem recebe a ligação descarrega as evidências ligadas a projetos, sem conta, se a sessão incluir a permissão Evidências. A ligação deixa de servir quando a sessão expira ou é desativada.\n\nSuporte: em Ajuda → Suporte, abre o pedido e clica no nome do anexo. A equipa de suporte descarrega-o da mesma forma.\n\nOs ficheiros não têm endereço público: é preciso ter sessão iniciada ou uma ligação de auditor válida.',
       },
       {
         title: 'Como ligar evidências a controlos ISO 27001',

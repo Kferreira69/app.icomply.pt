@@ -139,7 +139,7 @@ export const helpContent: Record<string, HelpContent> = {
       },
       {
         heading: 'Descarregar ficheiros',
-        text: 'Use o botão no fim de cada linha para descarregar o ficheiro, com o nome com que foi carregado. No portal do auditor a descarga está disponível quando a sessão inclui as evidências.',
+        text: 'Use o botão no fim de cada linha para descarregar o ficheiro, com o nome com que foi carregado. No portal do auditor a descarga está disponível quando a sessão inclui as evidências, para as que estão ligadas a um projeto.',
       },
     ],
     tips: [

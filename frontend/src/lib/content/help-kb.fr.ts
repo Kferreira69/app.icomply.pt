@@ -165,7 +165,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Comment télécharger des fichiers : preuves, portail de l’auditeur et pièces jointes du support',
-          body: 'Preuves : chaque ligne avec un fichier a un bouton de téléchargement à la fin. Le fichier garde le nom sous lequel il a été téléversé.\n\nPortail de l’auditeur : la personne qui reçoit le lien télécharge les preuves sans compte, si la session comprend l’autorisation Preuves. Le lien cesse de fonctionner quand la session expire ou est désactivée.\n\nSupport : dans Aide → Support, ouvrez la demande et cliquez sur le nom de la pièce jointe. L’équipe de support la télécharge de la même façon.\n\nLes fichiers n’ont pas d’adresse publique : il faut être connecté ou disposer d’un lien d’auditeur valide.',
+          body: 'Preuves : chaque ligne avec un fichier a un bouton de téléchargement à la fin. Le fichier garde le nom sous lequel il a été téléversé.\n\nPortail de l’auditeur : la personne qui reçoit le lien télécharge les preuves liées à des projets, sans compte, si la session comprend l’autorisation Preuves. Le lien cesse de fonctionner quand la session expire ou est désactivée.\n\nSupport : dans Aide → Support, ouvrez la demande et cliquez sur le nom de la pièce jointe. L’équipe de support la télécharge de la même façon.\n\nLes fichiers n’ont pas d’adresse publique : il faut être connecté ou disposer d’un lien d’auditeur valide.',
         },
         {
           title: 'Comment relier des preuves aux mesures ISO 27001',

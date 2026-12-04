@@ -124,7 +124,7 @@ const content: Record<string, HelpContent> = {
       },
       {
         heading: 'Télécharger des fichiers',
-        text: 'Utilisez le bouton à la fin de chaque ligne pour télécharger le fichier, sous le nom avec lequel il a été téléversé. Dans le portail de l’auditeur, le téléchargement est disponible quand la session comprend les preuves.',
+        text: 'Utilisez le bouton à la fin de chaque ligne pour télécharger le fichier, sous le nom avec lequel il a été téléversé. Dans le portail de l’auditeur, le téléchargement est disponible quand la session comprend les preuves, pour celles liées à un projet.',
       },
     ],
     tips: [

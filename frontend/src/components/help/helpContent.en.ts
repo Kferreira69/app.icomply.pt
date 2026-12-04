@@ -124,7 +124,7 @@ const content: Record<string, HelpContent> = {
       },
       {
         heading: 'Downloading files',
-        text: 'Use the button at the end of each row to download the file, with the name it was uploaded with. In the auditor portal the download is available when the session includes evidence.',
+        text: 'Use the button at the end of each row to download the file, with the name it was uploaded with. In the auditor portal the download is available when the session includes evidence, for the items linked to a project.',
       },
     ],
     tips: [

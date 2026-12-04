@@ -165,7 +165,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Cómo descargar archivos: evidencias, portal del auditor y adjuntos de soporte',
-          body: 'Evidencias: cada fila con archivo tiene al final el botón de descarga. El archivo conserva el nombre con el que se cargó.\n\nPortal del auditor: quien recibe el enlace descarga las evidencias sin cuenta, si la sesión incluye el permiso Evidencias. El enlace deja de funcionar cuando la sesión caduca o se desactiva.\n\nSoporte: en Ayuda → Soporte, abra la solicitud y haga clic en el nombre del adjunto. El equipo de soporte lo descarga de la misma forma.\n\nLos archivos no tienen dirección pública: es necesario haber iniciado sesión o tener un enlace de auditor válido.',
+          body: 'Evidencias: cada fila con archivo tiene al final el botón de descarga. El archivo conserva el nombre con el que se cargó.\n\nPortal del auditor: quien recibe el enlace descarga las evidencias vinculadas a proyectos, sin cuenta, si la sesión incluye el permiso Evidencias. El enlace deja de funcionar cuando la sesión caduca o se desactiva.\n\nSoporte: en Ayuda → Soporte, abra la solicitud y haga clic en el nombre del adjunto. El equipo de soporte lo descarga de la misma forma.\n\nLos archivos no tienen dirección pública: es necesario haber iniciado sesión o tener un enlace de auditor válido.',
         },
         {
           title: 'Cómo vincular evidencias a controles ISO 27001',

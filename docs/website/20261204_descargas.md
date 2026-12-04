@@ -5,12 +5,12 @@ Só descreve o que existe na versão 2026.12.31. **Publicar apenas depois de a v
 ## Texto para a página de funcionalidades (PT)
 **Evidências à mão, para a equipa e para o auditor**
 
-Cada evidência pode ser descarregada no ecrã Evidências, com o nome com que foi carregada. O auditor externo descarrega no Portal do Auditor, sem conta, apenas o que a sessão que lhe foi dada permite ver. Os ficheiros não têm endereço público.
+Cada evidência pode ser descarregada no ecrã Evidências, com o nome com que foi carregada. O auditor externo descarrega no Portal do Auditor, sem conta, apenas o que a sessão que lhe foi dada permite ver (as evidências ligadas a projetos). Os ficheiros não têm endereço público.
 
 ## Features page text (EN)
 **Evidence at hand, for your team and your auditor**
 
-Every piece of evidence can be downloaded from the Evidence screen, under the name it was uploaded with. External auditors download from the Auditor Portal, without an account, only what the session given to them allows. Files have no public address.
+Every piece of evidence can be downloaded from the Evidence screen, under the name it was uploaded with. External auditors download from the Auditor Portal, without an account, only what the session given to them allows (evidence linked to projects). Files have no public address.
 
 ## Notícia / LinkedIn (PT)
 **Descarga de evidências e anexos**

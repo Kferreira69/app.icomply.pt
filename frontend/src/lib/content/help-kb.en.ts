@@ -165,7 +165,7 @@ const text: HelpKbText = {
         },
         {
           title: 'How to download files: evidence, auditor portal and support attachments',
-          body: 'Evidence: each row with a file has a download button at the end. The file keeps the name it was uploaded with.\n\nAuditor portal: whoever receives the link downloads the evidence without an account, if the session includes the Evidence permission. The link stops working when the session expires or is deactivated.\n\nSupport: in Help → Support, open the request and click the attachment name. The support team downloads it the same way.\n\nFiles have no public address: you need to be signed in or to have a valid auditor link.',
+          body: 'Evidence: each row with a file has a download button at the end. The file keeps the name it was uploaded with.\n\nAuditor portal: whoever receives the link downloads the evidence linked to projects, without an account, if the session includes the Evidence permission. The link stops working when the session expires or is deactivated.\n\nSupport: in Help → Support, open the request and click the attachment name. The support team downloads it the same way.\n\nFiles have no public address: you need to be signed in or to have a valid auditor link.',
         },
         {
           title: 'How to link evidence to ISO 27001 controls',
