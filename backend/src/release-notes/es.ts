@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.29': {
+    title: "El panel principal muestra solo los datos de su organización",
+    items: [[
+      "Sin historial registrado, la evolución del cumplimiento lo indica en lugar de dibujar una curva de ejemplo.",
+      "Auditorías, acciones correctivas, riesgos críticos, plazos y cobertura por norma reflejan ahora lo registrado.",
+      "Ahora se cuentan los incidentes críticos abiertos (RGPD, NIS2, DORA e ITSM).",
+    ]],
+  },
   '2026.12.27': {
     title: "Pantallas de Gobernanza legibles",
     items: [[

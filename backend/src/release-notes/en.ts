@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.29': {
+    title: "The main dashboard shows only your organisation's data",
+    items: [[
+      "With no recorded history, the compliance trend says so instead of drawing an example curve.",
+      "Audits, corrective actions, critical risks, deadlines and coverage by standard now reflect what is recorded.",
+      "Open critical incidents are now counted (GDPR, NIS2, DORA and ITSM).",
+    ]],
+  },
   '2026.12.27': {
     title: "Readable Governance screens",
     items: [[

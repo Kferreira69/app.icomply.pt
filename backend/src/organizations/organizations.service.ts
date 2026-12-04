@@ -112,6 +112,15 @@ export class OrganizationsService {
     const totalProjects   = projects.reduce((s, p) => s + p._count, 0);
     const openRisks       = riskGroups.filter(r => r.status !== 'CLOSED').reduce((s, r) => s + r._count, 0);
 
+    // ── Open incidents of the highest severity, in every register that has them ──
+    // (DORA has no CRITICAL level: its highest is MAJOR)
+    const [gdprIncidents, nis2Incidents, doraIncidents, itsmIncidents] = await Promise.all([
+      this.prisma.breachNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { not: 'CLOSED' } } }),
+      this.prisma.nis2IncidentNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { not: 'CLOSED' } } }),
+      this.prisma.doraIncident.count({ where: { organizationId, severity: 'MAJOR', status: { in: ['OPEN', 'INVESTIGATING'] } } }),
+      this.prisma.itsmIncident.count({ where: { organizationId, severity: 'CRITICAL', status: { notIn: ['RESOLVED', 'CLOSED', 'CANCELLED'] } } }),
+    ]);
+
     // ── Compliance scores per domain (approximate from control implementation) ──
     const [
       soaScore, nis2Score, cisScore, soc2Score, iso27701Score,
@@ -183,6 +192,10 @@ export class OrganizationsService {
       risks: { open: openRisks, high: highRisks, noTreatment: noTreatmentRisks, byStatus: riskGroups },
       evidence: { pending: pendingEvidence, expiringSoon: expiringEvidence },
       capa: { open: openCapas, overdue: overdueCapas },
+      incidents: {
+        critical: gdprIncidents + nis2Incidents + doraIncidents + itsmIncidents,
+        bySource: { gdpr: gdprIncidents, nis2: nis2Incidents, dora: doraIncidents, itsm: itsmIncidents },
+      },
       policies: { total: totalPolicies, needsReview: reviewPolicies },
       gdpr: { openDsar, overdueDsar },
       audits: { active: activeAudits, openFindings },

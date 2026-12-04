@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.29',
+    date: '2026-12-04',
+    title: 'O painel principal mostra apenas dados da sua organização',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Sem histórico registado, a evolução da conformidade indica isso mesmo, em vez de desenhar uma curva de exemplo.',
+          'Auditorias, ações corretivas, riscos críticos, prazos e cobertura por norma passam a refletir o que está registado.',
+          'Os incidentes críticos em aberto passam a ser contados (RGPD, NIS2, DORA e ITSM).',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.27',
     date: '2026-12-04',
     title: 'Leitura dos ecrãs de Governação',
