@@ -170,6 +170,7 @@
     "updated": "Atualizado",
     "view": "Ver",
     "download": "Descarregar",
+    "downloadFailed": "Não foi possível descarregar o ficheiro.",
     "upload": "Carregar",
     "error": "Erro",
     "success": "Sucesso",
@@ -8390,7 +8391,6 @@
       "category": "Categoria",
       "version": "Versão"
     },
-    "view": "Ver",
     "noRequests": "Sem pedidos ainda",
     "response": "Resposta:",
     "type": "Tipo",

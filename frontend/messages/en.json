@@ -170,6 +170,7 @@
     "updated": "Updated",
     "view": "View",
     "download": "Download",
+    "downloadFailed": "The file could not be downloaded.",
     "upload": "Upload",
     "error": "Error",
     "success": "Success",
@@ -8390,7 +8391,6 @@
       "category": "Category",
       "version": "Version"
     },
-    "view": "View",
     "noRequests": "No requests yet",
     "response": "Reply:",
     "type": "Type",

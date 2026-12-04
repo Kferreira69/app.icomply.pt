@@ -3,6 +3,12 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { EvidenceStatus } from '../generated/prisma/client';
+import { safeFileName } from '../common/storage/upload-rules';
+
+export const EVIDENCE_FILE_GONE = 'O ficheiro desta evidência já não está disponível.';
+
+/** The stored URL points at the storage server and never leaves the API: files are read through download(). */
+const withoutStorageUrl = <T extends { s3Url?: string | null }>({ s3Url, ...evidence }: T) => evidence;
 
 @Injectable()
 export class EvidenceService {
@@ -28,22 +34,21 @@ export class EvidenceService {
   ) {
     if (!file) throw new BadRequestException('No file provided');
 
-    const { key, url, size } = await this.storage.uploadFile(
+    const { key, size } = await this.storage.uploadFile(
       file.buffer,
       file.originalname,
       file.mimetype,
       `evidence/${organizationId}`,
     );
 
-    return this.prisma.evidence.create({
+    const created = await this.prisma.evidence.create({
       data: {
         title: metadata.title,
         description: metadata.description,
-        fileName: file.originalname,
+        fileName: safeFileName(file.originalname),
         fileSize: size,
         mimeType: file.mimetype,
         s3Key: key,
-        s3Url: url,
         uploadedById,
         projectId: metadata.projectId || null,
         taskId: metadata.taskId || null,
@@ -57,6 +62,7 @@ export class EvidenceService {
         uploadedBy: { select: { id: true, firstName: true, lastName: true } },
       },
     });
+    return withoutStorageUrl(created);
   }
 
   async findAll(
@@ -90,7 +96,7 @@ export class EvidenceService {
       this.prisma.evidence.count({ where }),
     ]);
 
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data: data.map(withoutStorageUrl), total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   async findOne(id: string, organizationId: string) {
@@ -105,9 +111,18 @@ export class EvidenceService {
     });
     if (!ev) throw new NotFoundException('Evidence not found');
 
-    // Refresh presigned URL
-    const freshUrl = await this.storage.getPresignedUrl(ev.s3Key);
-    return { ...ev, s3Url: freshUrl };
+    return withoutStorageUrl(ev);
+  }
+
+  async download(id: string, organizationId: string) {
+    const ev = await this.prisma.evidence.findFirst({
+      where: { id, uploadedBy: { organizationId } },
+      select: { s3Key: true, fileName: true },
+    });
+    if (!ev) throw new NotFoundException('Evidence not found');
+    const buffer = await this.storage.readFile(ev.s3Key);
+    if (!buffer) throw new NotFoundException(EVIDENCE_FILE_GONE);
+    return { buffer, fileName: ev.fileName };
   }
 
   async updateStatus(id: string, status: EvidenceStatus, organizationId: string) {
@@ -119,7 +134,7 @@ export class EvidenceService {
     if (status === EvidenceStatus.APPROVED && before?.status !== EvidenceStatus.APPROVED) {
       emitDomainEvent(organizationId, 'evidence.approved', { id, title: updated?.title, expiresAt: updated?.expiresAt });
     }
-    return updated;
+    return withoutStorageUrl(updated);
   }
 
   async bulkUpdateStatus(ids: string[], status: EvidenceStatus, organizationId: string) {

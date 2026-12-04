@@ -18,6 +18,29 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.31',
+    date: '2026-12-04',
+    title: 'Descarga de evidências e anexos',
+    changes: [
+      {
+        kind: 'novo',
+        items: ['No ecrã Evidências, cada ficheiro pode ser descarregado.'],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Portal do auditor: a descarga das evidências passa a funcionar.',
+          'Os anexos dos pedidos de suporte voltam a poder ser descarregados.',
+          'Os nomes de ficheiros com acentos ficam como foram carregados.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da proteção no acesso aos ficheiros guardados.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.29',
     date: '2026-12-04',
     title: 'O painel principal mostra apenas dados da sua organização',

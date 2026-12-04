@@ -42,7 +42,7 @@ function make(opts: { env?: string; staffUsers?: any[] } = {}) {
     ticketAttachment: { findUnique: jest.fn() },
     $transaction: jest.fn(async (ops: any[]) => Promise.all(ops)),
   };
-  const storage: any = { getPresignedUrl: jest.fn().mockResolvedValue('http://s/x') };
+  const storage: any = { readFile: jest.fn().mockResolvedValue(Buffer.from('x')) };
   const mail: any = { sendTicketEmail: jest.fn().mockResolvedValue(undefined), appLink: (p: string) => `https://app.test${p}` };
   const config: any = { get: jest.fn((k: string, d?: any) => (k === 'SUPPORT_NOTIFY_EMAIL' ? opts.env ?? d : d)) };
   const service = new SupportTicketsService(prisma, storage, mail, config);
@@ -230,16 +230,24 @@ describe('SupportTicketsService — updates and attachments', () => {
   });
 
   it('attachments follow the ticket\'s visibility; internal notes\' files are staff-only', async () => {
-    const { service, prisma } = make();
-    const res = { redirect: jest.fn() };
-    prisma.ticketAttachment.findUnique.mockResolvedValue({ s3Key: 'k', ticket: { userId: 'author' }, reply: null });
-    await service.downloadAttachment('a1', 'author', res);
-    await service.downloadAttachment('a1', 'agent', res);
-    expect(res.redirect).toHaveBeenCalledTimes(2);
-    await expect(service.downloadAttachment('a1', 'other', res)).rejects.toBeInstanceOf(NotFoundException);
-    prisma.ticketAttachment.findUnique.mockResolvedValue({ s3Key: 'k', ticket: { userId: 'author' }, reply: { isInternal: true } });
-    await expect(service.downloadAttachment('a1', 'author', res)).rejects.toBeInstanceOf(NotFoundException);
-    await service.downloadAttachment('a1', 'agent', res);
+    const { service, prisma, storage } = make();
+    prisma.ticketAttachment.findUnique.mockResolvedValue({ s3Key: 'k', fileName: 'erro.png', ticket: { userId: 'author' }, reply: null });
+    expect(await service.downloadAttachment('a1', 'author')).toEqual({ buffer: Buffer.from('x'), fileName: 'erro.png' });
+    await service.downloadAttachment('a1', 'agent');
+    expect(storage.readFile).toHaveBeenCalledTimes(2);
+    await expect(service.downloadAttachment('a1', 'other')).rejects.toBeInstanceOf(NotFoundException);
+    prisma.ticketAttachment.findUnique.mockResolvedValue({ s3Key: 'k', fileName: 'erro.png', ticket: { userId: 'author' }, reply: { isInternal: true } });
+    await expect(service.downloadAttachment('a1', 'author')).rejects.toBeInstanceOf(NotFoundException);
+    await service.downloadAttachment('a1', 'agent');
+    // a refused request never touches the storage
+    expect(storage.readFile).toHaveBeenCalledTimes(3);
+  });
+
+  it('an attachment whose file is gone from storage is a 404, not an empty download', async () => {
+    const { service, prisma, storage } = make();
+    prisma.ticketAttachment.findUnique.mockResolvedValue({ s3Key: 'k', fileName: 'erro.png', ticket: { userId: 'author' }, reply: null });
+    storage.readFile.mockResolvedValue(null);
+    await expect(service.downloadAttachment('a1', 'author')).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('only the author or staff can attach files to a ticket', async () => {

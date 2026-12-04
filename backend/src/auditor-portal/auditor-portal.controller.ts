@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { sendAttachment } from '../common/storage/attachment';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -63,6 +65,18 @@ export class AuditorPortalController {
   @ApiOperation({ summary: 'Get auditor portal data by token' })
   getPortal(@Param('token') token: string) {
     return this.svc.getPortal(token);
+  }
+
+  @Public()
+  @Get('public/:token/evidence/:evidenceId/download')
+  @ApiOperation({ summary: 'Auditor downloads an evidence file (needs the EVIDENCE permission)' })
+  async downloadEvidence(
+    @Param('token') token: string,
+    @Param('evidenceId') evidenceId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.svc.getEvidenceFile(token, evidenceId);
+    return sendAttachment(res, file.buffer, file.fileName);
   }
 
   @Public()
