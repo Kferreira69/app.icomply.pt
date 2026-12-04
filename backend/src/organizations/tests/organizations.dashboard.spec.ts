@@ -30,4 +30,14 @@ describe('OrganizationsService.getDashboardStats', () => {
       expect(calls[model].where.status).toBeDefined();
     }
   });
+
+  // "open" and "critical" mean here what they mean in each module's own screen
+  it('counts what each register itself shows as open and critical', async () => {
+    const { service, calls } = make();
+    await service.getDashboardStats('org-1');
+    // NIS2: the final report ends the incident; no screen sets CLOSED
+    expect(calls.nis2IncidentNotification.where.status).toEqual({ notIn: ['CLOSED', 'FINAL_REPORT_SENT'] });
+    // ITSM: the form only sets the priority (P1 = critical)
+    expect(calls.itsmIncident.where.OR).toEqual([{ priority: 'P1' }, { severity: 'CRITICAL' }]);
+  });
 });

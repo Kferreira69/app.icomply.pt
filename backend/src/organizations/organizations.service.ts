@@ -113,12 +113,13 @@ export class OrganizationsService {
     const openRisks       = riskGroups.filter(r => r.status !== 'CLOSED').reduce((s, r) => s + r._count, 0);
 
     // ── Open incidents of the highest severity, in every register that has them ──
-    // (DORA has no CRITICAL level: its highest is MAJOR)
+    // (DORA has no CRITICAL level: its highest is MAJOR. The ITSM form sets only the
+    // priority, and P1 is its "critical"; severity arrives through the API only.)
     const [gdprIncidents, nis2Incidents, doraIncidents, itsmIncidents] = await Promise.all([
       this.prisma.breachNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { not: 'CLOSED' } } }),
-      this.prisma.nis2IncidentNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { not: 'CLOSED' } } }),
+      this.prisma.nis2IncidentNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { notIn: ['CLOSED', 'FINAL_REPORT_SENT'] } } }),
       this.prisma.doraIncident.count({ where: { organizationId, severity: 'MAJOR', status: { in: ['OPEN', 'INVESTIGATING'] } } }),
-      this.prisma.itsmIncident.count({ where: { organizationId, severity: 'CRITICAL', status: { notIn: ['RESOLVED', 'CLOSED', 'CANCELLED'] } } }),
+      this.prisma.itsmIncident.count({ where: { organizationId, OR: [{ priority: 'P1' }, { severity: 'CRITICAL' }], status: { notIn: ['RESOLVED', 'CLOSED', 'CANCELLED'] } } }),
     ]);
 
     // ── Compliance scores per domain (approximate from control implementation) ──

@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.42': {
+    title: "Recuento de incidentes críticos corregido",
+    items: [[
+      "El panel principal cuenta ahora los incidentes de TI abiertos con prioridad P1 (crítica).",
+      "Un incidente NIS2 con el informe final enviado deja de contar como abierto.",
+      "La tarjeta de incidentes críticos abre ahora la lista de incidentes, también en RGPD y NIS2.",
+    ]],
+  },
   '2026.12.41': {
     title: "Archivos con acentos en el nombre",
     items: [[
