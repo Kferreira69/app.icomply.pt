@@ -249,5 +249,8 @@ describe('what the reports count', () => {
 describe('text written in the PDF', () => {
   it('has no character the font cannot draw', () => {
     expect(printable({ a: ['Perte : 125\u202F500 \u{1F600}'], n: 3 })).toEqual({ a: ['Perte : 125\u00A0500 '], n: 3 });
+    // flag, joined emoji with skin tone and keycap: nothing of the sequence is left behind
+    expect(printable('a\u{1F1F5}\u{1F1F9}b\u{1F469}\u{1F3FD}‍\u{1F4BB}c1️⃣d')).toBe('abc1d');
+    expect(printable('© ® ™')).toBe('© ® ™');
   });
 });

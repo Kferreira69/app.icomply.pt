@@ -22,7 +22,7 @@ const FOOTER = 52;
 // Without ligatures "fi" stays two letters when the text of the PDF is searched or copied
 const PLAIN: any = { features: { liga: false, clig: false } };
 
-const NOT_IN_FONT = /(?![©®™])[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
+const NOT_IN_FONT = /(?![©®™])(?:[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|\u{200D}|\u{20E3})/gu;
 
 // French writes thousands with a narrow space the font does not have either.
 const THIN_SPACE = /[\u2007\u2009\u202F]/g;
