@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.44',
+    date: '2026-12-04',
+    title: 'Evidências e pedidos do auditor',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: ['Portal do auditor: um acesso fora da validade já não aceita novos pedidos.'],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço das verificações ao carregar evidências.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.42',
     date: '2026-12-04',
     title: 'Contagem de incidentes críticos corrigida',

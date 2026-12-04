@@ -79,7 +79,6 @@ export const FROM_EN: Record<string, [pt: string, es: string, fr: string]> = {
   'Session not found': ['Sessão não encontrada', 'Sesión no encontrada', 'Session introuvable'],
   'Invalid or expired session': ['Sessão inválida ou expirada', 'Sesión no válida o caducada', 'Session non valide ou expirée'],
   'Session expired': ['Sessão expirada', 'Sesión caducada', 'Session expirée'],
-  'Invalid session': ['Sessão inválida', 'Sesión no válida', 'Session non valide'],
   'Request not found': ['Pedido não encontrado', 'Solicitud no encontrada', 'Demande introuvable'],
   'Project not found': ['Projeto não encontrado', 'Proyecto no encontrado', 'Projet introuvable'],
   'Audit not found': ['Auditoria não encontrada', 'Auditoría no encontrada', 'Audit introuvable'],
