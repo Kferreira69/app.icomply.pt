@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.42': {
+    title: "Critical incident count corrected",
+    items: [[
+      "The main dashboard now counts open IT incidents with priority P1 (critical).",
+      "A NIS2 incident whose final report has been sent no longer counts as open.",
+      "The critical incidents card now opens the incident list, for GDPR and NIS2 too.",
+    ]],
+  },
   '2026.12.41': {
     title: "Files with accented names",
     items: [[

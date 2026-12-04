@@ -32,6 +32,8 @@ const DATE_LOCALES: Record<string, Locale> = { pt, en: enGB, es, fr };
 const rows = (body: any): any[] => (Array.isArray(body) ? body : body?.data ?? []);
 const isOpenCapa = (c: any) => c.status !== 'CLOSED' && c.status !== 'CANCELLED';
 const isOpenAudit = (a: any) => a.status !== 'COMPLETED' && a.status !== 'CANCELLED';
+// where each register of the incidents card lists its incidents
+const INCIDENT_PAGES: Record<string, string> = { gdpr: '/gdpr?tab=breaches', nis2: '/nis2/incidents', dora: '/dora', itsm: '/itsm' };
 
 // ─────────────────────────────────────────────────────────────────
 // SECTION 1 — KPI Strip
@@ -105,7 +107,7 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
   const upcomingDeadlines = upcoming.length;
   const criticalIncidents: number | undefined = dashData?.incidents?.critical;
   // open the first register that has one of the counted incidents
-  const incidentRegister = ['gdpr', 'nis2', 'dora', 'itsm'].find(k => dashData?.incidents?.bySource?.[k] > 0) ?? 'gdpr';
+  const incidentRegister = Object.keys(INCIDENT_PAGES).find(k => dashData?.incidents?.bySource?.[k] > 0) ?? 'gdpr';
 
   const scoreColor =
     complianceScore === undefined ? { bg: 'bg-gray-100', icon: 'text-gray-500' } :
@@ -165,7 +167,7 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
       icon: Zap,
       iconBg: criticalIncidents ? 'bg-red-100' : 'bg-gray-100',
       iconColor: criticalIncidents ? 'text-red-600' : 'text-gray-500',
-      href: `/${incidentRegister}`,
+      href: INCIDENT_PAGES[incidentRegister],
     },
   ];
 
