@@ -18,6 +18,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.27',
+    date: '2026-12-04',
+    title: 'Leitura dos ecrãs de Governação',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: ['Governação: a análise de lacunas, a matriz de cobertura e o horizonte regulatório voltam a ler-se bem'],
+      },
+    ],
+  },
+  {
     version: '2026.12.26',
     date: '2026-12-04',
     title: 'Ecrãs em português, inglês, espanhol e francês',

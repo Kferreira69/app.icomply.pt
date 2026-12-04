@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.27': {
+    title: "Pantallas de Gobernanza legibles",
+    items: [[
+      "Gobernanza: el análisis de brechas, la matriz de cobertura y el horizonte regulatorio vuelven a leerse bien.",
+    ]],
+  },
   '2026.12.26': {
     title: "Pantallas en portugués, inglés, español y francés",
     items: [
