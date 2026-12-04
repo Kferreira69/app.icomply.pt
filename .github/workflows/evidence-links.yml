@@ -1,0 +1,63 @@
+name: Evidence links across organisations
+
+# Manual: counts (verificar) or removes (corrigir) the links from evidence to a project, task or risk of an
+# organisation other than the uploader's, with scripts/evidence-links.sh. The logs are public: counts only.
+# The affected rows and, before correcting, a database copy stay on the VPS in ~/icomply-backups/<env>/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment
+        type: choice
+        required: true
+        options: [ALL, DEV, STAGING, PROD]
+      mode:
+        description: verificar (read only) or corrigir
+        type: choice
+        required: true
+        default: verificar
+        options: [verificar, corrigir]
+
+concurrency:
+  group: evidence-links
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: Evidence links
+    runs-on: ubuntu-latest
+    env:
+      TARGET: ${{ inputs.target }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Run on the VPS
+        run: |
+          set -euo pipefail
+          remote="${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}"
+          incoming="/tmp/evidence-links.$GITHUB_RUN_ID"
+          ssh "$remote" "mkdir -m 700 $incoming"
+          trap 'ssh "$remote" "rm -rf $incoming"' EXIT
+          sed 's/\r$//' scripts/evidence-links.sh > "$RUNNER_TEMP/evidence-links.sh"
+          sed 's/\r$//' scripts/db-backup.sh > "$RUNNER_TEMP/db-backup.sh"
+          scp -q "$RUNNER_TEMP/evidence-links.sh" "$RUNNER_TEMP/db-backup.sh" "$remote:$incoming/"
+          if [ "$TARGET" = "ALL" ]; then targets="DEV STAGING PROD"; else targets="$TARGET"; fi
+          for t in $targets; do
+            case "$t" in
+              DEV)     args="dev dev .env.dev docker-compose.dev.yml" ;;
+              STAGING) args="staging staging .env.staging docker-compose.staging.yml" ;;
+              PROD)    args="production production .env.production docker-compose.vps.yml" ;;
+              *) echo "::error::Unknown target"; exit 1 ;;
+            esac
+            read -r dir env envfile compose <<< "$args"
+            ssh "$remote" "cd /opt/icomply/$dir && BACKUP_KEEP=30 bash $incoming/evidence-links.sh $env $compose $envfile $MODE < /dev/null"
+          done
