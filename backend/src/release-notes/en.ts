@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.26': {
+    title: "Screens in Portuguese, English, Spanish and French",
+    items: [
+      [
+        "Menus, screens, help, documentation, search and public pages follow the chosen language.",
+        "Release notes and error messages arrive in the same language, and dates follow the format of each one.",
+      ],
+      [
+        "Menu headings that appeared in English in the Portuguese version.",
+      ],
+    ],
+  },
   '2026.12.25': {
     title: 'Fundamental rights impact (Article 27 of the AI Act)',
     items: [[

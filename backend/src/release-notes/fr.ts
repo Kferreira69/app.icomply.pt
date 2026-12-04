@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.26': {
+    title: "Écrans en portugais, anglais, espagnol et français",
+    items: [
+      [
+        "Les menus, écrans, aide, documentation, recherche et pages publiques suivent la langue choisie.",
+        "Les nouveautés et les messages d’erreur arrivent dans la même langue, et les dates suivent le format de chacune.",
+      ],
+      [
+        "Titres du menu qui apparaissaient en anglais dans la version portugaise.",
+      ],
+    ],
+  },
   '2026.12.25': {
     title: 'Impact sur les droits fondamentaux (article 27 du règlement sur l’IA)',
     items: [[

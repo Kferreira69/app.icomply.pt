@@ -27,6 +27,16 @@ export const iguardDocsEn: IGuardDocsContent = {
     serverText: 'For Linux/Windows servers. Checks SSH root access, active firewall, pending patches and open ports.',
   },
   install: {
+    comments: {
+      configureToken: 'Configure (replace TOKEN with the token from the iComply panel)',
+      serviceMac: 'Install as a service (LaunchAgent)',
+      download: 'Download (PowerShell as Administrator)',
+      configure: 'Configure',
+      serviceWindows: 'Install as a Windows service',
+      serverScript: 'Installation script (recommended for servers)',
+      serverMode: 'Configure in server mode',
+      serviceSystemd: 'Install as a systemd service',
+    },
     linuxServerHeading: 'Linux Server (server mode)',
     windowsNoteBefore: 'On Windows, SmartScreen may warn about unsigned executable files. Click',
     windowsNoteAction: 'More info → Run anyway',

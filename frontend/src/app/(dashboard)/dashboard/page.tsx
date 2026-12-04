@@ -52,7 +52,8 @@ function KpiCard({ title, value, sub, icon: Icon, iconBg, iconColor, trend, href
     )}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-gray-500 truncate">{title}</p>
+          {/* two lines: the longer titles of some languages do not fit in one */}
+          <p className="text-xs font-medium text-gray-500 line-clamp-2 min-h-8" title={title}>{title}</p>
           <p className="text-3xl font-bold text-gray-900 mt-1 leading-none">{value}</p>
           {sub && <p className="text-xs text-gray-400 mt-1.5 leading-tight">{sub}</p>}
         </div>

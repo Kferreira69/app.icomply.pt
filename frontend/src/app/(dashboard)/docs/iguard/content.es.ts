@@ -27,6 +27,16 @@ export const iguardDocsEs: IGuardDocsContent = {
     serverText: 'Para servidores Linux/Windows. Comprueba el acceso root por SSH, el cortafuegos activo, los parches pendientes y los puertos abiertos.',
   },
   install: {
+    comments: {
+      configureToken: 'Configurar (sustituya TOKEN por el token del panel de iComply)',
+      serviceMac: 'Instalar como servicio (LaunchAgent)',
+      download: 'Descargar (PowerShell como Administrador)',
+      configure: 'Configurar',
+      serviceWindows: 'Instalar como servicio de Windows',
+      serverScript: 'Script de instalación (recomendado para servidores)',
+      serverMode: 'Configurar en modo servidor',
+      serviceSystemd: 'Instalar como servicio systemd',
+    },
     linuxServerHeading: 'Linux Server (modo server)',
     windowsNoteBefore: 'En Windows, SmartScreen puede advertir sobre ejecutables sin firmar. Haga clic en',
     windowsNoteAction: 'Más información → Ejecutar de todas formas',

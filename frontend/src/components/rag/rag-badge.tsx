@@ -9,22 +9,18 @@ import { ChevronDown, Loader2, AlertCircle, CheckCircle2, Circle } from 'lucide-
 
 export type RagStatus = 'RED' | 'AMBER' | 'GREEN';
 
-// `label` is the Portuguese fallback kept for other screens; this file shows rag.status.* instead.
-export const RAG_META: Record<RagStatus, { label: string; color: string; bg: string; border: string; icon: React.ReactNode; dot: string }> = {
+export const RAG_META: Record<RagStatus, { color: string; bg: string; border: string; icon: React.ReactNode; dot: string }> = {
   GREEN: {
-    label: 'No prazo', // i18n-ignore
     color: 'text-green-700', bg: 'bg-green-100', border: 'border-green-200',
     dot: 'bg-green-500',
     icon: <CheckCircle2 className="w-3.5 h-3.5" />,
   },
   AMBER: {
-    label: 'Em risco', // i18n-ignore
     color: 'text-amber-700', bg: 'bg-amber-100', border: 'border-amber-200',
     dot: 'bg-amber-400',
     icon: <AlertCircle className="w-3.5 h-3.5" />,
   },
   RED: {
-    label: 'Crítico', // i18n-ignore
     color: 'text-red-700', bg: 'bg-red-100', border: 'border-red-200',
     dot: 'bg-red-500',
     icon: <AlertCircle className="w-3.5 h-3.5" />,

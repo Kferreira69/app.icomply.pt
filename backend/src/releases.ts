@@ -18,6 +18,24 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.26',
+    date: '2026-12-04',
+    title: 'Ecrãs em português, inglês, espanhol e francês',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Menus, ecrãs, ajuda, documentação, pesquisa e páginas públicas seguem o idioma escolhido.',
+          'As Novidades e as mensagens de erro chegam no mesmo idioma, e as datas seguem o formato de cada um.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: ['Títulos do menu que apareciam em inglês na versão portuguesa.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.25',
     date: '2026-12-03',
     title: 'Impacto nos direitos fundamentais (artigo 27.º do Regulamento de IA)',

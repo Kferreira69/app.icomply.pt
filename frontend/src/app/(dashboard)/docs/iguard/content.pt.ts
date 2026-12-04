@@ -26,6 +26,16 @@ export const iguardDocsPt = {
     serverText: 'Para servidores Linux/Windows. Verifica acesso SSH root, firewall activa, patches pendentes e portas abertas.',
   },
   install: {
+    comments: {
+      configureToken: 'Configurar (substitui TOKEN pelo token do painel iComply)',
+      serviceMac: 'Instalar como serviço (LaunchAgent)',
+      download: 'Descarregar (PowerShell como Administrador)',
+      configure: 'Configurar',
+      serviceWindows: 'Instalar como serviço Windows',
+      serverScript: 'Script de instalação (recomendado para servidores)',
+      serverMode: 'Configurar em modo servidor',
+      serviceSystemd: 'Instalar como systemd service',
+    },
     linuxServerHeading: 'Linux Servidor (modo server)',
     windowsNoteBefore: 'No Windows, o SmartScreen pode alertar para ficheiros executáveis não assinados. Clica em',
     windowsNoteAction: 'Mais informações → Executar na mesma',

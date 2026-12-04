@@ -27,6 +27,16 @@ export const iguardDocsFr: IGuardDocsContent = {
     serverText: 'Pour les serveurs Linux/Windows. Vérifie l’accès root en SSH, le pare-feu actif, les correctifs en attente et les ports ouverts.',
   },
   install: {
+    comments: {
+      configureToken: 'Configurer (remplacez TOKEN par le jeton du panneau iComply)',
+      serviceMac: 'Installer comme service (LaunchAgent)',
+      download: 'Télécharger (PowerShell en tant qu’administrateur)',
+      configure: 'Configurer',
+      serviceWindows: 'Installer comme service Windows',
+      serverScript: 'Script d’installation (recommandé pour les serveurs)',
+      serverMode: 'Configurer en mode serveur',
+      serviceSystemd: 'Installer comme service systemd',
+    },
     linuxServerHeading: 'Serveur Linux (mode server)',
     windowsNoteBefore: 'Sous Windows, SmartScreen peut signaler les fichiers exécutables non signés. Cliquez sur',
     windowsNoteAction: 'Informations complémentaires → Exécuter quand même',

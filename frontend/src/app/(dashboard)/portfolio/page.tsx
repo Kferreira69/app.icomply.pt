@@ -15,6 +15,7 @@ import Link from 'next/link';
 // ─── Summary strip ────────────────────────────────────────────────────────────
 function PortfolioSummary({ projects }: { projects: any[] }) {
   const t = useTranslations('portfolio');
+  const tRag = useTranslations('rag');
   const counts = {
     GREEN: projects.filter(p => p.ragStatus === 'GREEN').length,
     AMBER: projects.filter(p => p.ragStatus === 'AMBER').length,
@@ -33,7 +34,7 @@ function PortfolioSummary({ projects }: { projects: any[] }) {
       </div>
       {(['GREEN', 'AMBER', 'RED'] as RagStatus[]).map(s => (
         <div key={s} className={cn('rounded-xl border-2 shadow-sm p-4', RAG_META[s].bg, RAG_META[s].border)}>
-          <p className={cn('text-xs font-medium mb-1', RAG_META[s].color)}>{RAG_META[s].label}</p>
+          <p className={cn('text-xs font-medium mb-1', RAG_META[s].color)}>{tRag(`status.${s}`)}</p>
           <p className={cn('text-2xl font-bold', RAG_META[s].color)}>{counts[s]}</p>
         </div>
       ))}
@@ -159,6 +160,7 @@ function PortfolioRow({ project }: { project: any }) {
 export default function PortfolioPage() {
   const t = useTranslations('portfolio');
   const tc = useTranslations('common');
+  const tRag = useTranslations('rag');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filterRag, setFilterRag] = useState<RagStatus | 'ALL'>('ALL');
 
@@ -193,7 +195,7 @@ export default function PortfolioPage() {
                   : 'bg-gray-100 text-gray-500 hover:bg-gray-200',
               )}
             >
-              {s === 'ALL' ? tc('all') : RAG_META[s as RagStatus].label}
+              {s === 'ALL' ? tc('all') : tRag(`status.${s}`)}
             </button>
           ))}
 

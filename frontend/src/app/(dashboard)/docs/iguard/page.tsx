@@ -179,23 +179,23 @@ chmod +x /usr/local/bin/iguard
 curl -fsSL https://app.icomply.pt/downloads/iguard-darwin-amd64 -o /usr/local/bin/iguard
 chmod +x /usr/local/bin/iguard
 
-# Configurar (substitui TOKEN pelo token do painel iComply)
+# ${c.install.comments.configureToken}
 iguard setup --token TOKEN --api https://api.icomply.pt/api/v1
 
-# Instalar como serviço (LaunchAgent)
+# ${c.install.comments.serviceMac}
 iguard service install`}</Code>
 
             <h3 className="font-semibold text-gray-800 mt-6 mb-2">Windows</h3>
             {/* i18n-ignore: code sample */}
-            <Code lang="powershell">{`# Descarregar (PowerShell como Administrador)
+            <Code lang="powershell">{`# ${c.install.comments.download}
 Invoke-WebRequest -Uri "https://app.icomply.pt/downloads/iguard-windows-amd64.exe" \`
   -OutFile "C:\\Program Files\\iGuard\\iguard.exe"
 
-# Configurar
+# ${c.install.comments.configure}
 & "C:\\Program Files\\iGuard\\iguard.exe" setup \`
   --token TOKEN --api https://api.icomply.pt/api/v1
 
-# Instalar como serviço Windows
+# ${c.install.comments.serviceWindows}
 & "C:\\Program Files\\iGuard\\iguard.exe" service install`}</Code>
 
             <Note type="warn">
@@ -212,14 +212,14 @@ iguard service install`}</Code>
 
             <h3 className="font-semibold text-gray-800 mt-6 mb-2">{c.install.linuxServerHeading}</h3>
             {/* i18n-ignore: code sample */}
-            <Code>{`# Script de instalação (recomendado para servidores)
+            <Code>{`# ${c.install.comments.serverScript}
 curl -fsSL https://app.icomply.pt/downloads/iguard-server-linux-amd64 -o /usr/local/bin/iguard
 chmod +x /usr/local/bin/iguard
 
-# Configurar em modo servidor
+# ${c.install.comments.serverMode}
 iguard setup --token TOKEN --api https://api.icomply.pt/api/v1 --mode server
 
-# Instalar como systemd service
+# ${c.install.comments.serviceSystemd}
 iguard service install`}</Code>
           </section>
 
