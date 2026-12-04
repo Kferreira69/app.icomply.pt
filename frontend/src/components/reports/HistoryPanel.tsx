@@ -53,7 +53,8 @@ export function HistoryPanel({ reports, options, loading, failed, canWrite, onEr
   const filtered = type ? reports.filter((r) => r.type === type) : reports;
   // Saved reports are told apart by their name; the others by their kind and by what the file holds.
   const title = (r: ReportItem) => {
-    if (r.type === 'CUSTOM_REPORT') return r.name;
+    // The stored name is the file name: date first, words joined by "_".
+    if (r.type === 'CUSTOM_REPORT') return r.name.replace(/^\d{8}_/, '').replace(/_/g, ' ');
     if (r.type === 'AUDIT_REPORT' && !r.parameters?.auditId && r.content === 'AUDIT_REPORT') return t('consolidatedAudits');
     return r.content && r.content !== r.type
       ? `${t(`type.${r.type}`)} (${t(`type.${r.content}`)})`
