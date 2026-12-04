@@ -39,7 +39,7 @@ const text: PagesText = {
     '/capa': ['CAPA — Actions correctives et préventives', 'correctif préventif non-conformités cause racine actions d’amélioration'],
     '/policies': ['Politiques', 'politique procédures règles règlements documents versions approbation revue pièces jointes word manuel'],
     '/signatures': ['Signatures', 'signer acceptation politique d’IA preuve signée justificatif qui manque ISO 42001 accusé de réception'],
-    '/reports': ['Rapports', 'exporter pdf excel rapports pour le conseil rapport de conformité programmer'],
+    '/reports': ['Rapports', 'exporter pdf excel rapports pour le conseil rapport de conformité programmer historique carte de chaleur synthèse écarts de preuves registre des risques'],
     '/reports/time-report': ['Rapport de temps', 'heures suivi du temps consultants facturation'],
     '/unified-controls': ['Bibliothèque unifiée des contrôles', 'contrôles mesures correspondance référentiels iso 27001 nis2 dora réutilisation'],
     '/governance/controls': ['Bibliothèque de contrôles', 'control library catalogue exigences mesures'],

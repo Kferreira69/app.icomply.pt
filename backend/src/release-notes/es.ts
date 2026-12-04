@@ -2,6 +2,25 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.28': {
+    title: 'Informes más completos y descarga corregida',
+    items: [
+      [
+        'En Informes, filtre por proyecto, norma y periodo: se aplica a los indicadores en pantalla y a los archivos que genere.',
+        'Mapa de calor de los riesgos abiertos, gráficos de riesgos, tareas y evidencias y avance de los proyectos.',
+        'Los informes programados se pueden generar al momento y limitar a un proyecto y una norma; el historial se filtra por tipo y permite borrar.',
+      ],
+      [
+        'Los archivos incluyen resumen ejecutivo, puntos que requieren atención y detalle, y su nombre empieza por la fecha. Los documentos se redactan en portugués.',
+        'En Board Reports, cada firmante firma el board pack en la propia aplicación.',
+      ],
+      [
+        'Descargar un informe ya no da error de red, tampoco desde la página de una auditoría.',
+        'Las programaciones diarias se ejecutan todos los días.',
+        'Board Reports deja de mostrar cifras de ejemplo; se ha retirado la pestaña de evolución de la puntuación porque no hay un historial real.',
+      ],
+    ],
+  },
   '2026.12.26': {
     title: "Pantallas en portugués, inglés, español y francés",
     items: [

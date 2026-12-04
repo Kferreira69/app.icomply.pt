@@ -2,6 +2,25 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.28': {
+    title: 'Fuller reports and the download fixed',
+    items: [
+      [
+        'In Reports, filter by project, standard and period: it applies to the indicators on screen and to the files you generate.',
+        'Heat map of the open risks, charts for risks, tasks and evidence, and the progress of the projects.',
+        'Scheduled reports can be generated on the spot and limited to a project and a standard; the history can be filtered by type and entries deleted.',
+      ],
+      [
+        'The files carry an executive summary, the points needing attention and the detail, with names starting with the date. The documents are written in Portuguese.',
+        'In Board Reports, each signatory signs the board pack in the application itself.',
+      ],
+      [
+        'Downloading a report no longer gives a network error, including from the page of an audit.',
+        'Daily schedules now run every day.',
+        'Board Reports no longer shows sample figures; the score trend tab was removed because there is no real history behind it.',
+      ],
+    ],
+  },
   '2026.12.26': {
     title: "Screens in Portuguese, English, Spanish and French",
     items: [
