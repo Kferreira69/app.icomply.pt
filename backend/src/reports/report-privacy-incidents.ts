@@ -258,7 +258,7 @@ export async function incidentReport(c: Ctx): Promise<ReportDoc> {
     },
     {
       title: tr('NIS2'),
-      blocks: [
+      blocks: !deadlines.length ? [{ kind: 'text', text: tr('Sem incidentes NIS2.') }] : [
         {
           kind: 'bars', title: tr('Alerta precoce (24 horas)'),
           bars: Object.entries(NOTICE_PT).map(([k, name]) => ({ label: tr(name), value: deadlines.filter((d) => d.early === k).length, tone: stateTone[k] })).filter((b) => b.value > 0),
@@ -277,7 +277,7 @@ export async function incidentReport(c: Ctx): Promise<ReportDoc> {
     },
     {
       title: tr('DORA'),
-      blocks: [
+      blocks: !dora.length ? [{ kind: 'text', text: tr('Sem incidentes DORA.') }] : [
         { kind: 'bars', title: tr('Por gravidade'), bars: countBars(dora, 'severity', DORA_SEVERITY_PT, tr), empty: tr('Sem incidentes DORA.') },
         {
           kind: 'table',

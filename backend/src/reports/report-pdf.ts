@@ -150,7 +150,9 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
   };
 
   const matrix = (block: Extract<Block, { kind: 'matrix' }>) => {
-    const labelW = 96;
+    // Room for the heading of the first column, which is the longest label in some languages.
+    doc.font(B).fontSize(7.5);
+    const labelW = Math.min(150, Math.max(96, doc.widthOfString(`${block.rowAxis} / ${block.colAxis}`) + 8));
     const cellW = (width - labelW) / block.cols.length;
     const cellH = 24;
     const height = 30 + cellH * block.rows.length;

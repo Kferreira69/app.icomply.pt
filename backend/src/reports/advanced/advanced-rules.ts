@@ -132,12 +132,14 @@ export function parseConfig(input: unknown): ReportConfig {
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_ROWS) {
       throw new BadRequestException(`O número de linhas vai de 1 a ${MAX_ROWS}`);
     }
+    const sort = s.sort ? (oneOf(s.sort, spec.sorts as readonly string[], 'Ordem') as string) : spec.sorts[0];
     sections.push({
       key,
       statuses: [...new Set(list(s.statuses, 'statuses').map((v) => oneOf(v, spec.statuses as readonly string[], 'Estado') as string))],
       projectId: spec.byProject ? text(s.projectId, 100) || null : null,
-      sort: s.sort ? (oneOf(s.sort, spec.sorts as readonly string[], 'Ordem') as string) : spec.sorts[0],
-      direction: s.direction ? (oneOf(s.direction, ['asc', 'desc'] as const, 'Sentido') as 'asc' | 'desc') : 'asc',
+      sort,
+      // Scores and severities are read from the highest; dates and names from the first.
+      direction: s.direction ? (oneOf(s.direction, ['asc', 'desc'] as const, 'Sentido') as 'asc' | 'desc') : sort === 'score' || sort === 'severity' ? 'desc' : 'asc',
       limit,
     });
   }
