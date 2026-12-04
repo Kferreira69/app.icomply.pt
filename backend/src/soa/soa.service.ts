@@ -118,20 +118,26 @@ export class SoaService {
 
   private async initOrganization(organizationId: string) {
     const existing = await this.prisma.soaControl.count({ where: { organizationId } });
-    if (existing === 0) {
-      await this.prisma.soaControl.createMany({
-        data: ISO_CONTROLS.map(c => ({
-          organizationId,
-          controlCode: c.code,
-          theme: c.theme,
-          title: c.title,
-          description: c.description,
-          status: SoaImplementationStatus.NOT_STARTED,
-          applicable: true,
-        })),
-        skipDuplicates: true,
+    if (existing >= ISO_CONTROLS.length) return;
+    if (existing > 0) {
+      // Only catalogue controls so far (demo data): complete them. Other codes mean an imported register: leave it.
+      const known = await this.prisma.soaControl.count({
+        where: { organizationId, controlCode: { in: ISO_CONTROLS.map(c => c.code) } },
       });
+      if (known !== existing) return;
     }
+    await this.prisma.soaControl.createMany({
+      data: ISO_CONTROLS.map(c => ({
+        organizationId,
+        controlCode: c.code,
+        theme: c.theme,
+        title: c.title,
+        description: c.description,
+        status: SoaImplementationStatus.NOT_STARTED,
+        applicable: true,
+      })),
+      skipDuplicates: true, // the controls already there keep their status and notes
+    });
   }
 
   // ── Dashboard ─────────────────────────────────────────────────

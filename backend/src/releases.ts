@@ -52,6 +52,22 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.24',
+    date: '2026-12-03',
+    title: 'Lacunas, SoA completo e leitura da biblioteca de controlos',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Controlos unificados: os controlos marcados como «Lacuna» passam a aparecer na análise de lacunas, e em primeiro lugar',
+          'Declaração de Aplicabilidade: quando só existiam alguns controlos do catálogo, os restantes passam a ser acrescentados, sem alterar os que lá estavam',
+          'Governação: a biblioteca de controlos volta a ler-se bem',
+          'Governação: na matriz de cobertura, um controlo «Verificado» deixa de aparecer como lacuna',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.23',
     date: '2026-12-03',
     title: 'A sessão passa a valer em todos os separadores',

@@ -23,6 +23,15 @@ export const RELEASES_ES: ReleaseTexts = {
       'Documento en PDF de cada versión. Lo registrado sigue visible y puede descargarse sin el add-on.',
     ]],
   },
+  '2026.12.24': {
+    title: "Brechas, SoA completa y biblioteca de controles legible",
+    items: [[
+      "Controles unificados: los controles marcados como «Brecha» aparecen ahora en el análisis de brechas, y en primer lugar.",
+      "Declaración de Aplicabilidad: cuando solo existían algunos controles del catálogo, ahora se añaden los demás, sin modificar los que ya estaban.",
+      "Gobernanza: la biblioteca de controles vuelve a leerse bien.",
+      "Gobernanza: en la matriz de cobertura, un control «Verificado» deja de aparecer como brecha.",
+    ]],
+  },
   '2026.12.23': {
     title: 'La sesión pasa a valer en todas las pestañas',
     items: [[
