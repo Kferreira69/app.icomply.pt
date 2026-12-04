@@ -34,7 +34,7 @@ const text: PagesText = {
     '/risks': ['Risks', 'risk register 5x5 matrix heatmap treatment mitigation threats vulnerabilities'],
     '/projects': ['Projects', 'compliance programmes frameworks implementation'],
     '/itsm': ['IT Service Management', 'itsm incidents change requests problems service desk technology'],
-    '/evidence': ['Evidence', 'files upload proof attachments supporting documents'],
+    '/evidence': ['Evidence', 'files upload proof attachments supporting documents download'],
     '/audits': ['Audits', 'internal external audit findings planning auditor'],
     '/capa': ['CAPA — Corrective and preventive actions', 'corrective preventive nonconformities root cause improvement actions'],
     '/policies': ['Policies', 'policy procedures standards rules documents versions approval review attachments word manual'],

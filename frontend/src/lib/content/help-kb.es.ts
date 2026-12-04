@@ -164,6 +164,10 @@ const text: HelpKbText = {
           body: 'En Evidencias → Nueva evidencia, elija el tipo (Documento, Captura de pantalla, Log, Informe, Certificado, Contrato), asóciela a uno o varios controles ISO 27001 y suba el archivo. Formatos admitidos: PDF, DOCX, XLSX, PNG, JPG (máx. 50 MB por archivo).',
         },
         {
+          title: 'Cómo descargar archivos: evidencias, portal del auditor y adjuntos de soporte',
+          body: 'Evidencias: cada fila con archivo tiene al final el botón de descarga. El archivo conserva el nombre con el que se cargó.\n\nPortal del auditor: quien recibe el enlace descarga las evidencias sin cuenta, si la sesión incluye el permiso Evidencias. El enlace deja de funcionar cuando la sesión caduca o se desactiva.\n\nSoporte: en Ayuda → Soporte, abra la solicitud y haga clic en el nombre del adjunto. El equipo de soporte lo descarga de la misma forma.\n\nLos archivos no tienen dirección pública: es necesario haber iniciado sesión o tener un enlace de auditor válido.',
+        },
+        {
           title: 'Cómo vincular evidencias a controles ISO 27001',
           body: 'Cada evidencia puede asociarse a varios controles del Anexo A. Al crear la evidencia, use el campo "Controles relacionados" y busque por el código (p. ej.: A.8.5) o la descripción. Esto alimenta el análisis de brechas: en Controles puede ver cuáles tienen evidencia suficiente y cuáles necesitan más documentación.',
         },

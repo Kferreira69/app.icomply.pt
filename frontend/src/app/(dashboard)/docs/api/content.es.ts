@@ -230,6 +230,7 @@ export const apiDocsEs: ApiDocsContent = {
         'GET /evidence/gap-analysis': 'Análisis de brechas por control',
         'GET /evidence/:id': 'Detalle',
         'GET /evidence/:id/download': 'Descargar el fichero de la evidencia',
+        'GET /auditor-portal/public/:token/evidence/:evidenceId/download': 'Portal del auditor: descargar una evidencia (sin cuenta, con el enlace)',
         'PATCH /evidence/:id/status': 'Aprobar / rechazar evidencia',
         'PATCH /evidence/bulk/status': 'Aprobar / rechazar en bloque',
       },

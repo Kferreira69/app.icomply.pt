@@ -122,6 +122,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Bulk Actions',
         text: 'Select several pieces of evidence to approve or reject them together. This is useful after audits, when a large volume of documents has to be processed.',
       },
+      {
+        heading: 'Downloading files',
+        text: 'Use the button at the end of each row to download the file, with the name it was uploaded with. In the auditor portal the download is available when the session includes evidence.',
+      },
     ],
     tips: [
       'Approve evidence regularly to avoid a backlog of pending documents.',

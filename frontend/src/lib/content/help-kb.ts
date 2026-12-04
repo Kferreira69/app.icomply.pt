@@ -185,6 +185,10 @@ export const KB_CATEGORIES = [
         body: 'Em Evidências → Nova Evidência, escolhe o tipo (Documento, Screenshot, Log, Relatório, Certificado, Contrato), associa a um ou mais controlos ISO 27001 e faz upload do ficheiro. Formatos suportados: PDF, DOCX, XLSX, PNG, JPG (máx 50 MB por ficheiro).',
       },
       {
+        title: 'Como descarregar ficheiros: evidências, portal do auditor e anexos de suporte',
+        body: 'Evidências: cada linha com ficheiro tem o botão de descarregar no fim. O ficheiro sai com o nome com que foi carregado.\n\nPortal do auditor: quem recebe a ligação descarrega as evidências sem conta, se a sessão incluir a permissão Evidências. A ligação deixa de servir quando a sessão expira ou é desativada.\n\nSuporte: em Ajuda → Suporte, abre o pedido e clica no nome do anexo. A equipa de suporte descarrega-o da mesma forma.\n\nOs ficheiros não têm endereço público: é preciso ter sessão iniciada ou uma ligação de auditor válida.',
+      },
+      {
         title: 'Como ligar evidências a controlos ISO 27001',
         body: 'Cada evidência pode ser associada a múltiplos controlos Annex A. Na criação da evidência, usa o campo "Controlos relacionados" e pesquisa pelo código (ex: A.8.5) ou descrição. Isto alimenta o Gap Analysis — em Controlos podes ver quais têm evidência suficiente e quais precisam de mais documentação.',
       },

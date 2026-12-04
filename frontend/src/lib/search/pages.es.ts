@@ -34,7 +34,7 @@ const text: PagesText = {
     '/risks': ['Riesgos', 'registro de riesgos matriz 5x5 mapa de calor tratamiento mitigación amenazas vulnerabilidades'],
     '/projects': ['Proyectos', 'programas de cumplimiento marcos implantación'],
     '/itsm': ['IT Service Management', 'gestión de servicios de ti incidentes solicitudes de cambio problemas centro de servicios tecnología'],
-    '/evidence': ['Evidencias', 'archivos subir justificantes pruebas adjuntos documentos de soporte'],
+    '/evidence': ['Evidencias', 'archivos subir justificantes pruebas adjuntos documentos de soporte descargar download'],
     '/audits': ['Auditorías', 'auditoría interna externa hallazgos planificación auditor'],
     '/capa': ['CAPA — Acciones correctivas y preventivas', 'correctiva preventiva no conformidades causa raíz acciones de mejora'],
     '/policies': ['Políticas', 'política procedimientos normas reglamentos documentos versiones aprobación revisión adjuntos word manual'],

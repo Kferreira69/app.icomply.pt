@@ -230,6 +230,7 @@ export const apiDocsFr: ApiDocsContent = {
         'GET /evidence/gap-analysis': 'Analyse des écarts par contrôle',
         'GET /evidence/:id': 'Détail',
         'GET /evidence/:id/download': 'Télécharger le fichier de la preuve',
+        'GET /auditor-portal/public/:token/evidence/:evidenceId/download': 'Portail de l’auditeur : télécharger une preuve (sans compte, avec le lien)',
         'PATCH /evidence/:id/status': 'Approuver / rejeter une preuve',
         'PATCH /evidence/bulk/status': 'Approuver / rejeter en masse',
       },

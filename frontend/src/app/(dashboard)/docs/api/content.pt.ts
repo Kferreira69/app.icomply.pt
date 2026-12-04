@@ -229,6 +229,7 @@ export const apiDocsPt = {
         'GET /evidence/gap-analysis': 'Análise de lacunas por controlo',
         'GET /evidence/:id': 'Detalhe',
         'GET /evidence/:id/download': 'Descarregar o ficheiro da evidência',
+        'GET /auditor-portal/public/:token/evidence/:evidenceId/download': 'Portal do auditor: descarregar uma evidência (sem conta, com a ligação)',
         'PATCH /evidence/:id/status': 'Aprovar / rejeitar evidência',
         'PATCH /evidence/bulk/status': 'Aprovar / rejeitar em bloco',
       },
