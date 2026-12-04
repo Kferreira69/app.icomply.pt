@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
@@ -12,7 +12,7 @@ import {
   FileText, Plus, CheckCircle, Clock, Users, Download,
   Send, Loader2, Shield, X, Edit2, PenLine,
   AlertTriangle, BarChart3, Target, ChevronRight,
-  Printer, Flag, ArrowUpRight,
+  Printer, Flag, ArrowUpRight, FileDown, Mail,
 } from 'lucide-react';
 import {
   BarChart, Bar, Cell,
@@ -20,6 +20,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { cn, formatDate } from '@/lib/utils';
+import { errorMessage, saveBlobResponse } from '@/lib/download';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/store/auth-store';
 import type { ReportOverview } from '@/components/reports/shared';
@@ -100,6 +101,9 @@ function ScoreGauge({ score, label }: { score: number; label: string }) {
   );
 }
 
+/** What the server did with the emails of an approval request. */
+interface Delivery { emailConfigured: boolean; notified: string[]; withoutAccount: string[]; failed: string[] }
+
 /** Tab bar */
 type Tab = 'sumario' | 'riscos' | 'frameworks' | 'acoes' | 'relatorios';
 
@@ -138,6 +142,14 @@ export default function BoardReportsPage() {
   const [signerForm,  setSignerForm]  = useState([{ name: '', email: '', role: '' }]);
   const [showEdit,    setShowEdit]    = useState(false);
   const [editForm,    setEditForm]    = useState({ title: '', period: '', sections: [] as string[] });
+  // Result of the last action on a board pack; it belongs to that pack only.
+  const [notice,      setNotice]      = useState<{ id: string; ok: boolean; lines: string[] } | null>(null);
+
+  // The link in the approval email opens the board pack it is about.
+  useEffect(() => {
+    const pack = new URLSearchParams(window.location.search).get('pack');
+    if (pack) { setSelectedId(pack); setActiveTab('relatorios'); }
+  }, []);
 
   // ── Data queries ──────────────────────────────────────────────
   const { data: reports = [] } = useQuery({
@@ -278,13 +290,42 @@ export default function BoardReportsPage() {
     mutationFn: (d: any) => boardReportsApi.update(selected!.id, d),
     onSuccess:  () => { qc.invalidateQueries({ queryKey: ['board-reports'] }); setShowEdit(false); },
   });
+  const fail = async (id: string, error: unknown) => {
+    setNotice({ id, ok: false, lines: [(await errorMessage(error)) ?? t('actionFailed')] });
+  };
+  const delivered = (id: string, d: Delivery) => {
+    const lines = [
+      !d.emailConfigured && t('emailNotConfigured'),
+      d.notified.length > 0 && t('notified', { emails: d.notified.join(', ') }),
+      d.withoutAccount.length > 0 && t('withoutAccount', { emails: d.withoutAccount.join(', ') }),
+      d.failed.length > 0 && t('notSent', { emails: d.failed.join(', ') }),
+    ].filter(Boolean) as string[];
+    setNotice({ id, ok: d.emailConfigured && !d.withoutAccount.length && !d.failed.length, lines });
+    qc.invalidateQueries({ queryKey: ['board-reports'] });
+  };
   const requestSignoffMutation = useMutation({
-    mutationFn: ({ id, signers }: any) => boardReportsApi.requestSignoff(id, signers),
-    onSuccess:  () => { qc.invalidateQueries({ queryKey: ['board-reports'] }); setSignerForm([{ name: '', email: '', role: '' }]); },
+    mutationFn: ({ id, signers }: any) => boardReportsApi.requestSignoff(id, signers).then((r) => r.data as Delivery),
+    onMutate:   () => setNotice(null),
+    onSuccess:  (d, { id }) => { delivered(id, d); setSignerForm([{ name: '', email: '', role: '' }]); },
+    onError:    (error, { id }) => fail(id, error),
+  });
+  const resendMutation = useMutation({
+    mutationFn: (id: string) => boardReportsApi.resend(id).then((r) => r.data as Delivery),
+    onMutate:   () => setNotice(null),
+    onSuccess:  (d, id) => delivered(id, d),
+    onError:    (error, id) => fail(id, error),
+  });
+  const pdfMutation = useMutation({
+    mutationFn: (id: string) => boardReportsApi.pdf(id),
+    onMutate:   () => setNotice(null),
+    onSuccess:  (res) => saveBlobResponse(res, 'board-pack.pdf'),
+    onError:    (error, id) => fail(id, error),
   });
   const signMutation = useMutation({
     mutationFn: (id: string) => boardReportsApi.sign(id),
+    onMutate:   () => setNotice(null),
     onSuccess:  () => qc.invalidateQueries({ queryKey: ['board-reports'] }),
+    onError:    (error, id) => fail(id, error),
   });
 
   // ─────────────────────────────────────────────────────────────
@@ -720,7 +761,7 @@ export default function BoardReportsPage() {
                   <h3 className="font-bold text-gray-900">{selected.title}</h3>
                   <p className="text-xs text-gray-500 mt-0.5">{selected.period}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold', STATUS_CONFIG[selected.status]?.color || '')}>
                     {STATUS_CONFIG[selected.status] ? t(`status.${selected.status}`) : null}
                   </span>
@@ -732,10 +773,30 @@ export default function BoardReportsPage() {
                       <Edit2 className="w-3.5 h-3.5" /> {tc('edit')}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => pdfMutation.mutate(selected.id)}
+                    disabled={pdfMutation.isPending}
+                    className="flex items-center gap-1.5 text-xs text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-xl font-medium disabled:opacity-50"
+                  >
+                    {pdfMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+                    {t('downloadPdf')}
+                  </button>
                 </div>
               </div>
 
               <div className="p-5 space-y-5">
+                {notice?.id === selected.id && (
+                  <div
+                    role={notice!.ok ? 'status' : 'alert'}
+                    className={cn('rounded-xl border p-3 text-sm space-y-1',
+                      notice!.ok ? 'border-green-200 bg-green-50 text-green-800' : 'border-amber-200 bg-amber-50 text-amber-900')}
+                  >
+                    {notice!.lines.map((line) => <p key={line}>{line}</p>)}
+                  </div>
+                )}
+                {selected.frozen && <p className="text-xs text-gray-500">{t('frozenNote')}</p>}
+
                 {/* Pack data stats */}
                 {packStats.length > 0 && (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -791,16 +852,27 @@ export default function BoardReportsPage() {
                   </div>
                 )}
 
-                {selected.signoffs?.some((s: any) => !s.signedAt) && (
-                  <p className="text-xs text-gray-500">{t('noSignerEmail')}</p>
+                {selected.signoffs?.length > 0 && <p className="text-xs text-gray-500">{t('signatureNature')}</p>}
+
+                {canWrite && selected.status === 'PENDING_APPROVAL' && selected.signoffs?.some((s: any) => !s.signedAt) && (
+                  <button
+                    type="button"
+                    onClick={() => resendMutation.mutate(selected.id)}
+                    disabled={resendMutation.isPending}
+                    className="flex items-center gap-1.5 border border-indigo-200 text-indigo-700 hover:bg-indigo-50 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50"
+                  >
+                    {resendMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                    {t('resend')}
+                  </button>
                 )}
 
                 {/* Request signoff */}
                 {canWrite && selected.status === 'DRAFT' && (
                   <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-4 space-y-3">
                     <p className="text-sm font-semibold text-indigo-900">{t('requestSignoffTitle')}</p>
+                    <p className="text-xs text-indigo-800/80">{t('signerEmailHint')}</p>
                     {signerForm.map((signer, i) => (
-                      <div key={i} className="grid grid-cols-3 gap-2">
+                      <div key={i} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input className={inp} value={signer.name}  onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, name: e.target.value }  : s))} placeholder={t('signerName')}  />
                         <input className={inp} value={signer.email} onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, email: e.target.value } : s))} placeholder={t('signerEmail')} />
                         <input className={inp} value={signer.role}  onChange={e => setSignerForm(p => p.map((s, j) => j === i ? { ...s, role: e.target.value }  : s))} placeholder={t('signerRole')} />

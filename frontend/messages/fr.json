@@ -4994,7 +4994,7 @@
     "decisionItems": "Points d’action soumis à la décision du Conseil",
     "noDecisionItems": "Aucun point d’action en attente pour le Conseil",
     "delegate": "Ouvrir",
-    "packCta": "Créez un board pack pour l’approbation numérique et le suivi des signatures. Pour le conserver en PDF, utilisez « Imprimer ».",
+    "packCta": "Créez un board pack, demandez l’approbation par e-mail et téléchargez le PDF avec le registre des signatures.",
     "signatures": "Signatures",
     "pending": "En attente",
     "requestSignoffTitle": "Demander l’approbation de l’organe de direction",
@@ -5071,7 +5071,6 @@
     "noStandards": "Aucun projet rattaché à une norme.",
     "noPlan": "sans plan",
     "sign": "Signer",
-    "noSignerEmail": "Les signataires ne reçoivent pas d’e-mail : chacun se connecte, ouvre ce board pack et signe avec son utilisateur.",
     "stage": {
       "advanced": "Avancé",
       "ongoing": "En cours",
@@ -5083,7 +5082,17 @@
       "MITIGATED": "Atténué",
       "ACCEPTED": "Accepté",
       "CLOSED": "Clôturé"
-    }
+    },
+    "signerEmailHint": "Chaque signataire disposant d’un compte dans cette organisation reçoit un e-mail et signe dans l’application avec son utilisateur.",
+    "signatureNature": "La signature est une approbation enregistrée dans l’application (qui et quand). Ce n’est pas une signature électronique qualifiée.",
+    "frozenNote": "Le contenu a été figé lors de la demande d’approbation : le PDF montre ce que les signataires approuvent.",
+    "downloadPdf": "Télécharger le PDF",
+    "resend": "Renvoyer à ceux qui n’ont pas signé",
+    "notified": "E-mail envoyé à : {emails}",
+    "withoutAccount": "Sans compte dans cette organisation (ils ne reçoivent pas d’e-mail et ne pourront signer qu’avec un compte) : {emails}",
+    "notSent": "L’e-mail n’a pas pu être envoyé à : {emails}. Réessayez plus tard.",
+    "emailNotConfigured": "L’envoi d’e-mails n’est pas configuré dans cet environnement : prévenez les signataires par un autre moyen.",
+    "actionFailed": "L’action n’a pas pu aboutir. Veuillez réessayer."
   },
   "managementBody": {
     "title": "Organe de Gestion",

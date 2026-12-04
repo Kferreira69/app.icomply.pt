@@ -4994,7 +4994,7 @@
     "decisionItems": "Action items for Board decision",
     "noDecisionItems": "No pending action items for the Board",
     "delegate": "Open",
-    "packCta": "Create a board pack for digital approval and a record of signatures. To keep a PDF, use “Print”.",
+    "packCta": "Create a board pack, request approval by email and download the PDF with the record of signatures.",
     "signatures": "Signatures",
     "pending": "Pending",
     "requestSignoffTitle": "Request approval from the management body",
@@ -5071,7 +5071,6 @@
     "noStandards": "No projects linked to a standard.",
     "noPlan": "no plan",
     "sign": "Sign",
-    "noSignerEmail": "Signatories receive no email: each one signs in, opens this board pack and signs with their own user.",
     "stage": {
       "advanced": "Advanced",
       "ongoing": "In progress",
@@ -5083,7 +5082,17 @@
       "MITIGATED": "Mitigated",
       "ACCEPTED": "Accepted",
       "CLOSED": "Closed"
-    }
+    },
+    "signerEmailHint": "Each signatory with an account in this organisation receives an email and signs in the application with their own user.",
+    "signatureNature": "The signature is an approval recorded in the application (who and when). It is not a qualified electronic signature.",
+    "frozenNote": "The content was fixed when approval was requested: the PDF shows what the signatories approve.",
+    "downloadPdf": "Download PDF",
+    "resend": "Resend to those still to sign",
+    "notified": "Email sent to: {emails}",
+    "withoutAccount": "No account in this organisation (they receive no email and can only sign once they have an account): {emails}",
+    "notSent": "The email could not be sent to: {emails}. Try resending later.",
+    "emailNotConfigured": "Email sending is not configured in this environment: let the signatories know some other way.",
+    "actionFailed": "The action could not be completed. Please try again."
   },
   "managementBody": {
     "title": "Management Body",

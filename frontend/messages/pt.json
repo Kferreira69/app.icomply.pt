@@ -4994,7 +4994,7 @@
     "decisionItems": "Itens de Ação para Decisão do Conselho",
     "noDecisionItems": "Sem itens de ação pendentes para o Conselho",
     "delegate": "Abrir",
-    "packCta": "Crie um board pack para aprovação digital e registo de assinaturas. Para guardar em PDF, use «Imprimir».",
+    "packCta": "Crie um board pack, peça a aprovação por email e descarregue o PDF com o registo das assinaturas.",
     "signatures": "Assinaturas",
     "pending": "Pendente",
     "requestSignoffTitle": "Solicitar aprovação do Órgão de Gestão",
@@ -5071,7 +5071,6 @@
     "noStandards": "Sem projetos associados a uma norma.",
     "noPlan": "sem plano",
     "sign": "Assinar",
-    "noSignerEmail": "Não é enviado email aos signatários: cada um entra na aplicação, abre este board pack e assina com o seu utilizador.",
     "stage": {
       "advanced": "Avançado",
       "ongoing": "Em curso",
@@ -5083,7 +5082,17 @@
       "MITIGATED": "Mitigado",
       "ACCEPTED": "Aceite",
       "CLOSED": "Fechado"
-    }
+    },
+    "signerEmailHint": "Cada signatário com conta nesta organização recebe um email e assina na aplicação com o seu utilizador.",
+    "signatureNature": "A assinatura é uma aprovação registada na aplicação (quem e quando). Não é uma assinatura eletrónica qualificada.",
+    "frozenNote": "O conteúdo ficou fixado quando a aprovação foi pedida: o PDF mostra o que os signatários aprovam.",
+    "downloadPdf": "Descarregar PDF",
+    "resend": "Reenviar pedido a quem falta",
+    "notified": "Email enviado a: {emails}",
+    "withoutAccount": "Sem conta nesta organização (não recebem email e só podem assinar depois de terem conta): {emails}",
+    "notSent": "Não foi possível enviar o email a: {emails}. Tente reenviar mais tarde.",
+    "emailNotConfigured": "O envio de email não está configurado neste ambiente: avise os signatários por outro meio.",
+    "actionFailed": "Não foi possível concluir a ação. Tente novamente."
   },
   "managementBody": {
     "title": "Órgão de Gestão",

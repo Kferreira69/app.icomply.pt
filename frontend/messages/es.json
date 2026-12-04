@@ -4994,7 +4994,7 @@
     "decisionItems": "Acciones para decisión del Consejo",
     "noDecisionItems": "No hay acciones pendientes para el Consejo",
     "delegate": "Abrir",
-    "packCta": "Cree un board pack para la aprobación digital y el registro de firmas. Para guardarlo en PDF, use «Imprimir».",
+    "packCta": "Cree un board pack, pida la aprobación por correo y descargue el PDF con el registro de las firmas.",
     "signatures": "Firmas",
     "pending": "Pendiente",
     "requestSignoffTitle": "Solicitar la aprobación del órgano de dirección",
@@ -5071,7 +5071,6 @@
     "noStandards": "No hay proyectos asociados a una norma.",
     "noPlan": "sin plan",
     "sign": "Firmar",
-    "noSignerEmail": "No se envía correo a los firmantes: cada uno entra en la aplicación, abre este board pack y firma con su usuario.",
     "stage": {
       "advanced": "Avanzado",
       "ongoing": "En curso",
@@ -5083,7 +5082,17 @@
       "MITIGATED": "Mitigado",
       "ACCEPTED": "Aceptado",
       "CLOSED": "Cerrado"
-    }
+    },
+    "signerEmailHint": "Cada firmante con cuenta en esta organización recibe un correo y firma en la aplicación con su usuario.",
+    "signatureNature": "La firma es una aprobación registrada en la aplicación (quién y cuándo). No es una firma electrónica cualificada.",
+    "frozenNote": "El contenido quedó fijado al pedir la aprobación: el PDF muestra lo que aprueban los firmantes.",
+    "downloadPdf": "Descargar PDF",
+    "resend": "Reenviar a quienes faltan",
+    "notified": "Correo enviado a: {emails}",
+    "withoutAccount": "Sin cuenta en esta organización (no reciben correo y solo podrán firmar cuando tengan cuenta): {emails}",
+    "notSent": "No se ha podido enviar el correo a: {emails}. Intente reenviarlo más tarde.",
+    "emailNotConfigured": "El envío de correo no está configurado en este entorno: avise a los firmantes por otro medio.",
+    "actionFailed": "No se ha podido completar la acción. Inténtelo de nuevo."
   },
   "managementBody": {
     "title": "Órgano de Gestión",
