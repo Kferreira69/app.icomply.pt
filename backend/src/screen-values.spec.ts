@@ -35,6 +35,12 @@ const statusKeys = (source: string) =>
     expect(statusKeys(page('unified-controls'))).toEqual([...UNIFIED_CONTROL_STATUSES].sort());
   });
 
+  it('the framework map has a symbol for every status the API accepts', () => {
+    const source = block(page('governance', 'framework-map'), 'const STATUS_SYMBOL', '};');
+    const keys = [...source.matchAll(/^\s+([A-Z_]+):/gm)].map(m => m[1]).sort();
+    expect(keys).toEqual([...UNIFIED_CONTROL_STATUSES].sort());
+  });
+
   it('the demo SoA controls use the codes of the SoA catalogue', () => {
     const seed = readFileSync(join(root, 'backend', 'prisma', 'seed.ts'), 'utf8');
     const catalogue = readFileSync(join(__dirname, 'soa', 'soa.service.ts'), 'utf8');

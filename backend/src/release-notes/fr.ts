@@ -23,6 +23,15 @@ export const RELEASES_FR: ReleaseTexts = {
       'Document PDF de chaque version. Ce qui est enregistré reste visible et peut être téléchargé sans le module.',
     ]],
   },
+  '2026.12.24': {
+    title: "Écarts, SoA complète et bibliothèque de contrôles lisible",
+    items: [[
+      "Contrôles unifiés : les contrôles marqués « Écart » apparaissent désormais dans l’analyse des écarts, et en premier.",
+      "Déclaration d’applicabilité : lorsque seuls quelques contrôles du catalogue existaient, les autres sont ajoutés, sans modifier ceux déjà présents.",
+      "Gouvernance : la bibliothèque de contrôles redevient lisible.",
+      "Gouvernance : dans la matrice de couverture, un contrôle « Vérifié » n’apparaît plus comme un écart.",
+    ]],
+  },
   '2026.12.23': {
     title: 'La session vaut désormais pour tous les onglets',
     items: [[

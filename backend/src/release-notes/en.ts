@@ -23,6 +23,15 @@ export const RELEASES_EN: ReleaseTexts = {
       'PDF document of each version. What has been recorded remains visible and can be downloaded without the add-on.',
     ]],
   },
+  '2026.12.24': {
+    title: "Gaps, a complete SoA and a readable control library",
+    items: [[
+      "Unified controls: controls marked as “Gap” now appear in the gap analysis, and first.",
+      "Statement of Applicability: when only some of the catalogue controls existed, the rest are now added, without changing the ones already there.",
+      "Governance: the control library is readable again.",
+      "Governance: in the coverage matrix, a “Verified” control no longer appears as a gap.",
+    ]],
+  },
   '2026.12.23': {
     title: 'Your session now applies across all tabs',
     items: [[
