@@ -228,6 +228,9 @@ export const risksApi = {
   history:         (id: string)               => api.get(`/risks/${id}/history`),
 };
 
+/** A file instead of JSON; files take longer than the default timeout allows. */
+const fileResponse = { responseType: 'blob' as const, timeout: 120000 };
+
 export const evidenceApi = {
   list: (params?: any) => api.get('/evidence', { params }),
   get: (id: string) => api.get(`/evidence/${id}`),
@@ -239,6 +242,11 @@ export const evidenceApi = {
     }),
   updateStatus:  (id: string, status: string)         => api.patch(`/evidence/${id}/status`, { status }),
   bulkStatus:    (ids: string[], status: string)       => api.patch('/evidence/bulk/status', { ids, status }),
+  download:      (id: string)                          => api.get<Blob>(`/evidence/${id}/download`, fileResponse),
+};
+
+export const supportAttachmentsApi = {
+  download: (id: string) => api.get<Blob>(`/support-tickets/attachments/${id}/download`, fileResponse),
 };
 
 export const auditsApi = {
@@ -265,13 +273,18 @@ export const capaApi = {
 
 export const reportsApi = {
   list:            ()                           => api.get('/reports'),
-  summary:         (projectId?: string)         => api.get('/reports/summary', { params: { projectId } }),
+  get:             (id: string)                 => api.get(`/reports/${id}`),
+  summary:         (filters?: { projectId?: string; frameworkId?: string; from?: string; to?: string }) =>
+    api.get('/reports/summary', { params: filters }),
+  options:         ()                           => api.get('/reports/options'),
   generate:        (data: any)                  => api.post('/reports/generate', data),
   download:        (id: string)                 => api.get(`/reports/${id}/download`, { responseType: 'blob' }),
+  remove:          (id: string)                 => api.delete(`/reports/${id}`),
   listSchedules:   ()                           => api.get('/reports/schedules/list'),
   createSchedule:  (data: any)                  => api.post('/reports/schedules', data),
   updateSchedule:  (id: string, data: any)      => api.put(`/reports/schedules/${id}`, data),
   removeSchedule:  (id: string)                 => api.delete(`/reports/schedules/${id}`),
+  runSchedule:     (id: string)                 => api.post(`/reports/schedules/${id}/run`),
 };
 
 export const excelImportApi = {
@@ -705,6 +718,8 @@ export const auditorPortalApi = {
   respond:        (id: string, response: string)  => api.put(`/auditor-portal/requests/${id}/respond`, { response }),
   getPortal:      (token: string)                 => fetch(`${BASE_URL}/auditor-portal/public/${token}`, { headers: languageHeader() }).then(r => r.json()),
   createRequest:  (token: string, data: any)      => fetch(`${BASE_URL}/auditor-portal/public/${token}/request`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...languageHeader() }, body: JSON.stringify(data) }).then(r => r.json()),
+  // plain axios: the auditor has no account, only the token in the link
+  downloadEvidence: (token: string, id: string)   => axios.get<Blob>(`${BASE_URL}/auditor-portal/public/${token}/evidence/${id}/download`, { responseType: 'blob', headers: languageHeader() }),
 };
 
 // ── Management Body Liability ─────────────────────────────────
@@ -728,6 +743,7 @@ export const boardReportsApi = {
   create:         (data: any)                     => api.post('/board-reports', data),
   update:         (id: string, data: any)         => api.put(`/board-reports/${id}`, data),
   requestSignoff: (id: string, signers: any[])    => api.post(`/board-reports/${id}/request-signoff`, { signers }),
+  sign:           (id: string)                    => api.post(`/board-reports/${id}/sign`),
 };
 
 // ── Regulatory Intelligence Feed ──────────────────────────────

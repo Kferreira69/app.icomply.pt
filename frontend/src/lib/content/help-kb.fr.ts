@@ -17,7 +17,7 @@ const text: HelpKbText = {
     },
     {
       q: 'Comment exporter des rapports pour la direction ?',
-      a: 'Dans Rapports → Board Reports, vous pouvez générer des PDF de synthèse avec le score de conformité, les risques et l’avancement par référentiel.',
+      a: 'Dans Rapports, choisissez le type, les filtres (projet, norme, période) et le format : PDF, Excel ou JSON. Dans Board Reports, vous préparez le board pack à faire approuver par l’organe de direction ; pour le conserver en PDF, utilisez « Imprimer ».',
     },
     {
       q: 'Mes données sont-elles en sécurité ?',
@@ -164,6 +164,10 @@ const text: HelpKbText = {
           body: 'Dans Preuves → Nouvelle preuve, choisissez le type (Document, Capture d’écran, Journal, Rapport, Certificat, Contrat), associez-la à une ou plusieurs mesures ISO 27001 et téléversez le fichier. Formats acceptés : PDF, DOCX, XLSX, PNG, JPG (50 Mo maximum par fichier).',
         },
         {
+          title: 'Comment télécharger des fichiers : preuves, portail de l’auditeur et pièces jointes du support',
+          body: 'Preuves : chaque ligne avec un fichier a un bouton de téléchargement à la fin. Le fichier garde le nom sous lequel il a été téléversé.\n\nPortail de l’auditeur : la personne qui reçoit le lien télécharge les preuves liées à des projets, sans compte, si la session comprend l’autorisation Preuves. Le lien cesse de fonctionner quand la session expire ou est désactivée.\n\nSupport : dans Aide → Support, ouvrez la demande et cliquez sur le nom de la pièce jointe. L’équipe de support la télécharge de la même façon.\n\nLes fichiers n’ont pas d’adresse publique : il faut être connecté ou disposer d’un lien d’auditeur valide.',
+        },
+        {
           title: 'Comment relier des preuves aux mesures ISO 27001',
           body: 'Chaque preuve peut être associée à plusieurs mesures de l’annexe A. Lors de la création de la preuve, utilisez le champ « Mesures associées » et recherchez par code (ex. : A.8.5) ou par description. Cela alimente l’analyse des écarts : dans Mesures, vous voyez celles qui disposent de preuves suffisantes et celles qui ont besoin de plus de documentation.',
         },
@@ -282,15 +286,15 @@ const text: HelpKbText = {
       articles: [
         {
           title: 'Comment générer un Board Report pour la direction',
-          body: 'Dans Rapports → Board Reports, sélectionnez la période et cliquez sur « Générer le pack ». Le rapport comprend : score de conformité, évolution historique, principaux risques HIGH/CRITICAL, avancement par référentiel, actions en attente et références normatives (NIS2 art. 20, DORA art. 5). Exportez-le en PDF pour l’imprimer ou le présenter à l’écran.',
+          body: 'Dans Rapports → Board Reports, cliquez sur « Nouveau rapport », indiquez le titre et la période et enregistrez. Dans l’onglet « Board Packs », ouvrez le pack, ajoutez les signataires (nom, e-mail et fonction) et cliquez sur « Demander l’approbation ». Aucun e-mail n’est envoyé : chaque signataire se connecte, ouvre le pack et clique sur « Signer ». Les chiffres sont ceux du moment pour l’organisation (conformité, risques, CAPA, preuves et audits). Pour le conserver en PDF, utilisez « Imprimer ».',
         },
         {
           title: 'Comment programmer des rapports automatiques',
-          body: 'Dans Rapports → Planifications → Nouvelle planification, définissez : le type de rapport, la fréquence (quotidienne/hebdomadaire/mensuelle), le format (PDF ou Excel) et les destinataires par e-mail. Les rapports sont générés automatiquement et envoyés à l’heure configurée, sans aucune action manuelle.',
+          body: 'Dans Rapports → Rapports planifiés, cliquez sur « Nouvelle planification » et définissez le nom, le type, le format (PDF, Excel ou JSON), la fréquence (quotidienne, hebdomadaire, mensuelle ou trimestrielle), les destinataires et, si vous le souhaitez, le projet et la norme. Chaque envoi reflète la situation du jour de génération. « Générer maintenant » permet d’essayer sans attendre. Si l’e-mail n’est pas configuré dans l’environnement, l’écran le signale et le rapport reste seulement dans l’historique.',
         },
         {
           title: 'Où voir l’historique des rapports générés ?',
-          body: 'Dans Rapports → Historique, vous trouvez tous les rapports générés avec leur date, leur type et leur format. Cliquez sur un rapport pour le télécharger. Les rapports sont conservés 12 mois.',
+          body: 'Dans Rapports → Historique des rapports, vous voyez les rapports générés avec le type, le format, la date et les filtres utilisés. Vous pouvez filtrer par type, télécharger et supprimer. Les noms de fichier commencent par la date (AAAAMMJJ) et les documents sont rédigés en portugais.',
         },
         {
           title: 'Comment utiliser le point de terminaison GET /reports/kpis',

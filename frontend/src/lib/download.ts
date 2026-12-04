@@ -17,3 +17,18 @@ export function saveBlobResponse(res: AxiosResponse<Blob>, fallbackName = 'docum
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+/**
+ * The server's explanation of a failed call, also when the answer was asked as a Blob (a download),
+ * where the JSON message arrives inside the Blob. Returns null when there is none (e.g. no network).
+ */
+export async function errorMessage(error: unknown): Promise<string | null> {
+  const response = (error as { response?: { status?: number; data?: unknown } })?.response;
+  if (!response || !response.status || response.status >= 500) return null;
+  let data = response.data as any;
+  if (typeof Blob !== 'undefined' && data instanceof Blob) {
+    try { data = JSON.parse(await data.text()); } catch { return null; }
+  }
+  if (Array.isArray(data?.errors)) return data.errors.join(' · ');
+  return typeof data?.message === 'string' ? data.message : null;
+}

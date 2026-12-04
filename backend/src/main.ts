@@ -7,8 +7,6 @@ import { ConfigService } from '@nestjs/config';
 import { APP_VERSION } from './version';
 import helmet from 'helmet';
 import * as cookieParser from 'cookie-parser';
-import * as path from 'path';
-import * as fs from 'fs';
 import { AppModule } from './app.module';
 import { useBodyParsers } from './common/body-parsers';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
@@ -166,15 +164,6 @@ async function bootstrap() {
       swaggerOptions: { persistAuthorization: true },
     });
   }
-
-  // ── Static uploads ────────────────────────────────────────────
-  const uploadDir = configService.get<string>(
-    'LOCAL_UPLOAD_DIR',
-    path.join(process.cwd(), 'uploads'),
-  );
-  fs.mkdirSync(uploadDir, { recursive: true });
-   
-  app.use('/api/v1/uploads', require('express').static(uploadDir));
 
   await app.listen(port);
 

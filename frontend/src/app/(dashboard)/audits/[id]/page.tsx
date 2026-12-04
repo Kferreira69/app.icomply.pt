@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { auditsApi, evidenceApi, reportsApi } from '@/lib/api';
+import { errorMessage, saveBlobResponse } from '@/lib/download';
 import {
   ArrowLeft, Plus, AlertTriangle, CheckCircle, Loader2, ClipboardList,
   BarChart2, FileText, ChevronDown, ChevronUp, Mail, X, Download,
@@ -256,15 +257,17 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
   const handleGenerateReport = async () => {
     setIsGenerating(true);
     try {
-      const res = await reportsApi.generate({ auditId: audit.id, type: 'AUDIT_REPORT' });
-      if (res.data?.id) {
-        const dl = await reportsApi.download(res.data.id);
-        const url = URL.createObjectURL(new Blob([dl.data]));
-        const a = document.createElement('a');
-        a.href = url; a.download = `${t('reportFileName')}-${audit.id}.pdf`; a.click();
+      let { data: report } = await reportsApi.generate({ type: 'AUDIT_REPORT', format: 'PDF', parameters: { auditId: audit.id } });
+      // The file is written after the request returns: wait for it before downloading.
+      for (let i = 0; i < 30 && report.status === 'PENDING'; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        report = (await reportsApi.get(report.id)).data;
       }
-    } catch {
-      alert(t('reportPending'));
+      if (report.status === 'READY') saveBlobResponse(await reportsApi.download(report.id), `${report.name}.pdf`);
+      else if (report.status === 'PENDING') alert(t('reportPending'));
+      else alert(t('reportFailed'));
+    } catch (e) {
+      alert((await errorMessage(e)) ?? t('reportFailed'));
     } finally {
       setIsGenerating(false);
     }

@@ -353,7 +353,7 @@ export class MailService {
     reportType?: string,
     stats?: {
       complianceScore?: number;
-      risks?: any[];
+      highRisks?: number;
       openCapas?: number;
       auditsCompleted?: number;
       totalAudits?: number;
@@ -365,14 +365,16 @@ export class MailService {
     const typeLabel: Record<string, string> = {
       COMPLIANCE_SUMMARY: 'Sumário de Conformidade',
       RISK_REGISTER:      'Registo de Riscos',
-      TASK_STATUS:        'Estado de Tarefas',
-      EVIDENCE_GAP:       'Gap de Evidências',
-      EXECUTIVE_SUMMARY:  'Sumário Executivo',
+      TASK_STATUS:        'Estado das Tarefas',
+      EVIDENCE_GAP:       'Lacunas de Evidência',
     };
+    // the schedule and organisation names are free text typed by users
+    const safe = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const kind = typeLabel[reportType || ''] || safe(reportName);
 
     const score = stats?.complianceScore ?? null;
     const scoreColor = score === null ? '#64748b' : score >= 80 ? '#16a34a' : score >= 60 ? '#d97706' : '#dc2626';
-    const highRisks = stats?.risks?.filter((r: any) => ['HIGH', 'CRITICAL'].includes(r.level)).length ?? 0;
+    const highRisks = stats?.highRisks ?? 0;
 
     const statsHtml = stats ? `
       <table width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0; border-collapse: collapse;">
@@ -402,14 +404,14 @@ export class MailService {
       email,
       `[iComply] Relatório ${freqLabel[frequency] || frequency} — ${reportName}`,
       `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
+      <div style="font-family: Montserrat, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #1e293b;">
         <!-- Header -->
         <div style="background: #1e40af; padding: 24px 28px; border-radius: 8px 8px 0 0;">
           <div style="color: white; font-size: 20px; font-weight: bold;">iComply
             <span style="color: #93c5fd; font-weight: normal;"> Compliance Platform</span>
           </div>
           <div style="color: #bfdbfe; font-size: 13px; margin-top: 6px;">
-            Relatório automático ${freqLabel[frequency] || frequency} · ${typeLabel[reportType || ''] || reportName}
+            Relatório automático ${freqLabel[frequency] || frequency} · ${kind}
           </div>
         </div>
 
@@ -417,8 +419,8 @@ export class MailService {
         <div style="background: white; padding: 28px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 8px 8px;">
           <h2 style="margin: 0 0 8px; color: #1e40af; font-size: 18px;">Relatório automático disponível</h2>
           <p style="margin: 0 0 16px; color: #475569;">
-            O relatório <strong>${typeLabel[reportType || ''] || reportName}</strong> para
-            <strong>${orgName}</strong> foi gerado automaticamente e está pronto para consulta.
+            O relatório <strong>${kind}</strong> («${safe(reportName)}») para
+            <strong>${safe(orgName)}</strong> foi gerado automaticamente e está pronto para consulta.
           </p>
 
           ${statsHtml}

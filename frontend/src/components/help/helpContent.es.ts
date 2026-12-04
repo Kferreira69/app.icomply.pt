@@ -122,6 +122,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Acciones en bloque',
         text: 'Seleccione varias evidencias para aprobarlas o rechazarlas en bloque. Es útil después de las auditorías, cuando hay que procesar un gran volumen de documentos.',
       },
+      {
+        heading: 'Descargar archivos',
+        text: 'Use el botón al final de cada fila para descargar el archivo, con el nombre con el que se cargó. En el portal del auditor la descarga está disponible cuando la sesión incluye las evidencias, para las vinculadas a un proyecto.',
+      },
     ],
     tips: [
       'Apruebe las evidencias con regularidad para evitar que se acumulen documentos pendientes.',
@@ -134,26 +138,26 @@ const content: Record<string, HelpContent> = {
   reports: {
     title: 'Informes',
     description:
-      'El módulo de informes genera documentación formal de cumplimiento en PDF y Excel. Configure informes automáticos para enviarlos periódicamente a las partes interesadas.',
+      'Informes de cumplimiento en PDF, Excel o JSON, con los indicadores en pantalla, filtros, historial y envío programado.',
     sections: [
       {
-        heading: 'Generación de informes',
-        text: 'Genere en cualquier momento informes de Resumen de cumplimiento, Registro de riesgos, Estado de las tareas y Brechas de evidencias. Los informes quedan disponibles en el historial para descargarlos más tarde.',
+        heading: 'Filtros e indicadores',
+        text: 'Elija el proyecto, la norma y el periodo: se aplican a los indicadores, a los gráficos y a los archivos que genere.',
       },
       {
-        heading: 'Programación automática',
-        text: 'Configure informes automáticos con frecuencia Diaria, Semanal, Mensual o Trimestral. Añada destinatarios de correo para que reciban los informes automáticamente, sin intervención manual.',
+        heading: 'Generar y descargar',
+        text: 'Resumen de cumplimiento, Registro de riesgos, Estado de las tareas y Brechas de evidencias. El archivo se descarga cuando está listo y queda en el historial. El informe de una auditoría se genera en la página de la auditoría.',
       },
       {
-        heading: 'Indicadores visuales',
-        text: 'El panel de informes incluye gráficos de cumplimiento, distribución de riesgos y estado de las tareas. Use estos indicadores en presentaciones a directivos y comités de cumplimiento.',
+        heading: 'Informes programados',
+        text: 'Frecuencia diaria, semanal, mensual o trimestral, con destinatarios de correo. «Generar ahora» permite probar una programación sin esperar.',
       },
     ],
     tips: [
-      'Configure un informe mensual de Resumen de cumplimiento para la alta dirección.',
-      'El informe de Brechas de evidencias identifica los controles sin documentación suficiente.',
-      'Los informes en Excel son ideales para el análisis detallado y el tratamiento de datos.',
-      'Conserve el historial de informes como evidencia de seguimiento continuo.',
+      'Programe un Resumen de cumplimiento mensual para la alta dirección.',
+      'El informe de Brechas de evidencias muestra las tareas sin evidencia y las evidencias caducadas o a punto de caducar.',
+      'Use Excel para trabajar los datos y PDF para presentarlos.',
+      'Los documentos se redactan en portugués.',
     ],
   },
 

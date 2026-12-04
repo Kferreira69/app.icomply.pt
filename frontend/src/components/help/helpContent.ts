@@ -137,6 +137,10 @@ export const helpContent: Record<string, HelpContent> = {
         heading: 'Ações em Massa',
         text: 'Selecione múltiplas evidências para aprovar ou rejeitar em bloco. Esta funcionalidade é útil após auditorias quando é necessário processar um grande volume de documentos.',
       },
+      {
+        heading: 'Descarregar ficheiros',
+        text: 'Use o botão no fim de cada linha para descarregar o ficheiro, com o nome com que foi carregado. No portal do auditor a descarga está disponível quando a sessão inclui as evidências, para as que estão ligadas a um projeto.',
+      },
     ],
     tips: [
       'Aprove evidências regularmente para evitar acumulação de documentos pendentes.',
@@ -149,26 +153,26 @@ export const helpContent: Record<string, HelpContent> = {
   reports: {
     title: 'Relatórios',
     description:
-      'O módulo de relatórios gera documentação formal de conformidade em PDF e Excel. Configure relatórios automáticos para envio periódico a partes interessadas.',
+      'Relatórios de conformidade em PDF, Excel ou JSON, com os indicadores no ecrã, filtros, histórico e envio agendado.',
     sections: [
       {
-        heading: 'Geração de Relatórios',
-        text: 'Gere relatórios de Resumo de Conformidade, Registo de Riscos, Estado de Tarefas e Gap de Evidências a qualquer momento. Os relatórios ficam disponíveis no histórico para download posterior.',
+        heading: 'Filtros e indicadores',
+        text: 'Escolha o projeto, a norma e o período: aplicam-se aos indicadores, aos gráficos e aos ficheiros que gerar.',
       },
       {
-        heading: 'Agendamento Automático',
-        text: 'Configure relatórios automáticos com frequência Diária, Semanal, Mensal ou Trimestral. Adicione destinatários por email para receberem os relatórios automaticamente sem intervenção manual.',
+        heading: 'Gerar e descarregar',
+        text: 'Resumo de Conformidade, Registo de Riscos, Estado das Tarefas e Lacunas de Evidência. O ficheiro é descarregado quando fica pronto e fica no histórico. O relatório de uma auditoria gera-se na página da auditoria.',
       },
       {
-        heading: 'Indicadores Visuais',
-        text: 'O painel de relatórios inclui gráficos de conformidade, distribuição de riscos e estado de tarefas. Use estes indicadores para apresentações a gestores e comités de conformidade.',
+        heading: 'Relatórios automáticos',
+        text: 'Frequência diária, semanal, mensal ou trimestral, com destinatários por email. «Gerar agora» permite experimentar um agendamento sem esperar.',
       },
     ],
     tips: [
-      'Configure um relatório mensal de Resumo de Conformidade para a gestão de topo.',
-      'O relatório de Gap de Evidências identifica controlos sem documentação suficiente.',
-      'Relatórios EXCEL são ideais para análise detalhada e manipulação de dados.',
-      'Mantenha o histórico de relatórios como evidência de acompanhamento contínuo.',
+      'Agende um Resumo de Conformidade mensal para a gestão de topo.',
+      'O relatório de Lacunas de Evidência mostra as tarefas sem evidência e as evidências expiradas ou a expirar.',
+      'Use Excel para tratar os dados e PDF para apresentar.',
+      'Os documentos são escritos em português.',
     ],
   },
 

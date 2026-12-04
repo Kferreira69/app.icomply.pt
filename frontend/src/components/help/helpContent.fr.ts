@@ -122,6 +122,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Actions groupées',
         text: 'Sélectionnez plusieurs preuves pour les approuver ou les rejeter en bloc. C’est utile après les audits, lorsqu’un grand volume de documents doit être traité.',
       },
+      {
+        heading: 'Télécharger des fichiers',
+        text: 'Utilisez le bouton à la fin de chaque ligne pour télécharger le fichier, sous le nom avec lequel il a été téléversé. Dans le portail de l’auditeur, le téléchargement est disponible quand la session comprend les preuves, pour celles liées à un projet.',
+      },
     ],
     tips: [
       'Approuvez les preuves régulièrement pour éviter l’accumulation de documents en attente.',
@@ -134,26 +138,26 @@ const content: Record<string, HelpContent> = {
   reports: {
     title: 'Rapports',
     description:
-      'Le module des rapports produit la documentation formelle de conformité en PDF et Excel. Configurez des rapports automatiques à envoyer périodiquement aux parties intéressées.',
+      'Rapports de conformité en PDF, Excel ou JSON, avec les indicateurs à l’écran, des filtres, un historique et un envoi planifié.',
     sections: [
       {
-        heading: 'Génération des rapports',
-        text: 'Générez à tout moment des rapports Synthèse de conformité, Registre des risques, État des tâches et Écarts de preuves. Les rapports restent disponibles dans l’historique pour un téléchargement ultérieur.',
+        heading: 'Filtres et indicateurs',
+        text: 'Choisissez le projet, la norme et la période : ils s’appliquent aux indicateurs, aux graphiques et aux fichiers générés.',
       },
       {
-        heading: 'Planification automatique',
-        text: 'Configurez des rapports automatiques à fréquence Quotidienne, Hebdomadaire, Mensuelle ou Trimestrielle. Ajoutez des destinataires par e-mail pour qu’ils reçoivent les rapports sans aucune intervention manuelle.',
+        heading: 'Générer et télécharger',
+        text: 'Synthèse de conformité, Registre des risques, État des tâches et Écarts de preuves. Le fichier se télécharge dès qu’il est prêt et reste dans l’historique. Le rapport d’un audit se génère sur la page de l’audit.',
       },
       {
-        heading: 'Indicateurs visuels',
-        text: 'Le tableau de bord des rapports comprend des graphiques sur la conformité, la répartition des risques et l’état des tâches. Utilisez ces indicateurs pour vos présentations aux dirigeants et aux comités de conformité.',
+        heading: 'Rapports planifiés',
+        text: 'Fréquence quotidienne, hebdomadaire, mensuelle ou trimestrielle, avec des destinataires par e-mail. « Générer maintenant » permet d’essayer une planification sans attendre.',
       },
     ],
     tips: [
-      'Configurez un rapport mensuel de Synthèse de conformité pour la direction générale.',
-      'Le rapport Écarts de preuves identifie les mesures insuffisamment documentées.',
-      'Les rapports Excel sont idéaux pour l’analyse détaillée et la manipulation des données.',
-      'Conservez l’historique des rapports comme preuve d’un suivi continu.',
+      'Planifiez une Synthèse de conformité mensuelle pour la direction générale.',
+      'Le rapport Écarts de preuves montre les tâches sans preuve et les preuves expirées ou bientôt expirées.',
+      'Utilisez Excel pour travailler les données et le PDF pour les présenter.',
+      'Les documents sont rédigés en portugais.',
     ],
   },
 
