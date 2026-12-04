@@ -43,6 +43,7 @@ const ENDPOINT_GROUPS: { id: keyof ApiDocsContent['groups']; anchor: string; ico
   { id: 'vendorQuestionnaires', anchor: 'Questionários a fornecedores', icon: Lock, color: 'text-indigo-600 bg-indigo-50 border-indigo-100' }, // i18n-ignore
   { id: 'vulnerabilities', anchor: 'Vulnerabilidades', icon: Lock, color: 'text-rose-600 bg-rose-50 border-rose-100' }, // i18n-ignore
   { id: 'fria', anchor: 'Direitos fundamentais (FRIA)', icon: Lock, color: 'text-violet-600 bg-violet-50 border-violet-100' }, // i18n-ignore
+  { id: 'regulatoryMonitoring', anchor: 'Atualizações regulatórias', icon: Search, color: 'text-emerald-700 bg-emerald-50 border-emerald-100' }, // i18n-ignore
   { id: 'auth', anchor: 'Auth', icon: Lock, color: 'text-red-600 bg-red-50 border-red-100' }, // i18n-ignore
   { id: 'organizations', anchor: 'Organizations', icon: Users, color: 'text-blue-600 bg-blue-50 border-blue-100' }, // i18n-ignore
   { id: 'risks', anchor: 'Risks', icon: AlertTriangle, color: 'text-orange-600 bg-orange-50 border-orange-100' }, // i18n-ignore

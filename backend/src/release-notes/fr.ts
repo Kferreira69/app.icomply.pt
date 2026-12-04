@@ -2,6 +2,27 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.41': {
+    title: "Fichiers avec des accents dans le nom",
+    items: [[
+      "Le téléversement d’un fichier dont le nom contient des accents ne provoque plus d’erreur : preuves, pièces jointes du support et des politiques.",
+      "Les rapports « Lacunes de preuves » et « Rapport d’audit » sont de nouveau générés.",
+    ]],
+  },
+  '2026.12.40': {
+    title: 'Actualités réglementaires des sources officielles',
+    items: [
+      [
+        'Avec l’add-on Regulatory Monitoring, iComply collecte trois fois par jour les publications de sources officielles du Portugal et de l’Union européenne et, si vous les choisissez, d’Espagne, de France, du Royaume-Uni, d’Italie et de l’OCDE.',
+        'Choisissez les thèmes et les sources suivis par l’organisation et recevez, si vous le souhaitez, une alerte quotidienne par e-mail et dans l’application.',
+        'Transformez une publication en changement enregistré ou en tâche avec un responsable et une échéance.',
+      ],
+      [
+        'La marque de lecture appartient désormais à chaque organisation.',
+        'Le bouton qui chargeait des exemples a été retiré. Les exemples déjà chargés restent visibles sans l’add-on, identifiés comme « Exemple ».',
+      ],
+    ],
+  },
   '2026.12.38': {
     title: 'Téléchargement des preuves et des pièces jointes',
     items: [

@@ -432,6 +432,23 @@ const text: HelpKbText = {
         },
       ],
     },
+    'monitorizacao-regulatoria': {
+      label: 'Actualidad regulatoria',
+      articles: [
+        {
+          title: 'De dónde vienen las publicaciones (add-on Regulatory Monitoring)',
+          body: 'Con el add-on, iComply lee tres veces al día fuentes oficiales de Portugal y de la Unión Europea (Diário da República, CNPD, CNCS, EUR-Lex, EDPB, autoridades europeas, entre otras) y, si las elige, de España, Francia, Reino Unido, Italia y la OCDE. Los temas se asignan automáticamente a partir del título y del resumen. El texto no se reescribe: «Ver fuente» abre el original. La cobertura no es exhaustiva y hay autoridades que no permiten la lectura automática.',
+        },
+        {
+          title: 'Elegir temas, fuentes y alertas',
+          body: 'En Actualidad regulatoria, pulse «Qué seguir», marque los temas y las fuentes y, si lo desea, la alerta diaria a los administradores (correo y notificación). Mientras no guarde una elección, se siguen todos los temas en las fuentes de Portugal y de la Unión Europea. Cada fuente muestra cuándo se leyó y si la última lectura falló.',
+        },
+        {
+          title: 'Convertir una publicación en cambio o tarea',
+          body: 'En cada publicación, «Registrar como cambio» crea una entrada en el registro de cambios regulatorios; «Crear tarea» pide el proyecto, el responsable y la fecha límite. Si el add-on termina, lo que registró sigue visible, igual que las entradas que ya existían.',
+        },
+      ],
+    },
     api: {
       label: 'API e integraciones',
       articles: [

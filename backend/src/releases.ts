@@ -18,6 +18,42 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.41',
+    date: '2026-12-04',
+    title: 'Ficheiros com acentos no nome',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Carregar um ficheiro com acentos no nome deixa de dar erro: evidências, anexos de suporte e anexos de políticas.',
+          'Os relatórios «Lacunas de Evidência» e «Relatório de Auditoria» voltam a ser gerados.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.40',
+    date: '2026-12-04',
+    title: 'Atualizações regulatórias das fontes oficiais',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Com o add-on Regulatory Monitoring, a iComply recolhe três vezes por dia as publicações de fontes oficiais de Portugal e da União Europeia e, se as escolher, de Espanha, França, Reino Unido, Itália e da OCDE.',
+          'Escolha os temas e as fontes que a organização segue e receba, se quiser, um alerta diário por email e na aplicação.',
+          'Transforme uma publicação numa alteração registada ou numa tarefa com responsável e prazo.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'A marcação de lido passa a ser de cada organização.',
+          'O botão que carregava exemplos foi retirado. Os exemplos já carregados continuam visíveis a quem não tem o add-on, identificados como «Exemplo».',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.38',
     date: '2026-12-04',
     title: 'Descarga de evidências e anexos',

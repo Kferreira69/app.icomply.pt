@@ -765,7 +765,12 @@ export const regulatoryFeedApi = {
   unreadCount: ()               => api.get('/regulatory-feed/unread-count'),
   markRead:    (id: string)     => api.put(`/regulatory-feed/${id}/read`, {}),
   markAllRead: ()               => api.put('/regulatory-feed/read-all', {}),
-  seed:        ()               => api.post('/regulatory-feed/seed', {}),
+  features:    ()               => api.get('/regulatory-feed/features'),
+  saveWatch:   (data: any)      => api.put('/regulatory-feed/watch', data),
+  refresh:     ()               => api.post('/regulatory-feed/refresh', {}),
+  taskOptions: ()               => api.get('/regulatory-feed/task-options'),
+  registerChange: (id: string)  => api.post(`/regulatory-feed/${id}/change`, {}),
+  createTask:  (id: string, data: any) => api.post(`/regulatory-feed/${id}/task`, data),
 };
 
 // ── Client Hub ────────────────────────────────────────────────
