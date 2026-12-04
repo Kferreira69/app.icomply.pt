@@ -1354,6 +1354,9 @@
       "high": "Elevado",
       "critical": "Crítico"
     },
+    "noData": "Sin datos",
+    "noScoreHint": "Sin pruebas de resiliencia registradas",
+    "noRiskHint": "Sin incidentes ni pruebas registrados",
     "doraLevel": "Nivel DORA",
     "scoreOf100": "Puntuación {score}/100",
     "ictRisk": "Riesgo TIC",

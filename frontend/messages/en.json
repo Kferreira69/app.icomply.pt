@@ -1354,6 +1354,9 @@
       "high": "High",
       "critical": "Critical"
     },
+    "noData": "No data",
+    "noScoreHint": "No resilience tests recorded",
+    "noRiskHint": "No incidents or tests recorded",
     "doraLevel": "DORA level",
     "scoreOf100": "Score {score}/100",
     "ictRisk": "ICT risk",
