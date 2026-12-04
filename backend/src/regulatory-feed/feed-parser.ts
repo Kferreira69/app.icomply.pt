@@ -34,7 +34,7 @@ const uncdata = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
 /** Markup out, entities decoded, one space between words. Feeds often escape their HTML, so both go twice. */
 export const plainText = (s: string): string => {
   const strip = (v: string) => v.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ').replace(/<\/?[a-zA-Z!][^<>]*>/g, ' ');
-  return entities(strip(entities(strip(uncdata(s))))).replace(/(​|﻿)/g, '').replace(/\s+/g, ' ').trim();
+  return entities(strip(entities(strip(uncdata(s))))).replace(/(\u200B|\uFEFF)/g, '').replace(/\s+/g, ' ').trim();
 };
 
 /** The contents of every <name …>…</name>, found by position (no backtracking on large documents). */
