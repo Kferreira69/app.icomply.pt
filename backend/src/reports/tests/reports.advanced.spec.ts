@@ -181,7 +181,7 @@ describe('Advanced reporting – building', () => {
     }), pt, now);
     // the first call of each model is the one that measures the indicators
     const where = (model: string) => prisma[model].findMany.mock.calls.at(-1)[0].where;
-    expect(prisma.risk.findMany.mock.calls.at(-1)[0]).toMatchObject({ where: { organizationId: ORG, status: { in: ['ASSESSED'] } }, take: 3, orderBy: { inherentScore: 'asc' } });
+    expect(prisma.risk.findMany.mock.calls.at(-1)[0]).toMatchObject({ where: { organizationId: ORG, status: { in: ['ASSESSED'] } }, take: 3, orderBy: { inherentScore: 'desc' } });
     const ofOrg = { OR: [{ organizationId: ORG }, { project: { organizationId: ORG } }] };
     expect(where('task')).toEqual({ project: { organizationId: ORG } });
     expect(where('evidence')).toEqual({ OR: [{ project: { organizationId: ORG } }, { projectId: null, uploadedBy: { organizationId: ORG } }] });
