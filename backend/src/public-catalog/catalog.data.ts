@@ -91,6 +91,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
       'Inventário de sistemas de IA',
       'Add-on AI Inventory: perguntas guiadas do Regulamento de IA com justificação, ligações à ISO/IEC 42001 e exportação em Excel e PDF',
       'Riscos e avaliações de impacto de IA',
+      'Add-on FRIA Engine: avaliação de impacto nos direitos fundamentais (artigo 27.º do Regulamento de IA) com aprovação, revisão e documento em PDF',
       'Checklists NIST AI RMF e ISO 23894',
     ],
     modules: ['aiGovernance'],

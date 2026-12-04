@@ -639,6 +639,7 @@ export function useNavModel() {
           key: 'ai', label: t('aiGovernanceDomain'), icon: Brain, color: 'bg-violet-600 text-white',
           items: [
             { href: '/ai-governance', label: 'AI Act · ISO 42001', icon: Brain, flagKey: 'ai_governance' },
+            { href: '/fria', label: 'FRIA · Direitos fundamentais', icon: Scale, flagKey: 'ai_governance' },
             { href: '/standards/NIST_AI_RMF', label: 'NIST AI RMF', icon: FileCheck2 },
             { href: '/standards/ISO_23894', label: 'ISO 23894 — Risco de IA', icon: FileCheck2 },
           ],

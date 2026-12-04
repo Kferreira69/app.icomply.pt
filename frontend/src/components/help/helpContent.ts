@@ -351,6 +351,19 @@ export const helpContent: Record<string, HelpContent> = {
       'Ligue a evidência da correção antes de fechar: o auditor vai pedi-la.',
     ],
   },
+  fria: {
+    title: 'Impacto nos direitos fundamentais',
+    description: 'A avaliação do artigo 27.º do Regulamento de IA, com versões aprovadas, notificação e revisão.',
+    sections: [
+      { heading: 'Preencher', text: 'Siga os passos; pode guardar a meio. O enquadramento indica se o artigo 27.º exige a avaliação.' },
+      { heading: 'Aprovar', text: 'O último passo mostra o que falta. A versão aprovada fica guardada e não se altera.' },
+      { heading: 'Rever', text: 'Quando um elemento mudar, abra uma nova revisão e indique o que mudou.' },
+    ],
+    tips: [
+      'Registe primeiro o sistema no inventário de IA: poupa escrita.',
+      'Se já tem uma DPIA, ligue-a e indique as secções para que remete.',
+    ],
+  },
   vendors: {
     title: 'Fornecedores',
     description:
