@@ -46,6 +46,20 @@ export const RELEASES_EN: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.39': {
+    title: "Management Body: meetings and decisions saved for the whole organisation",
+    items: [
+      [
+        "Meetings, minutes, attendance and decisions are saved in the platform: they are the same on any computer and for every user of the organisation. Before, they stayed only in the browser of whoever wrote them.",
+        "Meetings still held in a browser appear on the Management Body page, with one button to import them and another to download a copy.",
+        "Editing a meeting no longer changes its scheduled time.",
+      ],
+      [
+        "Decisions can be edited and deleted, and deleting asks for confirmation.",
+        "If someone else saves the minutes while you are writing them, you are warned before replacing them.",
+      ],
+    ],
+  },
   '2026.12.38': {
     title: 'Downloading evidence and attachments',
     items: [

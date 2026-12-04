@@ -28,6 +28,7 @@ export const FROM_EN: Record<string, [pt: string, es: string, fr: string]> = {
   'Webhook error: {detail}': ['Erro no webhook: {detail}', 'Error del webhook: {detail}', 'Erreur de webhook : {detail}'],
   'Meeting {id} not found': ['Reunião {id} não encontrada', 'Reunión {id} no encontrada', 'Réunion {id} introuvable'],
   'Decision {id} not found': ['Decisão {id} não encontrada', 'Decisión {id} no encontrada', 'Décision {id} introuvable'],
+  'Attendee {id} not found': ['Convidado {id} não encontrado', 'Invitado {id} no encontrado', 'Invité {id} introuvable'],
   'Task {id} not found': ['Tarefa {id} não encontrada', 'Tarea {id} no encontrada', 'Tâche {id} introuvable'],
   'You already have a running timer (entry {id}). Stop it before starting a new one.': ['Já tem um temporizador a correr (registo {id}). Pare-o antes de iniciar outro.', 'Ya tiene un temporizador en marcha (registro {id}). Deténgalo antes de iniciar otro.', 'Un chronomètre est déjà en cours (entrée {id}). Arrêtez-le avant d’en démarrer un autre.'],
   'No chapter for clause {clause}': ['Não há capítulo para a cláusula {clause}', 'No hay capítulo para la cláusula {clause}', 'Aucun chapitre pour la clause {clause}'],

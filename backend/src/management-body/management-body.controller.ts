@@ -105,6 +105,16 @@ export class ManagementBodyController {
     return this.svc.createMeeting(o, userId, dto);
   }
 
+  @Post('meetings/import')
+  @RequireModule('governance', 2)
+  importMeeting(
+    @CurrentUser('organizationId') o: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: any,
+  ) {
+    return this.svc.importMeeting(o, userId, dto);
+  }
+
   @Get('meetings/:id')
   @RequireModule('governance', 1)
   getMeeting(
@@ -139,8 +149,9 @@ export class ManagementBodyController {
     @Param('id') id: string,
     @CurrentUser('organizationId') o: string,
     @Body('minutes') minutes: string,
+    @Body('baseSavedAt') baseSavedAt: unknown,
   ) {
-    return this.svc.saveMinutes(id, o, minutes);
+    return this.svc.saveMinutes(id, o, minutes, baseSavedAt);
   }
 
   @Patch('meetings/:id/attendance/:userId')
@@ -152,6 +163,17 @@ export class ManagementBodyController {
     @Body('status') status: AttendanceStatus,
   ) {
     return this.svc.updateAttendance(meetingId, o, userId, status);
+  }
+
+  @Patch('meetings/:id/attendees/:attendeeId')
+  @RequireModule('governance', 2)
+  updateAttendee(
+    @Param('id') meetingId: string,
+    @Param('attendeeId') attendeeId: string,
+    @CurrentUser('organizationId') o: string,
+    @Body('status') status: AttendanceStatus,
+  ) {
+    return this.svc.updateAttendee(meetingId, o, attendeeId, status);
   }
 
   // ─── Decisions ────────────────────────────────────────────────

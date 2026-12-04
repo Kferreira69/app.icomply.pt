@@ -458,4 +458,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
   'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
   'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
+  'Convidados deve ser uma lista': ['Invitees must be a list', 'Los invitados deben ser una lista', 'Les invités doivent être une liste'],
+  'Membro inválido (não pertence à organização)': ['Invalid member (does not belong to the organisation)', 'Miembro no válido (no pertenece a la organización)', 'Membre non valide (n’appartient pas à l’organisation)'],
+  'A ata foi alterada por outra pessoa. Carregue a versão atual antes de guardar.': ['Someone else changed the minutes. Load the current version before saving.', 'Otra persona ha modificado el acta. Cargue la versión actual antes de guardar.', 'Une autre personne a modifié le procès-verbal. Chargez la version actuelle avant d’enregistrer.'],
 };

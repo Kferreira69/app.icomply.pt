@@ -4988,15 +4988,15 @@
       "new": "Nouvelle Réunion",
       "edit": "Modifier la Réunion",
       "types": {
-        "ORDINARIA": "Réunion Ordinaire",
-        "EXTRAORDINARIA": "Réunion Extraordinaire",
-        "COMISSAO": "Comité"
+        "ORDINARY": "Réunion Ordinaire",
+        "EXTRAORDINARY": "Réunion Extraordinaire",
+        "COMMITTEE": "Comité"
       },
       "statuses": {
-        "AGENDADA": "Planifiée",
-        "EM_CURSO": "En Cours",
-        "CONCLUIDA": "Terminée",
-        "CANCELADA": "Annulée"
+        "SCHEDULED": "Planifiée",
+        "IN_PROGRESS": "En Cours",
+        "COMPLETED": "Terminée",
+        "CANCELLED": "Annulée"
       },
       "agenda": "Ordre du jour",
       "minutes": "Procès-verbal",
@@ -5033,9 +5033,9 @@
       "quorumSummary": "{present, plural, one {# présent} other {# présents}} sur {invited, plural, one {# invité} other {# invités}} (minimum : {required})",
       "noInvitees": "Aucun invité enregistré.",
       "attendanceStatus": {
-        "PRESENTE": "Présent",
-        "REMOTO": "À distance",
-        "AUSENTE": "Absent"
+        "PRESENT": "Présent",
+        "REMOTE": "À distance",
+        "ABSENT": "Absent"
       },
       "videoconference": "Visioconférence",
       "invitedLabel": "{count, plural, one {invité} other {invités}}",
@@ -5043,12 +5043,18 @@
       "noQuorum": "Sans quorum",
       "decisionsCount": "{count, plural, one {# décision} other {# décisions}}",
       "minutesAvailable": "Procès-verbal disponible",
-      "viewDetail": "Voir le détail"
+      "viewDetail": "Voir le détail",
+      "confirmDelete": "Supprimer la réunion « {title} », avec le procès-verbal, les présences et les décisions ? Elle disparaîtra pour toute l’organisation.",
+      "confirmDeleteDecision": "Supprimer cette décision ? Elle disparaîtra pour toute l’organisation.",
+      "minutesChanged": "Une autre personne a enregistré le procès-verbal entre-temps.",
+      "loadCurrentMinutes": "Charger la version actuelle",
+      "confirmLoadMinutes": "Le texte saisi et non enregistré sera remplacé par la version actuelle. Continuer ?"
     },
     "decisionStatus": {
-      "PENDENTE": "En attente",
-      "EM_CURSO": "En cours",
-      "CONCLUIDA": "Terminée"
+      "PENDING": "En attente",
+      "IN_PROGRESS": "En cours",
+      "COMPLETED": "Terminée",
+      "CANCELLED": "Annulée"
     },
     "actionType": {
       "APPROVAL": "Approbation",
@@ -5092,10 +5098,10 @@
       "addAction": "Ajouter une action / approbation"
     },
     "meetings": {
-      "localData": "données locales — réunions enregistrées dans le navigateur",
       "emptyStatus": "Aucune réunion avec le statut « {status} »",
       "empty": "Aucune réunion programmée",
-      "createFirst": "Créer la première réunion"
+      "createFirst": "Créer la première réunion",
+      "loadError": "Impossible de charger les réunions."
     },
     "memberForm": {
       "fullName": "Nom complet *",
@@ -5110,6 +5116,19 @@
       "type": "Type d’action",
       "titlePlaceholder": "Ex. : Approbation de la politique de sécurité NIS2",
       "framework": "Référentiel"
+    },
+    "saveError": "L’enregistrement a échoué. Veuillez réessayer.",
+    "localImport": {
+      "title": "{count, plural, one {# réunion enregistrée uniquement dans ce navigateur} other {# réunions enregistrées uniquement dans ce navigateur}}",
+      "explanation": "Les autres utilisateurs ne les voient pas. Si elles appartiennent à l’organisation « {organization} », importez-les. Une copie reste dans ce navigateur.",
+      "readOnly": "Les autres utilisateurs ne les voient pas et votre compte ne permet pas de les importer. Téléchargez une copie ou demandez un accès en écriture à la gouvernance.",
+      "decisions": "{count, plural, =0 {aucune décision} one {# décision} other {# décisions}}",
+      "import": "Importer",
+      "download": "Télécharger une copie",
+      "confirm": "{count, plural, one {Importer # réunion} other {Importer # réunions}} dans l’organisation « {organization} » ?",
+      "done": "{imported, plural, =0 {Aucune nouvelle réunion importée.} one {# réunion importée.} other {# réunions importées.}}",
+      "existing": "{count, plural, one {# avait déjà été importée.} other {# avaient déjà été importées.}}",
+      "failed": "{count, plural, one {# n’a pas été importée et reste enregistrée dans ce navigateur :} other {# n’ont pas été importées et restent enregistrées dans ce navigateur :}}"
     }
   },
   "diagnostic": {

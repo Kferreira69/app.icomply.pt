@@ -4988,15 +4988,15 @@
       "new": "Nova Reunião",
       "edit": "Editar Reunião",
       "types": {
-        "ORDINARIA": "Reunião Ordinária",
-        "EXTRAORDINARIA": "Reunião Extraordinária",
-        "COMISSAO": "Comissão"
+        "ORDINARY": "Reunião Ordinária",
+        "EXTRAORDINARY": "Reunião Extraordinária",
+        "COMMITTEE": "Comissão"
       },
       "statuses": {
-        "AGENDADA": "Agendada",
-        "EM_CURSO": "Em curso",
-        "CONCLUIDA": "Concluída",
-        "CANCELADA": "Cancelada"
+        "SCHEDULED": "Agendada",
+        "IN_PROGRESS": "Em curso",
+        "COMPLETED": "Concluída",
+        "CANCELLED": "Cancelada"
       },
       "agenda": "Agenda",
       "minutes": "Ata",
@@ -5033,9 +5033,9 @@
       "quorumSummary": "{present, plural, one {# presente} other {# presentes}} de {invited, plural, one {# convidado} other {# convidados}} (mínimo: {required})",
       "noInvitees": "Nenhum convidado registado.",
       "attendanceStatus": {
-        "PRESENTE": "Presente",
-        "REMOTO": "Remoto",
-        "AUSENTE": "Ausente"
+        "PRESENT": "Presente",
+        "REMOTE": "Remoto",
+        "ABSENT": "Ausente"
       },
       "videoconference": "Videoconferência",
       "invitedLabel": "{count, plural, one {convidado} other {convidados}}",
@@ -5043,12 +5043,18 @@
       "noQuorum": "Sem quórum",
       "decisionsCount": "{count, plural, one {# decisão} other {# decisões}}",
       "minutesAvailable": "Ata disponível",
-      "viewDetail": "Ver detalhe"
+      "viewDetail": "Ver detalhe",
+      "confirmDelete": "Eliminar a reunião «{title}», com a ata, as presenças e as decisões? Deixa de existir para toda a organização.",
+      "confirmDeleteDecision": "Eliminar esta decisão? Deixa de existir para toda a organização.",
+      "minutesChanged": "Outra pessoa guardou a ata entretanto.",
+      "loadCurrentMinutes": "Carregar a versão atual",
+      "confirmLoadMinutes": "O texto que escreveu e não guardou será substituído pela versão atual. Continuar?"
     },
     "decisionStatus": {
-      "PENDENTE": "Pendente",
-      "EM_CURSO": "Em curso",
-      "CONCLUIDA": "Concluída"
+      "PENDING": "Pendente",
+      "IN_PROGRESS": "Em curso",
+      "COMPLETED": "Concluída",
+      "CANCELLED": "Cancelada"
     },
     "actionType": {
       "APPROVAL": "Aprovação",
@@ -5092,10 +5098,10 @@
       "addAction": "Adicionar ação / aprovação"
     },
     "meetings": {
-      "localData": "dados locais — reuniões guardadas no browser",
       "emptyStatus": "Sem reuniões com estado \"{status}\"",
       "empty": "Sem reuniões agendadas",
-      "createFirst": "Criar primeira reunião"
+      "createFirst": "Criar primeira reunião",
+      "loadError": "Não foi possível carregar as reuniões."
     },
     "memberForm": {
       "fullName": "Nome completo *",
@@ -5110,6 +5116,19 @@
       "type": "Tipo de Ação",
       "titlePlaceholder": "Ex: Aprovação da política de segurança NIS2",
       "framework": "Framework"
+    },
+    "saveError": "Não foi possível guardar. Tente novamente.",
+    "localImport": {
+      "title": "{count, plural, one {# reunião guardada apenas neste browser} other {# reuniões guardadas apenas neste browser}}",
+      "explanation": "Os outros utilizadores não as veem. Se pertencem à organização «{organization}», importe-as. Fica uma cópia neste browser.",
+      "readOnly": "Os outros utilizadores não as veem e a sua conta não permite importá-las. Descarregue uma cópia ou peça acesso de escrita à governação.",
+      "decisions": "{count, plural, =0 {sem decisões} one {# decisão} other {# decisões}}",
+      "import": "Importar",
+      "download": "Descarregar cópia",
+      "confirm": "{count, plural, one {Importar # reunião} other {Importar # reuniões}} para a organização «{organization}»?",
+      "done": "{imported, plural, =0 {Nenhuma reunião nova importada.} one {# reunião importada.} other {# reuniões importadas.}}",
+      "existing": "{count, plural, one {# já tinha sido importada.} other {# já tinham sido importadas.}}",
+      "failed": "{count, plural, one {# não foi importada e continua guardada neste browser:} other {# não foram importadas e continuam guardadas neste browser:}}"
     }
   },
   "diagnostic": {
