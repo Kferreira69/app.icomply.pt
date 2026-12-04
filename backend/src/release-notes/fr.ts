@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.46': {
+    title: "DORA : sans enregistrement, pas de score",
+    items: [[
+      "Sans test de résilience enregistré, la page DORA n’affiche plus de score ni de niveau : elle indique désormais « Aucune donnée ».",
+      "Sans incident ni test enregistré, le risque TIC indique « Aucune donnée » au lieu de « Faible ».",
+      "Les cinq piliers DORA n’affichent plus de coches, qui étaient identiques pour toutes les organisations.",
+    ]],
+  },
   '2026.12.45': {
     title: "Règlement sur l’IA sans doublons",
     items: [[

@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.46': {
+    title: "DORA: no records, no score",
+    items: [[
+      "With no resilience tests recorded, the DORA page no longer shows a score and a level: it now says “No data”.",
+      "With no incidents or tests recorded, ICT risk says “No data” instead of “Low”.",
+      "The five DORA pillars no longer carry done marks, which were the same for every organisation.",
+    ]],
+  },
   '2026.12.45': {
     title: "AI Act without repeated entries",
     items: [[

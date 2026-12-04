@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.46': {
+    title: "DORA: sin registros, sin puntuación",
+    items: [[
+      "Sin pruebas de resiliencia registradas, la pantalla DORA deja de mostrar una puntuación y un nivel: ahora indica «Sin datos».",
+      "Sin incidentes ni pruebas registrados, el riesgo TIC indica «Sin datos» en lugar de «Bajo».",
+      "Los cinco pilares DORA dejan de aparecer con marcas de completado, que eran iguales para todas las organizaciones.",
+    ]],
+  },
   '2026.12.45': {
     title: "Reglamento de IA sin entradas repetidas",
     items: [[
