@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { intlLocale } from '@/i18n/format';
 
 export interface LegalStatus {
   dpa: {
@@ -17,12 +18,8 @@ export interface LegalNotice {
   readAt: string | null; objectedAt: string | null; objection: string | null;
 }
 
-export const KIND_LABEL: Record<LegalNotice['kind'], string> = {
-  SUBPROCESSOR: 'Novo subcontratante',
-  DPA: 'Alteração ao DPA',
-  PRIVACY: 'Política de privacidade',
-  OTHER: 'Informação',
-};
+/** The kinds of notice; their labels are in the messages, under `legalNotices.kind`. */
+export const NOTICE_KINDS: LegalNotice['kind'][] = ['SUBPROCESSOR', 'DPA', 'PRIVACY', 'OTHER'];
 
 export const legalApi = {
   status: () => api.get<LegalStatus>('/legal/status').then(r => r.data),
@@ -44,9 +41,9 @@ export const legalApi = {
   recordSigned: (data: Record<string, unknown>) => api.post('/legal/admin/dpa/signed', data).then(r => r.data),
 };
 
-export const errorText = (error: unknown) => {
+export const errorText = (error: unknown, fallback: string) => {
   const message = (error as any)?.response?.data?.message;
-  return Array.isArray(message) ? message.join(' ') : message || 'Não foi possível concluir. Tente outra vez.';
+  return Array.isArray(message) ? message.join(' ') : message || fallback;
 };
 
-export const ptDate = (iso: string) => new Date(iso).toLocaleDateString('pt-PT');
+export const legalDate = (iso: string, locale: string) => new Date(iso).toLocaleDateString(intlLocale(locale));

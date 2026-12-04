@@ -2,6 +2,7 @@
 import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { antiBriberyApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -11,17 +12,13 @@ import {
 
 type FilterStandard = 'ALL' | 'ISO_37001' | 'ISO_37301';
 
-const STANDARD_FILTERS: { key: FilterStandard; label: string }[] = [
-  { key: 'ALL',       label: 'All' },
-  { key: 'ISO_37001', label: 'ISO 37001' },
-  { key: 'ISO_37301', label: 'ISO 37301' },
-];
+const STANDARD_FILTERS: FilterStandard[] = ['ALL', 'ISO_37001', 'ISO_37301'];
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ElementType }> = {
-  NOT_IMPLEMENTED: { label: 'Not Implemented', color: 'text-red-600',    bg: 'bg-red-100',    icon: XCircle },
-  PARTIAL:         { label: 'Partial',          color: 'text-yellow-600', bg: 'bg-yellow-100', icon: AlertCircle },
-  IMPLEMENTED:     { label: 'Implemented',      color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
-  NOT_APPLICABLE:  { label: 'N/A',              color: 'text-gray-400',   bg: 'bg-gray-100',   icon: MinusCircle },
+const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: React.ElementType }> = {
+  NOT_IMPLEMENTED: { color: 'text-red-600',    bg: 'bg-red-100',    icon: XCircle },
+  PARTIAL:         { color: 'text-yellow-600', bg: 'bg-yellow-100', icon: AlertCircle },
+  IMPLEMENTED:     { color: 'text-green-600',  bg: 'bg-green-100',  icon: CheckCircle2 },
+  NOT_APPLICABLE:  { color: 'text-gray-400',   bg: 'bg-gray-100',   icon: MinusCircle },
 };
 
 function EditModal({
@@ -33,6 +30,8 @@ function EditModal({
   onClose: () => void;
   onSave: (d: any) => void;
 }) {
+  const t = useTranslations('antiBribery');
+  const tc = useTranslations('common');
   const [form, setForm] = useState({
     status:   control.status   ?? 'NOT_IMPLEMENTED',
     evidence: control.evidence ?? '',
@@ -47,7 +46,7 @@ function EditModal({
           <div>
             <span className="text-xs font-mono text-gray-400">{control.controlCode}</span>
             {control.clauseNumber && (
-              <span className="ml-2 text-xs text-gray-400">Clause {control.clauseNumber}</span>
+              <span className="ml-2 text-xs text-gray-400">{t('clause', { number: control.clauseNumber })}</span>
             )}
             <h2 className="text-sm font-semibold text-gray-900 mt-0.5 max-w-md">{control.title}</h2>
           </div>
@@ -62,7 +61,7 @@ function EditModal({
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Implementation Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{t('implementationStatus')}</label>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(STATUS_CONFIG).map(([k, v]) => {
                 const Icon = v.icon;
@@ -77,7 +76,7 @@ function EditModal({
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 ${form.status === k ? v.color : 'text-gray-400'}`} />
-                    {v.label}
+                    {t(`status_${k}`)}
                   </button>
                 );
               })}
@@ -85,30 +84,30 @@ function EditModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidence</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidence')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-300"
               rows={3}
               value={form.evidence}
               onChange={e => set('evidence', e.target.value)}
-              placeholder="Describe the evidence supporting this control..."
+              placeholder={t('evidencePlaceholder')}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('notes')}</label>
             <textarea
               className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-indigo-300"
               rows={2}
               value={form.notes}
               onChange={e => set('notes', e.target.value)}
-              placeholder="Additional notes or action items..."
+              placeholder={t('notesPlaceholder')}
             />
           </div>
         </div>
 
         <div className="p-5 border-t flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancel</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
           <Button
             size="sm"
             onClick={() =>
@@ -119,7 +118,7 @@ function EditModal({
               })
             }
           >
-            Save
+            {tc('save')}
           </Button>
         </div>
       </div>
@@ -128,6 +127,8 @@ function EditModal({
 }
 
 export default function AntiBriberyPage() {
+  const t = useTranslations('antiBribery');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
   const [editControl, setEditControl]     = useState<any>(null);
   const [activeFilter, setActiveFilter]   = useState<FilterStandard>('ALL');
@@ -166,10 +167,10 @@ export default function AntiBriberyPage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900">
-            ISO 37001 / 37301 — Anti-Bribery &amp; Compliance
+            {t('pageTitle')}
           </h1>
           <p className="text-sm text-gray-500">
-            Anti-Bribery Management System (ABMS) &amp; Compliance Management System (CMS)
+            {t('pageSubtitle')}
           </p>
         </div>
       </div>
@@ -177,61 +178,62 @@ export default function AntiBriberyPage() {
       <DocumentsShortcut standard="ISO_37001" label="ISO 37001" />
 
       {isLoading ? (
-        <div className="text-center py-16 text-gray-400">Loading...</div>
+        <div className="text-center py-16 text-gray-400">{tc('loading')}</div>
       ) : !dashboard ? null : (
         <>
           {/* Stat cards */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <div className="md:col-span-1 bg-emerald-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-emerald-600 uppercase mb-2">Compliance Score</div>
+              <div className="text-xs font-medium text-emerald-600 uppercase mb-2">{t('complianceScore')}</div>
               <div className="text-3xl font-bold text-emerald-700">{score}%</div>
             </div>
             <div className="bg-gray-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-gray-500 uppercase mb-2">Total Controls</div>
+              <div className="text-xs font-medium text-gray-500 uppercase mb-2">{t('totalControls')}</div>
               <div className="text-3xl font-bold text-gray-700">{total}</div>
             </div>
             <div className="bg-green-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-green-600 uppercase mb-2">Implemented</div>
+              <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('implemented')}</div>
               <div className="text-3xl font-bold text-green-700">{implemented}</div>
             </div>
             <div className="bg-yellow-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-yellow-600 uppercase mb-2">Partial</div>
+              <div className="text-xs font-medium text-yellow-600 uppercase mb-2">{t('partial')}</div>
               <div className="text-3xl font-bold text-yellow-700">{partial}</div>
             </div>
             <div className="bg-red-50 rounded-xl p-4">
-              <div className="text-xs font-medium text-red-600 uppercase mb-2">Not Implemented</div>
+              <div className="text-xs font-medium text-red-600 uppercase mb-2">{t('notImplemented')}</div>
               <div className="text-3xl font-bold text-red-700">{notImplemented}</div>
             </div>
           </div>
 
           {/* Filter buttons */}
           <div className="flex items-center gap-2">
-            {STANDARD_FILTERS.map(f => (
+            {STANDARD_FILTERS.map(key => (
               <button
-                key={f.key}
-                onClick={() => setActiveFilter(f.key)}
+                key={key}
+                onClick={() => setActiveFilter(key)}
                 className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  activeFilter === f.key
+                  activeFilter === key
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'bg-white border border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-700'
                 }`}
               >
-                {f.label}
+                {t(`filter_${key}`)}
               </button>
             ))}
             <span className="ml-auto text-xs text-gray-400">
-              {filteredControls.length} control{filteredControls.length !== 1 ? 's' : ''}
+              {t('controlCount', { count: filteredControls.length })}
             </span>
           </div>
 
           {/* Controls list */}
           <div className="bg-white rounded-xl border overflow-hidden">
             {filteredControls.length === 0 ? (
-              <div className="text-center py-12 text-gray-400 text-sm">No controls found.</div>
+              <div className="text-center py-12 text-gray-400 text-sm">{t('noControls')}</div>
             ) : (
               <div className="divide-y divide-gray-100">
                 {filteredControls.map((c: any) => {
-                  const st      = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.NOT_IMPLEMENTED;
+                  const stKey   = STATUS_CONFIG[c.status] ? c.status : 'NOT_IMPLEMENTED';
+                  const st      = STATUS_CONFIG[stKey];
                   const StatusIcon = st.icon;
                   return (
                     <div
@@ -264,7 +266,7 @@ export default function AntiBriberyPage() {
                         className={`flex-shrink-0 text-xs px-2 py-1 rounded-full flex items-center gap-1 font-medium ${st.bg} ${st.color}`}
                       >
                         <StatusIcon className="w-3 h-3" />
-                        {st.label}
+                        {t(`status_${stKey}`)}
                       </span>
 
                       <button

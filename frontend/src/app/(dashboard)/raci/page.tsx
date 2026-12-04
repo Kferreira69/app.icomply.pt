@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { raciApi, type RaciEntityType } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -12,30 +13,31 @@ import {
 
 // ─── Entity type metadata ────────────────────────────────────────────────────
 
-const ENTITY_TABS: { type: RaciEntityType; label: string; icon: React.ReactNode }[] = [
-  { type: 'CONTROL',       label: 'Controlos',     icon: <Shield className="w-4 h-4" /> },
-  { type: 'RISK',          label: 'Riscos',         icon: <AlertTriangle className="w-4 h-4" /> },
-  { type: 'POLICY',        label: 'Políticas',      icon: <FileText className="w-4 h-4" /> },
-  { type: 'AUDIT',         label: 'Auditorias',     icon: <ClipboardCheck className="w-4 h-4" /> },
-  { type: 'CAPA',          label: 'CAPAs',          icon: <AlertCircle className="w-4 h-4" /> },
-  { type: 'PROCESS',       label: 'Processos',      icon: <Briefcase className="w-4 h-4" /> },
-  { type: 'VENDOR',        label: 'Fornecedores',   icon: <Store className="w-4 h-4" /> },
-  { type: 'INCIDENT',      label: 'Incidentes',     icon: <AlertCircle className="w-4 h-4" /> },
-  { type: 'BOARD_REPORT',  label: 'Board Reports',  icon: <Building2 className="w-4 h-4" /> },
-  { type: 'PROJECT',       label: 'Projetos',       icon: <FolderOpen className="w-4 h-4" /> },
-  { type: 'TASK',          label: 'Tarefas',        icon: <CheckSquare className="w-4 h-4" /> },
+const ENTITY_TABS: { type: RaciEntityType; icon: React.ReactNode }[] = [
+  { type: 'CONTROL',       icon: <Shield className="w-4 h-4" /> },
+  { type: 'RISK',          icon: <AlertTriangle className="w-4 h-4" /> },
+  { type: 'POLICY',        icon: <FileText className="w-4 h-4" /> },
+  { type: 'AUDIT',         icon: <ClipboardCheck className="w-4 h-4" /> },
+  { type: 'CAPA',          icon: <AlertCircle className="w-4 h-4" /> },
+  { type: 'PROCESS',       icon: <Briefcase className="w-4 h-4" /> },
+  { type: 'VENDOR',        icon: <Store className="w-4 h-4" /> },
+  { type: 'INCIDENT',      icon: <AlertCircle className="w-4 h-4" /> },
+  { type: 'BOARD_REPORT',  icon: <Building2 className="w-4 h-4" /> },
+  { type: 'PROJECT',       icon: <FolderOpen className="w-4 h-4" /> },
+  { type: 'TASK',          icon: <CheckSquare className="w-4 h-4" /> },
 ];
 
 const ROLE_COLORS = {
-  R: { bg: 'bg-blue-100',   text: 'text-blue-700',   border: 'border-blue-200',   label: 'Responsible',  tip: 'Executa o trabalho' },
-  A: { bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200', label: 'Accountable',  tip: 'Dono, assina o resultado' },
-  C: { bg: 'bg-amber-100',  text: 'text-amber-700',  border: 'border-amber-200',  label: 'Consulted',    tip: 'Consultado antes de decisões' },
-  I: { bg: 'bg-green-100',  text: 'text-green-700',  border: 'border-green-200',  label: 'Informed',     tip: 'Informado sobre progressos' },
+  R: { bg: 'bg-blue-100',   text: 'text-blue-700',   border: 'border-blue-200',   label: 'Responsible' }, // i18n-ignore
+  A: { bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200', label: 'Accountable' }, // i18n-ignore
+  C: { bg: 'bg-amber-100',  text: 'text-amber-700',  border: 'border-amber-200',  label: 'Consulted' }, // i18n-ignore
+  I: { bg: 'bg-green-100',  text: 'text-green-700',  border: 'border-green-200',  label: 'Informed' }, // i18n-ignore
 };
 
 // ─── Summary Cards ───────────────────────────────────────────────────────────
 
 function SummaryCards() {
+  const t = useTranslations('raci');
   const { data, isLoading } = useQuery({
     queryKey: ['raci-summary'],
     queryFn: () => raciApi.getSummary().then(r => r.data),
@@ -50,10 +52,10 @@ function SummaryCards() {
   );
 
   const stats = [
-    { label: 'Atribuições totais', value: data?.total ?? 0, icon: <Grid3X3 className="w-5 h-5 text-primary" />, color: 'text-primary' },
-    { label: 'Utilizadores com papel', value: data?.usersWithRoles ?? 0, icon: <Users className="w-5 h-5 text-blue-600" />, color: 'text-blue-600' },
-    { label: 'Entidades cobertas', value: data?.entitiesCovered ?? 0, icon: <Shield className="w-5 h-5 text-green-600" />, color: 'text-green-600' },
-    { label: 'Sem Accountable', value: data?.entitiesWithoutAccountable ?? 0, icon: <AlertTriangle className="w-5 h-5 text-amber-500" />, color: 'text-amber-500' },
+    { label: t('stats.total'), value: data?.total ?? 0, icon: <Grid3X3 className="w-5 h-5 text-primary" />, color: 'text-primary' },
+    { label: t('stats.users'), value: data?.usersWithRoles ?? 0, icon: <Users className="w-5 h-5 text-blue-600" />, color: 'text-blue-600' },
+    { label: t('stats.entities'), value: data?.entitiesCovered ?? 0, icon: <Shield className="w-5 h-5 text-green-600" />, color: 'text-green-600' },
+    { label: t('stats.noAccountable'), value: data?.entitiesWithoutAccountable ?? 0, icon: <AlertTriangle className="w-5 h-5 text-amber-500" />, color: 'text-amber-500' },
   ];
 
   return (
@@ -74,6 +76,7 @@ function SummaryCards() {
 // ─── "O meu papel" tab ───────────────────────────────────────────────────────
 
 function MyRolesView() {
+  const t = useTranslations('raci');
   const { data, isLoading } = useQuery({
     queryKey: ['raci-me'],
     queryFn: () => raciApi.getMyRoles().then(r => r.data),
@@ -86,8 +89,8 @@ function MyRolesView() {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <User className="w-12 h-12 text-gray-200 mb-3" />
-        <p className="text-gray-500 font-medium">Sem atribuições RACI</p>
-        <p className="text-sm text-gray-400 mt-1">Ainda não tens nenhum papel atribuído em nenhuma entidade.</p>
+        <p className="text-gray-500 font-medium">{t('noAssignments')}</p>
+        <p className="text-sm text-gray-400 mt-1">{t('noAssignmentsHint')}</p>
       </div>
     );
   }
@@ -107,17 +110,17 @@ function MyRolesView() {
             <div className={cn('inline-flex items-center gap-2 px-3 py-1.5 rounded-lg mb-3', meta.bg)}>
               <span className={cn('text-sm font-bold', meta.text)}>{role}</span>
               <span className={cn('text-sm', meta.text)}>{meta.label}</span>
-              <span className={cn('text-xs', meta.text)}>— {meta.tip}</span>
+              <span className={cn('text-xs', meta.text)}>— {t(`tip.${role}`)}</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {items.map((a: any) => {
-                const tab = ENTITY_TABS.find(t => t.type === a.entityType);
+                const tab = ENTITY_TABS.find(e => e.type === a.entityType);
                 return (
                   <div key={a.id} className={cn('bg-white rounded-xl border-2 p-4', meta.border)}>
                     <div className="flex items-start gap-2">
                       <span className="text-gray-400 mt-0.5">{tab?.icon}</span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs text-gray-400 font-medium">{tab?.label}</p>
+                        <p className="text-xs text-gray-400 font-medium">{tab ? t(`tabs.${tab.type}`) : null}</p>
                         <p className="text-sm font-semibold text-gray-800 truncate">
                           {a.entityName ?? a.entityId}
                         </p>
@@ -138,6 +141,7 @@ function MyRolesView() {
 // ─── Matrix view for a given entity type ─────────────────────────────────────
 
 function MatrixView({ entityType }: { entityType: RaciEntityType }) {
+  const t = useTranslations('raci');
   const { data, isLoading } = useQuery({
     queryKey: ['raci-matrix', entityType],
     queryFn: () => raciApi.getMatrix(entityType).then(r => r.data),
@@ -150,8 +154,8 @@ function MatrixView({ entityType }: { entityType: RaciEntityType }) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <Grid3X3 className="w-12 h-12 text-gray-200 mb-3" />
-        <p className="text-gray-500 font-medium">Sem atribuições RACI para este módulo</p>
-        <p className="text-sm text-gray-400 mt-1">Abre qualquer registo deste módulo e atribui papéis RACI no painel lateral.</p>
+        <p className="text-gray-500 font-medium">{t('noModuleAssignments')}</p>
+        <p className="text-sm text-gray-400 mt-1">{t('noModuleAssignmentsHint')}</p>
       </div>
     );
   }
@@ -170,7 +174,7 @@ function MatrixView({ entityType }: { entityType: RaciEntityType }) {
       <table className="min-w-full text-sm">
         <thead className="bg-gray-50">
           <tr>
-            <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 w-48">Entidade</th>
+            <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 w-48">{t('entity')}</th>
             {users.map(u => (
               <th key={u.id} className="px-3 py-3 text-center text-xs font-medium text-gray-600 min-w-[80px]">
                 <div className="flex flex-col items-center gap-1">
@@ -198,7 +202,7 @@ function MatrixView({ entityType }: { entityType: RaciEntityType }) {
                     {roles.length > 0 ? (
                       <div className="flex items-center justify-center gap-0.5">
                         {roles.map((role: keyof typeof ROLE_COLORS) => (
-                          <span key={role} title={ROLE_COLORS[role].tip}
+                          <span key={role} title={t(`tip.${role}`)}
                             className={cn('w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold', ROLE_COLORS[role].bg, ROLE_COLORS[role].text)}>
                             {role}
                           </span>
@@ -221,6 +225,7 @@ function MatrixView({ entityType }: { entityType: RaciEntityType }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function RaciPage() {
+  const t = useTranslations('raci');
   const [activeTab, setActiveTab] = useState<'me' | RaciEntityType>('me');
 
   return (
@@ -231,12 +236,12 @@ export default function RaciPage() {
           <Grid3X3 className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Matriz RACI</h1>
-          <p className="text-sm text-gray-500">Responsible · Accountable · Consulted · Informed</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('matrixTitle')}</h1>
+          <p className="text-sm text-gray-500">Responsible · Accountable · Consulted · Informed</p> {/* i18n-ignore */}
         </div>
         <div className="ml-auto flex items-center gap-1.5 bg-blue-50 text-blue-700 text-xs px-3 py-1.5 rounded-lg">
           <Info className="w-3.5 h-3.5" />
-          <span>Atribui papéis RACI abrindo qualquer registo nos módulos abaixo</span>
+          <span>{t('pageHint')}</span>
         </div>
       </div>
 
@@ -250,7 +255,7 @@ export default function RaciPage() {
           return (
             <div key={role} className="flex items-center gap-1.5">
               <span className={cn('w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold', meta.bg, meta.text)}>{role}</span>
-              <span className="text-xs text-gray-500">{meta.label} — <span className="text-gray-400">{meta.tip}</span></span>
+              <span className="text-xs text-gray-500">{meta.label} — <span className="text-gray-400">{t(`tip.${role}`)}</span></span>
             </div>
           );
         })}
@@ -265,7 +270,7 @@ export default function RaciPage() {
             activeTab === 'me' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100',
           )}
         >
-          <User className="w-4 h-4" /> O meu papel
+          <User className="w-4 h-4" /> {t('myRole')}
         </button>
 
         <div className="w-px h-5 bg-gray-200 mx-1 flex-shrink-0" />
@@ -279,7 +284,7 @@ export default function RaciPage() {
               activeTab === tab.type ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100',
             )}
           >
-            {tab.icon} {tab.label}
+            {tab.icon} {t(`tabs.${tab.type}`)}
           </button>
         ))}
       </div>

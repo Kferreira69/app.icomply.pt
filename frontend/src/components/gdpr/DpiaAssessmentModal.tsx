@@ -65,6 +65,7 @@ function DpiaAddonNotice() {
       const { data } = await api.post('/support-tickets', {
         category: 'ONBOARDING', priority: 'MEDIUM',
         subject: 'Ativar o add-on DPIA Wizard',
+        // i18n-ignore
         description: 'Gostaríamos de ativar o add-on DPIA Wizard (questionário de obrigatoriedade, matriz de risco antes e depois, parecer do encarregado e documento para assinar). Por favor contactem-nos com as condições.',
       });
       setTicket(data?.ticketNumber ?? '—');

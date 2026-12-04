@@ -41,7 +41,8 @@ function AddonNotice() {
     // written in Portuguese on purpose: it is read by our support team
     mutationFn: () => api.post('/support-tickets', {
       category: 'ONBOARDING', priority: 'MEDIUM',
-      subject: 'Ativar o add-on API Access',
+      subject: 'Ativar o add-on API Access', // i18n-ignore
+      // i18n-ignore
       description: 'Gostaríamos de ativar o add-on API Access (chaves de API, API de integração e envio de webhooks). Por favor contactem-nos com as condições.',
     }),
     onSuccess: ({ data }) => setTicket(data?.ticketNumber ?? '—'),
@@ -238,6 +239,7 @@ export default function ApiKeysPage() {
         <p>{t('howNotes')}</p>
         <p className="flex gap-4">
           <Link href="/docs/api" className="underline">{t('docs')}</Link>
+          {/* i18n-ignore */}
           <Link href="/settings/webhooks" className="underline">Webhooks</Link>
         </p>
       </div>

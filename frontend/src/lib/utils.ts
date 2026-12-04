@@ -1,7 +1,10 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { format, formatDistanceToNow, isPast } from 'date-fns';
-import { ptBR } from 'date-fns/locale';
+import { enGB, es, fr, pt } from 'date-fns/locale';
+import { cookieLocale } from '@/i18n/format';
+
+const DATE_FNS_LOCALES = { pt, en: enGB, es, fr };
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -19,7 +22,8 @@ export function formatDateTime(date: string | Date | null | undefined): string {
 
 export function formatRelative(date: string | Date | null | undefined): string {
   if (!date) return '—';
-  return formatDistanceToNow(new Date(date), { addSuffix: true, locale: ptBR });
+  const locale = DATE_FNS_LOCALES[cookieLocale() as keyof typeof DATE_FNS_LOCALES] ?? pt;
+  return formatDistanceToNow(new Date(date), { addSuffix: true, locale });
 }
 
 export function isOverdue(date: string | Date | null | undefined): boolean {

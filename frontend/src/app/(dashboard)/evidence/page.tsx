@@ -81,7 +81,7 @@ function UploadModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3 mb-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('name')} *</label>
-            <input value={title} onChange={e => setTitle(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="ex: Política de Segurança v2.1" />
+            <input value={title} onChange={e => setTitle(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" placeholder={t('titlePlaceholder')} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('description')}</label>
@@ -184,19 +184,19 @@ export default function EvidencePage() {
         <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl px-4 py-2.5 shadow-sm">
           <button onClick={selected.size === evidences.length ? clearSelection : selectAll} className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-700">
             {selected.size === evidences.length ? <CheckCheck className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
-            {selected.size === evidences.length ? 'Desseleccionar' : 'Seleccionar tudo'}
+            {selected.size === evidences.length ? t('deselect') : t('selectAll')}
           </button>
           {selected.size > 0 && (
             <>
               <span className="text-gray-300">|</span>
-              <span className="text-xs text-primary font-medium">{selected.size} selecionada(s)</span>
+              <span className="text-xs text-primary font-medium">{t('selectedCount', { count: selected.size })}</span>
               <button onClick={() => handleBulkStatus('APPROVED')} disabled={bulking} className="flex items-center gap-1.5 text-xs bg-green-100 text-green-700 hover:bg-green-200 px-3 py-1.5 rounded-lg font-medium transition-colors disabled:opacity-50">
-                {bulking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} Aprovar
+                {bulking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />} {t('approve')}
               </button>
               <button onClick={() => handleBulkStatus('REJECTED')} disabled={bulking} className="flex items-center gap-1.5 text-xs bg-red-100 text-red-700 hover:bg-red-200 px-3 py-1.5 rounded-lg font-medium transition-colors disabled:opacity-50">
-                <XCircle className="w-3.5 h-3.5" /> Rejeitar
+                <XCircle className="w-3.5 h-3.5" /> {t('reject')}
               </button>
-              <button onClick={clearSelection} className="text-xs text-gray-400 hover:text-gray-600 ml-auto">Limpar</button>
+              <button onClick={clearSelection} className="text-xs text-gray-400 hover:text-gray-600 ml-auto">{t('clear')}</button>
             </>
           )}
         </div>
@@ -207,8 +207,8 @@ export default function EvidencePage() {
       ) : evidences.length === 0 ? (
         <EmptyState
           icon={Database}
-          title="Nenhuma evidência registada"
-          description="Adicione evidências para suportar os seus controlos de conformidade."
+          title={t('emptyTitle')}
+          description={t('emptyDesc')}
           actionLabel={t('uploadEvidence') as string}
           onAction={() => setShowUpload(true)}
         />

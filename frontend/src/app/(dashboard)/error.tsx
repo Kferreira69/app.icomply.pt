@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { AlertTriangle, RefreshCw, Send, Camera } from 'lucide-react';
+import { intlLocale } from '@/i18n/format';
 
 export default function DashboardError({
   error,
@@ -10,6 +12,9 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations('appShell.error');
+  const locale = useLocale();
+
   useEffect(() => {
     console.error('[Dashboard Error]', error.name, error.message, error.stack);
   }, [error]);
@@ -46,24 +51,22 @@ export default function DashboardError({
 
     const url = typeof window !== 'undefined' ? window.location.href : 'N/A';
     const ua  = typeof window !== 'undefined' ? window.navigator.userAgent : 'N/A';
-    const ts  = new Date().toLocaleString('pt-PT');
+    const ts  = new Date().toLocaleString(intlLocale(locale));
 
-    const subject = encodeURIComponent('[iComply] Erro no Dashboard');
+    const subject = encodeURIComponent(t('mailSubject'));
     const body = encodeURIComponent([
-      'Olá equipa iComply,',
+      t('mailGreeting'),
       '',
-      'Encontrei o seguinte erro no dashboard:',
+      t('mailIntro'),
       '',
-      `Erro: ${error.message}`,
-      error.digest ? `ID de rastreio: ${error.digest}` : '',
+      t('mailError', { message: error.message }),
+      error.digest ? t('mailTrace', { id: error.digest }) : '',
       '',
       `URL: ${url}`,
-      `Data/Hora: ${ts}`,
-      `Navegador: ${ua}`,
+      t('mailDate', { date: ts }),
+      t('mailBrowser', { browser: ua }),
       '',
-      screenshotDataUrl
-        ? 'O screenshot foi descarregado automaticamente (icomply-erro-*.png). Por favor, anexe-o a este email.'
-        : '— Por favor, anexe uma captura de ecrã do que estava a fazer antes do erro ocorrer. —',
+      screenshotDataUrl ? t('mailAttach') : t('mailNoScreenshot'),
     ].filter(Boolean).join('\n'));
 
     window.open(`mailto:support@icomply.pt?subject=${subject}&body=${body}`);
@@ -74,23 +77,23 @@ export default function DashboardError({
     <div className="flex flex-col items-center justify-center min-h-[500px] text-center p-8">
       <div className="bg-red-50 border border-red-200 rounded-2xl p-8 max-w-lg w-full shadow-sm">
         <AlertTriangle className="w-10 h-10 text-red-500 mx-auto mb-4" />
-        <h2 className="text-lg font-bold text-red-800 mb-2">Erro ao carregar o Dashboard</h2>
+        <h2 className="text-lg font-bold text-red-800 mb-2">{t('title')}</h2>
         <p className="text-sm text-red-600 mb-1 font-mono break-all">
-          {error.message || 'Ocorreu um erro inesperado.'}
+          {error.message || t('unexpected')}
         </p>
         {error.digest && (
-          <p className="text-xs text-red-400 mb-2 font-mono">ID: {error.digest}</p>
+          <p className="text-xs text-red-400 mb-2 font-mono">{t('id', { id: error.digest })}</p>
         )}
         <p className="text-xs text-red-400 mb-6">
-          Clica no botão abaixo para capturar o ecrã e enviar o erro automaticamente.
+          {t('hint')}
         </p>
 
         {screenshotUrl && (
           <div className="mb-4 border border-red-200 rounded-xl overflow-hidden">
             <p className="text-xs text-red-500 bg-red-100 py-1.5 px-3 text-left font-medium">
-              Screenshot capturado — será anexado ao email
+              {t('captured')}
             </p>
-            <img src={screenshotUrl} alt="Screenshot do erro" className="w-full max-h-48 object-cover object-top" />
+            <img src={screenshotUrl} alt={t('screenshotAlt')} className="w-full max-h-48 object-cover object-top" />
           </div>
         )}
 
@@ -100,7 +103,7 @@ export default function DashboardError({
             className="flex items-center gap-2 px-5 py-2.5 bg-red-600 text-white rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
-            Tentar novamente
+            {t('retry')}
           </button>
           <button
             onClick={captureAndSend}
@@ -110,12 +113,12 @@ export default function DashboardError({
             {capturing ? (
               <>
                 <Camera className="w-4 h-4 animate-pulse" />
-                A capturar…
+                {t('capturing')}
               </>
             ) : (
               <>
                 <Send className="w-4 h-4" />
-                Enviar pedido de suporte
+                {t('sendSupport')}
               </>
             )}
           </button>

@@ -86,6 +86,7 @@ export function DsarDossier({ request }: { request: any }) {
           <ul className="space-y-1">
             {request.attachments.map((f: any) => (
               <li key={f.id} className="break-inside-avoid">
+                {/* i18n-ignore */}
                 <p>{f.fileName} · {Math.max(1, Math.round(f.size / 1024))} KB{f.messageId ? ` · ${t('sentFile')}` : ''}</p>
                 <p className="text-xs text-gray-500 break-all">{t('integrity')}: {f.sha256}</p>
               </li>

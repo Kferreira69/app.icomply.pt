@@ -3,26 +3,28 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { Building2, Users, Lock, CreditCard, Plug, ScrollText, KeyRound, Webhook } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 
 const SETTINGS_TABS = [
-  { href: '/settings/organization',  label: 'Organização',    icon: Building2  },
-  { href: '/settings/users',         label: 'Utilizadores',   icon: Users       },
-  { href: '/settings/security',      label: 'Segurança',      icon: Lock        },
-  { href: '/settings/billing',       label: 'Faturação',      icon: CreditCard  },
-  { href: '/settings/integrations',  label: 'Integrações',    icon: Plug        },
-  { href: '/settings/api',           label: 'Chaves de API',  icon: KeyRound    },
-  { href: '/settings/webhooks',      label: 'Webhooks',       icon: Webhook     },
-  { href: '/settings/audit-log',     label: 'Registo de Auditoria', icon: ScrollText },
-  { href: '/settings/legal',         label: 'Avisos legais',  icon: ScrollText },
+  { href: '/settings/organization',  key: 'organization', icon: Building2  },
+  { href: '/settings/users',         key: 'users',        icon: Users       },
+  { href: '/settings/security',      key: 'security',     icon: Lock        },
+  { href: '/settings/billing',       key: 'billing',      icon: CreditCard  },
+  { href: '/settings/integrations',  key: 'integrations', icon: Plug        },
+  { href: '/settings/api',           key: 'api',          icon: KeyRound    },
+  { href: '/settings/webhooks',      key: 'webhooks',     icon: Webhook     },
+  { href: '/settings/audit-log',     key: 'auditLog',     icon: ScrollText },
+  { href: '/settings/legal',         key: 'legal',        icon: ScrollText },
 ];
 
 // Sub-pages every authenticated user (not just ADMIN/SUPER_ADMIN) may reach.
 const OPEN_TO_ALL_USERS = ['/settings/profile', '/settings/notifications', '/settings/sso'];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
+  const t = useTranslations('settingsNav');
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuthStore();
@@ -53,7 +55,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 )}
               >
                 <tab.icon className={cn('w-4 h-4', active ? 'text-primary' : 'text-gray-400')} />
-                {tab.label}
+                {t(tab.key)}
               </Link>
             );
           })}

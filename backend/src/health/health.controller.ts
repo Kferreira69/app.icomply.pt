@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Inject, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, Inject, Optional } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
@@ -9,7 +9,8 @@ import { UserRole } from '../generated/prisma/client';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
 import { APP_VERSION } from '../version';
-import { RELEASES } from '../releases';
+import { DEFAULT_LANG, requestedLanguage } from '../common/i18n/language';
+import { releasesIn } from '../release-notes';
 
 @ApiTags('Health')
 @Controller('health')
@@ -55,9 +56,9 @@ export class HealthController {
 
   @Public()
   @Get('releases')
-  @ApiOperation({ summary: 'What each version brought, newest first' })
-  getReleases() {
-    return RELEASES;
+  @ApiOperation({ summary: 'What each version brought, newest first, in the language of Accept-Language (pt, en, es, fr)' })
+  getReleases(@Headers('accept-language') acceptLanguage?: string) {
+    return releasesIn(requestedLanguage(acceptLanguage) ?? DEFAULT_LANG);
   }
 
   @Public()

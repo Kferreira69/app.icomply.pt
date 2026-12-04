@@ -134,10 +134,13 @@ function PolicyModal({
 
 // ── Attachments (Word/PDF/… with version history) ────────────
 const ATTACH_ACCEPT = '.pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp,.txt,.png,.jpg,.jpeg,.vsdx';
-const attErr = (e: any) => e?.response?.data?.message || e?.message || 'Erro inesperado';
+const attErr = (e: any, fallback: string) => e?.response?.data?.message || e?.message || fallback;
 const attSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 function PolicyAttachments({ policy, readOnly }: { policy: any; readOnly: boolean }) {
+  const t = useTranslations('policies');
+  const tCommon = useTranslations('common');
+  const showAttError = (e: any) => alert(attErr(e, t('unexpectedError')));
   const qc = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -154,25 +157,25 @@ function PolicyAttachments({ policy, readOnly }: { policy: any; readOnly: boolea
   const addMut = useMutation({
     mutationFn: (fd: FormData) => policiesApi.addAttachment(policy.id, fd),
     onSuccess: () => { refresh(); setAdding(false); setTitle(''); setAddFile(null); },
-    onError: (e) => alert(attErr(e)),
+    onError: showAttError,
   });
   const verMut = useMutation({
     mutationFn: ({ attId, fd }: { attId: string; fd: FormData }) => policiesApi.addAttachmentVersion(policy.id, attId, fd),
     onSuccess: () => { refresh(); setVersioningId(null); setChangeNote(''); setVerFile(null); },
-    onError: (e) => alert(attErr(e)),
+    onError: showAttError,
   });
   const delMut = useMutation({
     mutationFn: (attId: string) => policiesApi.removeAttachment(policy.id, attId),
     onSuccess: refresh,
-    onError: (e) => alert(attErr(e)),
+    onError: showAttError,
   });
 
   const confirmRevert = () =>
-    !warnRevert || confirm('Esta política está em revisão/aprovada. Alterar os anexos volta a colocá-la em rascunho e terá de ser aprovada de novo. Continuar?');
+    !warnRevert || confirm(t('revertWarning'));
 
   async function download(attId: string, versionId?: string) {
     try { saveBlobResponse(await policiesApi.attachmentFile(policy.id, attId, versionId)); }
-    catch (e) { alert(attErr(e)); }
+    catch (e) { showAttError(e); }
   }
 
   function submitAdd() {
@@ -195,30 +198,30 @@ function PolicyAttachments({ policy, readOnly }: { policy: any; readOnly: boolea
     <div className="mt-6">
       <div className="flex items-center justify-between mb-2">
         <h3 className="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
-          <Paperclip className="w-4 h-4" /> Anexos ({attachments.length})
+          <Paperclip className="w-4 h-4" /> {t('attachmentsTitle', { count: attachments.length })}
         </h3>
         {!readOnly && !adding && (
           <Button size="sm" variant="outline" className="gap-1" onClick={() => setAdding(true)}>
-            <Plus className="w-3 h-3" /> Adicionar ficheiro
+            <Plus className="w-3 h-3" /> {t('addFile')}
           </Button>
         )}
       </div>
 
       {adding && (
         <div className="border rounded-lg p-3 mb-3 space-y-2 bg-blue-50/40">
-          <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Título (opcional — por defeito o nome do ficheiro)"
+          <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder={t('attachmentTitlePlaceholder')}
             value={title} onChange={e => setTitle(e.target.value)} />
           <input type="file" accept={ATTACH_ACCEPT} className="w-full text-sm" onChange={e => setAddFile(e.target.files?.[0] ?? null)} />
-          <p className="text-xs text-gray-500">Word, PDF, Excel, PowerPoint, imagens… até 25 MB.</p>
+          <p className="text-xs text-gray-500">{t('attachmentTypes')}</p>
           <div className="flex gap-2 justify-end">
-            <Button size="sm" variant="outline" onClick={() => { setAdding(false); setAddFile(null); setTitle(''); }}>Cancelar</Button>
-            <Button size="sm" disabled={!addFile || addMut.isPending} onClick={submitAdd}>{addMut.isPending ? 'A carregar…' : 'Carregar'}</Button>
+            <Button size="sm" variant="outline" onClick={() => { setAdding(false); setAddFile(null); setTitle(''); }}>{tCommon('cancel')}</Button>
+            <Button size="sm" disabled={!addFile || addMut.isPending} onClick={submitAdd}>{addMut.isPending ? t('uploading') : t('upload')}</Button>
           </div>
         </div>
       )}
 
       {attachments.length === 0 && !adding && (
-        <p className="text-sm text-gray-400">Sem anexos. Pode anexar, por exemplo, a versão Word da política.</p>
+        <p className="text-sm text-gray-400">{t('noAttachments')}</p>
       )}
 
       <div className="space-y-2">
@@ -237,13 +240,13 @@ function PolicyAttachments({ policy, readOnly }: { policy: any; readOnly: boolea
                   )}
                 </div>
                 <div className="flex items-center gap-1">
-                  <button title="Descarregar versão atual" className="p-1.5 rounded hover:bg-gray-100" onClick={() => download(a.id)}><Download className="w-4 h-4" /></button>
-                  <button title="Histórico de versões" className="p-1.5 rounded hover:bg-gray-100" onClick={() => setOpenHistory(p => ({ ...p, [a.id]: !p[a.id] }))}><History className="w-4 h-4" /></button>
+                  <button title={t('downloadCurrent')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => download(a.id)}><Download className="w-4 h-4" /></button>
+                  <button title={t('versionHistory')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => setOpenHistory(p => ({ ...p, [a.id]: !p[a.id] }))}><History className="w-4 h-4" /></button>
                   {!readOnly && (
                     <>
-                      <button title="Carregar nova versão" className="p-1.5 rounded hover:bg-gray-100" onClick={() => setVersioningId(versioningId === a.id ? null : a.id)}><Upload className="w-4 h-4" /></button>
-                      <button title="Eliminar anexo" className="p-1.5 rounded hover:bg-red-50 text-red-500"
-                        onClick={() => { if (confirmRevert() && confirm(`Eliminar "${a.title}" e todas as suas versões?`)) delMut.mutate(a.id); }}><Trash2 className="w-4 h-4" /></button>
+                      <button title={t('uploadNewVersion')} className="p-1.5 rounded hover:bg-gray-100" onClick={() => setVersioningId(versioningId === a.id ? null : a.id)}><Upload className="w-4 h-4" /></button>
+                      <button title={t('deleteAttachment')} className="p-1.5 rounded hover:bg-red-50 text-red-500"
+                        onClick={() => { if (confirmRevert() && confirm(t('deleteAttachmentConfirm', { title: a.title }))) delMut.mutate(a.id); }}><Trash2 className="w-4 h-4" /></button>
                     </>
                   )}
                 </div>
@@ -251,11 +254,11 @@ function PolicyAttachments({ policy, readOnly }: { policy: any; readOnly: boolea
 
               {versioningId === a.id && (
                 <div className="border-t px-3 py-2 space-y-2 bg-blue-50/40">
-                  <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="Nota de alteração (o que mudou?)" value={changeNote} onChange={e => setChangeNote(e.target.value)} />
+                  <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder={t('changeNoteShortPlaceholder')} value={changeNote} onChange={e => setChangeNote(e.target.value)} />
                   <input type="file" accept={ATTACH_ACCEPT} className="w-full text-sm" onChange={e => setVerFile(e.target.files?.[0] ?? null)} />
                   <div className="flex gap-2 justify-end">
-                    <Button size="sm" variant="outline" onClick={() => { setVersioningId(null); setVerFile(null); setChangeNote(''); }}>Cancelar</Button>
-                    <Button size="sm" disabled={!verFile || verMut.isPending} onClick={() => submitVersion(a.id)}>{verMut.isPending ? 'A carregar…' : 'Carregar versão'}</Button>
+                    <Button size="sm" variant="outline" onClick={() => { setVersioningId(null); setVerFile(null); setChangeNote(''); }}>{tCommon('cancel')}</Button>
+                    <Button size="sm" disabled={!verFile || verMut.isPending} onClick={() => submitVersion(a.id)}>{verMut.isPending ? t('uploading') : t('uploadVersion')}</Button>
                   </div>
                 </div>
               )}
@@ -267,7 +270,7 @@ function PolicyAttachments({ policy, readOnly }: { policy: any; readOnly: boolea
                       <span className="font-mono font-semibold w-12">v{v.version}</span>
                       <span className="flex-1 truncate">{v.fileName} · {attSize(v.fileSize)}{v.changeNote ? ` · ${v.changeNote}` : ''}</span>
                       <span className="text-gray-400 whitespace-nowrap">{v.uploadedBy?.firstName} {v.uploadedBy?.lastName} · {format(new Date(v.createdAt), 'dd/MM/yyyy')}</span>
-                      <button title="Descarregar esta versão" className="text-primary hover:text-primary/70" onClick={() => download(a.id, v.id)}><Download className="w-4 h-4" /></button>
+                      <button title={t('downloadVersion')} className="text-primary hover:text-primary/70" onClick={() => download(a.id, v.id)}><Download className="w-4 h-4" /></button>
                     </div>
                   ))}
                 </div>
@@ -334,7 +337,7 @@ function ViewPolicyModal({
             <>
               {currentUserId && currentUserId === policy.owner?.id ? (
                 <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
-                  ⚠ Não pode aprovar a sua própria política (separação de funções)
+                  {t('selfApproval')}
                 </span>
               ) : (
                 <Button size="sm" onClick={() => onAction('approve')} className="gap-1 bg-green-600 hover:bg-green-700 text-white">
@@ -350,7 +353,7 @@ function ViewPolicyModal({
             <>
               {toSign ? (
                 <Link href="/signatures" className="inline-flex items-center gap-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3 h-8">
-                  <FileSignature className="w-3 h-3" /> Ler e assinar
+                  <FileSignature className="w-3 h-3" /> {t('readAndSign')}
                 </Link>
               ) : (
                 <Button size="sm" onClick={() => onAction('acknowledge')} className="gap-1 bg-blue-600 hover:bg-blue-700 text-white">
@@ -359,7 +362,7 @@ function ViewPolicyModal({
               )}
               {features?.addon && can('policies', 2) && (
                 <Link href={`/signatures?policy=${policy.id}`} className="inline-flex items-center gap-1 rounded-md border bg-white hover:bg-gray-50 text-sm font-medium px-3 h-8">
-                  <FileSignature className="w-3 h-3" /> Pedir assinaturas
+                  <FileSignature className="w-3 h-3" /> {t('requestSignatures')}
                 </Link>
               )}
               <Button size="sm" variant="outline" onClick={() => onAction('archive')} className="gap-1">
@@ -509,7 +512,7 @@ export default function PoliciesPage() {
             href="/quality/documents"
             className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            <FileText className="w-4 h-4 text-cyan-600" /> Gestão Documental
+            <FileText className="w-4 h-4 text-cyan-600" /> {t('documentsLink')}
           </Link>
           <Button onClick={() => setShowCreate(true)} className="gap-2">
             <Plus className="w-4 h-4" /> {t('newPolicy')}
@@ -553,8 +556,8 @@ export default function PoliciesPage() {
       ) : policies.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="Nenhuma política criada"
-          description="Crie a primeira política para começar a governança documental."
+          title={t('emptyTitle')}
+          description={t('emptyDesc')}
           actionLabel={t('newPolicy') as string}
           onAction={() => setShowCreate(true)}
         />

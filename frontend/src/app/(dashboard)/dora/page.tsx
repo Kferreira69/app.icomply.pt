@@ -44,11 +44,11 @@ const TEST_STATUS_COLORS: Record<TestStatus, string> = {
 
 // ── DORA Classification helpers ───────────────────────────────
 
-function getDoraClassification(score: number): { label: string; color: string; bg: string } {
-  if (score >= 80) return { label: 'Avançado',    color: 'text-green-700',  bg: 'bg-green-50' };
-  if (score >= 60) return { label: 'Intermédio',  color: 'text-amber-700',  bg: 'bg-amber-50' };
-  if (score >= 40) return { label: 'Básico',      color: 'text-orange-700', bg: 'bg-orange-50' };
-  return             { label: 'Insuficiente', color: 'text-red-700',    bg: 'bg-red-50' };
+function getDoraClassification(score: number): { labelKey: string; color: string; bg: string } {
+  if (score >= 80) return { labelKey: 'level.advanced',     color: 'text-green-700',  bg: 'bg-green-50' };
+  if (score >= 60) return { labelKey: 'level.intermediate', color: 'text-amber-700',  bg: 'bg-amber-50' };
+  if (score >= 40) return { labelKey: 'level.basic',        color: 'text-orange-700', bg: 'bg-orange-50' };
+  return             { labelKey: 'level.insufficient', color: 'text-red-700',    bg: 'bg-red-50' };
 }
 
 function getIctRiskScore(openIncidents: number, majorIncidents: number, overdueTests: number): number {
@@ -57,12 +57,12 @@ function getIctRiskScore(openIncidents: number, majorIncidents: number, overdueT
   return Math.min(100, rawRisk);
 }
 
-function getRiskLabel(riskScore: number): { label: string; color: string; bg: string } {
-  if (riskScore === 0)  return { label: 'Baixo',   color: 'text-green-700',  bg: 'bg-green-50' };
-  if (riskScore < 20)  return { label: 'Reduzido', color: 'text-blue-700',   bg: 'bg-blue-50' };
-  if (riskScore < 40)  return { label: 'Médio',    color: 'text-amber-700',  bg: 'bg-amber-50' };
-  if (riskScore < 60)  return { label: 'Elevado',  color: 'text-orange-700', bg: 'bg-orange-50' };
-  return                { label: 'Crítico',  color: 'text-red-700',    bg: 'bg-red-50' };
+function getRiskLabel(riskScore: number): { labelKey: string; color: string; bg: string } {
+  if (riskScore === 0)  return { labelKey: 'riskBand.low',     color: 'text-green-700',  bg: 'bg-green-50' };
+  if (riskScore < 20)  return { labelKey: 'riskBand.reduced', color: 'text-blue-700',   bg: 'bg-blue-50' };
+  if (riskScore < 40)  return { labelKey: 'riskBand.medium',  color: 'text-amber-700',  bg: 'bg-amber-50' };
+  if (riskScore < 60)  return { labelKey: 'riskBand.high',    color: 'text-orange-700', bg: 'bg-orange-50' };
+  return                { labelKey: 'riskBand.critical', color: 'text-red-700',    bg: 'bg-red-50' };
 }
 
 // ── Score Ring ────────────────────────────────────────────────
@@ -153,14 +153,14 @@ function IncidentModal({ incident, onClose, onSave }: {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('severity')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('severityLabel')}</label>
               <select className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                 value={form.severity} onChange={e => set('severity', e.target.value)}>
                 {SEVERITIES.map(k => <option key={k} value={k}>{t(`severity.${k}`)}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('category')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('categoryLabel')}</label>
               <select className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
                 value={form.category} onChange={e => set('category', e.target.value)}>
                 {CATEGORIES.map(k => <option key={k} value={k}>{t(`incidentCategory.${k}`)}</option>)}
@@ -185,6 +185,7 @@ function IncidentModal({ incident, onClose, onSave }: {
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('affectedSystemsLabel')}</label>
             <input className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               value={form.affectedSystems} onChange={e => set('affectedSystems', e.target.value)}
+              // i18n-ignore
               placeholder="Core Banking, API Gateway, CRM..." />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -518,9 +519,9 @@ export default function DoraPage() {
                     <TrendingUp className={`w-5 h-5 ${cls.color}`} />
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500 font-medium">Nível DORA</p>
-                    <p className={`text-lg font-bold ${cls.color}`}>{cls.label}</p>
-                    <p className="text-xs text-gray-500">Score {score}/100</p>
+                    <p className="text-xs text-gray-500 font-medium">{t('doraLevel')}</p>
+                    <p className={`text-lg font-bold ${cls.color}`}>{t(cls.labelKey)}</p>
+                    <p className="text-xs text-gray-500">{t('scoreOf100', { score })}</p>
                   </div>
                 </div>
               );
@@ -540,9 +541,9 @@ export default function DoraPage() {
                     <AlertTriangle className={`w-5 h-5 ${risk.color}`} />
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500 font-medium">Risco TIC</p>
-                    <p className={`text-lg font-bold ${risk.color}`}>{risk.label}</p>
-                    <p className="text-xs text-gray-500">Índice {riskScore}/100</p>
+                    <p className="text-xs text-gray-500 font-medium">{t('ictRisk')}</p>
+                    <p className={`text-lg font-bold ${risk.color}`}>{t(risk.labelKey)}</p>
+                    <p className="text-xs text-gray-500">{t('indexOf100', { score: riskScore })}</p>
                   </div>
                 </div>
               );
@@ -554,13 +555,14 @@ export default function DoraPage() {
                 <Building2 className="w-5 h-5 text-purple-600" />
               </div>
               <div>
-                <p className="text-xs text-gray-500 font-medium">Prestadores Críticos</p>
+                <p className="text-xs text-gray-500 font-medium">{t('criticalProviders')}</p>
                 <p className="text-lg font-bold text-purple-700">
                   {registerDashboard?.critical ?? '—'}
                   {registerDashboard?.total != null && (
                     <span className="text-sm font-normal text-gray-500"> / {registerDashboard.total}</span>
                   )}
                 </p>
+                {/* i18n-ignore */}
                 <p className="text-xs text-gray-500">Art. 28 DORA</p>
               </div>
             </div>
@@ -625,11 +627,11 @@ export default function DoraPage() {
             <h3 className="font-semibold text-gray-900 mb-3">{t('pillarsTitle')}</h3>
             <div className="grid md:grid-cols-5 gap-3">
               {[
-                { label: t('pillar1'), art: 'Art. 5-16', done: true },
-                { label: t('pillar2'), art: 'Art. 17-23', done: true },
-                { label: t('pillar3'), art: 'Art. 24-27', done: true },
-                { label: t('pillar4'), art: 'Art. 28-44', done: false },
-                { label: t('pillar5'), art: 'Art. 45-49', done: false },
+                { label: t('pillar1'), art: 'Art. 5-16', done: true }, // i18n-ignore
+                { label: t('pillar2'), art: 'Art. 17-23', done: true }, // i18n-ignore
+                { label: t('pillar3'), art: 'Art. 24-27', done: true }, // i18n-ignore
+                { label: t('pillar4'), art: 'Art. 28-44', done: false }, // i18n-ignore
+                { label: t('pillar5'), art: 'Art. 45-49', done: false }, // i18n-ignore
               ].map(({ label, art, done }) => (
                 <div key={art} className={cn('rounded-lg p-3 border text-center', done ? 'bg-white border-green-200' : 'bg-white/50 border-gray-200')}>
                   <CheckCircle className={cn('w-5 h-5 mx-auto mb-1', done ? 'text-green-500' : 'text-gray-300')} />
@@ -681,8 +683,8 @@ export default function DoraPage() {
                 <thead className="bg-gray-50 border-b">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium text-gray-600">{t('colIncident')}</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">{t('severity')}</th>
-                    <th className="text-left px-4 py-3 font-medium text-gray-600">{t('category')}</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">{t('severityLabel')}</th>
+                    <th className="text-left px-4 py-3 font-medium text-gray-600">{t('categoryLabel')}</th>
                     <th className="text-left px-4 py-3 font-medium text-gray-600">{t('colStatus')}</th>
                     <th className="text-left px-4 py-3 font-medium text-gray-600">{t('detectedAt')}</th>
                     <th className="text-left px-4 py-3 font-medium text-gray-600">{t('regulator')}</th>

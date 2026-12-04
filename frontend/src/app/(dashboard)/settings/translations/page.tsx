@@ -26,6 +26,7 @@ const PT_FLAT = flattenMessages(ptMessages);
 
 const LOCALES = [
   { code: 'en', name: 'English', flag: '🇬🇧' },
+  // i18n-ignore
   { code: 'fr', name: 'Français', flag: '🇫🇷' },
   { code: 'es', name: 'Español', flag: '🇪🇸' },
 ];

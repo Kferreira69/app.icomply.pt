@@ -31,6 +31,7 @@ export function VendorAddonNotice() {
       const { data } = await api.post('/support-tickets', {
         category: 'ONBOARDING', priority: 'MEDIUM',
         subject: 'Ativar o add-on Vendor Security Assessments',
+        // i18n-ignore
         description: 'Gostaríamos de ativar o add-on Vendor Security Assessments (modelos próprios, reavaliação periódica e anexos de prova). Por favor contactem-nos com as condições.',
       });
       setTicket(data?.ticketNumber ?? '—');

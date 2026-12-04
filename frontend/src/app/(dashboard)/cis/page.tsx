@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { cisApi } from '@/lib/api';
@@ -8,21 +10,24 @@ import {
   ChevronDown, ChevronRight, ListChecks, PieChart, Clock, AlertTriangle,
 } from 'lucide-react';
 
+// The values of securityFunction in the API, shown with the labels cis.fn_*.
+const SEC_FN_KEYS = Object.fromEntries(['Identify', 'Protect', 'Detect', 'Respond', 'Recover'].map(f => [f, `fn_${f.toUpperCase()}`]));
+
 // ── Status config ─────────────────────────────────────────────
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ElementType }> = {
-  IMPLEMENTED:     { label: 'Implemented',     color: 'text-green-700',  bg: 'bg-green-50',   border: 'border-green-200', icon: CheckCircle2 },
-  PARTIAL:         { label: 'Partial',         color: 'text-yellow-700', bg: 'bg-yellow-50',  border: 'border-yellow-200', icon: AlertCircle },
-  NOT_IMPLEMENTED: { label: 'Not Implemented', color: 'text-red-700',    bg: 'bg-red-50',     border: 'border-red-200',   icon: XCircle },
-  NOT_APPLICABLE:  { label: 'N/A',             color: 'text-gray-500',   bg: 'bg-gray-50',    border: 'border-gray-200',  icon: MinusCircle },
+  IMPLEMENTED:     { label: 'status_IMPLEMENTED',     color: 'text-green-700',  bg: 'bg-green-50',   border: 'border-green-200', icon: CheckCircle2 },
+  PARTIAL:         { label: 'status_PARTIAL',         color: 'text-yellow-700', bg: 'bg-yellow-50',  border: 'border-yellow-200', icon: AlertCircle },
+  NOT_IMPLEMENTED: { label: 'status_NOT_IMPLEMENTED', color: 'text-red-700',    bg: 'bg-red-50',     border: 'border-red-200',   icon: XCircle },
+  NOT_APPLICABLE:  { label: 'status_NOT_APPLICABLE', color: 'text-gray-500',   bg: 'bg-gray-50',    border: 'border-gray-200',  icon: MinusCircle },
 };
 
 // Workflow statuses for the Implementação tab
 const IMPL_STATUS_CONFIG: Record<string, { label: string; ptLabel: string; color: string; bg: string; border: string; icon: React.ElementType }> = {
-  NOT_IMPLEMENTED: { label: 'Not Implemented', ptLabel: 'Por Fazer',    color: 'text-gray-600',  bg: 'bg-gray-100',   border: 'border-gray-200',  icon: MinusCircle },
-  PARTIAL:         { label: 'Partial',         ptLabel: 'Em Curso',     color: 'text-blue-700',  bg: 'bg-blue-100',   border: 'border-blue-200',  icon: Clock },
-  IMPLEMENTED:     { label: 'Implemented',     ptLabel: 'Implementado', color: 'text-green-700', bg: 'bg-green-100',  border: 'border-green-200', icon: CheckCircle2 },
-  NOT_APPLICABLE:  { label: 'N/A',             ptLabel: 'N/A',          color: 'text-gray-400',  bg: 'bg-gray-50',    border: 'border-gray-200',  icon: MinusCircle },
+  NOT_IMPLEMENTED: { label: 'Not Implemented', ptLabel: 'impl.NOT_IMPLEMENTED',    color: 'text-gray-600',  bg: 'bg-gray-100',   border: 'border-gray-200',  icon: MinusCircle },
+  PARTIAL:         { label: 'Partial',         ptLabel: 'impl.PARTIAL',     color: 'text-blue-700',  bg: 'bg-blue-100',   border: 'border-blue-200',  icon: Clock },
+  IMPLEMENTED:     { label: 'Implemented',     ptLabel: 'impl.IMPLEMENTED', color: 'text-green-700', bg: 'bg-green-100',  border: 'border-green-200', icon: CheckCircle2 },
+  NOT_APPLICABLE:  { label: 'N/A',             ptLabel: 'impl.NOT_APPLICABLE',color: 'text-gray-400',  bg: 'bg-gray-50',    border: 'border-gray-200',  icon: MinusCircle },
 };
 
 // ── IG badge config ───────────────────────────────────────────
@@ -51,9 +56,9 @@ function isOverdue(c: any): boolean {
   return new Date(c.targetDate) < new Date();
 }
 
-function fmtDate(d: string | null | undefined): string {
+function fmtDate(d: string | null | undefined, locale: string): string {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return new Date(d).toLocaleDateString(intlLocale(locale), { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 // ── Edit Modal (overview tab) ─────────────────────────────────
@@ -69,6 +74,8 @@ function EditModal({
   onSave: (d: any) => void;
   isSaving: boolean;
 }) {
+  const t = useTranslations('cis');
+  const tCommon = useTranslations('common');
   const [form, setForm] = useState({
     status: control.status ?? 'NOT_IMPLEMENTED',
     evidence: control.evidence ?? '',
@@ -92,13 +99,13 @@ function EditModal({
               </span>
               {control.securityFunction && (
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${secFnCfg.bg} ${secFnCfg.color}`}>
-                  {control.securityFunction}
+                  {SEC_FN_KEYS[control.securityFunction] ? t(SEC_FN_KEYS[control.securityFunction]) : control.securityFunction}
                 </span>
               )}
             </div>
             <h2 className="text-sm font-semibold text-gray-900 leading-snug">{control.title}</h2>
             {control.assetType && (
-              <p className="text-xs text-gray-400 mt-0.5">Asset type: {control.assetType}</p>
+              <p className="text-xs text-gray-400 mt-0.5">{t('assetTypeLabel')} {control.assetType}</p>
             )}
           </div>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded flex-shrink-0">
@@ -116,7 +123,7 @@ function EditModal({
 
           {/* Status */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Status</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{tCommon('status')}</label>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(STATUS_CONFIG).map(([k, v]) => {
                 const Icon = v.icon;
@@ -132,7 +139,7 @@ function EditModal({
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isSelected ? v.color : 'text-gray-400'}`} />
-                    {v.label}
+                    {t(v.label)}
                   </button>
                 );
               })}
@@ -141,11 +148,11 @@ function EditModal({
 
           {/* Evidence */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidence</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidence')}</label>
             <textarea
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               rows={3}
-              placeholder="Link to evidence, document reference, or description..."
+              placeholder={t('evidencePlaceholder')}
               value={form.evidence}
               onChange={e => s('evidence', e.target.value)}
             />
@@ -153,11 +160,11 @@ function EditModal({
 
           {/* Notes */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               rows={3}
-              placeholder="Implementation notes, gaps, or action items..."
+              placeholder={t('notesPlaceholder')}
               value={form.notes}
               onChange={e => s('notes', e.target.value)}
             />
@@ -170,14 +177,14 @@ function EditModal({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            Cancelar
+            {tCommon('cancel')}
           </button>
           <button
             onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}
             disabled={isSaving}
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {isSaving ? 'A guardar…' : 'Guardar'}
+            {isSaving ? t('saving') : tCommon('save')}
           </button>
         </div>
       </div>
@@ -198,6 +205,8 @@ function ImplementationModal({
   onSave: (d: any) => void;
   isSaving: boolean;
 }) {
+  const tCommon = useTranslations('common');
+  const t = useTranslations('cis');
   const [form, setForm] = useState({
     status:       control.status      ?? 'NOT_IMPLEMENTED',
     assignedTo:   control.assignedTo  ?? '',
@@ -223,7 +232,7 @@ function ImplementationModal({
               </span>
               {overdue && (
                 <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-red-100 text-red-700">
-                  Atrasado
+                  {t('overdue')}
                 </span>
               )}
             </div>
@@ -244,7 +253,7 @@ function ImplementationModal({
 
           {/* Estado */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Estado</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">{tCommon('status')}</label>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(IMPL_STATUS_CONFIG).map(([k, v]) => {
                 const Icon = v.icon;
@@ -260,7 +269,7 @@ function ImplementationModal({
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isSelected ? v.color : 'text-gray-400'}`} />
-                    {v.ptLabel}
+                    {t(v.ptLabel)}
                   </button>
                 );
               })}
@@ -269,11 +278,11 @@ function ImplementationModal({
 
           {/* Responsável */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Responsável</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('owner')}</label>
             <input
               type="text"
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Nome do responsável..."
+              placeholder={t('ownerPlaceholder')}
               value={form.assignedTo}
               onChange={e => s('assignedTo', e.target.value)}
             />
@@ -281,7 +290,7 @@ function ImplementationModal({
 
           {/* Data Alvo */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Data Alvo</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('targetDate')}</label>
             <input
               type="date"
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -292,11 +301,11 @@ function ImplementationModal({
 
           {/* Notas */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Notas</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               rows={3}
-              placeholder="Notas de implementação, lacunas ou próximas ações..."
+              placeholder={t('implNotesPlaceholder')}
               value={form.notes}
               onChange={e => s('notes', e.target.value)}
             />
@@ -304,11 +313,11 @@ function ImplementationModal({
 
           {/* Evidência */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidência</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidence')}</label>
             <textarea
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               rows={2}
-              placeholder="Link para evidência, referência de documento..."
+              placeholder={t('implEvidencePlaceholder')}
               value={form.evidence}
               onChange={e => s('evidence', e.target.value)}
             />
@@ -321,7 +330,7 @@ function ImplementationModal({
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
           >
-            Cancelar
+            {tCommon('cancel')}
           </button>
           <button
             onClick={() => onSave({
@@ -333,7 +342,7 @@ function ImplementationModal({
             disabled={isSaving}
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
-            {isSaving ? 'A guardar…' : 'Guardar'}
+            {isSaving ? t('saving') : tCommon('save')}
           </button>
         </div>
       </div>
@@ -344,6 +353,7 @@ function ImplementationModal({
 // ── Control Row (overview tab) ────────────────────────────────
 
 function ControlRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
+  const t = useTranslations('cis');
   const st = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.NOT_IMPLEMENTED;
   const StatusIcon = st.icon;
   const igCfg = IG_CONFIG[c.implementationGroup] ?? { label: c.implementationGroup ?? '—', color: 'text-gray-600', bg: 'bg-gray-100' };
@@ -365,7 +375,7 @@ function ControlRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
           )}
           {c.securityFunction && (
             <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${secFnCfg.bg} ${secFnCfg.color}`}>
-              {c.securityFunction}
+              {SEC_FN_KEYS[c.securityFunction] ? t(SEC_FN_KEYS[c.securityFunction]) : c.securityFunction}
             </span>
           )}
           {c.assetType && (
@@ -375,12 +385,12 @@ function ControlRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
       </div>
       <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium flex-shrink-0 ${st.bg} ${st.color}`}>
         <StatusIcon className="w-3 h-3" />
-        {st.label}
+        {t(st.label)}
       </span>
       <button
         onClick={() => onEdit(c)}
         className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 flex-shrink-0 transition-opacity"
-        title="Editar controlo"
+        title={t('editControl')}
       >
         <Pencil className="w-3.5 h-3.5" />
       </button>
@@ -396,6 +406,7 @@ function IGSection({
   ig: string; label: string; description: string; controls: any[];
   accentClass: string; onEdit: (c: any) => void; defaultOpen: boolean;
 }) {
+  const t = useTranslations('cis');
   const [open, setOpen] = useState(defaultOpen);
   const implemented = controls.filter(c => c.status === 'IMPLEMENTED').length;
   const partial = controls.filter(c => c.status === 'PARTIAL').length;
@@ -416,14 +427,14 @@ function IGSection({
           </div>
         </div>
         <div className="flex items-center gap-3 text-xs">
-          <span className="opacity-70">{controls.length} controlos</span>
-          <span className="font-semibold">{score}% completo</span>
+          <span className="opacity-70">{controls.length} {t('controlsCount')}</span>
+          <span className="font-semibold">{score}{t('percentComplete')}</span>
         </div>
       </button>
       {open && (
         <div>
           {controls.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">Sem controlos neste grupo.</p>
+            <p className="text-sm text-gray-400 text-center py-8">{t('emptyGroup')}</p>
           ) : (
             controls.map((c: any) => (
               <ControlRow key={c.id ?? c.controlId} c={c} onEdit={onEdit} />
@@ -441,6 +452,7 @@ function ScoreBar({ score, implemented, partial, notImplemented, notApplicable, 
   score: number; implemented: number; partial: number;
   notImplemented: number; notApplicable: number; total: number;
 }) {
+  const t = useTranslations('cis');
   const pctImplemented = total > 0 ? (implemented / total) * 100 : 0;
   const pctPartial = total > 0 ? (partial / total) * 100 : 0;
   const pctNot = total > 0 ? (notImplemented / total) * 100 : 0;
@@ -449,18 +461,18 @@ function ScoreBar({ score, implemented, partial, notImplemented, notApplicable, 
   return (
     <div className="bg-white rounded-xl border p-5">
       <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-semibold text-gray-700">Overall Score</span>
+        <span className="text-sm font-semibold text-gray-700">{t('overallScore')}</span>
         <span className="text-2xl font-bold text-blue-600">{score}%</span>
       </div>
       <div className="w-full h-3 rounded-full bg-gray-100 overflow-hidden flex">
         {pctImplemented > 0 && (
-          <div className="h-full bg-green-500 transition-all" style={{ width: `${pctImplemented}%` }} title={`Implemented: ${implemented}`} />
+          <div className="h-full bg-green-500 transition-all" style={{ width: `${pctImplemented}%` }} title={t('titleImplemented', { count: implemented })} />
         )}
         {pctPartial > 0 && (
-          <div className="h-full bg-yellow-400 transition-all" style={{ width: `${pctPartial}%` }} title={`Partial: ${partial}`} />
+          <div className="h-full bg-yellow-400 transition-all" style={{ width: `${pctPartial}%` }} title={t('titlePartial', { count: partial })} />
         )}
         {pctNot > 0 && (
-          <div className="h-full bg-red-400 transition-all" style={{ width: `${pctNot}%` }} title={`Not Implemented: ${notImplemented}`} />
+          <div className="h-full bg-red-400 transition-all" style={{ width: `${pctNot}%` }} title={t('titleNotImplemented', { count: notImplemented })} />
         )}
         {pctNA > 0 && (
           <div className="h-full bg-gray-300 transition-all" style={{ width: `${pctNA}%` }} title={`N/A: ${notApplicable}`} />
@@ -469,15 +481,15 @@ function ScoreBar({ score, implemented, partial, notImplemented, notApplicable, 
       <div className="flex items-center gap-4 mt-2.5 flex-wrap">
         <div className="flex items-center gap-1.5 text-xs text-gray-600">
           <span className="w-2.5 h-2.5 rounded-full bg-green-500 inline-block" />
-          Implemented ({implemented})
+          {t('legendImplemented')}{implemented})
         </div>
         <div className="flex items-center gap-1.5 text-xs text-gray-600">
           <span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block" />
-          Partial ({partial})
+          {t('legendPartial')}{partial})
         </div>
         <div className="flex items-center gap-1.5 text-xs text-gray-600">
           <span className="w-2.5 h-2.5 rounded-full bg-red-400 inline-block" />
-          Not Implemented ({notImplemented})
+          {t('legendNotImplemented')}{notImplemented})
         </div>
         {notApplicable > 0 && (
           <div className="flex items-center gap-1.5 text-xs text-gray-600">
@@ -493,6 +505,8 @@ function ScoreBar({ score, implemented, partial, notImplemented, notApplicable, 
 // ── Implementation Row ────────────────────────────────────────
 
 function ImplRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
+  const locale = useLocale();
+  const t = useTranslations('cis');
   const st = IMPL_STATUS_CONFIG[c.status] ?? IMPL_STATUS_CONFIG.NOT_IMPLEMENTED;
   const StatusIcon = st.icon;
   const igCfg = IG_CONFIG[c.implementationGroup] ?? { label: c.implementationGroup ?? '—', color: 'text-gray-600', bg: 'bg-gray-100' };
@@ -513,7 +527,7 @@ function ImplRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
           {overdue && (
             <span className="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded font-medium bg-red-100 text-red-700">
               <AlertTriangle className="w-3 h-3" />
-              Atrasado
+              {t('overdue')}
             </span>
           )}
         </div>
@@ -526,20 +540,20 @@ function ImplRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
 
       {/* Target date */}
       <span className={`text-xs w-24 flex-shrink-0 hidden lg:block ${overdue ? 'text-red-600 font-medium' : 'text-gray-500'}`}>
-        {fmtDate(c.targetDate)}
+        {fmtDate(c.targetDate, locale)}
       </span>
 
       {/* Status badge */}
       <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium flex-shrink-0 ${st.bg} ${st.color}`}>
         <StatusIcon className="w-3 h-3" />
-        {st.ptLabel}
+        {t(st.ptLabel)}
       </span>
 
       {/* Edit */}
       <button
         onClick={() => onEdit(c)}
         className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 flex-shrink-0 transition-opacity"
-        title="Editar implementação"
+        title={t('editImplementation')}
       >
         <Pencil className="w-3.5 h-3.5" />
       </button>
@@ -550,12 +564,12 @@ function ImplRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
 // ── Implementação Tab ─────────────────────────────────────────
 
 const IMPL_FILTERS = [
-  { key: 'ALL',             label: 'Todos' },
-  { key: 'NOT_IMPLEMENTED', label: 'Por Fazer' },
-  { key: 'PARTIAL',         label: 'Em Curso' },
-  { key: 'IMPLEMENTED',     label: 'Implementado' },
-  { key: 'NOT_APPLICABLE',  label: 'N/A' },
-  { key: 'OVERDUE',         label: 'Atrasados' },
+  { key: 'ALL',             label: 'filterAll' },
+  { key: 'NOT_IMPLEMENTED', label: 'impl.NOT_IMPLEMENTED' },
+  { key: 'PARTIAL',         label: 'impl.PARTIAL' },
+  { key: 'IMPLEMENTED',     label: 'impl.IMPLEMENTED' },
+  { key: 'NOT_APPLICABLE',  label: 'impl.NOT_APPLICABLE' },
+  { key: 'OVERDUE',         label: 'filterOverdue' },
 ] as const;
 
 function ImplTab({
@@ -565,6 +579,8 @@ function ImplTab({
   controls: any[];
   onEdit: (c: any) => void;
 }) {
+  const t = useTranslations('cis');
+  const tCommon = useTranslations('common');
   const [filter, setFilter] = useState<string>('ALL');
 
   const notIniciados  = controls.filter(c => c.status === 'NOT_IMPLEMENTED').length;
@@ -584,15 +600,15 @@ function ImplTab({
       {/* KPI row */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="bg-gray-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Não Iniciados</div>
+          <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">{t('notStarted')}</div>
           <div className="text-2xl font-bold text-gray-700">{notIniciados}</div>
         </div>
         <div className="bg-blue-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1">Em Curso</div>
+          <div className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1">{t('impl.PARTIAL')}</div>
           <div className="text-2xl font-bold text-blue-700">{emCurso}</div>
         </div>
         <div className="bg-green-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-green-600 uppercase tracking-wide mb-1">Implementados</div>
+          <div className="text-xs font-medium text-green-600 uppercase tracking-wide mb-1">{t('implemented')}</div>
           <div className="text-2xl font-bold text-green-700">{implementados}</div>
         </div>
         <div className="bg-purple-50 rounded-xl p-4">
@@ -600,7 +616,7 @@ function ImplTab({
           <div className="text-2xl font-bold text-purple-700">{na}</div>
         </div>
         <div className="bg-red-50 rounded-xl p-4">
-          <div className="text-xs font-medium text-red-600 uppercase tracking-wide mb-1">Atrasados</div>
+          <div className="text-xs font-medium text-red-600 uppercase tracking-wide mb-1">{t('kpiOverdue')}</div>
           <div className="text-2xl font-bold text-red-700">{atrasados}</div>
         </div>
       </div>
@@ -617,7 +633,7 @@ function ImplTab({
                 : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
             }`}
           >
-            {f.label}
+            {t(f.label)}
             {f.key === 'OVERDUE' && atrasados > 0 && (
               <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-xs font-bold ${
                 filter === f.key ? 'bg-white/20 text-white' : 'bg-red-100 text-red-600'
@@ -633,16 +649,16 @@ function ImplTab({
       <div className="bg-white rounded-xl border overflow-hidden">
         {/* Table header */}
         <div className="flex items-center gap-3 px-4 py-2 bg-gray-50 border-b text-xs font-medium text-gray-500 uppercase tracking-wide">
-          <span className="w-16 flex-shrink-0">ID</span>
-          <span className="flex-1">Controlo</span>
-          <span className="w-28 flex-shrink-0 hidden md:block">Responsável</span>
-          <span className="w-24 flex-shrink-0 hidden lg:block">Data Alvo</span>
-          <span className="w-28 flex-shrink-0">Estado</span>
+          <span className="w-16 flex-shrink-0">{t('colId')}</span>
+          <span className="flex-1">{t('colControl')}</span>
+          <span className="w-28 flex-shrink-0 hidden md:block">{tCommon('owner')}</span>
+          <span className="w-24 flex-shrink-0 hidden lg:block">{tCommon('targetDate')}</span>
+          <span className="w-28 flex-shrink-0">{tCommon('status')}</span>
           <span className="w-8 flex-shrink-0" />
         </div>
 
         {filtered.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-10">Sem controlos neste filtro.</p>
+          <p className="text-sm text-gray-400 text-center py-10">{t('emptyFilter')}</p>
         ) : (
           filtered.map((c: any) => (
             <ImplRow key={c.id ?? c.controlId} c={c} onEdit={onEdit} />
@@ -676,6 +692,8 @@ function IGBar({ label, implemented, total, color }: {
 }
 
 function IGAnalysisTab({ controls }: { controls: any[] }) {
+  const t = useTranslations('cis');
+  const tCommon = useTranslations('common');
   const ig1 = controls.filter(c => c.implementationGroup === 'IG1');
   const ig2 = controls.filter(c => c.implementationGroup === 'IG2');
   const ig3 = controls.filter(c => c.implementationGroup === 'IG3');
@@ -697,8 +715,8 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
   const IG_CARDS = [
     {
       ig: 'IG1',
-      label: 'Higiene Básica',
-      desc: 'Controlos essenciais para todas as organizações. Devem atingir 100%.',
+      label: t('igCard.IG1.label'),
+      desc: t('igCard.IG1.desc'),
       stats: s1,
       colorCard: 'bg-green-50 border-green-200',
       colorTitle: 'text-green-800',
@@ -708,8 +726,8 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
     },
     {
       ig: 'IG2',
-      label: 'Avançado',
-      desc: 'Para organizações que lidam com dados sensíveis ou enfrentam riscos elevados.',
+      label: t('igCard.IG2.label'),
+      desc: t('igCard.IG2.desc'),
       stats: s2,
       colorCard: 'bg-blue-50 border-blue-200',
       colorTitle: 'text-blue-800',
@@ -719,8 +737,8 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
     },
     {
       ig: 'IG3',
-      label: 'Especializado',
-      desc: 'Para organizações expostas a adversários sofisticados.',
+      label: t('igCard.IG3.label'),
+      desc: t('igCard.IG3.desc'),
       stats: s3,
       colorCard: 'bg-purple-50 border-purple-200',
       colorTitle: 'text-purple-800',
@@ -750,7 +768,7 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
             {/* Progress bar */}
             <div className="space-y-1.5">
               <IGBar
-                label="Total"
+                label={tCommon('total')}
                 implemented={stats.implemented}
                 total={stats.total}
                 color={colorBar}
@@ -761,7 +779,7 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
             {alert && (
               <div className="mt-3 flex items-center gap-1.5 text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-                IG1 deve atingir 100% — {stats.total - stats.implemented} controlo(s) pendente(s)
+                {t('ig1Pending', { count: stats.total - stats.implemented })}
               </div>
             )}
           </div>
@@ -771,14 +789,14 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
       {/* Detailed breakdown table */}
       <div className="bg-white rounded-xl border overflow-hidden">
         <div className="px-5 py-3 border-b bg-gray-50">
-          <h3 className="text-sm font-semibold text-gray-700">Detalhe por Grupo de Implementação</h3>
+          <h3 className="text-sm font-semibold text-gray-700">{t('detailByIg')}</h3>
         </div>
         <div className="p-5 space-y-5">
           {IG_CARDS.map(({ ig, label, stats, colorBar }) => (
             <div key={ig}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium text-gray-700">{ig} — {label}</span>
-                <span className="text-xs text-gray-500">{stats.implemented} / {stats.total} controlos</span>
+                <span className="text-xs text-gray-500">{stats.implemented} / {stats.total} {t('controlsCount')}</span>
               </div>
               <div className="w-full h-4 rounded-full bg-gray-100 overflow-hidden relative">
                 <div
@@ -797,18 +815,18 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
       {/* Status breakdown per IG */}
       <div className="bg-white rounded-xl border overflow-hidden">
         <div className="px-5 py-3 border-b bg-gray-50">
-          <h3 className="text-sm font-semibold text-gray-700">Distribuição de Status por IG</h3>
+          <h3 className="text-sm font-semibold text-gray-700">{t('statusByIg')}</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Grupo</th>
-                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">Por Fazer</th>
-                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">Em Curso</th>
-                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">Implementado</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{t('colGroup')}</th>
+                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">{t('impl.NOT_IMPLEMENTED')}</th>
+                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">{t('impl.PARTIAL')}</th>
+                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">{t('impl.IMPLEMENTED')}</th>
                 <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">N/A</th>
-                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">Total</th>
+                <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500 uppercase tracking-wide">{tCommon('total')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -857,9 +875,9 @@ function IGAnalysisTab({ controls }: { controls: any[] }) {
 // ── Tabs config ───────────────────────────────────────────────
 
 const TABS = [
-  { key: 'overview',        label: 'Visão Geral',  icon: Shield },
-  { key: 'implementacao',   label: 'Implementação', icon: ListChecks },
-  { key: 'analise-ig',      label: 'Análise IG',    icon: PieChart },
+  { key: 'overview',        label: 'tabOverview',  icon: Shield },
+  { key: 'implementacao',   label: 'tabImplementation', icon: ListChecks },
+  { key: 'analise-ig',      label: 'tabIgAnalysis',    icon: PieChart },
 ] as const;
 
 type TabKey = typeof TABS[number]['key'];
@@ -867,6 +885,7 @@ type TabKey = typeof TABS[number]['key'];
 // ── Page ──────────────────────────────────────────────────────
 
 export default function CisPage() {
+  const t = useTranslations('cis');
   const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [editControl, setEditControl] = useState<any>(null);
@@ -921,8 +940,8 @@ export default function CisPage() {
           <Shield className="w-5 h-5 text-white" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">CIS Controls v8</h1>
-          <p className="text-sm text-gray-500">18 Controlos, 3 Grupos de Implementação</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+          <p className="text-sm text-gray-500">{t('pageSubtitle')}</p>
         </div>
       </div>
 
@@ -941,7 +960,7 @@ export default function CisPage() {
               }`}
             >
               <Icon className="w-4 h-4" />
-              {tab.label}
+              {t(tab.label)}
             </button>
           );
         })}
@@ -949,10 +968,10 @@ export default function CisPage() {
 
       {/* Loading / error */}
       {isLoading && (
-        <div className="text-center py-16 text-gray-400">A carregar CIS Controls…</div>
+        <div className="text-center py-16 text-gray-400">{t('loading')}</div>
       )}
       {isError && (
-        <div className="text-center py-16 text-red-400">Falha ao carregar dados CIS Controls.</div>
+        <div className="text-center py-16 text-red-400">{t('loadError')}</div>
       )}
 
       {!isLoading && !isError && dashboard && (
@@ -963,19 +982,19 @@ export default function CisPage() {
               {/* Stat cards */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-blue-50 rounded-xl p-4">
-                  <div className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1">Total Controlos</div>
+                  <div className="text-xs font-medium text-blue-600 uppercase tracking-wide mb-1">{t('totalControls')}</div>
                   <div className="text-3xl font-bold text-blue-700">{totalControls}</div>
                 </div>
                 <div className="bg-green-50 rounded-xl p-4">
-                  <div className="text-xs font-medium text-green-600 uppercase tracking-wide mb-1">Implementados</div>
+                  <div className="text-xs font-medium text-green-600 uppercase tracking-wide mb-1">{t('implemented')}</div>
                   <div className="text-3xl font-bold text-green-700">{implemented}</div>
                 </div>
                 <div className="bg-yellow-50 rounded-xl p-4">
-                  <div className="text-xs font-medium text-yellow-600 uppercase tracking-wide mb-1">Parcial</div>
+                  <div className="text-xs font-medium text-yellow-600 uppercase tracking-wide mb-1">{t('partialSingular')}</div>
                   <div className="text-3xl font-bold text-yellow-700">{partial}</div>
                 </div>
                 <div className="bg-red-50 rounded-xl p-4">
-                  <div className="text-xs font-medium text-red-600 uppercase tracking-wide mb-1">Não Implementados</div>
+                  <div className="text-xs font-medium text-red-600 uppercase tracking-wide mb-1">{t('notImplemented')}</div>
                   <div className="text-3xl font-bold text-red-700">{notImplemented}</div>
                 </div>
               </div>
@@ -991,8 +1010,8 @@ export default function CisPage() {
 
               <IGSection
                 ig="IG1"
-                label="Basic Cyber Hygiene"
-                description="Essential cyber hygiene for all organisations"
+                label={t('section.IG1.label')}
+                description={t('section.IG1.desc')}
                 controls={ig1Controls}
                 accentClass="bg-green-50 text-green-800 border-b border-green-100"
                 onEdit={setEditControl}
@@ -1000,8 +1019,8 @@ export default function CisPage() {
               />
               <IGSection
                 ig="IG2"
-                label="Advanced"
-                description="Organisations handling sensitive data or facing higher risk"
+                label={t('section.IG2.label')}
+                description={t('section.IG2.desc')}
                 controls={ig2Controls}
                 accentClass="bg-blue-50 text-blue-800 border-b border-blue-100"
                 onEdit={setEditControl}
@@ -1009,8 +1028,8 @@ export default function CisPage() {
               />
               <IGSection
                 ig="IG3"
-                label="Expert"
-                description="Organisations exposed to sophisticated adversaries"
+                label={t('section.IG3.label')}
+                description={t('section.IG3.desc')}
                 controls={ig3Controls}
                 accentClass="bg-purple-50 text-purple-800 border-b border-purple-100"
                 onEdit={setEditControl}

@@ -3,7 +3,8 @@ import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
 
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { soaApi } from '@/lib/api';
 import {
   FileCheck2, ChevronDown, ChevronRight, X,
@@ -183,6 +184,7 @@ function EditControlModal({ control, onClose }: { control: any; onClose: () => v
 
 function ControlRow({ control, onEdit }: { control: any; onEdit: () => void }) {
   const t = useTranslations('soa');
+  const locale = intlLocale(useLocale());
   const m = STATUS_META[control.status as Status] ?? STATUS_META.NOT_STARTED;
   const Icon = m.icon;
   return (
@@ -211,7 +213,7 @@ function ControlRow({ control, onEdit }: { control: any; onEdit: () => void }) {
         ) : null}
       </td>
       <td className="px-4 py-2.5 text-xs text-gray-400">
-        {control.targetDate ? new Date(control.targetDate).toLocaleDateString() : '—'}
+        {control.targetDate ? new Date(control.targetDate).toLocaleDateString(locale) : '—'}
       </td>
     </tr>
   );
@@ -344,6 +346,7 @@ export default function SoaPage() {
         </button>
       </div>
 
+      {/* i18n-ignore */}
       <DocumentsShortcut standard="ISO_27001" label="ISO 27001" />
 
       {/* Dashboard row */}

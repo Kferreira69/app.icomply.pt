@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { v4 as uuid } from 'uuid';
+import { requestedLanguage } from '../i18n/language';
+import { translateMessage } from '../i18n/errors/translate';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -49,11 +51,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       this.logger.error(`[${traceId}] Unknown exception type`, String(exception));
     }
 
+    // Said in the language of the reader; what is logged and stored stays as written. Without an
+    // Accept-Language header (integrations, webhooks) the message goes out as it is.
+    const lang = requestedLanguage(request.headers?.['accept-language']);
+
     response.status(status).json({
       success: false,
       statusCode: status,
-      message,
-      ...(errors ? { errors } : {}),
+      message: translateMessage(message as string, lang),
+      ...(errors ? { errors: errors.map((e) => translateMessage(e, lang)) } : {}),
       traceId,
       timestamp: new Date().toISOString(),
       // Never expose internal paths in production

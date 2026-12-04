@@ -17,6 +17,7 @@ import {
   ChevronDown,
   ListChecks,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { cn, formatDate } from '@/lib/utils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -75,58 +76,48 @@ interface ProjectOption {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+// Not shown anywhere on this page.
 const FRAMEWORK_OPTIONS = [
-  { value: 'ISO_27001', label: 'ISO 27001:2022 — Segurança da Informação' },
-  { value: 'NIS2', label: 'NIS2 — Segurança de Redes e Sistemas' },
-  { value: 'DORA', label: 'DORA — Resiliência Operacional Digital' },
-  { value: 'SOC2', label: 'SOC 2 Type II — Service Organization Controls' },
-  { value: 'GDPR', label: 'RGPD / GDPR — Proteção de Dados Pessoais' },
+  { value: 'ISO_27001', label: 'ISO 27001:2022 — Segurança da Informação' }, // i18n-ignore
+  { value: 'NIS2', label: 'NIS2 — Segurança de Redes e Sistemas' }, // i18n-ignore
+  { value: 'DORA', label: 'DORA — Resiliência Operacional Digital' }, // i18n-ignore
+  { value: 'SOC2', label: 'SOC 2 Type II — Service Organization Controls' }, // i18n-ignore
+  { value: 'GDPR', label: 'RGPD / GDPR — Proteção de Dados Pessoais' }, // i18n-ignore
 ];
 
-const SECTOR_OPTIONS = [
-  { value: 'FINANCE', label: 'Setor Financeiro' },
-  { value: 'HEALTH', label: 'Saúde' },
-  { value: 'ENERGY', label: 'Energia' },
-  { value: 'TRANSPORT', label: 'Transportes' },
-  { value: 'PUBLIC', label: 'Administração Pública' },
-  { value: 'TECH', label: 'Tecnologia' },
-  { value: 'OTHER', label: 'Outro' },
-];
+const SECTORS = ['FINANCE', 'HEALTH', 'ENERGY', 'TRANSPORT', 'PUBLIC', 'TECH', 'OTHER'];
 
-const STATUS_CONFIG: Record<DiagnosticStatus, { label: string; badge: string; icon: React.ReactNode }> = {
+const STATUS_CONFIG: Record<DiagnosticStatus, { badge: string; icon: React.ReactNode }> = {
   IN_PROGRESS: {
-    label: 'Em curso',
     badge: 'bg-blue-100 text-blue-700',
     icon: <Clock className="w-3.5 h-3.5" />,
   },
   COMPLETED: {
-    label: 'Concluído',
     badge: 'bg-green-100 text-green-700',
     icon: <CheckCircle2 className="w-3.5 h-3.5" />,
   },
   ABANDONED: {
-    label: 'Abandonado',
     badge: 'bg-gray-100 text-gray-500',
     icon: <X className="w-3.5 h-3.5" />,
   },
 };
 
-const PRIORITY_CONFIG: Record<string, { label: string; badge: string }> = {
-  HIGH: { label: 'Alta', badge: 'bg-red-100 text-red-700' },
-  MEDIUM: { label: 'Média', badge: 'bg-yellow-100 text-yellow-700' },
-  LOW: { label: 'Baixa', badge: 'bg-gray-100 text-gray-600' },
+const PRIORITY_CONFIG: Record<string, { badge: string }> = {
+  HIGH: { badge: 'bg-red-100 text-red-700' },
+  MEDIUM: { badge: 'bg-yellow-100 text-yellow-700' },
+  LOW: { badge: 'bg-gray-100 text-gray-600' },
 };
 
 const BOOLEAN_ANSWER_LABELS: Record<string, string> = {
-  'true': 'Sim',
-  'false': 'Não',
+  'true': 'Sim', // i18n-ignore
+  'false': 'Não', // i18n-ignore
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatAnswerValue(value: any): string {
   if (value === null || value === undefined) return '—';
-  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não'; // i18n-ignore
   const str = String(value);
   return BOOLEAN_ANSWER_LABELS[str] ?? str;
 }
@@ -151,13 +142,15 @@ function StartDiagnosticModal({
   onStart: (sector?: string) => void;
   isLoading: boolean;
 }) {
+  const t = useTranslations('diagnostic.runs');
+  const tc = useTranslations('common');
   const [sector, setSector] = useState('');
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
-          <h2 className="text-lg font-bold text-gray-900">Novo Diagnóstico</h2>
+          <h2 className="text-lg font-bold text-gray-900">{t('newDiagnostic')}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X className="w-5 h-5" />
           </button>
@@ -165,13 +158,12 @@ function StartDiagnosticModal({
 
         <div className="p-6 space-y-5">
           <p className="text-sm text-gray-500">
-            Inicie um novo diagnóstico de conformidade. O questionário será gerado automaticamente
-            com base no perfil da sua organização.
+            {t('intro')}
           </p>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">
-              Setor de Atividade <span className="text-gray-400 font-normal">(opcional)</span>
+              {t.rich('activitySector', { hint: chunks => <span className="text-gray-400 font-normal">{chunks}</span> })}
             </label>
             <div className="relative">
               <select
@@ -179,9 +171,9 @@ function StartDiagnosticModal({
                 onChange={(e) => setSector(e.target.value)}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary pr-9"
               >
-                <option value="">Selecionar setor...</option>
-                {SECTOR_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
+                <option value="">{t('selectSector')}</option>
+                {SECTORS.map((s) => (
+                  <option key={s} value={s}>{t(`sector.${s}`)}</option>
                 ))}
               </select>
               <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -194,7 +186,7 @@ function StartDiagnosticModal({
             onClick={onClose}
             className="px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50"
           >
-            Cancelar
+            {tc('cancel')}
           </button>
           <button
             onClick={() => onStart(sector || undefined)}
@@ -202,7 +194,7 @@ function StartDiagnosticModal({
             className="flex items-center gap-2 px-5 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 disabled:opacity-60"
           >
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-            Iniciar Diagnóstico
+            {t('start')}
           </button>
         </div>
       </div>
@@ -219,6 +211,7 @@ function RunsTab({
   onViewResults: (run: DiagnosticRun) => void;
   onStartQuestionnaire: (run: DiagnosticRun) => void;
 }) {
+  const t = useTranslations('diagnostic.runs');
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
 
@@ -255,7 +248,7 @@ function RunsTab({
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-gray-500">
-              {runs.length} diagnóstico{runs.length !== 1 ? 's' : ''} registado{runs.length !== 1 ? 's' : ''}
+              {t('count', { count: runs.length })}
             </p>
           </div>
           <button
@@ -263,7 +256,7 @@ function RunsTab({
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90"
           >
             <Plus className="w-4 h-4" />
-            Novo Diagnóstico
+            {t('newDiagnostic')}
           </button>
         </div>
 
@@ -273,18 +266,17 @@ function RunsTab({
             <Clock className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-blue-900">
-                Diagnóstico em curso
+                {t('inProgressTitle')}
               </p>
               <p className="text-xs text-blue-700 mt-0.5">
-                Iniciado em {formatDate(inProgressRun.createdAt)}.
-                Retome o questionário para concluir.
+                {t('startedOn', { date: formatDate(inProgressRun.createdAt) })}
               </p>
             </div>
             <button
               onClick={() => onStartQuestionnaire(inProgressRun)}
               className="text-xs font-medium text-blue-700 hover:text-blue-900 border border-blue-300 rounded-lg px-3 py-1.5 whitespace-nowrap hover:bg-blue-100 transition-colors"
             >
-              Continuar
+              {t('continue')}
             </button>
           </div>
         )}
@@ -294,12 +286,12 @@ function RunsTab({
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b">
               <tr className="text-gray-500 text-xs uppercase tracking-wider">
-                <th className="text-left px-6 py-3">Data Início</th>
-                <th className="text-left px-4 py-3 hidden md:table-cell">Setor</th>
-                <th className="text-center px-4 py-3">Estado</th>
-                <th className="text-center px-4 py-3 hidden md:table-cell">Data Conclusão</th>
-                <th className="text-center px-4 py-3 hidden lg:table-cell">Respostas</th>
-                <th className="text-right px-6 py-3">Ações</th>
+                <th className="text-left px-6 py-3">{t('col.startDate')}</th>
+                <th className="text-left px-4 py-3 hidden md:table-cell">{t('col.sector')}</th>
+                <th className="text-center px-4 py-3">{t('col.status')}</th>
+                <th className="text-center px-4 py-3 hidden md:table-cell">{t('col.completedAt')}</th>
+                <th className="text-center px-4 py-3 hidden lg:table-cell">{t('col.answers')}</th>
+                <th className="text-right px-6 py-3">{t('col.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -313,9 +305,9 @@ function RunsTab({
                 <tr>
                   <td colSpan={6} className="px-6 py-16 text-center">
                     <Stethoscope className="w-10 h-10 text-gray-200 mx-auto mb-3" />
-                    <p className="text-gray-500 font-medium">Nenhum diagnóstico realizado</p>
+                    <p className="text-gray-500 font-medium">{t('emptyTitle')}</p>
                     <p className="text-sm text-gray-400 mt-1">
-                      Inicie o primeiro diagnóstico de conformidade da sua organização.
+                      {t('emptyHint')}
                     </p>
                   </td>
                 </tr>
@@ -329,13 +321,13 @@ function RunsTab({
                       </td>
                       <td className="px-4 py-4 text-gray-500 hidden md:table-cell">
                         {run.sector
-                          ? (SECTOR_OPTIONS.find((s) => s.value === run.sector)?.label ?? run.sector)
+                          ? (SECTORS.includes(run.sector) ? t(`sector.${run.sector}`) : run.sector)
                           : <span className="text-gray-300">—</span>}
                       </td>
                       <td className="px-4 py-4 text-center">
                         <span className={cn('inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium', statusCfg.badge)}>
                           {statusCfg.icon}
-                          {statusCfg.label}
+                          {t(`status.${run.status}`)}
                         </span>
                       </td>
                       <td className="px-4 py-4 text-center text-gray-500 hidden md:table-cell">
@@ -350,14 +342,14 @@ function RunsTab({
                             onClick={() => onStartQuestionnaire(run)}
                             className="text-xs font-medium text-primary hover:text-primary/80 border border-primary/30 rounded-lg px-3 py-1.5 hover:bg-primary/5 transition-colors"
                           >
-                            Continuar
+                            {t('continue')}
                           </button>
                         ) : run.status === 'COMPLETED' ? (
                           <button
                             onClick={() => onViewResults(run)}
                             className="text-xs font-medium text-emerald-700 hover:text-emerald-900 border border-emerald-200 rounded-lg px-3 py-1.5 hover:bg-emerald-50 transition-colors"
                           >
-                            Ver Resultados
+                            {t('viewResults')}
                           </button>
                         ) : (
                           <span className="text-xs text-gray-400">—</span>
@@ -384,6 +376,7 @@ function QuestionnaireTab({
   activeRun: DiagnosticRun | null;
   onCompleted: (completedRunId: string) => void;
 }) {
+  const t = useTranslations('diagnostic.runs');
   const queryClient = useQueryClient();
 
   // Local answer state: questionId -> value
@@ -452,9 +445,9 @@ function QuestionnaireTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-16 text-center">
         <MessageSquare className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-        <p className="text-gray-500 font-medium">Nenhum diagnóstico em curso</p>
+        <p className="text-gray-500 font-medium">{t('noneInProgress')}</p>
         <p className="text-sm text-gray-400 mt-1">
-          Inicie um novo diagnóstico no separador "Diagnósticos".
+          {t('startInTab')}
         </p>
       </div>
     );
@@ -478,19 +471,19 @@ function QuestionnaireTab({
   const ANSWER_OPTIONS: { value: string; label: string; style: string; activeStyle: string }[] = [
     {
       value: 'true',
-      label: 'Sim',
+      label: t('answer.yes'),
       style: 'border-gray-200 text-gray-600 hover:border-green-300 hover:text-green-700',
       activeStyle: 'bg-green-500 text-white border-green-500',
     },
     {
       value: 'PARTIAL',
-      label: 'Parcial',
+      label: t('answer.partial'),
       style: 'border-gray-200 text-gray-600 hover:border-yellow-300 hover:text-yellow-700',
       activeStyle: 'bg-yellow-400 text-white border-yellow-400',
     },
     {
       value: 'false',
-      label: 'Não',
+      label: t('answer.no'),
       style: 'border-gray-200 text-gray-600 hover:border-red-300 hover:text-red-600',
       activeStyle: 'bg-red-500 text-white border-red-500',
     },
@@ -507,9 +500,9 @@ function QuestionnaireTab({
       {/* Progress header */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">Progresso do questionário</span>
+          <span className="text-sm font-medium text-gray-700">{t('questionnaireProgress')}</span>
           <span className="text-sm font-bold text-primary">
-            {answeredCount}/{total} questões ({progress}%)
+            {t('questionsProgress', { answered: answeredCount, total, progress })}
           </span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-2">
@@ -563,7 +556,7 @@ function QuestionnaireTab({
                   <div className="mt-3">
                     <input
                       type="text"
-                      placeholder="Evidência / notas (opcional)"
+                      placeholder={t('notesPlaceholder')}
                       value={evidenceText[q.id] ?? ''}
                       onChange={(e) => setEvidenceText((prev) => ({ ...prev, [q.id]: e.target.value }))}
                       className="w-full text-xs border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary/30 focus:border-primary text-gray-600 placeholder-gray-300"
@@ -582,11 +575,11 @@ function QuestionnaireTab({
           {allAnswered ? (
             <span className="flex items-center gap-1.5 text-green-700">
               <CheckCircle2 className="w-4 h-4" />
-              Todas as questões respondidas. Pronto para concluir.
+              {t('allAnswered')}
             </span>
           ) : (
             <span>
-              Respondeu <strong>{answeredCount}</strong> de <strong>{total}</strong> questões.
+              {t.rich('answeredOf', { answered: answeredCount, total, b: chunks => <strong>{chunks}</strong> })}
             </span>
           )}
         </div>
@@ -605,7 +598,7 @@ function QuestionnaireTab({
           ) : (
             <CheckCircle2 className="w-4 h-4" />
           )}
-          Concluir Diagnóstico
+          {t('conclude')}
         </button>
       </div>
     </div>
@@ -615,6 +608,7 @@ function QuestionnaireTab({
 // ─── Tab: Resultados ──────────────────────────────────────────────────────────
 
 function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
+  const t = useTranslations('diagnostic.runs');
   const [selectedRunId, setSelectedRunId] = useState<string>(preselectedRunId ?? '');
   const queryClient = useQueryClient();
 
@@ -634,10 +628,11 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
   const createTaskFromRecMutation = useMutation({
     mutationFn: ({ rec, projectId }: { rec: RecommendationEntry; projectId: string }) =>
       tasksApi.create({
-        title: `Plano de ação — ${rec.frameworkName ?? rec.frameworkCode}`,
+        // Saved with the task, so it stays in Portuguese.
+        title: `Plano de ação — ${rec.frameworkName ?? rec.frameworkCode}`, // i18n-ignore
         description: rec.reasons?.length
-          ? `Recomendação gerada pelo diagnóstico:\n- ${rec.reasons.join('\n- ')}`
-          : `Recomendação gerada pelo diagnóstico de conformidade para ${rec.frameworkName ?? rec.frameworkCode}.`,
+          ? `Recomendação gerada pelo diagnóstico:\n- ${rec.reasons.join('\n- ')}` // i18n-ignore
+          : `Recomendação gerada pelo diagnóstico de conformidade para ${rec.frameworkName ?? rec.frameworkCode}.`, // i18n-ignore
         priority: rec.priority,
         projectId,
       }),
@@ -743,7 +738,7 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
       {/* Run selector */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <label className="block text-sm font-medium text-gray-700 mb-1.5">
-          Selecionar diagnóstico concluído
+          {t('selectCompleted')}
         </label>
         <div className="relative max-w-sm">
           <select
@@ -751,25 +746,25 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
             onChange={(e) => setSelectedRunId(e.target.value)}
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm appearance-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary pr-9"
           >
-            <option value="">Selecionar diagnóstico...</option>
+            <option value="">{t('selectRun')}</option>
             {completedRuns.map((r) => (
               <option key={r.id} value={r.id}>
                 {formatDate(r.completedAt ?? r.createdAt)}
-                {r.sector ? ` — ${SECTOR_OPTIONS.find((s) => s.value === r.sector)?.label ?? r.sector}` : ''}
+                {r.sector ? ` — ${SECTORS.includes(r.sector) ? t(`sector.${r.sector}`) : r.sector}` : ''}
               </option>
             ))}
           </select>
           <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         </div>
         {completedRuns.length === 0 && (
-          <p className="text-xs text-gray-400 mt-2">Nenhum diagnóstico concluído ainda.</p>
+          <p className="text-xs text-gray-400 mt-2">{t('noCompleted')}</p>
         )}
       </div>
 
       {!selectedRunId && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-16 text-center">
           <BarChart2 className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-          <p className="text-gray-500">Selecione um diagnóstico concluído para ver os resultados.</p>
+          <p className="text-gray-500">{t('selectToSee')}</p>
         </div>
       )}
 
@@ -788,18 +783,18 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
                 {overallScore ?? '—'}
                 {overallScore != null && <span className="text-xl text-gray-400">%</span>}
               </div>
-              <div className="text-sm text-gray-500">Score Global</div>
+              <div className="text-sm text-gray-500">{t('overallScore')}</div>
             </div>
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
               <div className="text-3xl font-bold text-red-600 mb-1">{weakAreas.length}</div>
-              <div className="text-sm text-gray-500">Áreas a Melhorar</div>
-              <div className="text-xs text-gray-400">Não / Parcial</div>
+              <div className="text-sm text-gray-500">{t('areasToImprove')}</div>
+              <div className="text-xs text-gray-400">{t('noPartial')}</div>
             </div>
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
               <div className="text-3xl font-bold text-blue-600 mb-1">
                 {runDetail.answers?.length ?? 0}
               </div>
-              <div className="text-sm text-gray-500">Questões Respondidas</div>
+              <div className="text-sm text-gray-500">{t('answeredQuestions')}</div>
             </div>
           </div>
 
@@ -807,7 +802,7 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
           {categoryBreakdown.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-gray-100">
-                <h3 className="font-semibold text-gray-900">Score por Categoria</h3>
+                <h3 className="font-semibold text-gray-900">{t('scoreByCategory')}</h3>
               </div>
               <div className="p-5 space-y-3">
                 {categoryBreakdown.map(({ cat, score, yes, partial, no, total }) => {
@@ -827,10 +822,10 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
                         />
                       </div>
                       <div className="flex gap-3 mt-1 text-xs text-gray-400">
-                        <span className="text-green-600">{yes} sim</span>
-                        <span className="text-yellow-600">{partial} parcial</span>
-                        <span className="text-red-600">{no} não</span>
-                        <span className="text-gray-400">de {total}</span>
+                        <span className="text-green-600">{t('yesCount', { count: yes })}</span>
+                        <span className="text-yellow-600">{t('partialCount', { count: partial })}</span>
+                        <span className="text-red-600">{t('noCount', { count: no })}</span>
+                        <span className="text-gray-400">{t('ofTotal', { total })}</span>
                       </div>
                     </div>
                   );
@@ -843,8 +838,8 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
           {Array.isArray(runDetail.recommendations) && runDetail.recommendations.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-gray-100">
-                <h3 className="font-semibold text-gray-900">Frameworks Recomendados</h3>
-                <p className="text-xs text-gray-400 mt-0.5">Prioridade calculada com base nas respostas.</p>
+                <h3 className="font-semibold text-gray-900">{t('recommended')}</h3>
+                <p className="text-xs text-gray-400 mt-0.5">{t('priorityBasis')}</p>
               </div>
               <div className="divide-y divide-gray-50">
                 {(runDetail.recommendations as RecommendationEntry[]).map((rec, i) => {
@@ -865,9 +860,9 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
                             {rec.frameworkName ?? rec.frameworkCode}
                           </span>
                           <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', priorityCfg.badge)}>
-                            {priorityCfg.label}
+                            {t(`priority.${PRIORITY_CONFIG[rec.priority] ? rec.priority : 'LOW'}`)}
                           </span>
-                          <span className="text-xs text-gray-400">Score de relevância: {rec.score}</span>
+                          <span className="text-xs text-gray-400">{t('relevance', { score: rec.score })}</span>
                         </div>
                         {rec.reasons?.length > 0 && (
                           <ul className="mt-1.5 space-y-0.5">
@@ -896,11 +891,11 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
                               disabled={alreadyCreated}
                               className="border border-gray-300 rounded-lg pl-3 pr-8 py-1.5 text-xs appearance-none focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:bg-gray-50 disabled:text-gray-400 min-w-[220px]"
                             >
-                              <option value="">Selecionar projeto...</option>
+                              <option value="">{t('selectProject')}</option>
                               {projects?.map((p) => (
                                 <option key={p.id} value={p.id}>
                                   {p.name}
-                                  {p.frameworkId && p.frameworkId === rec.frameworkId ? ' (sugerido)' : ''}
+                                  {p.frameworkId && p.frameworkId === rec.frameworkId ? ` ${t('suggested')}` : ''}
                                 </option>
                               ))}
                             </select>
@@ -921,7 +916,7 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
                             ) : (
                               <ListChecks className="w-3.5 h-3.5" />
                             )}
-                            {alreadyCreated ? 'Tarefa criada' : 'Criar tarefa'}
+                            {alreadyCreated ? t('taskCreated') : t('createTask')}
                           </button>
                         </div>
                       </div>
@@ -936,8 +931,8 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
           {weakAreas.length > 0 && (
             <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-gray-100">
-                <h3 className="font-semibold text-gray-900">Áreas com Lacunas</h3>
-                <p className="text-xs text-gray-400 mt-0.5">Questões com resposta Não ou Parcial que requerem atenção.</p>
+                <h3 className="font-semibold text-gray-900">{t('gapAreas')}</h3>
+                <p className="text-xs text-gray-400 mt-0.5">{t('gapAreasHint')}</p>
               </div>
               <div className="divide-y divide-gray-50 max-h-96 overflow-y-auto">
                 {weakAreas.map((a) => {
@@ -948,12 +943,12 @@ function ResultsTab({ preselectedRunId }: { preselectedRunId?: string }) {
                         'inline-flex text-xs px-2 py-0.5 rounded-full font-medium shrink-0 mt-0.5',
                         isNo ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700',
                       )}>
-                        {isNo ? 'Não' : 'Parcial'}
+                        {isNo ? t('answer.no') : t('answer.partial')}
                       </span>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-gray-800">{a.question.question}</p>
                         <p className="text-xs text-gray-400 mt-0.5">
-                          Categoria: {a.question.category.replace(/_/g, ' ')}
+                          {t('categoryLabel', { category: a.question.category.replace(/_/g, ' ') })}
                           {a.question.framework && ` · ${a.question.framework.name}`}
                         </p>
                       </div>
@@ -975,17 +970,17 @@ type TabKey = 'runs' | 'questionnaire' | 'results';
 
 interface TabDef {
   key: TabKey;
-  label: string;
   icon: React.ReactNode;
 }
 
 const TABS: TabDef[] = [
-  { key: 'runs', label: 'Diagnósticos', icon: <ClipboardList className="w-4 h-4" /> },
-  { key: 'questionnaire', label: 'Questionário Ativo', icon: <MessageSquare className="w-4 h-4" /> },
-  { key: 'results', label: 'Resultados', icon: <BarChart2 className="w-4 h-4" /> },
+  { key: 'runs', icon: <ClipboardList className="w-4 h-4" /> },
+  { key: 'questionnaire', icon: <MessageSquare className="w-4 h-4" /> },
+  { key: 'results', icon: <BarChart2 className="w-4 h-4" /> },
 ];
 
 export default function DiagnosticsPage() {
+  const t = useTranslations('diagnostic.runs');
   const [activeTab, setActiveTab] = useState<TabKey>('runs');
   const [selectedRunId, setSelectedRunId] = useState<string | undefined>();
 
@@ -1022,8 +1017,8 @@ export default function DiagnosticsPage() {
           <Stethoscope className="w-6 h-6 text-primary" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Diagnóstico de Conformidade</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Avaliação de maturidade por framework</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('pageTitle')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('pageSubtitle')}</p>
         </div>
       </div>
 
@@ -1041,7 +1036,7 @@ export default function DiagnosticsPage() {
             )}
           >
             {tab.icon}
-            {tab.label}
+            {t(`tabs.${tab.key}`)}
           </button>
         ))}
       </div>

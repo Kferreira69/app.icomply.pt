@@ -6,6 +6,8 @@ import { iGuardApi } from '@/lib/api';
 import { Loader2, Shield, Monitor, AlertTriangle, CheckCircle2, XCircle, Clock, Download, Server, Network, Plus, Trash2, Wifi } from 'lucide-react';
 import { IGuardLogo } from '@/components/iguard/IGuardLogo';
 import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -97,28 +99,29 @@ function scoreBg(score: number | undefined): string {
   return 'bg-red-50 text-red-700 border-red-200';
 }
 
-function statusBadge(status: DeviceAgent['status']) {
+// the labels live in the messages (iguardDevices.status_<code>)
+function statusBadgeClass(status: DeviceAgent['status']) {
   const map: Record<DeviceAgent['status'], string> = {
     ACTIVE:   'bg-green-100 text-green-700',
     PENDING:  'bg-amber-100 text-amber-700',
     INACTIVE: 'bg-gray-100 text-gray-600',
     REVOKED:  'bg-red-100 text-red-700',
   };
-  const label: Record<DeviceAgent['status'], string> = {
-    ACTIVE: 'Ativo', PENDING: 'Pendente', INACTIVE: 'Inativo', REVOKED: 'Revogado',
-  };
-  return { cls: map[status], label: label[status] };
+  return map[status];
 }
 
-function relativeTime(dateStr?: string): { text: string; warn: boolean } {
-  if (!dateStr) return { text: 'Nunca', warn: true };
+function relativeTime(
+  t: (key: string, values?: Record<string, number>) => string,
+  dateStr?: string,
+): { text: string; warn: boolean } {
+  if (!dateStr) return { text: t('never'), warn: true };
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
   const hours = Math.floor(mins / 60);
   const days = Math.floor(hours / 24);
-  if (mins < 60) return { text: `há ${mins}m`, warn: false };
-  if (hours < 24) return { text: `há ${hours}h`, warn: false };
-  return { text: `há ${days} dia${days !== 1 ? 's' : ''}`, warn: days > 7 };
+  if (mins < 60) return { text: t('minutesAgo', { count: mins }), warn: false };
+  if (hours < 24) return { text: t('hoursAgo', { count: hours }), warn: false };
+  return { text: t('daysAgo', { count: days }), warn: days > 7 };
 }
 
 function OsIcon({ os, deviceType }: { os: string; deviceType?: string }) {
@@ -180,8 +183,9 @@ function CheckBadge({ label, value }: { label: string; value?: boolean }) {
 // ── Device Card ───────────────────────────────────────────────
 
 function DeviceCard({ device, onRevoke }: { device: DeviceAgent; onRevoke: (id: string) => void }) {
-  const { cls: sBadgeCls, label: sLabel } = statusBadge(device.status);
-  const { text: lastSeen, warn: lastSeenWarn } = relativeTime(device.lastSeenAt);
+  const t = useTranslations('iguardDevices');
+  const sBadgeCls = statusBadgeClass(device.status);
+  const { text: lastSeen, warn: lastSeenWarn } = relativeTime(t, device.lastSeenAt);
   const userName = device.user ? `${device.user.firstName} ${device.user.lastName}` : '—';
 
   return (
@@ -211,16 +215,16 @@ function DeviceCard({ device, onRevoke }: { device: DeviceAgent; onRevoke: (id: 
         {device.deviceType === 'SERVER' ? (
           <>
             <CheckBadge label="SSH Root"    value={device.sshRootLoginDisabled} />
-            <CheckBadge label="Firewall"    value={device.firewallActive} />
-            <CheckBadge label="OS Atual"    value={device.osUpToDate} />
-            <CheckBadge label={`Patches: ${device.pendingPatches ?? '?'}`} value={(device.pendingPatches ?? 0) === 0} />
+            <CheckBadge label={t('checkFirewall')} value={device.firewallActive} />
+            <CheckBadge label={t('checkOsCurrent')} value={device.osUpToDate} />
+            <CheckBadge label={t('checkPatches', { count: String(device.pendingPatches ?? '?') })} value={(device.pendingPatches ?? 0) === 0} />
           </>
         ) : (
           <>
-            <CheckBadge label="Encriptação" value={device.diskEncryption} />
-            <CheckBadge label="Screen Lock"  value={device.screenLock} />
-            <CheckBadge label="Antivírus"    value={device.antivirusEnabled} />
-            <CheckBadge label="OS Atual"     value={device.osUpToDate} />
+            <CheckBadge label={t('checkEncryption')} value={device.diskEncryption} />
+            <CheckBadge label={t('checkScreenLock')} value={device.screenLock} />
+            <CheckBadge label={t('checkAntivirus')} value={device.antivirusEnabled} />
+            <CheckBadge label={t('checkOsCurrent')} value={device.osUpToDate} />
           </>
         )}
       </div>
@@ -229,7 +233,7 @@ function DeviceCard({ device, onRevoke }: { device: DeviceAgent; onRevoke: (id: 
       <div className="flex items-center justify-between pt-1 border-t border-gray-50">
         <div className="flex items-center gap-2">
           <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', sBadgeCls)}>
-            {sLabel}
+            {t(`status_${device.status}`)}
           </span>
           {device.agentVersion && (
             <span className="text-xs text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded">
@@ -246,7 +250,7 @@ function DeviceCard({ device, onRevoke }: { device: DeviceAgent; onRevoke: (id: 
               onClick={() => onRevoke(device.id)}
               className="text-xs text-red-500 hover:text-red-700 hover:underline"
             >
-              Revogar
+              {t('revoke')}
             </button>
           )}
         </div>
@@ -290,12 +294,10 @@ function DevicesTab({ devices, isLoading, onRevoke }: {
   onRevoke: (id: string) => void;
 }) {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('Todos');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | DeviceAgent['status']>('ALL');
+  const t = useTranslations('iguardDevices');
 
-  const STATUS_OPTIONS = ['Todos', 'Ativo', 'Inativo', 'Pendente', 'Revogado'];
-  const STATUS_MAP: Record<string, DeviceAgent['status']> = {
-    Ativo: 'ACTIVE', Inativo: 'INACTIVE', Pendente: 'PENDING', Revogado: 'REVOKED',
-  };
+  const STATUS_OPTIONS = ['ALL', 'ACTIVE', 'INACTIVE', 'PENDING', 'REVOKED'] as const;
 
   const filtered = devices.filter(d => {
     const q = search.toLowerCase();
@@ -305,7 +307,7 @@ function DevicesTab({ devices, isLoading, onRevoke }: {
       (d.hostname ?? '').toLowerCase().includes(q) ||
       (d.user ? `${d.user.firstName} ${d.user.lastName}`.toLowerCase().includes(q) : false);
     const matchStatus =
-      statusFilter === 'Todos' || d.status === STATUS_MAP[statusFilter];
+      statusFilter === 'ALL' || d.status === statusFilter;
     return matchSearch && matchStatus;
   });
 
@@ -324,7 +326,7 @@ function DevicesTab({ devices, isLoading, onRevoke }: {
         <div className="relative flex-1">
           <input
             type="search"
-            placeholder="Pesquisar por dispositivo, utilizador ou hostname…"
+            placeholder={t('searchPlaceholder')}
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm pl-9 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
@@ -343,7 +345,7 @@ function DevicesTab({ devices, isLoading, onRevoke }: {
                   : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50',
               )}
             >
-              {s}
+              {s === 'ALL' ? t('filterAll') : t(`status_${s}`)}
             </button>
           ))}
         </div>
@@ -353,10 +355,10 @@ function DevicesTab({ devices, isLoading, onRevoke }: {
       {filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-48 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
           <Monitor className="w-10 h-10 mb-3" />
-          <p className="text-sm font-medium">Nenhum dispositivo registado</p>
-          <p className="text-xs mt-1">Partilhe o link de instalação com a sua equipa</p>
+          <p className="text-sm font-medium">{t('noDevices')}</p>
+          <p className="text-xs mt-1">{t('shareInstallLink')}</p>
           <Link href="/iguard/install" className="mt-3 text-xs text-primary underline">
-            Instalar iGuard
+            {t('install')}
           </Link>
         </div>
       ) : (
@@ -373,11 +375,12 @@ function DevicesTab({ devices, isLoading, onRevoke }: {
 // ── Tab: Estatísticas ─────────────────────────────────────────
 
 function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] }) {
+  const t = useTranslations('iguardDevices');
   const checks: { key: keyof OrgStats['checkStats']; label: string }[] = [
-    { key: 'diskEncryption',   label: '🔒 Encriptação de Disco' },
-    { key: 'screenLock',       label: '🔐 Bloqueio de Ecrã' },
-    { key: 'antivirusEnabled', label: '🛡️ Antivírus Ativo' },
-    { key: 'osUpToDate',       label: '🔄 Sistema Operativo Atual' },
+    { key: 'diskEncryption',   label: t('statDiskEncryption') },
+    { key: 'screenLock',       label: t('statScreenLock') },
+    { key: 'antivirusEnabled', label: t('statAntivirus') },
+    { key: 'osUpToDate',       label: t('statOsCurrent') },
   ];
 
   const critical = devices.filter(d => (d.complianceScore ?? 0) < 50);
@@ -391,10 +394,10 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
     .slice(0, 5);
 
   const kpis = [
-    { label: 'Total Dispositivos', value: stats.total, color: 'text-gray-800', bg: 'bg-gray-50 border-gray-200' },
-    { label: 'Dispositivos Ativos', value: stats.active, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
-    { label: 'Conformes', value: stats.compliant, color: 'text-green-700', bg: 'bg-green-50 border-green-200' },
-    { label: 'Não Conformes', value: stats.nonCompliant, color: 'text-red-700', bg: 'bg-red-50 border-red-200' },
+    { label: t('kpiTotal'), value: stats.total, color: 'text-gray-800', bg: 'bg-gray-50 border-gray-200' },
+    { label: t('kpiActive'), value: stats.active, color: 'text-blue-700', bg: 'bg-blue-50 border-blue-200' },
+    { label: t('kpiCompliant'), value: stats.compliant, color: 'text-green-700', bg: 'bg-green-50 border-green-200' },
+    { label: t('kpiNonCompliant'), value: stats.nonCompliant, color: 'text-red-700', bg: 'bg-red-50 border-red-200' },
   ];
 
   const totalForPct = stats.active || 1;
@@ -414,32 +417,32 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Check compliance bars */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 space-y-4">
-          <h3 className="font-semibold text-gray-900 text-sm">Verificações de Conformidade</h3>
+          <h3 className="font-semibold text-gray-900 text-sm">{t('complianceChecks')}</h3>
           {checks.map(c => {
             const pct = Math.round(((stats.checkStats?.[c.key] ?? 0) / totalForPct) * 100);
             return <ProgressBar key={c.key} label={c.label} pct={pct} />;
           })}
           <p className="text-xs text-gray-400 pt-1">
-            Score médio: <span className="font-semibold text-gray-600">{Math.round(stats.avgScore ?? 0)}/100</span>
+            {t('avgScore')} <span className="font-semibold text-gray-600">{Math.round(stats.avgScore ?? 0)}/100</span>
           </p>
         </div>
 
         {/* Score distribution */}
         <div className="space-y-4">
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-            <h3 className="font-semibold text-gray-900 text-sm mb-3">Distribuição por Score</h3>
+            <h3 className="font-semibold text-gray-900 text-sm mb-3">{t('scoreDistribution')}</h3>
             <div className="space-y-2">
               {[
-                { label: 'Crítico (0–49)',  count: critical.length,         color: 'bg-red-500' },
-                { label: 'Médio (50–79)',   count: medium.length,           color: 'bg-amber-400' },
-                { label: 'Conforme (80–100)', count: compliantDevices.length, color: 'bg-green-500' },
+                { label: t('distCritical'), count: critical.length,         color: 'bg-red-500' },
+                { label: t('distMedium'), count: medium.length,           color: 'bg-amber-400' },
+                { label: t('distCompliant'), count: compliantDevices.length, color: 'bg-green-500' },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
                     <span className={cn('w-2.5 h-2.5 rounded-full flex-shrink-0', row.color)} />
                     <span className="text-gray-600">{row.label}</span>
                   </div>
-                  <span className="font-semibold text-gray-800">{row.count} dispositivo{row.count !== 1 ? 's' : ''}</span>
+                  <span className="font-semibold text-gray-800">{t('deviceCount', { count: row.count })}</span>
                 </div>
               ))}
             </div>
@@ -449,18 +452,18 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
           <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <h3 className="font-semibold text-gray-900 text-sm mb-3 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500" />
-              Requerem Atenção
+              {t('needAttention')}
             </h3>
             {needsAttention.length === 0 ? (
-              <p className="text-xs text-gray-400 text-center py-4">Todos os dispositivos estão conformes 🎉</p>
+              <p className="text-xs text-gray-400 text-center py-4">{t('allCompliant')}</p>
             ) : (
               <div className="space-y-2">
                 {needsAttention.map(d => {
                   const failing = [
-                    !d.diskEncryption    && 'Encriptação',
-                    !d.screenLock        && 'Screen Lock',
-                    !d.antivirusEnabled  && 'Antivírus',
-                    !d.osUpToDate        && 'OS Atual',
+                    !d.diskEncryption    && t('checkEncryption'),
+                    !d.screenLock        && t('checkScreenLock'),
+                    !d.antivirusEnabled  && t('checkAntivirus'),
+                    !d.osUpToDate        && t('checkOsCurrent'),
                   ].filter(Boolean) as string[];
                   return (
                     <div key={d.id} className="flex items-start gap-3 py-2 border-b border-gray-50 last:border-0">
@@ -500,6 +503,8 @@ function ProbesTab() {
   const [newName, setNewName] = useState('');
   const [newCIDR, setNewCIDR] = useState('');
   const [expandedProbe, setExpandedProbe] = useState<string | null>(null);
+  const t = useTranslations('iguardDevices');
+  const locale = useLocale();
 
   const { data: probesData, isLoading } = useQuery({
     queryKey: ['iguard', 'probes'],
@@ -543,35 +548,35 @@ function ProbesTab() {
       {/* Header actions */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">
-          As Network Probes fazem scan agentless da rede via Nmap/SNMP e reportam dispositivos descobertos.
+          {t('probesIntro')}
         </p>
         <button
           onClick={() => setShowForm(v => !v)}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          Nova Probe
+          {t('newProbe')}
         </button>
       </div>
 
       {/* Create form */}
       {showForm && (
         <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
-          <h3 className="text-sm font-semibold text-gray-900">Nova Network Probe</h3>
+          <h3 className="text-sm font-semibold text-gray-900">{t('newProbeTitle')}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Nome</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('probeName')}</label>
               <input
                 value={newName} onChange={e => setNewName(e.target.value)}
-                placeholder="ex: Escritório Lisboa"
+                placeholder={t('probeNamePlaceholder')}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Subnet CIDR</label>
+              <label className="block text-xs font-medium text-gray-600 mb-1">{t('probeSubnet')}</label>
               <input
                 value={newCIDR} onChange={e => setNewCIDR(e.target.value)}
-                placeholder="ex: 192.168.1.0/24"
+                placeholder={t('probeSubnetPlaceholder')}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none font-mono"
               />
             </div>
@@ -583,13 +588,13 @@ function ProbesTab() {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {createMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-              Criar Probe
+              {t('createProbe')}
             </button>
             <button
               onClick={() => { setShowForm(false); setNewName(''); setNewCIDR(''); }}
               className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
             >
-              Cancelar
+              {t('cancel')}
             </button>
           </div>
         </div>
@@ -599,8 +604,8 @@ function ProbesTab() {
       {probes.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-48 text-gray-400 bg-white rounded-xl border border-dashed border-gray-200">
           <Network className="w-10 h-10 mb-3" />
-          <p className="text-sm font-medium">Nenhuma Network Probe configurada</p>
-          <p className="text-xs mt-1">Crie uma probe para descobrir dispositivos de rede automaticamente</p>
+          <p className="text-sm font-medium">{t('noProbes')}</p>
+          <p className="text-xs mt-1">{t('noProbesHint')}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -620,8 +625,8 @@ function ProbesTab() {
                       <span className="font-mono text-xs text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-100">{probe.subnetCIDR}</span>
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5">
-                      {probe._count?.discoveredDevices ?? 0} dispositivos descobertos
-                      {probe.lastScannedAt && ` · último scan ${new Date(probe.lastScannedAt).toLocaleDateString('pt-PT')}`}
+                      {t('discoveredCount', { count: probe._count?.discoveredDevices ?? 0 })}
+                      {probe.lastScannedAt && ` · ${t('lastScan', { date: new Date(probe.lastScannedAt).toLocaleDateString(intlLocale(locale)) })}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -629,11 +634,11 @@ function ProbesTab() {
                       onClick={() => setExpandedProbe(isExpanded ? null : probe.id)}
                       className="text-xs text-primary underline hover:no-underline"
                     >
-                      {isExpanded ? 'Fechar' : 'Ver dispositivos'}
+                      {isExpanded ? t('close') : t('viewDevices')}
                     </button>
                     <button
                       onClick={() => {
-                        if (window.confirm(`Eliminar probe "${probe.name}"?`)) deleteMutation.mutate(probe.id);
+                        if (window.confirm(t('confirmDeleteProbe', { name: probe.name }))) deleteMutation.mutate(probe.id);
                       }}
                       className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"
                     >
@@ -644,7 +649,7 @@ function ProbesTab() {
 
                 {/* Probe install token */}
                 <div className="px-4 pb-3">
-                  <p className="text-xs text-gray-500 mb-1">Token da probe (use no script de instalação):</p>
+                  <p className="text-xs text-gray-500 mb-1">{t('probeToken')}</p>
                   <code className="text-xs font-mono bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 break-all">
                     {probe.probeToken}
                   </code>
@@ -655,10 +660,10 @@ function ProbesTab() {
                   <div className="border-t border-gray-100 bg-gray-50 px-4 py-3">
                     <h4 className="text-xs font-semibold text-gray-600 mb-3 flex items-center gap-2">
                       <Wifi className="w-3.5 h-3.5" />
-                      Dispositivos Descobertos
+                      {t('discoveredDevices')}
                     </h4>
                     {probeDevices.length === 0 ? (
-                      <p className="text-xs text-gray-400 py-2">Nenhum dispositivo descoberto ainda. Aguarde o próximo scan.</p>
+                      <p className="text-xs text-gray-400 py-2">{t('noDiscovered')}</p>
                     ) : (
                       <div className="space-y-2">
                         {probeDevices.map(d => (
@@ -669,7 +674,7 @@ function ProbesTab() {
                                 <span className="font-mono text-sm font-medium text-gray-900">{d.ipAddress}</span>
                                 {d.hostname && <span className="text-xs text-gray-400">{d.hostname}</span>}
                                 {d.isManaged && (
-                                  <span className="text-xs bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full">Gerido</span>
+                                  <span className="text-xs bg-green-50 text-green-700 border border-green-200 px-1.5 py-0.5 rounded-full">{t('managed')}</span>
                                 )}
                               </div>
                               <p className="text-xs text-gray-500 mt-0.5">
@@ -702,17 +707,18 @@ function ProbesTab() {
       <div className="bg-blue-50 rounded-xl border border-blue-100 p-5">
         <h3 className="text-sm font-semibold text-blue-900 mb-3 flex items-center gap-2">
           <Network className="w-4 h-4" />
-          Como instalar uma Network Probe
+          {t('howToInstallProbe')}
         </h3>
         <ol className="space-y-2 text-xs text-blue-800">
-          <li><span className="font-bold">1.</span> Crie uma probe acima e copie o seu token.</li>
-          <li><span className="font-bold">2.</span> Instale o iguard-probe num servidor Linux dentro da subnet que pretende monitorizar:</li>
+          <li><span className="font-bold">1.</span> {t('probeStep1')}</li>
+          <li><span className="font-bold">2.</span> {t('probeStep2')}</li>
         </ol>
         <div className="mt-3 bg-gray-900 rounded-lg p-3 font-mono text-xs text-gray-100">
+          {/* i18n-ignore: shell command */}
           curl -fsSL https://iguard.icomply.pt/probe.sh | sudo bash -s -- --token TOKEN
         </div>
         <p className="mt-2 text-xs text-blue-600">
-          A probe usa Nmap para descobrir dispositivos e SNMP para obter informação de firmware em switches/routers Cisco/HP.
+          {t('probeFootnote')}
         </p>
       </div>
     </div>
@@ -729,6 +735,7 @@ const FALLBACK_STATS: OrgStats = {
 export default function IGuardPage() {
   const [tab, setTab] = useState<'endpoints' | 'servers' | 'stats' | 'network'>('endpoints');
   const qc = useQueryClient();
+  const t = useTranslations('iguardDevices');
 
   const { data: devicesData, isLoading: devicesLoading } = useQuery({
     queryKey: ['iguard', 'devices'],
@@ -753,17 +760,15 @@ export default function IGuardPage() {
   const stats: OrgStats = statsData ?? FALLBACK_STATS;
 
   function handleRevoke(id: string) {
-    const confirmed = window.confirm(
-      'Tem a certeza que pretende revogar este dispositivo? O agente iGuard será desativado neste equipamento.',
-    );
+    const confirmed = window.confirm(t('confirmRevoke'));
     if (confirmed) revokeMutation.mutate(id);
   }
 
   const tabs = [
-    { key: 'endpoints', label: 'Endpoints',    icon: <Monitor className="w-3.5 h-3.5" />,  count: endpoints.length },
-    { key: 'servers',   label: 'Servidores',   icon: <Server  className="w-3.5 h-3.5" />,  count: servers.length },
-    { key: 'stats',     label: 'Estatísticas', icon: <Shield  className="w-3.5 h-3.5" />,  count: null },
-    { key: 'network',   label: 'Rede',         icon: <Network className="w-3.5 h-3.5" />,  count: null },
+    { key: 'endpoints', label: t('tabEndpoints'), icon: <Monitor className="w-3.5 h-3.5" />,  count: endpoints.length },
+    { key: 'servers',   label: t('tabServers'), icon: <Server  className="w-3.5 h-3.5" />,  count: servers.length },
+    { key: 'stats',     label: t('tabStats'), icon: <Shield  className="w-3.5 h-3.5" />,  count: null },
+    { key: 'network',   label: t('tabNetwork'), icon: <Network className="w-3.5 h-3.5" />,  count: null },
   ] as const;
 
   return (
@@ -773,8 +778,8 @@ export default function IGuardPage() {
         <div className="flex items-center gap-3">
           <IGuardLogo size={44} />
           <div>
-            <h1 className="text-xl font-bold text-gray-900">iGuard — Monitorização</h1>
-            <p className="text-sm text-gray-500">Conformidade de endpoints, servidores e rede</p>
+            <h1 className="text-xl font-bold text-gray-900">{t('pageTitle')}</h1>
+            <p className="text-sm text-gray-500">{t('pageSubtitle')}</p>
           </div>
         </div>
         <Link
@@ -782,28 +787,28 @@ export default function IGuardPage() {
           className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors w-fit"
         >
           <Download className="w-4 h-4" />
-          Instalar iGuard
+          {t('install')}
         </Link>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-200">
-        {tabs.map(t => (
+        {tabs.map(item => (
           <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
+            key={item.key}
+            onClick={() => setTab(item.key)}
             className={cn(
               'flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors',
-              tab === t.key
+              tab === item.key
                 ? 'border-primary text-primary'
                 : 'border-transparent text-gray-500 hover:text-gray-700',
             )}
           >
-            {t.icon}
-            {t.label}
-            {t.count !== null && t.count > 0 && (
+            {item.icon}
+            {item.label}
+            {item.count !== null && item.count > 0 && (
               <span className="ml-1 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">
-                {t.count}
+                {item.count}
               </span>
             )}
           </button>

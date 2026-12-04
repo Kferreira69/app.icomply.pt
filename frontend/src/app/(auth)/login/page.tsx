@@ -66,7 +66,7 @@ export default function LoginPage() {
               {...register('email')}
               type="email"
               autoComplete="email"
-              placeholder="nome@empresa.pt"
+              placeholder={t('emailPlaceholder')}
               className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none text-sm"
             />
           </div>
@@ -101,7 +101,7 @@ export default function LoginPage() {
             onChange={(e) => setRememberMe(e.target.checked)}
             className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary accent-primary"
           />
-          <span className="text-sm text-gray-600">Lembrar-me durante 30 dias</span>
+          <span className="text-sm text-gray-600">{t('rememberMe')}</span>
         </label>
 
         <button

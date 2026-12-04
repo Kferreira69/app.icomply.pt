@@ -9,7 +9,8 @@ import {
   Circle, MinusCircle, ChevronDown, ChevronRight, Pencil, X,
   Timer, Clock, CheckCheck, Hourglass, ChevronUp, AlertTriangle,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { ModuleGuard } from '@/components/module-guard';
 
 // ── Edit Measure Modal ────────────────────────────────────────
@@ -140,6 +141,7 @@ function ScoreRing({ score }: { score: number }) {
       />
       <text x="55" y="55" textAnchor="middle" dominantBaseline="middle">
         <tspan x="55" dy="-5" fontSize="22" fontWeight="bold" fill={color}>{score}%</tspan>
+        {/* i18n-ignore */}
         <tspan x="55" dy="17" fontSize="9" fill="#6b7280">NIS2</tspan>
       </text>
     </svg>
@@ -170,6 +172,8 @@ function CategoryGroup({
   targetPrefix: string;
   evidencePrefix: string;
 }) {
+  const t = useTranslations('nis2');
+  const locale = intlLocale(useLocale());
   const [open, setOpen] = useState(true);
   const compliant = measures.filter(m => m.status === 'COMPLIANT').length;
   const total = measures.filter(m => m.status !== 'NOT_APPLICABLE').length;
@@ -207,7 +211,7 @@ function CategoryGroup({
                     <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${s.bg} ${s.color}`}>{s.label}</span>
                     {m.targetDate && (
                       <span className="text-xs text-gray-400">
-                        {targetPrefix} {new Date(m.targetDate).toLocaleDateString('pt-PT')}
+                        {targetPrefix} {new Date(m.targetDate).toLocaleDateString(locale)}
                       </span>
                     )}
                   </div>
@@ -222,7 +226,7 @@ function CategoryGroup({
                 <button
                   onClick={() => onEdit(m)}
                   className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors shrink-0"
-                  title="Avaliar"
+                  title={t('evaluate')}
                 >
                   <Pencil className="w-3.5 h-3.5" />
                 </button>
@@ -257,6 +261,7 @@ function useNow(intervalMs = 60000) {
 }
 
 function DeadlineBadge({ detectionDate, now }: { detectionDate: string; now: number }) {
+  const t = useTranslations('nis2.deadlines');
   const deadline72h = new Date(detectionDate).getTime() + 72 * 3600000;
   const msLeft = deadline72h - now;
   const hLeft = Math.floor(msLeft / 3600000);
@@ -265,7 +270,7 @@ function DeadlineBadge({ detectionDate, now }: { detectionDate: string; now: num
   if (msLeft <= 0) {
     return (
       <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-100 text-red-700">
-        Prazo excedido
+        {t('exceeded')}
       </span>
     );
   }
@@ -278,7 +283,7 @@ function DeadlineBadge({ detectionDate, now }: { detectionDate: string; now: num
 
   return (
     <span className={`text-xs font-semibold px-2 py-1 rounded-full ${color}`}>
-      Prazo: {hLeft}h {mLeft}m restantes
+      {t('remaining', { h: hLeft, m: mLeft })}
     </span>
   );
 }
@@ -290,9 +295,9 @@ const SEVERITY_COLORS: Record<string, string> = {
 };
 
 const SEVERITY_LABELS: Record<string, string> = {
-  SIGNIFICANT: 'Significativo',
-  MAJOR:       'Major',
-  CRITICAL:    'Crítico',
+  SIGNIFICANT: 'severity.SIGNIFICANT',
+  MAJOR:       'severity.MAJOR',
+  CRITICAL:    'severity.CRITICAL',
 };
 
 // ── Notification Pipeline Stage ───────────────────────────────
@@ -313,6 +318,8 @@ function PipelineStage({
   isLast: boolean;
   loading: boolean;
 }) {
+  const t = useTranslations('nis2.deadlines');
+  const locale = intlLocale(useLocale());
   const done = !!doneAt;
   return (
     <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -329,14 +336,14 @@ function PipelineStage({
       <div className="min-w-0">
         <p className={`text-xs font-medium ${done ? 'text-green-700' : 'text-gray-600'}`}>{label}</p>
         {done ? (
-          <p className="text-xs text-gray-400">{new Date(doneAt!).toLocaleString('pt-PT')}</p>
+          <p className="text-xs text-gray-400">{new Date(doneAt!).toLocaleString(locale)}</p>
         ) : (
           <button
             onClick={() => onRegister(incidentId, stageKey)}
             disabled={loading}
             className="mt-0.5 text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors disabled:opacity-50"
           >
-            {loading ? 'A registar…' : 'Registar'}
+            {loading ? t('registering') : t('register')}
           </button>
         )}
       </div>
@@ -356,10 +363,12 @@ function IncidentCard({
   onRegister: (id: string, key: string) => void;
   submittingKey: string | null;
 }) {
+  const t = useTranslations('nis2');
+  const locale = intlLocale(useLocale());
   const stages = [
-    { key: 'EARLY_WARNING',  label: 'Alerta Precoce (24h)',   field: 'earlyWarningAt' },
-    { key: 'INITIAL_REPORT', label: 'Relatório Inicial (72h)', field: 'initialReportAt' },
-    { key: 'FINAL_REPORT',   label: 'Relatório Final (1 mês)', field: 'finalReportAt' },
+    { key: 'EARLY_WARNING',  label: t('deadlines.stage.EARLY_WARNING'),  field: 'earlyWarningAt' },
+    { key: 'INITIAL_REPORT', label: t('deadlines.stage.INITIAL_REPORT'), field: 'initialReportAt' },
+    { key: 'FINAL_REPORT',   label: t('deadlines.stage.FINAL_REPORT'),   field: 'finalReportAt' },
   ];
 
   return (
@@ -370,12 +379,12 @@ function IncidentCard({
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="text-xs font-mono text-gray-400">{incident.incidentRef}</span>
             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${SEVERITY_COLORS[incident.severity] ?? 'bg-gray-100 text-gray-600'}`}>
-              {SEVERITY_LABELS[incident.severity] ?? incident.severity}
+              {SEVERITY_LABELS[incident.severity] ? t(SEVERITY_LABELS[incident.severity]) : incident.severity}
             </span>
           </div>
           <h3 className="text-sm font-semibold text-gray-900">{incident.title}</h3>
           <p className="text-xs text-gray-500 mt-0.5">
-            Detetado em: {new Date(incident.detectionDate).toLocaleString('pt-PT')}
+            {t('deadlines.detectedAt', { date: new Date(incident.detectionDate).toLocaleString(locale) })}
           </p>
         </div>
         <DeadlineBadge detectionDate={incident.detectionDate} now={now} />
@@ -402,6 +411,7 @@ function IncidentCard({
 
 // ── Prazos Tab ────────────────────────────────────────────────
 function PrazosTab() {
+  const t = useTranslations('nis2');
   const qc = useQueryClient();
   const now = useNow(30000);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -459,15 +469,15 @@ function PrazosTab() {
       {/* KPI row — extra cards */}
       <div className="flex gap-3 flex-wrap">
         <div className="bg-red-50 rounded-xl p-4 min-w-[160px]">
-          <p className="text-xs font-semibold uppercase text-red-500 tracking-wide">Notificações Atrasadas</p>
+          <p className="text-xs font-semibold uppercase text-red-500 tracking-wide">{t('deadlines.overdueKpi')}</p>
           <p className="text-3xl font-bold text-red-700 mt-1">{overdueCount}</p>
         </div>
         <div className="bg-orange-50 rounded-xl p-4 min-w-[160px]">
-          <p className="text-xs font-semibold uppercase text-orange-500 tracking-wide">Alertas Precoces Pendentes</p>
+          <p className="text-xs font-semibold uppercase text-orange-500 tracking-wide">{t('deadlines.earlyPendingKpi')}</p>
           <p className="text-3xl font-bold text-orange-700 mt-1">{earlyWarningPendingCount}</p>
         </div>
         <div className="bg-blue-50 rounded-xl p-4 min-w-[160px]">
-          <p className="text-xs font-semibold uppercase text-blue-500 tracking-wide">Incidentes Ativos</p>
+          <p className="text-xs font-semibold uppercase text-blue-500 tracking-wide">{t('deadlines.activeKpi')}</p>
           <p className="text-3xl font-bold text-blue-700 mt-1">{openIncidents.length}</p>
         </div>
       </div>
@@ -476,7 +486,7 @@ function PrazosTab() {
       {openIncidents.length === 0 ? (
         <div className="text-center py-12 text-gray-400 bg-white rounded-xl border">
           <Timer className="w-12 h-12 mx-auto mb-3 text-gray-200" />
-          <p className="text-sm">Sem incidentes ativos com prazos a decorrer.</p>
+          <p className="text-sm">{t('deadlines.noActive')}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -500,7 +510,7 @@ function PrazosTab() {
             className="w-full flex items-center gap-2 px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors text-sm font-medium text-gray-600"
           >
             {archiveOpen ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
-            Arquivo — {closedIncidents.length} incidente{closedIncidents.length !== 1 ? 's' : ''} encerrado{closedIncidents.length !== 1 ? 's' : ''}
+            {t('deadlines.archive', { count: closedIncidents.length })}
           </button>
           {archiveOpen && (
             <div className="p-4 space-y-3 bg-white">
@@ -512,10 +522,10 @@ function PrazosTab() {
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${SEVERITY_COLORS[inc.severity] ?? 'bg-gray-100 text-gray-600'}`}>
-                      {SEVERITY_LABELS[inc.severity] ?? inc.severity}
+                      {SEVERITY_LABELS[inc.severity] ? t(SEVERITY_LABELS[inc.severity]) : inc.severity}
                     </span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium">
-                      {inc.status === 'CLOSED' ? 'Encerrado' : 'Relatório Final Enviado'}
+                      {inc.status === 'CLOSED' ? t('deadlines.closed') : t('deadlines.finalSent')}
                     </span>
                   </div>
                 </div>
@@ -601,8 +611,8 @@ export default function Nis2Page() {
   ];
 
   const tabs = [
-    { key: 'conformidade', label: 'Conformidade', icon: Network },
-    { key: 'prazos',       label: 'Prazos / Notificações', icon: Timer },
+    { key: 'conformidade', label: t('tabCompliance'), icon: Network },
+    { key: 'prazos',       label: t('tabDeadlines'), icon: Timer },
   ] as const;
 
   return (

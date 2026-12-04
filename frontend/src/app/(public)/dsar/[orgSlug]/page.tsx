@@ -2,12 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { cookieLocale } from '@/i18n/format';
 import { Shield, Loader2, CheckCircle, AlertCircle, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
 export default function DsarPublicPage() {
+  const t = useTranslations('dsarPublic');
   const params = useParams<{ orgSlug: string }>();
   const [info, setInfo]       = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -19,12 +22,12 @@ export default function DsarPublicPage() {
   const [form, setForm] = useState({ type: '', subjectName: '', subjectEmail: '', description: '', consent: false });
 
   useEffect(() => {
-    fetch(`${BASE_URL}/gdpr/dsar/public/${params.orgSlug}`)
+    fetch(`${BASE_URL}/gdpr/dsar/public/${params.orgSlug}`, { headers: { 'Accept-Language': cookieLocale() } })
       .then(r => r.json())
-      .then(d => { if (d?.statusCode >= 400) setError(d.message || 'Organização não encontrada'); else setInfo(d); })
-      .catch(() => setError('Erro a carregar a página'))
+      .then(d => { if (d?.statusCode >= 400) setError(d.message || t('orgNotFound')); else setInfo(d); })
+      .catch(() => setError(t('loadError')))
       .finally(() => setLoading(false));
-  }, [params.orgSlug]);
+  }, [params.orgSlug, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,13 +35,13 @@ export default function DsarPublicPage() {
     setSubmitting(true); setSubmitError(null);
     try {
       const res = await fetch(`${BASE_URL}/gdpr/dsar/public/${params.orgSlug}/submit`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept-Language': cookieLocale() },
         body: JSON.stringify({ type: form.type, subjectName: form.subjectName, subjectEmail: form.subjectEmail, description: form.description }),
       });
       const data = await res.json();
       if (data.success) { setRequestId(data.requestId); setSubmitted(true); }
-      else setSubmitError(data.message || 'Erro ao submeter');
-    } catch { setSubmitError('Erro de ligação. Tente novamente.'); }
+      else setSubmitError(data.message || t('submitError'));
+    } catch { setSubmitError(t('connectionError')); }
     finally { setSubmitting(false); }
   };
 
@@ -52,7 +55,7 @@ export default function DsarPublicPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow p-10 max-w-md text-center">
         <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-        <h2 className="text-lg font-bold text-gray-900 mb-2">Página não disponível</h2>
+        <h2 className="text-lg font-bold text-gray-900 mb-2">{t('unavailable')}</h2>
         <p className="text-gray-500 text-sm">{error}</p>
       </div>
     </div>
@@ -64,19 +67,19 @@ export default function DsarPublicPage() {
         <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-5">
           <CheckCircle className="w-8 h-8 text-green-600" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Pedido registado!</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">{t('registered')}</h2>
         <p className="text-gray-500 text-sm mb-5">
-          O seu pedido foi submetido com sucesso à <strong>{info?.orgName}</strong>.<br />
-          Receberá uma resposta no prazo de <strong>30 dias</strong> conforme o RGPD (Art. 12.º).
+          {t.rich('submittedTo', { org: info?.orgName ?? '', strong: (chunks) => <strong>{chunks}</strong> })}<br />
+          {t.rich('responseWithin', { strong: (chunks) => <strong>{chunks}</strong> })}
         </p>
         {requestId && (
           <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-5">
-            <p className="text-xs text-blue-600 font-medium mb-1">Referência do pedido</p>
+            <p className="text-xs text-blue-600 font-medium mb-1">{t('reference')}</p>
             <p className="font-mono font-bold text-gray-900">{requestId.substring(0, 8).toUpperCase()}</p>
-            <p className="text-xs text-blue-600 mt-1">Guarde esta referência para acompanhar o seu pedido</p>
+            <p className="text-xs text-blue-600 mt-1">{t('keepReference')}</p>
           </div>
         )}
-        <p className="text-xs text-gray-400">Um email de confirmação foi enviado para {form.subjectEmail}</p>
+        <p className="text-xs text-gray-400">{t('confirmationSent', { email: form.subjectEmail })}</p>
       </div>
     </div>
   );
@@ -92,7 +95,7 @@ export default function DsarPublicPage() {
             <Shield className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="text-xs text-gray-500">Portal de Proteção de Dados</p>
+            <p className="text-xs text-gray-500">{t('portal')}</p>
             <h1 className="text-sm font-bold text-gray-900">{info?.orgName}</h1>
           </div>
         </div>
@@ -101,14 +104,14 @@ export default function DsarPublicPage() {
       <div className="max-w-lg mx-auto px-6 py-8">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="bg-blue-600 px-6 py-5">
-            <h2 className="text-white text-lg font-bold">Exercício de Direitos RGPD</h2>
-            <p className="text-blue-200 text-sm mt-1">Submeta um pedido ao abrigo do Regulamento Geral de Proteção de Dados</p>
+            <h2 className="text-white text-lg font-bold">{t('rightsTitle')}</h2>
+            <p className="text-blue-200 text-sm mt-1">{t('rightsSubtitle')}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="p-6 space-y-5">
             {/* Type of request */}
             <div>
-              <label className="block text-sm font-medium text-gray-800 mb-2">Tipo de pedido *</label>
+              <label className="block text-sm font-medium text-gray-800 mb-2">{t('requestType')}</label>
               <div className="space-y-2">
                 {info?.requestTypes?.map((rt: any) => (
                   <label key={rt.type}
@@ -128,19 +131,19 @@ export default function DsarPublicPage() {
             {/* Personal data */}
             <div className="grid grid-cols-1 gap-4">
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Nome completo</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('fullName')}</label>
                 <input type="text" value={form.subjectName} onChange={e => setForm(p => ({ ...p, subjectName: e.target.value }))}
-                  placeholder="O seu nome completo" className={inp} />
+                  placeholder={t('fullNamePlaceholder')} className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Email *</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('email')}</label>
                 <input type="email" required value={form.subjectEmail} onChange={e => setForm(p => ({ ...p, subjectEmail: e.target.value }))}
-                  placeholder="o.seu@email.com" className={inp} />
+                  placeholder={t('emailPlaceholder')} className={inp} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1.5">Descrição / Contexto adicional</label>
+                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('descriptionLabel')}</label>
                 <textarea value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
-                  rows={3} placeholder="Forneça informação adicional que ajude a processar o seu pedido..."
+                  rows={3} placeholder={t('descriptionPlaceholder')}
                   className={inp + ' resize-none'} />
               </div>
             </div>
@@ -150,7 +153,7 @@ export default function DsarPublicPage() {
               <input type="checkbox" checked={form.consent} onChange={e => setForm(p => ({ ...p, consent: e.target.checked }))}
                 className="mt-0.5 flex-shrink-0" />
               <span className="text-xs text-gray-600">
-                Confirmo que sou o titular dos dados ou tenho autorização para agir em seu nome, e que as informações fornecidas são verdadeiras. *
+                {t('consent')}
               </span>
             </label>
 
@@ -163,15 +166,15 @@ export default function DsarPublicPage() {
             <button type="submit" disabled={!form.type || !form.subjectEmail || !form.consent || submitting}
               className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white py-3 rounded-xl text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <ChevronRight className="w-4 h-4" />}
-              Submeter Pedido
+              {t('submit')}
             </button>
           </form>
         </div>
 
         <div className="mt-4 text-xs text-gray-400 text-center space-y-1">
-          <p>Os seus dados serão tratados de forma confidencial nos termos do RGPD (UE) 2016/679.</p>
-          <p>Prazo de resposta: 30 dias (prorrogável até 3 meses em casos complexos).</p>
-          <p className="mt-3">Powered by iComply Governance Operating System</p>
+          <p>{t('confidential')}</p>
+          <p>{t('deadline')}</p>
+          <p className="mt-3">{t('poweredBy')}</p>
         </div>
       </div>
     </div>

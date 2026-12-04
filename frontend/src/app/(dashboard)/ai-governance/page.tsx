@@ -1,4 +1,6 @@
 'use client';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
 import { InventoryTab } from '@/components/ai-governance/InventoryTab';
 import { HelpButton } from '@/components/help/HelpButton';
@@ -18,11 +20,11 @@ import { cn } from '@/lib/utils';
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 
 const TABS = [
-  { key: 'dashboard',    label: 'Dashboard',         icon: BarChart2 },
-  { key: 'inventory',   label: 'Inventário IA',      icon: Bot },
-  { key: 'risks',       label: 'Riscos IA',          icon: AlertTriangle },
-  { key: 'assessments', label: 'Impact Assessment',  icon: FileSearch },
-  { key: 'iso42001',    label: 'ISO 42001',          icon: Shield },
+  { key: 'dashboard',    label: 'tabs.dashboard',         icon: BarChart2 },
+  { key: 'inventory',   label: 'tabs.inventory',      icon: Bot },
+  { key: 'risks',       label: 'tabs.risks',          icon: AlertTriangle },
+  { key: 'assessments', label: 'tabs.assessments',  icon: FileSearch },
+  { key: 'iso42001',    label: 'tabs.iso42001',          icon: Shield },
 ];
 
 // ── Risk level badge ──────────────────────────────────────────────────────────
@@ -49,6 +51,7 @@ function Badge({ label, colorClass }: { label: string; colorClass: string }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 
 function DashboardTab() {
+  const t = useTranslations('aiGovernance');
   const { data, isLoading } = useQuery({
     queryKey: ['ai-gov-dashboard'],
     queryFn: () => aiGovernanceApi.dashboard().then(r => r.data),
@@ -62,10 +65,10 @@ function DashboardTab() {
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Sistemas IA inventariados', value: data?.totalSystems ?? 0, icon: Bot,           color: 'bg-blue-50 text-blue-600' },
-          { label: 'Sistemas de alto risco (AI Act)', value: data?.highRiskSystems ?? 0, icon: AlertTriangle, color: 'bg-orange-50 text-orange-600' },
-          { label: 'Riscos IA abertos',          value: data?.openRisks ?? 0, icon: Shield,        color: 'bg-red-50 text-red-600' },
-          { label: 'Impact Assessments',          value: data?.assessments ?? 0, icon: FileSearch,  color: 'bg-purple-50 text-purple-600' },
+          { label: t('kpiSystems'), value: data?.totalSystems ?? 0, icon: Bot,           color: 'bg-blue-50 text-blue-600' },
+          { label: t('kpiHighRisk'), value: data?.highRiskSystems ?? 0, icon: AlertTriangle, color: 'bg-orange-50 text-orange-600' },
+          { label: t('kpiOpenRisks'),          value: data?.openRisks ?? 0, icon: Shield,        color: 'bg-red-50 text-red-600' },
+          { label: t('kpiAssessments'),          value: data?.assessments ?? 0, icon: FileSearch,  color: 'bg-purple-50 text-purple-600' },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
             <div className="flex items-start gap-3">
@@ -84,7 +87,7 @@ function DashboardTab() {
       {/* ISO 42001 compliance score */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-semibold text-gray-700">Conformidade ISO 42001</h3>
+          <h3 className="text-sm font-semibold text-gray-700">{t('compliance42001')}</h3>
           <span className={cn('text-2xl font-bold', complianceColor)}>{data?.compliance ?? 0}%</span>
         </div>
         <div className="w-full bg-gray-100 rounded-full h-3">
@@ -94,33 +97,33 @@ function DashboardTab() {
           />
         </div>
         <div className="flex justify-between text-xs text-gray-400 mt-1">
-          <span>{data?.doneControls ?? 0} controlos implementados</span>
-          <span>{data?.totalControls ?? 0} total</span>
+          <span>{data?.doneControls ?? 0} {t('controlsImplemented')}</span>
+          <span>{data?.totalControls ?? 0} {t('totalSuffix')}</span>
         </div>
       </div>
 
       {/* Sub-modules overview */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-        <h3 className="text-sm font-semibold text-gray-700 mb-4">AI Governance Suite — Sub-módulos</h3>
+        <h3 className="text-sm font-semibold text-gray-700 mb-4">{t('submodules')}</h3>
         <div className="grid grid-cols-2 gap-3">
           {[
-            { label: 'ISO 42001 — AI Management System',     status: 'active' },
-            { label: 'EU AI Act Compliance & Classification', status: 'active' },
-            { label: 'AI Risk Register',                      status: 'active' },
-            { label: 'AI System Inventory',                   status: 'active' },
-            { label: 'AI Vendor Governance',                  status: 'vendors' },
-            { label: 'Human Oversight Framework',             status: 'active' },
-            { label: 'AI Impact Assessment (AIIA)',           status: 'active' },
-            { label: 'Evidence & Documentation AI',           status: 'evidence' },
+            { label: 'module.aims',     status: 'active' },
+            { label: 'module.aiAct', status: 'active' },
+            { label: 'module.riskRegister',                      status: 'active' },
+            { label: 'module.inventory',                   status: 'active' },
+            { label: 'module.vendors',                  status: 'vendors' },
+            { label: 'module.oversight',             status: 'active' },
+            { label: 'module.aiia',           status: 'active' },
+            { label: 'module.evidence',           status: 'evidence' },
           ].map(m => (
             <div key={m.label} className="flex items-center gap-3 p-3 rounded-lg bg-gray-50">
               <div className={cn('w-2 h-2 rounded-full flex-shrink-0', {
                 'bg-green-500': m.status === 'active',
                 'bg-blue-400': ['vendors', 'evidence'].includes(m.status),
               })} />
-              <span className="text-sm text-gray-700">{m.label}</span>
+              <span className="text-sm text-gray-700">{t(m.label)}</span>
               {['vendors', 'evidence'].includes(m.status) && (
-                <span className="ml-auto text-xs text-blue-500">→ módulo separado</span>
+                <span className="ml-auto text-xs text-blue-500">{t('separateModule')}</span>
               )}
             </div>
           ))}
@@ -147,15 +150,17 @@ function useSystemOptions() {
 function QuickForm({ onCancel, onSubmit, ready, busy, error, children }: {
   onCancel: () => void; onSubmit: () => void; ready: boolean; busy: boolean; error: any; children: React.ReactNode;
 }) {
+  const t = useTranslations('aiGovernance');
+  const tCommon = useTranslations('common');
   return (
     <form className="bg-blue-50 border border-blue-200 rounded-xl p-4 grid sm:grid-cols-2 gap-3"
       onSubmit={e => { e.preventDefault(); if (ready) onSubmit(); }}>
       {children}
-      {error && <p role="alert" className="sm:col-span-2 text-sm text-red-600">{error?.response?.data?.message?.toString() ?? 'Não foi possível guardar.'}</p>}
+      {error && <p role="alert" className="sm:col-span-2 text-sm text-red-600">{error?.response?.data?.message?.toString() ?? t('saveFailed')}</p>}
       <div className="sm:col-span-2 flex gap-2 justify-end">
-        <button type="button" onClick={onCancel} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">Cancelar</button>
+        <button type="button" onClick={onCancel} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tCommon('cancel')}</button>
         <button type="submit" disabled={!ready || busy} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-          {busy ? 'A guardar...' : 'Guardar'}
+          {busy ? tCommon('saving') : tCommon('save')}
         </button>
       </div>
     </form>
@@ -165,6 +170,8 @@ function QuickForm({ onCancel, onSubmit, ready, busy, error, children }: {
 // ── AI Risks ──────────────────────────────────────────────────────────────────
 
 function RisksTab() {
+  const t = useTranslations('aiGovernance');
+  const tCommon = useTranslations('common');
   const { data: risks, isLoading } = useQuery({
     queryKey: ['ai-risks'],
     queryFn: () => aiGovernanceApi.listRisks().then(r => r.data),
@@ -185,16 +192,16 @@ function RisksTab() {
   const set = (field: string, value: any) => setForm((p: any) => ({ ...p, [field]: value }));
 
   const CATEGORY_LABELS: Record<string, string> = {
-    BIAS_DISCRIMINATION: 'Viés/Discriminação',
-    PRIVACY_VIOLATION: 'Violação de Privacidade',
-    SECURITY_VULNERABILITY: 'Vulnerabilidade de Segurança',
-    TRANSPARENCY_LACK: 'Falta de Transparência',
-    ACCOUNTABILITY_GAP: 'Gap de Responsabilização',
-    SAFETY_RISK: 'Risco de Segurança',
-    LEGAL_COMPLIANCE: 'Conformidade Legal',
-    REPUTATIONAL: 'Reputacional',
-    OPERATIONAL: 'Operacional',
-    OTHER: 'Outro',
+    BIAS_DISCRIMINATION: 'riskCategory.BIAS_DISCRIMINATION',
+    PRIVACY_VIOLATION: 'riskCategory.PRIVACY_VIOLATION',
+    SECURITY_VULNERABILITY: 'riskCategory.SECURITY_VULNERABILITY',
+    TRANSPARENCY_LACK: 'riskCategory.TRANSPARENCY_LACK',
+    ACCOUNTABILITY_GAP: 'riskCategory.ACCOUNTABILITY_GAP',
+    SAFETY_RISK: 'riskCategory.SAFETY_RISK',
+    LEGAL_COMPLIANCE: 'riskCategory.LEGAL_COMPLIANCE',
+    REPUTATIONAL: 'riskCategory.REPUTATIONAL',
+    OPERATIONAL: 'riskCategory.OPERATIONAL',
+    OTHER: 'riskCategory.OTHER',
   };
 
   const scoreColor = (score: number) => score >= 15 ? 'text-red-600' : score >= 9 ? 'text-orange-600' : score >= 4 ? 'text-yellow-600' : 'text-green-600';
@@ -203,12 +210,12 @@ function RisksTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">Registo de Riscos IA</h3>
-          <p className="text-sm text-gray-500">Identificação e mitigação de riscos associados a sistemas de IA</p>
+          <h3 className="text-base font-semibold text-gray-900">{t('riskRegisterTitle')}</h3>
+          <p className="text-sm text-gray-500">{t('riskRegisterDesc')}</p>
         </div>
         <button type="button" onClick={() => { create.reset(); setForm({ title: '', description: '', category: 'OTHER', likelihood: 3, impact: 3, aiSystemId: '' }); }}
           className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Novo risco
+          <Plus className="w-4 h-4" /> {t('newRisk')}
         </button>
       </div>
 
@@ -216,27 +223,27 @@ function RisksTab() {
         <QuickForm onCancel={() => setForm(null)} onSubmit={() => create.mutate(form)} busy={create.isPending} error={create.error}
           ready={!!form.title.trim() && !!form.description.trim()}>
           <div className="sm:col-span-2">
-            <label className={FIELD_LABEL} htmlFor="risk-title">Risco *</label>
+            <label className={FIELD_LABEL} htmlFor="risk-title">{t('riskRequired')}</label>
             <input id="risk-title" className={FIELD} value={form.title} onChange={e => set('title', e.target.value)} />
           </div>
           <div className="sm:col-span-2">
-            <label className={FIELD_LABEL} htmlFor="risk-description">Descrição *</label>
+            <label className={FIELD_LABEL} htmlFor="risk-description">{t('descriptionRequired')}</label>
             <textarea id="risk-description" rows={2} className={FIELD} value={form.description} onChange={e => set('description', e.target.value)} />
           </div>
           <div>
-            <label className={FIELD_LABEL} htmlFor="risk-system">Sistema de IA</label>
+            <label className={FIELD_LABEL} htmlFor="risk-system">{t('aiSystem')}</label>
             <select id="risk-system" className={FIELD} value={form.aiSystemId} onChange={e => set('aiSystemId', e.target.value)}>
               <option value="">—</option>
               {systems.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
           <div>
-            <label className={FIELD_LABEL} htmlFor="risk-category">Categoria</label>
+            <label className={FIELD_LABEL} htmlFor="risk-category">{t('category')}</label>
             <select id="risk-category" className={FIELD} value={form.category} onChange={e => set('category', e.target.value)}>
-              {Object.entries(CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
             </select>
           </div>
-          {([['likelihood', 'Probabilidade (1 a 5)'], ['impact', 'Impacto (1 a 5)']] as const).map(([field, title]) => (
+          {([['likelihood', t('likelihoodField')], ['impact', t('impactField')]] as const).map(([field, title]) => (
             <div key={field}>
               <label className={FIELD_LABEL} htmlFor={`risk-${field}`}>{title}</label>
               <select id={`risk-${field}`} className={FIELD} value={form[field]} onChange={e => set(field, Number(e.target.value))}>
@@ -252,7 +259,7 @@ function RisksTab() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b">
-                {['Risco', 'Sistema IA', 'Categoria', 'Pontuação', 'Estado'].map(h => (
+                {[t('colRisk'), t('colAiSystem'), t('category'), t('colScore'), tCommon('status')].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                 ))}
               </tr>
@@ -265,18 +272,18 @@ function RisksTab() {
                     <p className="text-xs text-gray-400">{r.description?.substring(0, 60)}...</p>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-600">{r.aiSystem?.name || '—'}</td>
-                  <td className="px-4 py-3 text-xs text-gray-600">{CATEGORY_LABELS[r.category] || r.category}</td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{CATEGORY_LABELS[r.category] ? t(CATEGORY_LABELS[r.category]) : r.category}</td>
                   <td className="px-4 py-3">
                     <span className={cn('text-lg font-bold', scoreColor(r.riskScore))}>{r.riskScore}</span>
                     <span className="text-xs text-gray-400 ml-1">({r.likelihood}×{r.impact})</span>
                   </td>
                   <td className="px-4 py-3">
-                    <Badge label={r.status} colorClass={r.status === 'MITIGATED' ? 'bg-green-100 text-green-700' : r.status === 'IDENTIFIED' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'} />
+                    <Badge label={['IDENTIFIED', 'MITIGATING', 'MITIGATED', 'ACCEPTED', 'CLOSED'].includes(r.status) ? t(`riskStatus.${r.status}`) : r.status} colorClass={r.status === 'MITIGATED' ? 'bg-green-100 text-green-700' : r.status === 'IDENTIFIED' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'} />
                   </td>
                 </tr>
               ))}
               {!risks?.length && (
-                <tr><td colSpan={5} className="text-center py-8 text-gray-400 text-sm">Sem riscos IA identificados</td></tr>
+                <tr><td colSpan={5} className="text-center py-8 text-gray-400 text-sm">{t('noRisks')}</td></tr>
               )}
             </tbody>
           </table>
@@ -289,6 +296,7 @@ function RisksTab() {
 // ── ISO 42001 Controls ────────────────────────────────────────────────────────
 
 function Iso42001Tab() {
+  const t = useTranslations('aiGovernance');
   const qc = useQueryClient();
   const { data: controls, isLoading } = useQuery({
     queryKey: ['ai-42001'],
@@ -312,20 +320,20 @@ function Iso42001Tab() {
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-base font-semibold text-gray-900">ISO 42001 — AI Management System</h3>
-        <p className="text-sm text-gray-500">Cláusulas 4 a 10 e os 38 controlos do Anexo A da ISO/IEC 42001:2023</p>
+        <h3 className="text-base font-semibold text-gray-900">{t('aimsTitle')}</h3>
+        <p className="text-sm text-gray-500">{t('aimsDesc')}</p>
       </div>
 
       {/* Progress */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">Conformidade geral</span>
+          <span className="text-sm font-medium text-gray-700">{t('overallCompliance')}</span>
           <span className="text-lg font-bold text-blue-600">{total > 0 ? Math.round((implemented / total) * 100) : 0}%</span>
         </div>
         <div className="w-full bg-gray-100 rounded-full h-2.5">
           <div className="h-2.5 rounded-full bg-blue-600" style={{ width: `${total > 0 ? (implemented / total) * 100 : 0}%` }} />
         </div>
-        <p className="text-xs text-gray-400 mt-1">{implemented} de {total} controlos implementados</p>
+        <p className="text-xs text-gray-400 mt-1">{t('implementedOf', { implemented, total })}</p>
       </div>
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin" /></div> : (
@@ -348,8 +356,8 @@ function Iso42001Tab() {
                         )}
                         {signed?.[ctrl.controlCode] && (
                           <Link href={`/signatures?request=${signed[ctrl.controlCode].requestId}`} className="inline-block text-xs text-blue-700 hover:underline mt-1">
-                            Assinaturas: {signed[ctrl.controlCode].signed} de {signed[ctrl.controlCode].total} · {signed[ctrl.controlCode].title} v{signed[ctrl.controlCode].version}
-                            {signed[ctrl.controlCode].newerPolicyVersion ? ' (há versão mais recente)' : ''}
+                            {t('signaturesPrefix')} {signed[ctrl.controlCode].signed} {t('ofWord')} {signed[ctrl.controlCode].total} · {signed[ctrl.controlCode].title} v{signed[ctrl.controlCode].version}
+                            {signed[ctrl.controlCode].newerPolicyVersion ? t('newerVersion') : ''}
                           </Link>
                         )}
                       </div>
@@ -362,7 +370,7 @@ function Iso42001Tab() {
                         )}
                       >
                         {['NOT_STARTED', 'PLANNED', 'IN_PROGRESS', 'IMPLEMENTED', 'NOT_APPLICABLE'].map(s => (
-                          <option key={s} value={s}>{s.replace('_', ' ')}</option>
+                          <option key={s} value={s}>{t(`controlStatus.${s}`)}</option>
                         ))}
                       </select>
                     </div>
@@ -373,12 +381,12 @@ function Iso42001Tab() {
           })}
           {previous.length > 0 && (
             <details className="bg-white rounded-xl border border-amber-200 shadow-sm p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-amber-800">Itens da lista anterior ({previous.length}), só para consulta</summary>
-              <p className="mt-2 text-xs text-gray-500">A lista foi corrigida para os códigos da norma. O que estava escrito nestes itens foi copiado para o controlo correspondente, que deve ser confirmado.</p>
+              <summary className="cursor-pointer text-sm font-semibold text-amber-800">{t('previousItems')}{previous.length}{t('previousItemsSuffix')}</summary>
+              <p className="mt-2 text-xs text-gray-500">{t('previousItemsNote')}</p>
               <div className="mt-2 divide-y divide-gray-100">
                 {previous.map((ctrl: any) => (
                   <div key={ctrl.id} className="py-2">
-                    <p className="text-xs font-mono text-gray-400">{ctrl.controlCode.replace('ANT-', '')} · {ctrl.status.replace('_', ' ')}</p>
+                    <p className="text-xs font-mono text-gray-400">{ctrl.controlCode.replace('ANT-', '')} · {t.has(`controlStatus.${ctrl.status}`) ? t(`controlStatus.${ctrl.status}`) : ctrl.status.replace('_', ' ')}</p>
                     <p className="text-sm text-gray-700">{ctrl.title}</p>
                     {ctrl.implementationNotes && <p className="text-xs text-gray-500 mt-0.5 whitespace-pre-line">{ctrl.implementationNotes}</p>}
                   </div>
@@ -395,6 +403,9 @@ function Iso42001Tab() {
 // ── Impact Assessments ────────────────────────────────────────────────────────
 
 function AssessmentsTab() {
+  const locale = useLocale();
+  const t = useTranslations('aiGovernance');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const systems = useSystemOptions();
   const [form, setForm] = useState<any>(null);
@@ -417,13 +428,13 @@ function AssessmentsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">AI Impact Assessments (AIIA)</h3>
-          <p className="text-sm text-gray-500">Avaliações de impacto de sistemas de alto risco (EU AI Act Art. 9)</p>
-          <Link href="/fria" className="text-sm text-blue-700 hover:underline">Avaliação de impacto nos direitos fundamentais (art. 27.º) →</Link>
+          <h3 className="text-base font-semibold text-gray-900">{t('aiiaTitle')}</h3>
+          <p className="text-sm text-gray-500">{t('aiiaDesc')}</p>
+          <Link href="/fria" className="text-sm text-blue-700 hover:underline">{t('friaLink')}</Link>
         </div>
         <button type="button" onClick={() => { create.reset(); setForm({ title: '', scope: '', aiSystemId: '' }); }}
           className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> Nova avaliação
+          <Plus className="w-4 h-4" /> {t('newAssessment')}
         </button>
       </div>
 
@@ -431,18 +442,18 @@ function AssessmentsTab() {
         <QuickForm onCancel={() => setForm(null)} onSubmit={() => create.mutate(form)} busy={create.isPending} error={create.error}
           ready={!!form.title.trim()}>
           <div>
-            <label className={FIELD_LABEL} htmlFor="aiia-title">Título *</label>
+            <label className={FIELD_LABEL} htmlFor="aiia-title">{t('titleRequired')}</label>
             <input id="aiia-title" className={FIELD} value={form.title} onChange={e => set('title', e.target.value)} />
           </div>
           <div>
-            <label className={FIELD_LABEL} htmlFor="aiia-system">Sistema de IA</label>
+            <label className={FIELD_LABEL} htmlFor="aiia-system">{t('aiSystem')}</label>
             <select id="aiia-system" className={FIELD} value={form.aiSystemId} onChange={e => set('aiSystemId', e.target.value)}>
               <option value="">—</option>
               {systems.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className={FIELD_LABEL} htmlFor="aiia-scope">Âmbito</label>
+            <label className={FIELD_LABEL} htmlFor="aiia-scope">{t('scope')}</label>
             <textarea id="aiia-scope" rows={2} className={FIELD} value={form.scope} onChange={e => set('scope', e.target.value)} />
           </div>
         </QuickForm>
@@ -456,16 +467,16 @@ function AssessmentsTab() {
                 <div>
                   <p className="text-sm font-semibold text-gray-900">{a.title}</p>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    {a.aiSystem?.name || 'Sistema não especificado'} ·
+                    {a.aiSystem?.name || t('unspecifiedSystem')} ·
                     {a.owner ? ` ${a.owner.firstName} ${a.owner.lastName} · ` : ' '}
-                    {new Date(a.createdAt).toLocaleDateString()}
+                    {new Date(a.createdAt).toLocaleDateString(intlLocale(locale))}
                   </p>
                   {a.aiActClassification && (
-                    <Badge label={`AI Act: ${a.aiActClassification}`} colorClass={RISK_COLORS[a.aiActClassification] || 'bg-gray-100 text-gray-600'} />
+                    <Badge label={t('aiActBadge', { level: RISK_COLORS[a.aiActClassification] ? t(`riskLevel.${a.aiActClassification}`) : a.aiActClassification })} colorClass={RISK_COLORS[a.aiActClassification] || 'bg-gray-100 text-gray-600'} />
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge label={a.status} colorClass={a.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : a.status === 'IN_REVIEW' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-600'} />
+                  <Badge label={['DRAFT', 'IN_REVIEW', 'COMPLETED'].includes(a.status) ? t(`assessmentStatus.${a.status}`) : a.status} colorClass={a.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : a.status === 'IN_REVIEW' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-600'} />
                 </div>
               </div>
             </div>
@@ -473,8 +484,8 @@ function AssessmentsTab() {
           {!assessments?.length && (
             <div className="text-center py-12 text-gray-400 bg-white rounded-xl border border-gray-100">
               <FileSearch className="w-10 h-10 mx-auto mb-3" />
-              <p className="text-sm">Sem avaliações de impacto registadas</p>
-              <p className="text-xs mt-1">Sistemas de alto risco requerem avaliação de impacto obrigatória</p>
+              <p className="text-sm">{t('noAssessments')}</p>
+              <p className="text-xs mt-1">{t('noAssessmentsHint')}</p>
             </div>
           )}
         </div>
@@ -486,6 +497,7 @@ function AssessmentsTab() {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function AiGovernancePage() {
+  const t = useTranslations('aiGovernance');
   const [activeTab, setActiveTab] = useState('dashboard');
 
   return (
@@ -497,12 +509,12 @@ export default function AiGovernancePage() {
             <Brain className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold">AI Governance Suite</h1>
+            <h1 className="text-xl font-bold">{t('suiteTitle')}</h1>
             <p className="text-sm text-white/80 mt-1">
-              ISO 42001 · EU AI Act · AI Risk Management · AI Inventory · Human Oversight · AI Impact Assessment
+              {t('suiteSubtitle')}
             </p>
             <div className="flex items-center gap-2 mt-2 flex-wrap">
-              {['ISO 42001:2023', 'EU AI Act 2024', 'Regulamento (UE) 2024/1689', 'ALTAI'].map(tag => (
+              {['ISO 42001:2023', 'EU AI Act 2024', t('regulationTag'), 'ALTAI'].map(tag => (
                 <span key={tag} className="text-xs bg-white/20 text-white px-2 py-0.5 rounded-full">{tag}</span>
               ))}
             </div>
@@ -510,6 +522,7 @@ export default function AiGovernancePage() {
         </div>
       </div>
 
+      {/* i18n-ignore */}
       <DocumentsShortcut standard="ISO_42001" label="ISO 42001" />
 
       {/* Tabs */}
@@ -526,7 +539,7 @@ export default function AiGovernancePage() {
               )}
             >
               <Icon className="w-3.5 h-3.5" />
-              {tab.label}
+              {t(tab.label)}
             </button>
           );
         })}

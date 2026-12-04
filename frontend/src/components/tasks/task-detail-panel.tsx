@@ -12,23 +12,21 @@ import {
 import { TaskDependenciesPanel } from '@/components/tasks/task-dependencies-panel';
 import { TimeTracker } from '@/components/time-tracking/TimeTracker';
 import { format, formatDistanceToNow } from 'date-fns';
-import { pt } from 'date-fns/locale';
+import { pt, enGB, es, fr } from 'date-fns/locale';
+import type { Locale } from 'date-fns';
+import { useLocale, useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/auth-store';
 
-const PRIORITY_STYLES: Record<string, { color: string; label: string }> = {
-  LOW:      { color: 'text-gray-500',  label: 'Baixa' },
-  MEDIUM:   { color: 'text-blue-600',  label: 'Média' },
-  HIGH:     { color: 'text-orange-600',label: 'Alta' },
-  CRITICAL: { color: 'text-red-600',   label: 'Crítica' },
+const PRIORITY_STYLES: Record<string, { color: string }> = {
+  LOW:      { color: 'text-gray-500' },
+  MEDIUM:   { color: 'text-blue-600' },
+  HIGH:     { color: 'text-orange-600' },
+  CRITICAL: { color: 'text-red-600' },
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  TODO:        'A Fazer',
-  IN_PROGRESS: 'Em Curso',
-  IN_REVIEW:   'Em Revisão',
-  DONE:        'Concluída',
-  CANCELLED:   'Cancelada',
-};
+const STATUS_CODES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'];
+
+const DATE_LOCALES: Record<string, Locale> = { pt, en: enGB, es, fr };
 
 interface TaskDetailPanelProps {
   taskId: string;
@@ -37,6 +35,9 @@ interface TaskDetailPanelProps {
 }
 
 export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailPanelProps) {
+  const t = useTranslations('tasks');
+  const tc = useTranslations('common');
+  const locale = useLocale();
   const qc = useQueryClient();
   const { user: me } = useAuthStore();
   const [comment, setComment] = useState('');
@@ -134,7 +135,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
               {task.parent && (
                 <>
                   <ChevronRight className="w-3 h-3 text-gray-400" />
-                  <span className="text-xs text-gray-500 truncate max-w-[140px]">{task.parent?.title ?? 'Tarefa pai'}</span>
+                  <span className="text-xs text-gray-500 truncate max-w-[140px]">{task.parent?.title ?? t('detail.parentTask')}</span>
                 </>
               )}
             </div>
@@ -150,7 +151,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
           {/* Meta bar */}
           <div className="px-5 py-3 border-b bg-gray-50 grid grid-cols-2 gap-3 text-sm">
             <div>
-              <span className="text-gray-400 text-xs block">Estado</span>
+              <span className="text-gray-400 text-xs block">{tc('status')}</span>
               <select
                 className="text-sm font-medium text-gray-700 bg-transparent border-0 p-0 focus:ring-0 cursor-pointer"
                 value={task.status}
@@ -159,21 +160,21 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                   onStatusChange?.(task.id, e.target.value);
                 }}
               >
-                {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {STATUS_CODES.map(k => <option key={k} value={k}>{t(`statusF.${k}`)}</option>)}
               </select>
             </div>
             <div>
-              <span className="text-gray-400 text-xs block">Prioridade</span>
-              <span className={`font-medium ${prio.color}`}>{prio.label}</span>
+              <span className="text-gray-400 text-xs block">{t('priority')}</span>
+              <span className={`font-medium ${prio.color}`}>{t(`priorities.${PRIORITY_STYLES[task.priority] ? task.priority : 'MEDIUM'}`)}</span>
             </div>
             <div>
-              <span className="text-gray-400 text-xs block">Responsável</span>
+              <span className="text-gray-400 text-xs block">{t('colAssignee')}</span>
               <span className="font-medium text-gray-700">
                 {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : '—'}
               </span>
             </div>
             <div>
-              <span className="text-gray-400 text-xs block">Prazo</span>
+              <span className="text-gray-400 text-xs block">{t('dueDate')}</span>
               <span className={`font-medium ${isOverdue ? 'text-red-600' : 'text-gray-700'}`}>
                 {task.dueDate ? format(new Date(task.dueDate), 'dd/MM/yyyy') : '—'}
                 {isOverdue && ' ⚠'}
@@ -185,10 +186,10 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
             {/* Description — editable, auto-saves on blur */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Descrição</h3>
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide">{tc('description')}</h3>
                 {savedDesc && (
                   <span className="flex items-center gap-1 text-xs text-green-600 font-medium animate-in fade-in">
-                    <Check className="w-3 h-3" /> Guardado
+                    <Check className="w-3 h-3" /> {t('detail.saved')}
                   </span>
                 )}
                 {descriptionMutation.isPending && (
@@ -202,7 +203,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                     ? 'text-gray-400 border-dashed border-gray-200 bg-gray-50/50'
                     : 'text-gray-700 border-gray-200 bg-white'
                 }`}
-                placeholder="Adicione contexto ou instruções para esta tarefa..."
+                placeholder={t('detail.descriptionPlaceholder')}
                 value={descriptionDraft ?? task.description ?? ''}
                 onChange={e => setDescriptionDraft(e.target.value)}
                 onFocus={() => setDescriptionDraft(prev => prev ?? task.description ?? '')}
@@ -218,7 +219,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide flex items-center gap-1.5">
                   <CheckSquare className="w-3.5 h-3.5" />
-                  Subtarefas
+                  {t('detail.subtasks')}
                   {totalSubtasks > 0 && (
                     <span className="text-gray-500 font-normal">{doneSubtasks}/{totalSubtasks}</span>
                   )}
@@ -227,7 +228,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                   onClick={() => setAddingSubtask(true)}
                   className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5"
                 >
-                  <Plus className="w-3 h-3" /> Adicionar
+                  <Plus className="w-3 h-3" /> {tc('add')}
                 </button>
               </div>
 
@@ -262,7 +263,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                   <input
                     autoFocus
                     className="flex-1 border rounded-lg px-3 py-1.5 text-sm"
-                    placeholder="Título da subtarefa..."
+                    placeholder={t('detail.subtaskPlaceholder')}
                     value={newSubtask}
                     onChange={e => setNewSubtask(e.target.value)}
                     onKeyDown={e => {
@@ -278,13 +279,13 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                     {subtaskMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : 'OK'}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => { setAddingSubtask(false); setNewSubtask(''); }}>
-                    Cancelar
+                    {tc('cancel')}
                   </Button>
                 </div>
               )}
 
               {totalSubtasks === 0 && !addingSubtask && (
-                <p className="text-xs text-gray-400 italic">Sem subtarefas. Clique em + Adicionar para criar.</p>
+                <p className="text-xs text-gray-400 italic">{t('detail.noSubtasks')}</p>
               )}
             </div>
 
@@ -297,12 +298,12 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
             <div>
               <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3 flex items-center gap-1.5">
                 <MessageSquare className="w-3.5 h-3.5" />
-                Comentários ({task.comments?.length ?? 0})
+                {t('detail.comments', { count: task.comments?.length ?? 0 })}
               </h3>
 
               <div className="space-y-3 mb-4">
                 {task.comments?.length === 0 && (
-                  <p className="text-xs text-gray-400 italic">Sem comentários ainda. Seja o primeiro!</p>
+                  <p className="text-xs text-gray-400 italic">{t('detail.noComments')}</p>
                 )}
                 {task.comments?.map((c: any) => (
                   <div key={c.id} className="flex gap-2.5">
@@ -315,7 +316,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                           {c.user.firstName} {c.user.lastName}
                         </span>
                         <span className="text-xs text-gray-400">
-                          {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: pt })}
+                          {formatDistanceToNow(new Date(c.createdAt), { addSuffix: true, locale: DATE_LOCALES[locale] ?? pt })}
                         </span>
                       </div>
                       <div className="text-sm text-gray-700 bg-gray-50 rounded-lg px-3 py-2 whitespace-pre-wrap">
@@ -336,7 +337,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                     ref={commentRef}
                     rows={2}
                     className="w-full border rounded-lg px-3 py-2 text-sm resize-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Escreva um comentário... (Enter para enviar, Shift+Enter para nova linha)"
+                    placeholder={t('detail.commentPlaceholder')}
                     value={comment}
                     onChange={e => setComment(e.target.value)}
                     onKeyDown={e => {
@@ -357,7 +358,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
                         ? <Loader2 className="w-3 h-3 animate-spin" />
                         : <Send className="w-3 h-3" />
                       }
-                      Enviar
+                      {t('detail.send')}
                     </Button>
                   </div>
                 </div>
@@ -367,7 +368,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
             {/* Evidences */}
             {task.evidences?.length > 0 && (
               <div>
-                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Evidências</h3>
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{t('detail.evidences')}</h3>
                 <div className="space-y-1">
                   {task.evidences.map((ev: any) => (
                     <div key={ev.id} className="text-sm text-gray-700 flex items-center gap-2 py-1">

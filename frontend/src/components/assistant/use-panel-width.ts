@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 
 /*
  * Width of the assistant panel: dragged from its left edge (or with the arrow keys), or toggled between narrow
@@ -20,6 +21,7 @@ export function clampWidth(width: number, viewport: number): number {
 }
 
 export function usePanelWidth() {
+  const t = useTranslations('aiAssistant');
   const [width, setWidth] = useState(NARROW);
   const [dragging, setDragging] = useState(false);
 
@@ -46,7 +48,7 @@ export function usePanelWidth() {
     role: 'separator' as const,
     tabIndex: 0,
     'aria-orientation': 'vertical' as const,
-    'aria-label': 'Largura do assistente (arraste, ou use as setas)',
+    'aria-label': t('panel.widthLabel'),
     'aria-valuenow': width,
     'aria-valuemin': MIN,
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {

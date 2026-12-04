@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { approvalsApi, type ApprovalEntityType, usersApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
@@ -11,16 +13,16 @@ import {
 } from 'lucide-react';
 
 const DECISION_META = {
-  APPROVED: { label: 'Aprovado',  color: 'text-green-700', bg: 'bg-green-100', icon: <CheckCircle2 className="w-4 h-4" /> },
-  REJECTED: { label: 'Rejeitado', color: 'text-red-700',   bg: 'bg-red-100',   icon: <XCircle className="w-4 h-4" /> },
-  ABSTAIN:  { label: 'Abstenção', color: 'text-gray-500',  bg: 'bg-gray-100',  icon: <MinusCircle className="w-4 h-4" /> },
+  APPROVED: { color: 'text-green-700', bg: 'bg-green-100', icon: <CheckCircle2 className="w-4 h-4" /> },
+  REJECTED: { color: 'text-red-700',   bg: 'bg-red-100',   icon: <XCircle className="w-4 h-4" /> },
+  ABSTAIN:  { color: 'text-gray-500',  bg: 'bg-gray-100',  icon: <MinusCircle className="w-4 h-4" /> },
 };
 
 const STATUS_META = {
-  PENDING:   { label: 'Pendente',  color: 'text-amber-700', bg: 'bg-amber-100',  icon: <Clock className="w-3.5 h-3.5" /> },
-  APPROVED:  { label: 'Aprovado',  color: 'text-green-700', bg: 'bg-green-100',  icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
-  REJECTED:  { label: 'Rejeitado', color: 'text-red-700',   bg: 'bg-red-100',    icon: <XCircle className="w-3.5 h-3.5" /> },
-  CANCELLED: { label: 'Cancelado', color: 'text-gray-500',  bg: 'bg-gray-100',   icon: <MinusCircle className="w-3.5 h-3.5" /> },
+  PENDING:   { color: 'text-amber-700', bg: 'bg-amber-100',  icon: <Clock className="w-3.5 h-3.5" /> },
+  APPROVED:  { color: 'text-green-700', bg: 'bg-green-100',  icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+  REJECTED:  { color: 'text-red-700',   bg: 'bg-red-100',    icon: <XCircle className="w-3.5 h-3.5" /> },
+  CANCELLED: { color: 'text-gray-500',  bg: 'bg-gray-100',   icon: <MinusCircle className="w-3.5 h-3.5" /> },
 };
 
 function UserAvatar({ user, size = 'sm' }: { user: any; size?: 'xs' | 'sm' }) {
@@ -32,6 +34,8 @@ function UserAvatar({ user, size = 'sm' }: { user: any; size?: 'xs' | 'sm' }) {
 
 // ── Create approval request form ──────────────────────────────────────────────
 function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: ApprovalEntityType; entityId: string; onClose: () => void }) {
+  const t = useTranslations('approvals');
+  const tc = useTranslations('common');
   const qc = useQueryClient();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -65,22 +69,22 @@ function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: App
 
   return (
     <div className="space-y-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
-      <p className="text-xs font-semibold text-gray-700">Novo pedido de aprovação</p>
+      <p className="text-xs font-semibold text-gray-700">{t('newRequest')}</p>
 
       <input
         value={title} onChange={e => setTitle(e.target.value)}
-        placeholder="Título do pedido"
+        placeholder={t('requestTitlePlaceholder')}
         className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
       />
       <textarea
         value={description} onChange={e => setDescription(e.target.value)}
-        placeholder="Descrição / contexto (opcional)"
+        placeholder={t('requestDescriptionPlaceholder')}
         rows={2}
         className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
       />
 
       <div>
-        <p className="text-xs text-gray-500 mb-2">Aprovadores</p>
+        <p className="text-xs text-gray-500 mb-2">{t('approvers')}</p>
         <div className="max-h-36 overflow-y-auto border border-gray-100 rounded-xl divide-y divide-gray-50">
           {(usersData ?? []).map((u: any) => (
             <button key={u.id} onClick={() => toggleApprover(u)}
@@ -97,12 +101,12 @@ function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: App
 
       {selectedApprovers.length > 1 && (
         <div className="flex items-center gap-2">
-          <label className="text-xs text-gray-500 whitespace-nowrap">Mínimo de aprovações:</label>
+          <label className="text-xs text-gray-500 whitespace-nowrap">{t('minApprovals')}</label>
           <input type="number" min={1} max={selectedApprovers.length} value={threshold}
             onChange={e => setThreshold(Number(e.target.value))}
             className="w-16 text-sm border border-gray-200 rounded-lg px-2 py-1 text-center"
           />
-          <span className="text-xs text-gray-400">de {selectedApprovers.length}</span>
+          <span className="text-xs text-gray-400">{t('ofTotal', { total: selectedApprovers.length })}</span>
         </div>
       )}
 
@@ -117,10 +121,10 @@ function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: App
           className="flex-1 bg-primary text-white rounded-xl py-2 text-xs font-semibold hover:bg-primary/90 disabled:opacity-40 flex items-center justify-center gap-1"
         >
           {mutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-          Enviar pedido
+          {t('sendRequest')}
         </button>
         <button onClick={onClose} className="px-4 py-2 text-xs text-gray-500 hover:text-gray-700 rounded-xl hover:bg-gray-100">
-          Cancelar
+          {tc('cancel')}
         </button>
       </div>
     </div>
@@ -129,6 +133,8 @@ function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: App
 
 // ── Single approval request card ──────────────────────────────────────────────
 function ApprovalCard({ request }: { request: any }) {
+  const t = useTranslations('approvals');
+  const locale = useLocale();
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const [comment, setComment] = useState('');
@@ -159,12 +165,12 @@ function ApprovalCard({ request }: { request: any }) {
             <p className="text-sm font-semibold text-gray-800 truncate">{request.title}</p>
             <p className="text-xs text-gray-400 mt-0.5">
               {request.requestedBy?.firstName} {request.requestedBy?.lastName}
-              {request.dueDate && <> · prazo {new Date(request.dueDate).toLocaleDateString('pt-PT')}</>}
+              {request.dueDate && <> · {t('dueShort', { date: new Date(request.dueDate).toLocaleDateString(intlLocale(locale)) })}</>}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
             <span className={cn('inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-full', statusMeta.color, statusMeta.bg)}>
-              {statusMeta.icon} {statusMeta.label}
+              {statusMeta.icon} {t(`status.${request.status}`)}
             </span>
             <button onClick={() => setExpanded(e => !e)} className="p-1 hover:bg-gray-100 rounded-lg">
               <ChevronDown className={cn('w-3.5 h-3.5 text-gray-400 transition-transform', expanded && 'rotate-180')} />
@@ -178,7 +184,7 @@ function ApprovalCard({ request }: { request: any }) {
             <div className={cn('h-1.5 rounded-full transition-all', approvedCount >= request.threshold ? 'bg-green-500' : 'bg-primary')}
               style={{ width: `${totalVoters ? (approvedCount / totalVoters) * 100 : 0}%` }} />
           </div>
-          <span className="text-[10px] text-gray-400">{approvedCount}/{request.threshold} necessários</span>
+          <span className="text-[10px] text-gray-400">{t('required', { approved: approvedCount, threshold: request.threshold })}</span>
         </div>
       </div>
 
@@ -196,10 +202,10 @@ function ApprovalCard({ request }: { request: any }) {
                   <span className="text-xs text-gray-700 flex-1">{v.approver?.firstName} {v.approver?.lastName}</span>
                   {dm ? (
                     <span className={cn('inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full', dm.color, dm.bg)}>
-                      {dm.icon} {dm.label}
+                      {dm.icon} {t(`decision.${v.decision}`)}
                     </span>
                   ) : (
-                    <span className="text-[10px] text-gray-400">A aguardar…</span>
+                    <span className="text-[10px] text-gray-400">{t('waitingEllipsis')}</span>
                   )}
                 </div>
               );
@@ -211,7 +217,7 @@ function ApprovalCard({ request }: { request: any }) {
             <div className="space-y-2 pt-2 border-t border-gray-100">
               <textarea
                 value={comment} onChange={e => setComment(e.target.value)}
-                placeholder="Comentário (opcional)"
+                placeholder={t('commentOptional')}
                 rows={2}
                 className="w-full text-xs border border-gray-200 rounded-lg px-2 py-1.5 resize-none focus:outline-none focus:ring-1 focus:ring-primary/30"
               />
@@ -223,7 +229,7 @@ function ApprovalCard({ request }: { request: any }) {
                       onClick={() => voteMutation.mutate({ decision: d, comment })}
                       disabled={voteMutation.isPending}
                       className={cn('flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-semibold border-2 transition-colors', dm.bg, dm.color, 'hover:opacity-80 disabled:opacity-40')}>
-                      {dm.icon} {dm.label}
+                      {dm.icon} {t(`decision.${d}`)}
                     </button>
                   );
                 })}
@@ -235,7 +241,7 @@ function ApprovalCard({ request }: { request: any }) {
           {request.requestedBy?.id === user?.id && request.status === 'PENDING' && (
             <button onClick={() => cancelMutation.mutate()}
               className="text-xs text-gray-400 hover:text-red-500 transition-colors">
-              Cancelar pedido
+              {t('cancelRequest')}
             </button>
           )}
         </div>
@@ -252,6 +258,7 @@ interface ApprovalPanelProps {
 }
 
 export function ApprovalPanel({ entityType, entityId, readonly = false }: ApprovalPanelProps) {
+  const t = useTranslations('approvals');
   const [creating, setCreating] = useState(false);
   const qKey = ['approvals', entityType, entityId];
 
@@ -270,7 +277,7 @@ export function ApprovalPanel({ entityType, entityId, readonly = false }: Approv
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-gray-400" />
-          <h4 className="text-sm font-semibold text-gray-700">Aprovações</h4>
+          <h4 className="text-sm font-semibold text-gray-700">{t('title')}</h4>
           {pending.length > 0 && (
             <span className="w-5 h-5 bg-amber-500 text-white rounded-full text-[10px] font-bold flex items-center justify-center">{pending.length}</span>
           )}
@@ -278,7 +285,7 @@ export function ApprovalPanel({ entityType, entityId, readonly = false }: Approv
         {!readonly && !creating && (
           <button onClick={() => setCreating(true)}
             className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 font-medium px-2 py-1 rounded-lg hover:bg-primary/5">
-            <Plus className="w-3.5 h-3.5" /> Pedir aprovação
+            <Plus className="w-3.5 h-3.5" /> {t('requestApproval')}
           </button>
         )}
       </div>
@@ -286,7 +293,7 @@ export function ApprovalPanel({ entityType, entityId, readonly = false }: Approv
       {creating && <CreateApprovalForm entityType={entityType} entityId={entityId} onClose={() => setCreating(false)} />}
 
       {requests.length === 0 && !creating && (
-        <p className="text-xs text-gray-400 italic text-center py-3">Sem pedidos de aprovação</p>
+        <p className="text-xs text-gray-400 italic text-center py-3">{t('noRequests')}</p>
       )}
 
       <div className="space-y-2">

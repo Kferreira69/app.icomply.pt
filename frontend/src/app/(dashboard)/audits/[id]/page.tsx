@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { auditsApi, evidenceApi, reportsApi } from '@/lib/api';
 import {
@@ -32,13 +33,7 @@ const FINDING_STATUS_COLORS: Record<string, string> = {
 
 // ── Progress tracker ─────────────────────────────────────────────────────────
 
-const AUDIT_STEPS = [
-  { key: 'PLANNED', label: 'Planeamento', desc: 'Definição do âmbito e recursos' },
-  { key: 'COLLECTING', label: 'Recolha de Evidências', desc: 'Obtenção e validação de documentos' },
-  { key: 'IN_PROGRESS', label: 'Revisão', desc: 'Análise das evidências' },
-  { key: 'REPORTING', label: 'Relatório', desc: 'Elaboração do relatório' },
-  { key: 'COMPLETED', label: 'Concluído', desc: 'Auditoria encerrada' },
-];
+const AUDIT_STEPS = ['PLANNED', 'COLLECTING', 'IN_PROGRESS', 'REPORTING', 'COMPLETED'] as const;
 
 function getStepIndex(status: string) {
   const map: Record<string, number> = { PLANNED: 0, IN_PROGRESS: 2, COMPLETED: 4, CANCELLED: 4 };
@@ -46,13 +41,14 @@ function getStepIndex(status: string) {
 }
 
 function ProgressTracker({ status }: { status: string }) {
+  const t = useTranslations('audits');
   const current = getStepIndex(status);
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
       <h3 className="text-sm font-semibold text-gray-700 mb-5 flex items-center gap-2">
         <BarChart2 className="w-4 h-4 text-blue-500" />
-        Progresso da Auditoria
+        {t('progressTitle')}
       </h3>
       <div className="relative flex items-start justify-between">
         {/* track */}
@@ -65,7 +61,7 @@ function ProgressTracker({ status }: { status: string }) {
           const done = idx < current;
           const active = idx === current;
           return (
-            <div key={step.key} className="relative z-10 flex flex-col items-center gap-2 flex-1">
+            <div key={step} className="relative z-10 flex flex-col items-center gap-2 flex-1">
               <div
                 className={cn(
                   'w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all',
@@ -78,10 +74,10 @@ function ProgressTracker({ status }: { status: string }) {
               </div>
               <div className="text-center max-w-[90px]">
                 <p className={cn('text-xs font-semibold leading-tight', active ? 'text-blue-600' : done ? 'text-gray-700' : 'text-gray-400')}>
-                  {step.label}
+                  {t(`steps.${step}`)}
                 </p>
                 <p className={cn('text-xs mt-0.5 leading-tight hidden lg:block', active ? 'text-blue-400' : 'text-gray-400')}>
-                  {step.desc}
+                  {t(`stepDesc.${step}`)}
                 </p>
               </div>
             </div>
@@ -97,14 +93,14 @@ function ProgressTracker({ status }: { status: string }) {
 type EvidenceStatus = 'AVAILABLE' | 'EXPIRING' | 'MISSING' | 'IN_REVIEW';
 
 const GENERIC_CONTROLS = [
-  'Políticas de Segurança da Informação',
-  'Controlo de Acessos e Autenticação',
-  'Gestão de Riscos e Vulnerabilidades',
-  'Continuidade de Negócio / BCP',
-  'Gestão de Incidentes e Resposta',
-  'Conformidade Legal e Regulatória',
-  'Formação e Consciencialização',
-  'Registos e Logs de Auditoria',
+  { key: 'infoSec', match: 'Políticas de Segurança da Informação' }, // i18n-ignore
+  { key: 'access', match: 'Controlo de Acessos e Autenticação' }, // i18n-ignore
+  { key: 'risk', match: 'Gestão de Riscos e Vulnerabilidades' }, // i18n-ignore
+  { key: 'continuity', match: 'Continuidade de Negócio / BCP' }, // i18n-ignore
+  { key: 'incident', match: 'Gestão de Incidentes e Resposta' }, // i18n-ignore
+  { key: 'legal', match: 'Conformidade Legal e Regulatória' }, // i18n-ignore
+  { key: 'training', match: 'Formação e Consciencialização' }, // i18n-ignore
+  { key: 'logs', match: 'Registos e Logs de Auditoria' }, // i18n-ignore
 ];
 
 function mapEvidenceStatus(ev: any): EvidenceStatus {
@@ -120,30 +116,29 @@ function mapEvidenceStatus(ev: any): EvidenceStatus {
   return 'MISSING';
 }
 
-function evidenceStatusBadge(s: EvidenceStatus) {
-  const cfg: Record<EvidenceStatus, { label: string; style: string }> = {
-    AVAILABLE: { label: '✅ Disponível', style: 'bg-green-50 text-green-700 border-green-200' },
-    EXPIRING: { label: '⚠️ A expirar', style: 'bg-amber-50 text-amber-700 border-amber-200' },
-    MISSING: { label: '❌ Em falta', style: 'bg-red-50 text-red-700 border-red-200' },
-    IN_REVIEW: { label: '🔄 Em revisão', style: 'bg-blue-50 text-blue-700 border-blue-200' },
-  };
-  return cfg[s];
-}
+const EVIDENCE_STATUS_STYLES: Record<EvidenceStatus, string> = {
+  AVAILABLE: 'bg-green-50 text-green-700 border-green-200',
+  EXPIRING: 'bg-amber-50 text-amber-700 border-amber-200',
+  MISSING: 'bg-red-50 text-red-700 border-red-200',
+  IN_REVIEW: 'bg-blue-50 text-blue-700 border-blue-200',
+};
 
 type EvidenceFilter = 'ALL' | EvidenceStatus;
 
 function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: any[] }) {
+  const t = useTranslations('audits');
+  const tCommon = useTranslations('common');
   const [filter, setFilter] = useState<EvidenceFilter>('ALL');
   const [requesting, setRequesting] = useState<string | null>(null);
 
   const controls = GENERIC_CONTROLS;
 
-  const items = controls.map(ctrl => {
+  const items = controls.map(({ key, match: ctrl }) => {
     const ev = evidenceList.find((e: any) =>
       (e.title ?? '').toLowerCase().includes(ctrl.split(' ')[0].toLowerCase()) ||
       (e.controlCode ?? '').toLowerCase().includes(ctrl.split(' ')[0].toLowerCase()),
     );
-    return { control: ctrl, evidence: ev, status: mapEvidenceStatus(ev) };
+    return { control: key, evidence: ev, status: mapEvidenceStatus(ev) };
   });
 
   const available = items.filter(i => i.status === 'AVAILABLE').length;
@@ -151,10 +146,10 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
   const filtered = filter === 'ALL' ? items : items.filter(i => i.status === filter);
 
   const FILTERS: { key: EvidenceFilter; label: string; count: number }[] = [
-    { key: 'ALL', label: 'Todos', count: items.length },
-    { key: 'AVAILABLE', label: 'Disponíveis', count: items.filter(i => i.status === 'AVAILABLE').length },
-    { key: 'MISSING', label: 'Em falta', count: items.filter(i => i.status === 'MISSING').length },
-    { key: 'EXPIRING', label: 'A expirar', count: items.filter(i => i.status === 'EXPIRING').length },
+    { key: 'ALL', label: t('evidenceFilter.ALL'), count: items.length },
+    { key: 'AVAILABLE', label: t('evidenceFilter.AVAILABLE'), count: items.filter(i => i.status === 'AVAILABLE').length },
+    { key: 'MISSING', label: t('evidenceFilter.MISSING'), count: items.filter(i => i.status === 'MISSING').length },
+    { key: 'EXPIRING', label: t('evidenceFilter.EXPIRING'), count: items.filter(i => i.status === 'EXPIRING').length },
   ];
 
   return (
@@ -163,9 +158,9 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <FileText className="w-4 h-4 text-green-500" />
-            Checklist de Evidências
+            {t('evidenceChecklist')}
           </h3>
-          <span className="text-xs text-gray-500 font-medium">{available} de {items.length} disponíveis</span>
+          <span className="text-xs text-gray-500 font-medium">{t('availableCount', { available, total: items.length })}</span>
         </div>
 
         {/* Progress bar */}
@@ -175,7 +170,7 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
             style={{ width: `${pct}%` }}
           />
         </div>
-        <p className="text-xs text-gray-400 mb-3">{pct}% das evidências disponíveis</p>
+        <p className="text-xs text-gray-400 mb-3">{t('availablePct', { pct })}</p>
 
         {/* Filter tabs */}
         <div className="flex gap-1.5 flex-wrap">
@@ -196,22 +191,21 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
 
       <div className="divide-y divide-gray-50 max-h-72 overflow-y-auto">
         {filtered.map(({ control, evidence: ev, status }) => {
-          const badge = evidenceStatusBadge(status);
           return (
             <div key={control} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50">
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-800 truncate">{control}</p>
+                <p className="text-sm font-medium text-gray-800 truncate">{t(`genericControls.${control}`)}</p>
                 {ev?.title && <p className="text-xs text-gray-400 truncate">{ev.title}</p>}
               </div>
-              <span className={cn('text-xs px-2 py-0.5 rounded-full border flex-shrink-0', badge.style)}>
-                {badge.label}
+              <span className={cn('text-xs px-2 py-0.5 rounded-full border flex-shrink-0', EVIDENCE_STATUS_STYLES[status])}>
+                {t(`evidenceStatus.${status}`)}
               </span>
               {status === 'MISSING' && (
                 <button
                   onClick={() => setRequesting(control)}
                   className="text-xs bg-orange-50 text-orange-600 hover:bg-orange-100 border border-orange-200 px-2.5 py-1 rounded-xl font-medium flex-shrink-0"
                 >
-                  Solicitar evidência
+                  {t('requestEvidence')}
                 </button>
               )}
             </div>
@@ -223,24 +217,24 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
       {requesting && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <h3 className="text-base font-bold text-gray-900 mb-2">Solicitar Evidência</h3>
+            <h3 className="text-base font-bold text-gray-900 mb-2">{t('requestEvidenceTitle')}</h3>
             <p className="text-sm text-gray-500 mb-4">
-              Enviar notificação ao responsável pela evidência de <strong>{requesting}</strong>.
+              {t.rich('requestEvidenceText', { control: t(`genericControls.${requesting}`), b: chunks => <strong>{chunks}</strong> })}
             </p>
             <textarea
               className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-4 resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
               rows={3}
-              placeholder="Mensagem adicional (opcional)..."
+              placeholder={t('optionalMessage')}
             />
             <div className="flex gap-3">
               <button onClick={() => setRequesting(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
-                Cancelar
+                {tCommon('cancel')}
               </button>
               <button
-                onClick={() => { alert('Notificação enviada!'); setRequesting(null); }}
+                onClick={() => { alert(t('notificationSent')); setRequesting(null); }}
                 className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700"
               >
-                Enviar
+                {t('send')}
               </button>
             </div>
           </div>
@@ -253,6 +247,8 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
 // ── Auditor actions panel ────────────────────────────────────────────────────
 
 function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (s: string) => void }) {
+  const t = useTranslations('audits');
+  const tCommon = useTranslations('common');
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -265,17 +261,18 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
         const dl = await reportsApi.download(res.data.id);
         const url = URL.createObjectURL(new Blob([dl.data]));
         const a = document.createElement('a');
-        a.href = url; a.download = `relatorio-auditoria-${audit.id}.pdf`; a.click();
+        a.href = url; a.download = `${t('reportFileName')}-${audit.id}.pdf`; a.click();
       }
     } catch {
-      alert('Relatório em preparação. Verifique a secção de relatórios em breve.');
+      alert(t('reportPending'));
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleExportChecklist = () => {
-    const rows = ['Controlo,Estado,Evidência', ...GENERIC_CONTROLS.map(c => `"${c}",Em falta,`)];
+    const header = [t('csvControl'), t('csvStatus'), t('csvEvidence')].join(',');
+    const rows = [header, ...GENERIC_CONTROLS.map(c => `"${t(`genericControls.${c.key}`)}",${t('evidenceFilter.MISSING')},`)];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -284,7 +281,7 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
 
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-      <h3 className="text-sm font-semibold text-gray-700 mb-4">Ações do Auditor</h3>
+      <h3 className="text-sm font-semibold text-gray-700 mb-4">{t('auditorActions')}</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button
           onClick={handleGenerateReport}
@@ -292,7 +289,7 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
           className="flex items-center gap-3 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-sm font-medium transition-colors text-left disabled:opacity-60"
         >
           {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4 flex-shrink-0" />}
-          <span>Gerar relatório de auditoria</span>
+          <span>{t('generateReport')}</span>
           <span className="ml-auto text-xs text-blue-400">PDF</span>
         </button>
 
@@ -301,7 +298,7 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
           className="flex items-center gap-3 px-4 py-3 bg-green-50 hover:bg-green-100 text-green-700 rounded-xl text-sm font-medium transition-colors text-left"
         >
           <BarChart2 className="w-4 h-4 flex-shrink-0" />
-          <span>Exportar checklist</span>
+          <span>{t('exportChecklist')}</span>
           <span className="ml-auto text-xs text-green-400">CSV</span>
         </button>
 
@@ -310,7 +307,7 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
           className="flex items-center gap-3 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-sm font-medium transition-colors text-left"
         >
           <Mail className="w-4 h-4 flex-shrink-0" />
-          <span>Solicitar documentação adicional</span>
+          <span>{t('requestDocs')}</span>
         </button>
 
         {audit.status !== 'COMPLETED' && audit.status !== 'CANCELLED' && (
@@ -319,7 +316,7 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
             className="flex items-center gap-3 px-4 py-3 bg-gray-50 hover:bg-green-50 text-gray-600 hover:text-green-700 rounded-xl text-sm font-medium transition-colors text-left"
           >
             <CheckCircle className="w-4 h-4 flex-shrink-0" />
-            <span>Marcar como concluída</span>
+            <span>{t('markCompleted')}</span>
           </button>
         )}
       </div>
@@ -329,28 +326,28 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-gray-900">Solicitar Documentação Adicional</h3>
+              <h3 className="text-base font-bold text-gray-900">{t('requestDocsTitle')}</h3>
               <button onClick={() => setShowRequestForm(false)} className="p-1 hover:bg-gray-100 rounded-lg">
                 <X className="w-4 h-4 text-gray-500" />
               </button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Destinatário *</label>
-                <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" placeholder="email@empresa.com" />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('recipient')} *</label>
+                <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" placeholder={t('recipientPlaceholder')} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Documentação solicitada *</label>
-                <textarea className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" rows={4} placeholder="Descreva os documentos necessários..." />
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('requestedDocs')} *</label>
+                <textarea className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" rows={4} placeholder={t('docsPlaceholder')} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">Prazo</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('deadline')}</label>
                 <input type="date" className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
               </div>
             </div>
             <div className="flex gap-3 mt-5">
-              <button onClick={() => setShowRequestForm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
-              <button onClick={() => { alert('Pedido enviado!'); setShowRequestForm(false); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700">Enviar pedido</button>
+              <button onClick={() => setShowRequestForm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">{tCommon('cancel')}</button>
+              <button onClick={() => { alert(t('requestSent')); setShowRequestForm(false); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700">{t('sendRequest')}</button>
             </div>
           </div>
         </div>
@@ -363,17 +360,17 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
             <div className="w-14 h-14 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
               <CheckCircle className="w-7 h-7 text-green-600" />
             </div>
-            <h3 className="text-base font-bold text-gray-900 mb-2">Marcar como Concluída?</h3>
+            <h3 className="text-base font-bold text-gray-900 mb-2">{t('markCompletedTitle')}</h3>
             <p className="text-sm text-gray-500 mb-6">
-              Esta ação irá encerrar a auditoria <strong>{audit.title}</strong>. Tem a certeza?
+              {t.rich('confirmCloseText', { title: audit.title, b: chunks => <strong>{chunks}</strong> })}
             </p>
             <div className="flex gap-3">
-              <button onClick={() => setShowConfirmClose(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
+              <button onClick={() => setShowConfirmClose(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">{tCommon('cancel')}</button>
               <button
                 onClick={() => { onStatusChange('COMPLETED'); setShowConfirmClose(false); }}
                 className="flex-1 bg-green-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-green-700"
               >
-                Confirmar
+                {tCommon('confirm')}
               </button>
             </div>
           </div>
@@ -386,33 +383,36 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
 // ── Audit timeline / activity log ────────────────────────────────────────────
 
 function AuditTimeline({ audit }: { audit: any }) {
+  const t = useTranslations('audits');
+  const typeLabel = (v: string) => (t.has(`type.${v}`) ? t(`type.${v}`) : v);
+  const severityLabel = (v: string) => (t.has(`severity.${v}`) ? t(`severity.${v}`) : v);
   const events: Array<{ ts: string; icon: string; label: string; detail?: string; color: string }> = [];
 
   if (audit.createdAt) {
-    events.push({ ts: audit.createdAt, icon: '📋', label: 'Auditoria criada', detail: audit.type, color: 'bg-blue-100' });
+    events.push({ ts: audit.createdAt, icon: '📋', label: t('eventCreated'), detail: audit.type && typeLabel(audit.type), color: 'bg-blue-100' });
   }
   if (audit.startDate) {
-    events.push({ ts: audit.startDate, icon: '▶️', label: 'Auditoria iniciada', color: 'bg-green-100' });
+    events.push({ ts: audit.startDate, icon: '▶️', label: t('eventStarted'), color: 'bg-green-100' });
   }
 
   (audit.findings ?? []).forEach((f: any) => {
     events.push({
       ts: f.createdAt,
       icon: f.severity === 'CRITICAL' ? '🔴' : f.severity === 'MAJOR' ? '🟠' : '🟡',
-      label: `Achado registado: ${f.title}`,
-      detail: f.severity,
+      label: t('eventFinding', { title: f.title }),
+      detail: f.severity && severityLabel(f.severity),
       color: f.severity === 'CRITICAL' ? 'bg-red-100' : 'bg-orange-100',
     });
     if (f.status === 'RESOLVED') {
-      events.push({ ts: f.updatedAt ?? f.createdAt, icon: '✅', label: `Achado resolvido: ${f.title}`, color: 'bg-green-100' });
+      events.push({ ts: f.updatedAt ?? f.createdAt, icon: '✅', label: t('eventFindingResolved', { title: f.title }), color: 'bg-green-100' });
     }
   });
 
   if (audit.updatedAt && audit.updatedAt !== audit.createdAt) {
-    events.push({ ts: audit.updatedAt, icon: '✏️', label: 'Auditoria atualizada', color: 'bg-gray-100' });
+    events.push({ ts: audit.updatedAt, icon: '✏️', label: t('eventUpdated'), color: 'bg-gray-100' });
   }
   if (audit.completedAt) {
-    events.push({ ts: audit.completedAt, icon: '🏁', label: 'Auditoria concluída', color: 'bg-green-100' });
+    events.push({ ts: audit.completedAt, icon: '🏁', label: t('eventCompleted'), color: 'bg-green-100' });
   }
 
   events.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime());
@@ -421,10 +421,10 @@ function AuditTimeline({ audit }: { audit: any }) {
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
       <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
         <Activity className="w-4 h-4 text-purple-500" />
-        Linha do Tempo
+        {t('timeline')}
       </h3>
       {events.length === 0 ? (
-        <p className="text-sm text-gray-400 text-center py-6">Sem eventos registados</p>
+        <p className="text-sm text-gray-400 text-center py-6">{t('noEvents')}</p>
       ) : (
         <div className="relative">
           {/* vertical line */}
@@ -452,6 +452,8 @@ function AuditTimeline({ audit }: { audit: any }) {
 // ── New Finding modal ────────────────────────────────────────────────────────
 
 function NewFindingModal({ auditId, onClose }: { auditId: string; onClose: () => void }) {
+  const t = useTranslations('audits');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const { register, handleSubmit } = useForm();
 
@@ -464,59 +466,59 @@ function NewFindingModal({ auditId, onClose }: { auditId: string; onClose: () =>
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-gray-900">Novo Achado</h3>
+          <h3 className="text-lg font-bold text-gray-900">{t('newFinding')}</h3>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4 text-gray-500" /></button>
         </div>
         <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Título *</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldTitle')} *</label>
             <input
               {...register('title', { required: true })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-              placeholder="Título do achado..."
+              placeholder={t('findingTitlePlaceholder')}
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descrição</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDescription')}</label>
             <textarea
               {...register('description')}
               rows={3}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
-              placeholder="Descreva o achado em detalhe..."
+              placeholder={t('findingDetailPlaceholder')}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Severidade</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldSeverity')}</label>
               <select {...register('severity')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
-                <option value="OBSERVATION">Observação</option>
-                <option value="MINOR">Menor</option>
-                <option value="MAJOR">Maior</option>
-                <option value="CRITICAL">Crítico</option>
+                <option value="OBSERVATION">{t('severity.OBSERVATION')}</option>
+                <option value="MINOR">{t('severity.MINOR')}</option>
+                <option value="MAJOR">{t('severity.MAJOR')}</option>
+                <option value="CRITICAL">{t('severity.CRITICAL')}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Prazo de Resolução</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('resolutionDeadline')}</label>
               <input {...register('dueDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Evidência / Referência</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('evidenceReference')}</label>
             <input
               {...register('evidence')}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-              placeholder="Doc. referenciado, secção, etc."
+              placeholder={t('evidenceReferencePlaceholder')}
             />
           </div>
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">Cancelar</button>
+            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
             <button
               type="submit"
               disabled={createMutation.isPending}
               className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {createMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Registar Achado
+              {t('registerFinding')}
             </button>
           </div>
         </form>
@@ -530,6 +532,7 @@ function NewFindingModal({ auditId, onClose }: { auditId: string; onClose: () =>
 type SectionKey = 'progress' | 'evidence' | 'actions' | 'timeline';
 
 export default function AuditDetailPage() {
+  const t = useTranslations('audits');
   const { id } = useParams<{ id: string }>();
   const [showNewFinding, setShowNewFinding] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Set<SectionKey>>(
@@ -584,10 +587,10 @@ export default function AuditDetailPage() {
   const criticalFindings = findings.filter((f: any) => f.severity === 'CRITICAL').length;
 
   const sections: Array<{ key: SectionKey; label: string; icon: React.ComponentType<any>; iconColor: string }> = [
-    { key: 'progress', label: 'Progresso da Auditoria', icon: BarChart2, iconColor: 'text-blue-500' },
-    { key: 'evidence', label: 'Checklist de Evidências', icon: FileText, iconColor: 'text-green-500' },
-    { key: 'actions', label: 'Ações do Auditor', icon: ClipboardList, iconColor: 'text-amber-500' },
-    { key: 'timeline', label: 'Linha do Tempo', icon: Activity, iconColor: 'text-purple-500' },
+    { key: 'progress', label: t('progressTitle'), icon: BarChart2, iconColor: 'text-blue-500' },
+    { key: 'evidence', label: t('evidenceChecklist'), icon: FileText, iconColor: 'text-green-500' },
+    { key: 'actions', label: t('auditorActions'), icon: ClipboardList, iconColor: 'text-amber-500' },
+    { key: 'timeline', label: t('timeline'), icon: Activity, iconColor: 'text-purple-500' },
   ];
 
   return (
@@ -601,7 +604,7 @@ export default function AuditDetailPage() {
           <div>
             <h1 className="text-xl font-bold text-gray-900">{audit.title}</h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              {audit.type} · {audit.project?.name ?? 'Sem projeto'}
+              {t.has(`type.${audit.type}`) ? t(`type.${audit.type}`) : audit.type} · {audit.project?.name ?? t('noProject')}
               {audit.startDate && <> · {formatDate(audit.startDate)}</>}
             </p>
           </div>
@@ -612,16 +615,16 @@ export default function AuditDetailPage() {
             onChange={e => updateStatusMutation.mutate(e.target.value)}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
           >
-            <option value="PLANNED">Planeado</option>
-            <option value="IN_PROGRESS">Em Curso</option>
-            <option value="COMPLETED">Concluído</option>
-            <option value="CANCELLED">Cancelado</option>
+            <option value="PLANNED">{t('status.PLANNED')}</option>
+            <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+            <option value="COMPLETED">{t('status.COMPLETED')}</option>
+            <option value="CANCELLED">{t('status.CANCELLED')}</option>
           </select>
           <button
             onClick={() => setShowNewFinding(true)}
             className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
           >
-            <Plus className="w-4 h-4" /> Registar Achado
+            <Plus className="w-4 h-4" /> {t('registerFinding')}
           </button>
         </div>
       </div>
@@ -629,10 +632,10 @@ export default function AuditDetailPage() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {[
-          { label: 'Total de Achados', value: findings.length, icon: ClipboardList, color: 'text-gray-600', bg: 'bg-gray-50' },
-          { label: 'Em Aberto', value: openFindings, icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50' },
-          { label: 'Críticos', value: criticalFindings, icon: AlertTriangle, color: 'text-orange-600', bg: 'bg-orange-50' },
-          { label: 'Resolvidos', value: findings.filter((f: any) => f.status === 'RESOLVED').length, icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-50' },
+          { label: t('totalFindings'), value: findings.length, icon: ClipboardList, color: 'text-gray-600', bg: 'bg-gray-50' },
+          { label: t('openCount'), value: openFindings, icon: AlertTriangle, color: 'text-red-600', bg: 'bg-red-50' },
+          { label: t('criticalCount'), value: criticalFindings, icon: AlertTriangle, color: 'text-orange-600', bg: 'bg-orange-50' },
+          { label: t('resolvedCount'), value: findings.filter((f: any) => f.status === 'RESOLVED').length, icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-50' },
         ].map(c => (
           <div key={c.label} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
             <div className="flex items-center gap-3">
@@ -651,7 +654,7 @@ export default function AuditDetailPage() {
       {/* Scope */}
       {audit.scope && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">Âmbito</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-2">{t('scope')}</h3>
           <p className="text-sm text-gray-600">{audit.scope}</p>
         </div>
       )}
@@ -692,22 +695,22 @@ export default function AuditDetailPage() {
       {/* Findings table */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-gray-700">Achados e Não-Conformidades</h3>
+          <h3 className="text-sm font-semibold text-gray-700">{t('findingsAndNc')}</h3>
           {findings.length > 0 && (
-            <span className="text-xs text-gray-400">{findings.length} achado{findings.length !== 1 ? 's' : ''}</span>
+            <span className="text-xs text-gray-400">{t(findings.length === 1 ? 'findingCount' : 'findingCountPlural', { n: findings.length })}</span>
           )}
         </div>
         {findings.length === 0 ? (
           <div className="text-center py-12 text-gray-400">
             <CheckCircle className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm">Sem achados registados</p>
+            <p className="text-sm">{t('noFindingsRecorded')}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100">
-                  {['Título', 'Severidade', 'Estado', 'Prazo', 'Responsável'].map(h => (
+                  {[t('fieldTitle'), t('fieldSeverity'), t('colStatus'), t('deadline'), t('colOwner')].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{h}</th>
                   ))}
                 </tr>
@@ -721,7 +724,7 @@ export default function AuditDetailPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span className={cn('text-xs px-2 py-1 rounded-full font-medium', SEVERITY_COLORS[f.severity] ?? 'bg-gray-100 text-gray-600')}>
-                        {f.severity}
+                        {t.has(`severity.${f.severity}`) ? t(`severity.${f.severity}`) : f.severity}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -730,10 +733,10 @@ export default function AuditDetailPage() {
                         onChange={e => updateFindingMutation.mutate({ findingId: f.id, status: e.target.value })}
                         className={cn('text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer', FINDING_STATUS_COLORS[f.status])}
                       >
-                        <option value="OPEN">Aberto</option>
-                        <option value="IN_PROGRESS">Em Curso</option>
-                        <option value="RESOLVED">Resolvido</option>
-                        <option value="CLOSED">Fechado</option>
+                        <option value="OPEN">{t('findingStatus.OPEN')}</option>
+                        <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+                        <option value="RESOLVED">{t('findingStatus.RESOLVED')}</option>
+                        <option value="CLOSED">{t('findingStatus.CLOSED')}</option>
                       </select>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">

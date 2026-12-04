@@ -1,0 +1,305 @@
+// Spanish (Spain) texts of releases.ts. Same order of groups and items as the source.
+import type { ReleaseTexts } from '.';
+
+export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.26': {
+    title: "Pantallas en portugués, inglés, español y francés",
+    items: [
+      [
+        "Los menús, pantallas, ayuda, documentación, búsqueda y páginas públicas siguen el idioma elegido.",
+        "Las novedades y los mensajes de error llegan en el mismo idioma, y las fechas siguen el formato de cada uno.",
+      ],
+      [
+        "Títulos del menú que aparecían en inglés en la versión portuguesa.",
+      ],
+    ],
+  },
+  '2026.12.25': {
+    title: 'Impacto en los derechos fundamentales (artículo 27 del Reglamento de IA)',
+    items: [[
+      'Add-on FRIA Engine: cuestionario guiado por los seis elementos del artículo 27, con indicación de cuándo es exigible la evaluación.',
+      'Vínculo con el sistema del inventario de IA y con la EIPD, derechos fundamentales afectados, riesgos antes y después de las medidas, supervisión humana y mecanismo de reclamaciones.',
+      'Aprobación con cada versión guardada, revisión con el motivo del cambio, registro de la notificación a la autoridad y aviso antes de la fecha de revisión.',
+      'Documento en PDF de cada versión. Lo registrado sigue visible y puede descargarse sin el add-on.',
+    ]],
+  },
+  '2026.12.23': {
+    title: 'La sesión pasa a valer en todas las pestañas',
+    items: [[
+      'Sin «Recordarme», abrir la aplicación en otra pestaña del mismo navegador ya no pide iniciar sesión de nuevo. La sesión dura mientras el navegador esté abierto; si el navegador restaura la sesión anterior al volver a abrirlo, puede mantenerse',
+      'Cerrar sesión en una pestaña la cierra también en las demás',
+    ]],
+  },
+  '2026.12.22': {
+    title: 'Vulnerabilidades: registro, plazos y prueba del tratamiento',
+    items: [[
+      'Add-on Vulnerability Tracking: registre vulnerabilidades con gravedad (CVSS), activo afectado, responsable y estado, y vea lo que está fuera de plazo.',
+      'Plazos de corrección por gravedad, definidos por la organización, con un resumen diario de avisos a los responsables.',
+      'Importación del CSV de herramientas de análisis, con vista previa; una importación posterior no duplica y reabre lo que ha vuelto a aparecer.',
+      'Vínculo con riesgos y evidencias, historial del tratamiento, exportación en CSV e informe en PDF para el auditor.',
+    ]],
+  },
+  '2026.12.21': {
+    title: 'Precio del add-on Evidencia Firmada',
+    items: [['Add-on Evidencia Firmada: 49 € al mes o 490 € al año, sin IVA.']],
+  },
+  '2026.12.20': {
+    title: 'Aceptación firmada de la política de IA y de otras políticas',
+    items: [[
+      'Add-on Evidencia Firmada: a partir de una política aprobada, se pide la firma a quien tiene cuenta y a quien no la tiene (mediante un enlace personal enviado por correo), con plazo opcional.',
+      'Cada solicitud guarda una copia fija del texto y de los anexos. Cada firma tiene un justificante en PDF, y la organización ve quién ha firmado, quién falta y si se ha alterado algún registro.',
+      'En la política de IA, las firmas aparecen como evidencia en los controles 5.2, 7.3, A.2.2 y A.2.4 de la ISO/IEC 42001.',
+      'Nueva página Firmas, donde cada persona lee y firma lo que se le ha pedido. Firmar y consultar lo ya recogido no depende del add-on. Es una firma electrónica simple.',
+    ]],
+  },
+  '2026.12.19': {
+    title: 'Fechas de TI y estados de los controles',
+    items: [[
+      'TI: los indicadores de cambios, incidentes y problemas abiertos dejan de mostrar siempre cero',
+      'TI: ya es posible registrar un cambio con riesgo crítico',
+      'TI: volver a guardar un cambio, un incidente o un problema ya no modifica las fechas de aprobación, implantación, resolución y cierre',
+      'Controles unificados: un control «Verificado» pasa a contar como implantado en los porcentajes y en la cobertura por norma',
+      'Controles unificados: el estado «Brecha» pasa a tener etiqueta y filtro, y el formulario señala las normas asignadas hasta la cláusula',
+      'Datos de demostración: la Declaración de Aplicabilidad usa los códigos del catálogo (A.5.1…) y ya no puede duplicar controles',
+    ]],
+  },
+  '2026.12.18': {
+    title: 'Motivo de la solicitud en la verificación de identidad',
+    items: [[
+      'Donde la información sobre datos personales está activa, quien pide una verificación elige el motivo (ley, contrato, norma o interés legítimo) y la persona verificada recibe el aviso ya cumplimentado con el nombre de la organización, la base jurídica y los plazos de conservación.',
+      'La persona cuyo nombre solo se consulta en listas de sanciones también tiene su aviso, listo para copiar y enviar.',
+    ]],
+  },
+  '2026.12.17': {
+    title: 'Recargar una página mantiene la sesión',
+    items: [['Recargar una página con la sesión iniciada ya no devuelve a la pantalla de inicio de sesión']],
+  },
+  '2026.12.16': {
+    title: 'Ajustes en listas, estados y campos opcionales',
+    items: [[
+      'Políticas: al editar, el botón pasa a decir «Guardar», y las fechas de revisión y de entrada en vigor pueden borrarse',
+      'Controles unificados: el filtro ISO 27001 vuelve a mostrar los controles',
+      'Gobernanza: la biblioteca de controles y las obligaciones regulatorias muestran el estado correcto de cada registro y permiten elegir todos los estados',
+      'En controles ISO 9001, cambios e incidentes de TI, borrar un campo opcional pasa a vaciarlo, y cero usuarios afectados queda guardado',
+      'Datos de demostración: los controles de la Declaración de Aplicabilidad vuelven a aparecer en las listas por tema',
+    ]],
+  },
+  '2026.12.15': {
+    title: 'Correcciones en formularios y listas',
+    items: [[
+      'Políticas: todas las categorías ofrecidas pueden guardarse',
+      'Inicio de sesión único (SSO): el formulario muestra la configuración guardada y volver a guardar ya no la borra',
+      'Auditorías: es posible registrar un hallazgo sin plazo, y los hallazgos mayores y críticos crean la acción correctiva automática',
+      'SOC 2: los criterios marcados como conformes pasan a contar para la puntuación',
+      'Controles unificados y obligaciones regulatorias: crear un registro y asignar un control pendiente vuelven a funcionar',
+      'Cambios regulatorios: las listas de cambios y de calendario vuelven a aparecer',
+      'Pasan a guardarse el responsable y el nivel residual esperado del tratamiento de riesgos, las notas de la CAPA de calidad, la mediana y la brecha de género de las bandas salariales y la categoría de los problemas de TI',
+      'En AML, SoA, NIS2, CAPA de calidad y problemas de TI, borrar un campo opcional pasa a vaciarlo',
+    ]],
+  },
+  '2026.12.14': {
+    title: 'Claves de API y webhooks',
+    items: [
+      [
+        'Con el add-on API Access: claves de API de la organización con permisos, validez, límite de peticiones, revocación y registro de uso',
+        'Con el add-on API Access: otros sistemas pueden leer riesgos, tareas, proyectos, evidencias e incidentes, y crear riesgos, tareas e incidentes',
+        'Con el add-on API Access: los webhooks pasan a enviarse cuando ocurren las cosas, firmados y con reintentos',
+        'Nuevos eventos de incidentes y ejemplos en la documentación de la API',
+      ],
+      ['La página de webhooks muestra el motivo de las entregas fallidas y permite copiar el secret'],
+    ],
+  },
+  '2026.12.13': {
+    title: 'Validación de los datos y mensajes de error',
+    items: [
+      ['Refuerzo de la validación de los datos introducidos en toda la aplicación'],
+      [
+        'Cuando se rechaza un cambio, la aplicación pasa a mostrar el motivo',
+        'Un texto demasiado largo se rechaza con un aviso, en lugar de acortarse',
+        'Una dirección escrita sin "https://" se completa automáticamente en los campos de enlace',
+      ],
+    ],
+  },
+  '2026.12.12': {
+    title: 'Información para la persona que verifica su identidad',
+    items: [[
+      'Hemos preparado la información sobre datos personales para quien vaya a verificar su identidad: en el correo con el enlace, en una página propia en portugués e inglés y en un texto para copiar. Se activará después de la revisión jurídica',
+    ]],
+  },
+  '2026.12.11': {
+    title: 'Inventario de IA completo',
+    items: [
+      [
+        'Con el add-on AI Inventory: ficha completa de cada sistema, con edición y retirada del inventario sin borrar el historial',
+        'Con el add-on AI Inventory: preguntas guiadas del Reglamento de IA, con sugerencia de nivel de riesgo y justificación de la decisión',
+        'Con el add-on AI Inventory: vínculo de cada sistema con la ISO/IEC 42001 y con las evaluaciones de impacto',
+        'Con el add-on AI Inventory: exportación del inventario en Excel y en un documento para imprimir o guardar en PDF',
+      ],
+      [
+        'Los botones «Nueva evaluación» y «Nuevo riesgo» de Gobernanza de IA pasan a funcionar',
+        'El inventario deja de mostrar solo los 20 sistemas más recientes',
+      ],
+      ['Refuerzo de la validación de los registros de gobernanza de IA'],
+    ],
+  },
+  '2026.12.10': {
+    title: 'Evaluaciones de impacto (EIPD) guiadas',
+    items: [
+      [
+        'Con el add-on DPIA Wizard: cuestionario para decidir si la evaluación es obligatoria (artículo 35 del RGPD, lista de la CNPD y criterios europeos)',
+        'Con el add-on DPIA Wizard: matriz de riesgo, antes y después de las medidas, con sugerencia de resultado',
+        'Con el add-on DPIA Wizard: vínculo con la actividad de tratamiento, opinión de los interesados y dictamen del delegado de protección de datos',
+        'Con el add-on DPIA Wizard: documento completo de la evaluación para imprimir o guardar en PDF y firmar',
+      ],
+      [
+        'Cambiar el estado de una EIPD deja de fallar: los estados son Borrador, En revisión y Completada',
+        'Cambiar una violación de datos al estado de notificación, ahora «En notificación», deja de fallar',
+      ],
+      ['Refuerzo de la validación de los registros de privacidad'],
+    ],
+  },
+  '2026.12.9': {
+    title: 'Solicitudes de los interesados de principio a fin',
+    items: [
+      [
+        'En RGPD, en la pestaña DSAR, tiene la dirección del formulario público para copiarla en su política de privacidad',
+        'Con el add-on DSAR Workflows: un responsable por cada solicitud, con avisos 7 y 3 días antes del plazo y cuando este vence',
+        'Con el add-on DSAR Workflows: registro de cómo se confirmó la identidad del solicitante',
+        'Con el add-on DSAR Workflows: prórroga del plazo con justificación, informando al interesado',
+        'Con el add-on DSAR Workflows: respuesta al interesado con anexos, enviada por correo o registrada cuando se envía por otro medio, con justificante e historial',
+        'Con el add-on DSAR Workflows: expediente de cada solicitud para imprimir o guardar en PDF, para auditorías',
+      ],
+      ['Refuerzo de la validación de las solicitudes de los interesados, incluidas las recibidas por el formulario público'],
+    ],
+  },
+  '2026.12.8': {
+    title: 'Evaluación de proveedores completa',
+    items: [
+      [
+        'En Proveedores ve todas las respuestas de cada cuestionario, con lo que requiere atención, y puede imprimirlas',
+        'Con el add-on Vendor Security: plantillas de cuestionario propias, con sus preguntas y ponderaciones',
+        'Con el add-on Vendor Security: reevaluación periódica de cada proveedor, con aviso a los administradores 14 días antes y en la fecha',
+        'Con el add-on Vendor Security: el proveedor adjunta certificados, políticas e informes como prueba',
+      ],
+      [
+        'La puntuación tiene en cuenta el sentido de cada respuesta (un «Sí» a «¿han sufrido incidentes?» deja de contar a favor) y lo que queda sin respuesta no cuenta a favor. En los cuestionarios antiguos, la puntuación guardada solo cambia si decide aplicar la nueva',
+        'El formulario del proveedor pasa a mostrar la última sección, Cumplimiento y Auditoría',
+      ],
+      ['Refuerzo de la validación de los datos de proveedores y de los cuestionarios'],
+    ],
+  },
+  '2026.12.7': {
+    title: 'Pago de la suscripción',
+    items: [
+      [
+        'Cuando el pago en línea es la forma acordada, paga la suscripción en Facturación, con tarjeta o domiciliación bancaria, con renovación automática',
+        'Si falla una renovación, la aplicación avisa: todo se mantiene durante 14 días, después queda en solo lectura y se suspende a los 30 días; los datos se conservan',
+      ],
+      ['El cambio de plan pasa a tratarse con nosotros, para que la propuesta y las condiciones queden acordadas antes de cualquier cobro'],
+      ['Reforzada la validación de las notificaciones recibidas de servicios externos'],
+    ],
+  },
+  '2026.12.6': {
+    title: 'Suscripción y facturas más claras',
+    items: [[
+      'En Facturación ve la suscripción línea a línea (plan, módulos extra y add-ons), el IVA y la fecha de la próxima factura',
+      'La factura pasa a mostrar el precio del plan y una línea por cada extra',
+    ]],
+  },
+  '2026.12.5': {
+    title: 'Cambio de paquete sin interrupciones',
+    items: [[
+      'El paquete de verificación de identidad es el acordado con usted; un cambio en la cuota mensual o en los precios solo se aplica a partir de la cuota siguiente (o de la próxima anualidad)',
+      'Mientras una propuesta nueva espera aceptación, o todavía no ha comenzado, la verificación automática continúa con las condiciones en vigor',
+    ]],
+  },
+  '2026.12.4': {
+    title: 'Avisos legales y DPA en la plataforma',
+    items: [[
+      'El administrador lee y acepta el Acuerdo de Tratamiento de Datos en la propia plataforma',
+      'Los cambios en el DPA, en los subencargados y en la privacidad se avisan aquí y por correo, con 30 días de antelación y posibilidad de oposición',
+    ]],
+  },
+  '2026.12.3': {
+    title: 'Precios de la verificación de identidad',
+    items: [
+      [
+        'Verificación de identidad automática con una cuota mensual de 15 € y 15 € de consumo incluido; fuera de ese paquete hay un precio propio por verificación',
+        'La tarifa y lo que incluye aparecen en la pantalla de Verificación de Identidad, con el importe del mes hasta ahora',
+      ],
+      ['El catálogo de add-ons muestra siempre todos los add-ons, y los importes en euros dejan de aparecer vacíos o como "NaN"'],
+      ['Refuerzo de los permisos en la vinculación entre organizaciones y en la firma de informes'],
+    ],
+  },
+  '2026.12.2': {
+    title: 'Lista de la ISO/IEC 42001 corregida',
+    items: [
+      [
+        'La lista de la ISO/IEC 42001 sigue ahora los códigos de la norma, con los 38 controles del Anexo A; lo que ya había cumplimentado se mantiene y los elementos antiguos siguen disponibles para consulta',
+        'Confirme los controles señalados como traídos de la lista anterior',
+      ],
+      ['Refuerzo de los permisos en Gobernanza de IA'],
+    ],
+  },
+  '2026.12.1': {
+    title: 'AI Copilot más barato con su clave de IA',
+    items: [
+      [
+        'AI Copilot: 99 €/mes; con la clave de IA de su organización pasa a 49 €/mes (importes sin IVA)',
+        'La IA de la plataforma pasa a usar OpenAI de forma predeterminada',
+      ],
+      ['Copia de seguridad antes de cada actualización de la plataforma', 'Actualización de componentes y corrección de fallos de seguridad'],
+    ],
+  },
+  '2026.12': {
+    title: 'Navegación más sencilla, asistente lateral y su propia IA',
+    items: [
+      [
+        'Menú en dos columnas, con un área para cada gobernanza (opcional: puede volver al menú clásico)',
+        'Asistente junto a cualquier página, con sugerencias y atajos (Ctrl+J); puede ampliarlo para conversaciones largas',
+        'El asistente sabe decir en qué versión está y qué hay de nuevo',
+        'Use su propia clave de IA (Anthropic u OpenAI): el consumo se factura en su cuenta',
+        'Verificación de identidad automática con Didit para personas, empresas y listas de sanciones',
+      ],
+      ['Verificación de identidad de personas: el país del documento ahora es aceptado por el proveedor'],
+      ['Actualización de componentes y corrección de fallos de seguridad'],
+    ],
+  },
+  '2026.11': {
+    title: 'Verificación de identidad completa',
+    items: [
+      [
+        'Actualización del estado de las verificaciones, a petición y automática',
+        'Envío del enlace de verificación por correo a la persona',
+        'Límite mensual de consumo e informe para la facturación',
+      ],
+      ['Refuerzo de la seguridad en toda la plataforma'],
+    ],
+  },
+  '2026.10': {
+    title: 'Siete normas nuevas, ISO 14001, gestión documental y búsqueda global',
+    items: [
+      [
+        'Siete normas con lista de comprobación, evidencia por requisito y puntuación: ISO 22000, ISO 13485, ISO 20000-1, ISO 27018, ISO 27036, NIST AI RMF e ISO 23894',
+        'Gestión ambiental ISO 14001, con objetivos vinculados a las métricas ESG',
+        'Gestión documental por norma, con versiones, aprobación y documentos compartidos entre normas',
+        'Búsqueda global en todo el contenido (Ctrl+K)',
+        'Anexos en las políticas, con historial de versiones',
+        'Verificación de identidad independiente del proveedor, con modo manual desde el primer día',
+        'Avisos por correo en las solicitudes de soporte',
+      ],
+      ['Listas de las páginas Anti-Bribery y TISAX', 'Inicialización de las métricas CSRD/GRI'],
+      ['Refuerzo de la seguridad y actualización de componentes'],
+    ],
+  },
+  '1.0': {
+    title: 'Lanzamiento',
+    items: [[
+      'Panel ejecutivo, riesgos, proyectos, tareas y evidencias',
+      'Informes en PDF y Excel y centro de confianza público',
+      'Módulos RGPD, NIS2, ISO 27701, DORA, ESG, proveedores y continuidad de negocio',
+      'Aprobaciones, matriz RACI, formularios de entrada, automatizaciones y portal de auditores',
+      'Asistente de IA',
+    ]],
+  },
+};

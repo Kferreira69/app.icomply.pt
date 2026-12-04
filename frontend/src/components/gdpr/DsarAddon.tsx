@@ -36,6 +36,7 @@ export function DsarAddonNotice() {
       const { data } = await api.post('/support-tickets', {
         category: 'ONBOARDING', priority: 'MEDIUM',
         subject: 'Ativar o add-on DSAR Workflows',
+        // i18n-ignore
         description: 'Gostaríamos de ativar o add-on DSAR Workflows (responsável e lembretes, prorrogação, verificação de identidade, resposta com comprovativo e dossiê). Por favor contactem-nos com as condições.',
       });
       setTicket(data?.ticketNumber ?? '—');

@@ -1,3 +1,9 @@
+// Contextual help of each module (the "?" panel and the global search). This file holds the Portuguese text;
+// helpContent.{en,es,fr}.ts hold the other languages. Use getHelpContent(locale).
+import helpContentEn from './helpContent.en';
+import helpContentEs from './helpContent.es';
+import helpContentFr from './helpContent.fr';
+
 export interface HelpSection {
   heading: string;
   text: string;
@@ -463,3 +469,13 @@ export const helpContent: Record<string, HelpContent> = {
     tips: ['Escreva / para ver os atalhos.', 'Confirme sempre as respostas antes de as usar num documento oficial.'],
   },
 };
+
+const TRANSLATIONS: Record<string, Record<string, HelpContent>> = {
+  en: helpContentEn, es: helpContentEs, fr: helpContentFr,
+};
+
+/** Contextual help in the given language; a missing guide falls back to Portuguese. */
+export function getHelpContent(locale: string): Record<string, HelpContent> {
+  const translated = TRANSLATIONS[locale];
+  return translated ? { ...helpContent, ...translated } : helpContent;
+}

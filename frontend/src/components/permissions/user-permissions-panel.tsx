@@ -2,80 +2,42 @@
 
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { permissionsApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Check, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 
 // ── Module definitions ────────────────────────────────────────
 
+// the labels are in the messages, under `userPermissions.group` and `userPermissions.module`
 interface ModuleGroup {
-  label: string;
-  modules: Array<{ key: string; label: string }>;
+  key: string;
+  modules: string[];
 }
 
 const MODULE_GROUPS: ModuleGroup[] = [
-  {
-    label: 'Core',
-    modules: [
-      { key: 'dashboard',  label: 'Dashboard' },
-      { key: 'projects',   label: 'Projetos' },
-      { key: 'tasks',      label: 'Tarefas' },
-      { key: 'reports',    label: 'Relatórios' },
-    ],
-  },
-  {
-    label: 'Gestão de Riscos',
-    modules: [
-      { key: 'risks',      label: 'Riscos' },
-      { key: 'audits',     label: 'Auditorias' },
-      { key: 'capa',       label: 'CAPA' },
-      { key: 'evidence',   label: 'Evidências' },
-      { key: 'diagnostic', label: 'Diagnóstico' },
-    ],
-  },
-  {
-    label: 'Compliance',
-    modules: [
-      { key: 'policies',   label: 'Políticas' },
-      { key: 'gdpr',       label: 'GDPR / ROPA' },
-      { key: 'nis2',       label: 'NIS2' },
-      { key: 'dora',       label: 'DORA' },
-      { key: 'soa',        label: 'SoA ISO 27001' },
-    ],
-  },
-  {
-    label: 'Módulos Avançados',
-    modules: [
-      { key: 'denuncias',  label: 'Canal Denúncias' },
-      { key: 'vendors',    label: 'Fornecedores' },
-      { key: 'aiAssistant', label: 'Assistente IA' },
-      { key: 'trustCenter', label: 'Trust Center' },
-      { key: 'excelImport', label: 'Importar Excel' },
-    ],
-  },
-  {
-    label: 'Administração',
-    modules: [
-      { key: 'users',        label: 'Utilizadores' },
-      { key: 'settings',     label: 'Organização' },
-      { key: 'translations', label: 'Traduções' },
-    ],
-  },
+  { key: 'core', modules: ['dashboard', 'projects', 'tasks', 'reports'] },
+  { key: 'risk', modules: ['risks', 'audits', 'capa', 'evidence', 'diagnostic'] },
+  { key: 'compliance', modules: ['policies', 'gdpr', 'nis2', 'dora', 'soa'] },
+  { key: 'advanced', modules: ['denuncias', 'vendors', 'aiAssistant', 'trustCenter', 'excelImport'] },
+  { key: 'admin', modules: ['users', 'settings', 'translations'] },
 ];
 
 // ── Access level slider ───────────────────────────────────────
 
 const LEVELS = [
-  { value: 0, label: 'Sem Acesso',     color: 'bg-gray-200 border-gray-300',  dot: 'bg-gray-400' },
-  { value: 1, label: 'Apenas Leitura', color: 'bg-blue-100 border-blue-300',  dot: 'bg-blue-500' },
-  { value: 2, label: 'Acesso Total',   color: 'bg-blue-600 border-blue-700',  dot: 'bg-white'    },
+  { value: 0, color: 'bg-gray-200 border-gray-300',  dot: 'bg-gray-400' },
+  { value: 1, color: 'bg-blue-100 border-blue-300',  dot: 'bg-blue-500' },
+  { value: 2, color: 'bg-blue-600 border-blue-700',  dot: 'bg-white'    },
 ];
 
 function AccessSlider({
+  label,
   value,
   onChange,
   disabled,
 }: {
+  label: string;
   value: number;
   onChange: (v: number) => void;
   disabled?: boolean;
@@ -95,6 +57,7 @@ function AccessSlider({
         {/* Range input (invisible, for interaction) */}
         <input
           type="range"
+          aria-label={label}
           min={0}
           max={2}
           step={1}
@@ -138,13 +101,15 @@ function ModuleRow({
   onChange: (mod: string, val: number) => void;
   disabled?: boolean;
 }) {
-  const levelLabel = LEVELS[value]?.label ?? 'Apenas Leitura';
+  const t = useTranslations('userPermissions');
+  const levelLabel = t(`level.${LEVELS[value] ? value : 1}`);
 
   return (
     <div className="grid grid-cols-12 items-center py-3 px-4 hover:bg-gray-50 transition-colors">
       <div className="col-span-4 text-sm text-gray-700">{label}</div>
       <div className="col-span-4 flex justify-center">
         <AccessSlider
+          label={label}
           value={value}
           onChange={v => onChange(moduleKey, v)}
           disabled={disabled}
@@ -177,16 +142,17 @@ function ModuleGroupSection({
   onChange: (mod: string, val: number) => void;
   disabled?: boolean;
 }) {
+  const t = useTranslations('userPermissions');
   const [open, setOpen] = useState(true);
 
   // Compute group-level access (custom if mixed)
-  const levels = group.modules.map(m => permissions[m.key] ?? 1);
+  const levels = group.modules.map(m => permissions[m] ?? 1);
   const allSame = levels.every(l => l === levels[0]);
-  const groupLabel = allSame ? LEVELS[levels[0]]?.label : 'Personalizado';
+  const groupLabel = !allSame ? t('custom') : LEVELS[levels[0]] ? t(`level.${levels[0]}`) : '';
   const groupValue = allSame ? levels[0] : -1;
 
   const setAll = (val: number) => {
-    group.modules.forEach(m => onChange(m.key, val));
+    group.modules.forEach(m => onChange(m, val));
   };
 
   return (
@@ -198,8 +164,8 @@ function ModuleGroupSection({
       >
         <div className="flex items-center gap-2">
           {open ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
-          <span className="text-sm font-semibold text-gray-700">{group.label}</span>
-          <span className="text-xs text-gray-400">({group.modules.length} módulos)</span>
+          <span className="text-sm font-semibold text-gray-700">{t(`group.${group.key}`)}</span>
+          <span className="text-xs text-gray-400">{t('moduleCount', { count: group.modules.length })}</span>
         </div>
 
         {/* Quick set all buttons */}
@@ -213,9 +179,9 @@ function ModuleGroupSection({
             </span>
           )}
           {[
-            { val: 0, label: 'Nenhum' },
-            { val: 1, label: 'Leitura' },
-            { val: 2, label: 'Total' },
+            { val: 0, label: t('none') },
+            { val: 1, label: t('read') },
+            { val: 2, label: t('full') },
           ].map(({ val, label }) => (
             <button
               key={val}
@@ -239,10 +205,10 @@ function ModuleGroupSection({
         <div className="divide-y divide-gray-100">
           {group.modules.map(m => (
             <ModuleRow
-              key={m.key}
-              moduleKey={m.key}
-              label={m.label}
-              value={permissions[m.key] ?? 1}
+              key={m}
+              moduleKey={m}
+              label={t(`module.${m}`)}
+              value={permissions[m] ?? 1}
               onChange={onChange}
               disabled={disabled}
             />
@@ -263,6 +229,7 @@ interface UserPermissionsPanelProps {
 }
 
 export function UserPermissionsPanel({ userId, userName, userRole, onClose }: UserPermissionsPanelProps) {
+  const t = useTranslations('userPermissions');
   const qc = useQueryClient();
 
   const { data: serverPerms, isLoading } = useQuery({
@@ -308,15 +275,15 @@ export function UserPermissionsPanel({ userId, userName, userRole, onClose }: Us
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b bg-white">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Permissões — {userName}</h2>
+          <h2 className="text-lg font-semibold text-gray-900">{t('title', { name: userName })}</h2>
           <p className="text-sm text-gray-500 mt-0.5">
             {isAdmin
-              ? 'Administradores têm acesso total a todos os módulos.'
-              : 'Define o nível de acesso por módulo para este utilizador.'}
+              ? t('adminSubtitle')
+              : t('userSubtitle')}
           </p>
         </div>
         {onClose && (
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl font-light">✕</button>
+          <button onClick={onClose} aria-label={t('close')} className="text-gray-400 hover:text-gray-600 text-xl font-light">✕</button>
         )}
       </div>
 
@@ -326,9 +293,9 @@ export function UserPermissionsPanel({ userId, userName, userRole, onClose }: Us
             <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-3">
               <Check className="w-6 h-6 text-blue-600" />
             </div>
-            <p className="text-gray-700 font-medium">Acesso Total (Administrador)</p>
+            <p className="text-gray-700 font-medium">{t('adminFull')}</p>
             <p className="text-sm text-gray-400 mt-1">
-              As permissões granulares aplicam-se apenas a utilizadores não-administradores.
+              {t('adminNote')}
             </p>
           </div>
         </div>
@@ -340,20 +307,20 @@ export function UserPermissionsPanel({ userId, userName, userRole, onClose }: Us
         <>
           {/* Column headers */}
           <div className="grid grid-cols-12 px-4 py-2 bg-gray-50 border-b text-xs font-semibold text-gray-500 uppercase tracking-wider sticky top-0">
-            <div className="col-span-4">Módulo</div>
+            <div className="col-span-4">{t('moduleHeader')}</div>
             <div className="col-span-4 text-center flex justify-center gap-8 text-[10px]">
-              <span>Sem Acesso</span>
-              <span>Leitura</span>
-              <span>Total</span>
+              <span>{t('level.0')}</span>
+              <span>{t('read')}</span>
+              <span>{t('full')}</span>
             </div>
-            <div className="col-span-4 text-right">Nível</div>
+            <div className="col-span-4 text-right">{t('levelHeader')}</div>
           </div>
 
           {/* Module groups */}
           <div className="flex-1 overflow-y-auto p-4">
             {MODULE_GROUPS.map(group => (
               <ModuleGroupSection
-                key={group.label}
+                key={group.key}
                 group={group}
                 permissions={local}
                 onChange={handleChange}
@@ -365,7 +332,7 @@ export function UserPermissionsPanel({ userId, userName, userRole, onClose }: Us
           {/* Footer */}
           <div className="px-6 py-4 border-t bg-white flex items-center justify-between">
             <p className="text-xs text-gray-400">
-              {dirty ? '● Alterações por guardar' : saved ? '✓ Guardado com sucesso' : 'Sem alterações'}
+              {dirty ? t('unsaved') : saved ? t('savedOk') : t('noChanges')}
             </p>
             <div className="flex gap-2">
               {onClose && (
@@ -373,7 +340,7 @@ export function UserPermissionsPanel({ userId, userName, userRole, onClose }: Us
                   onClick={onClose}
                   className="px-4 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50 transition-colors"
                 >
-                  Cancelar
+                  {t('cancel')}
                 </button>
               )}
               <button
@@ -382,7 +349,7 @@ export function UserPermissionsPanel({ userId, userName, userRole, onClose }: Us
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {saveMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                {saved ? <><Check className="w-3.5 h-3.5" /> Guardado</> : 'Guardar Permissões'}
+                {saved ? <><Check className="w-3.5 h-3.5" /> {t('saved')}</> : t('save')}
               </button>
             </div>
           </div>

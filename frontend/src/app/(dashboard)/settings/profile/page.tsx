@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/auth-store';
 import { usersApi } from '@/lib/api';
 import { KeyRound, User, Eye, EyeOff, CheckCircle, Loader2, Camera, Upload } from 'lucide-react';
@@ -17,11 +18,11 @@ function passwordStrength(pw: string) {
   if (/[^A-Za-z0-9]/.test(pw)) score++;
   return score; // 0-5
 }
-const STRENGTH_LABELS = ['', 'Muito fraca', 'Fraca', 'Razoável', 'Boa', 'Excelente'];
 const STRENGTH_COLORS = ['', 'bg-red-500', 'bg-orange-400', 'bg-yellow-400', 'bg-blue-500', 'bg-green-500'];
 
 // ─── Avatar upload ────────────────────────────────────────────────────────────
 function AvatarUpload() {
+  const t = useTranslations('profilePage');
   const { user, setUser } = useAuthStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -50,7 +51,7 @@ function AvatarUpload() {
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
       <div className="flex items-center gap-2 mb-5">
         <User className="w-5 h-5 text-gray-400" />
-        <h2 className="text-base font-semibold text-gray-900">Foto de perfil</h2>
+        <h2 className="text-base font-semibold text-gray-900">{t('photo')}</h2>
       </div>
 
       <div className="flex items-center gap-6">
@@ -90,8 +91,8 @@ function AvatarUpload() {
           onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f) handleFile(f); }}
         >
           <Upload className="w-5 h-5 text-gray-400 mx-auto mb-2" />
-          <p className="text-sm text-gray-600 font-medium">Clica ou arrasta uma imagem</p>
-          <p className="text-xs text-gray-400 mt-1">JPEG, PNG, WebP · máx 2MB</p>
+          <p className="text-sm text-gray-600 font-medium">{t('dropZone')}</p>
+          <p className="text-xs text-gray-400 mt-1">{t('formats')}</p>
         </div>
 
         <input
@@ -105,7 +106,7 @@ function AvatarUpload() {
 
       {mutation.isError && (
         <p className="mt-3 text-sm text-red-500">
-          {(mutation.error as any)?.response?.data?.message || 'Erro ao fazer upload'}
+          {(mutation.error as any)?.response?.data?.message || t('uploadError')}
         </p>
       )}
     </div>
@@ -114,6 +115,7 @@ function AvatarUpload() {
 
 // ─── Password change ──────────────────────────────────────────────────────────
 function PasswordChange() {
+  const t = useTranslations('profilePage');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword]         = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -128,14 +130,14 @@ function PasswordChange() {
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
       setTimeout(() => setSuccess(false), 4000);
     },
-    onError: (e: any) => setError(e?.response?.data?.message || 'Erro ao alterar password'),
+    onError: (e: any) => setError(e?.response?.data?.message || t('changeError')),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (newPassword.length < 8) return setError('A nova password deve ter pelo menos 8 caracteres');
-    if (newPassword !== confirmPassword) return setError('As passwords não coincidem');
+    if (newPassword.length < 8) return setError(t('tooShort'));
+    if (newPassword !== confirmPassword) return setError(t('mismatch'));
     mutation.mutate();
   };
 
@@ -146,7 +148,7 @@ function PasswordChange() {
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2">
           <KeyRound className="w-5 h-5 text-gray-400" />
-          <h2 className="text-base font-semibold text-gray-900">Alterar password</h2>
+          <h2 className="text-base font-semibold text-gray-900">{t('changePassword')}</h2>
         </div>
         <button
           type="button"
@@ -154,13 +156,13 @@ function PasswordChange() {
           className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1"
         >
           {showPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          {showPasswords ? 'Ocultar' : 'Mostrar'}
+          {showPasswords ? t('hide') : t('show')}
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="text-xs font-medium text-gray-600 mb-1 block">Password atual</label>
+          <label className="text-xs font-medium text-gray-600 mb-1 block">{t('currentPassword')}</label>
           <input
             type={showPasswords ? 'text' : 'password'}
             value={currentPassword}
@@ -172,7 +174,7 @@ function PasswordChange() {
         </div>
 
         <div>
-          <label className="text-xs font-medium text-gray-600 mb-1 block">Nova password</label>
+          <label className="text-xs font-medium text-gray-600 mb-1 block">{t('newPassword')}</label>
           <input
             type={showPasswords ? 'text' : 'password'}
             value={newPassword}
@@ -189,14 +191,14 @@ function PasswordChange() {
                 ))}
               </div>
               <p className={cn('text-[10px]', strength >= 4 ? 'text-green-600' : strength >= 3 ? 'text-yellow-600' : 'text-red-500')}>
-                {STRENGTH_LABELS[strength]}
+                {strength > 0 && t(`strength.${strength}`)}
               </p>
             </div>
           )}
         </div>
 
         <div>
-          <label className="text-xs font-medium text-gray-600 mb-1 block">Confirmar nova password</label>
+          <label className="text-xs font-medium text-gray-600 mb-1 block">{t('confirmPassword')}</label>
           <input
             type={showPasswords ? 'text' : 'password'}
             value={confirmPassword}
@@ -217,7 +219,7 @@ function PasswordChange() {
         {success && (
           <div className="flex items-center gap-2 text-green-600 bg-green-50 rounded-xl px-3 py-2.5">
             <CheckCircle className="w-4 h-4" />
-            <span className="text-sm font-medium">Password alterada com sucesso!</span>
+            <span className="text-sm font-medium">{t('changed')}</span>
           </div>
         )}
 
@@ -226,7 +228,7 @@ function PasswordChange() {
           disabled={mutation.isPending || !currentPassword || !newPassword || !confirmPassword}
           className="w-full bg-primary text-white rounded-xl py-2.5 text-sm font-semibold hover:bg-primary/90 disabled:opacity-40 flex items-center justify-center gap-2"
         >
-          {mutation.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> A guardar…</> : 'Alterar password'}
+          {mutation.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> {t('saving')}</> : t('changePassword')}
         </button>
       </form>
     </div>
@@ -235,13 +237,14 @@ function PasswordChange() {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function ProfileSettingsPage() {
+  const t = useTranslations('profilePage');
   const { user } = useAuthStore();
 
   return (
     <div className="p-6 max-w-xl mx-auto space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">O meu perfil</h1>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
         <p className="text-sm text-gray-500 mt-1">{user?.email}</p>
       </div>
 

@@ -1,59 +1,30 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { whistleblowApi } from '@/lib/api';
 import { Shield, Search, Clock, CheckCircle, AlertTriangle, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-  RECEIVED: {
-    label: 'Recebida — aguarda acuse de recepção',
-    color: 'text-amber-700 bg-amber-50 border-amber-200',
-    icon: Clock,
-  },
-  ACKNOWLEDGED: {
-    label: 'Acuse de recepção enviado — em análise',
-    color: 'text-blue-700 bg-blue-50 border-blue-200',
-    icon: CheckCircle,
-  },
-  UNDER_INVESTIGATION: {
-    label: 'Em investigação',
-    color: 'text-purple-700 bg-purple-50 border-purple-200',
-    icon: Search,
-  },
-  CONCLUDED: {
-    label: 'Concluída',
-    color: 'text-green-700 bg-green-50 border-green-200',
-    icon: CheckCircle,
-  },
-  UNFOUNDED: {
-    label: 'Arquivada — sem fundamento apurado',
-    color: 'text-gray-600 bg-gray-50 border-gray-200',
-    icon: XCircle,
-  },
-  ARCHIVED: {
-    label: 'Arquivada',
-    color: 'text-gray-600 bg-gray-50 border-gray-200',
-    icon: XCircle,
-  },
+// names of the statuses and categories are in the messages, by code
+const STATUS_CONFIG: Record<string, { color: string; icon: any }> = {
+  RECEIVED:            { color: 'text-amber-700 bg-amber-50 border-amber-200',    icon: Clock },
+  ACKNOWLEDGED:        { color: 'text-blue-700 bg-blue-50 border-blue-200',       icon: CheckCircle },
+  UNDER_INVESTIGATION: { color: 'text-purple-700 bg-purple-50 border-purple-200', icon: Search },
+  CONCLUDED:           { color: 'text-green-700 bg-green-50 border-green-200',    icon: CheckCircle },
+  UNFOUNDED:           { color: 'text-gray-600 bg-gray-50 border-gray-200',       icon: XCircle },
+  ARCHIVED:            { color: 'text-gray-600 bg-gray-50 border-gray-200',       icon: XCircle },
 };
 
-const CATEGORY_LABELS: Record<string, string> = {
-  CORRUPTION: 'Corrupção',
-  FRAUD: 'Fraude',
-  BRIBERY: 'Suborno',
-  CONFLICT_OF_INTEREST: 'Conflito de interesses',
-  ABUSE_OF_POWER: 'Abuso de poder',
-  EMBEZZLEMENT: 'Desvio de fundos',
-  MISUSE_OF_INFORMATION: 'Uso indevido de informação',
-  DATA_BREACH: 'Violação de dados',
-  WORKPLACE_HARASSMENT: 'Assédio no trabalho',
-  SAFETY_VIOLATION: 'Violação de segurança',
-  ENVIRONMENTAL_VIOLATION: 'Violação ambiental',
-  OTHER: 'Outro',
-};
+const CATEGORIES = new Set([
+  'CORRUPTION', 'FRAUD', 'BRIBERY', 'CONFLICT_OF_INTEREST', 'ABUSE_OF_POWER', 'EMBEZZLEMENT',
+  'MISUSE_OF_INFORMATION', 'DATA_BREACH', 'WORKPLACE_HARASSMENT', 'SAFETY_VIOLATION', 'ENVIRONMENTAL_VIOLATION', 'OTHER',
+]);
 
 export default function CheckStatusPage() {
+  const t = useTranslations('whistleblow');
+  const dateLocale = intlLocale(useLocale());
   const [token, setToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
@@ -62,19 +33,19 @@ export default function CheckStatusPage() {
   // Pre-fill token from URL query param
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const t = new URLSearchParams(window.location.search).get('token');
-      if (t) {
-        setToken(t);
+      const fromUrl = new URLSearchParams(window.location.search).get('token');
+      if (fromUrl) {
+        setToken(fromUrl);
         // Auto-search
-        setTimeout(() => handleCheck(t), 100);
+        setTimeout(() => handleCheck(fromUrl), 100);
       }
     }
   }, []);
 
-  const handleCheck = async (t?: string) => {
-    const tokenToUse = t ?? token;
+  const handleCheck = async (given?: string) => {
+    const tokenToUse = given ?? token;
     if (!tokenToUse.trim()) {
-      setError('Introduza o token seguro da sua denúncia.');
+      setError(t('public.error.tokenRequired'));
       return;
     }
     setLoading(true);
@@ -84,12 +55,13 @@ export default function CheckStatusPage() {
       const res = await whistleblowApi.checkStatus(tokenToUse.trim());
       setData(res.data);
     } catch {
-      setError('Denúncia não encontrada. Verifique o token e tente novamente.');
+      setError(t('public.error.notFound'));
     }
     setLoading(false);
   };
 
-  const statusCfg = data ? (STATUS_CONFIG[data.status] || STATUS_CONFIG['RECEIVED']) : null;
+  const statusKey = data && STATUS_CONFIG[data.status] ? data.status : 'RECEIVED';
+  const statusCfg = data ? STATUS_CONFIG[statusKey] : null;
   const StatusIcon = statusCfg?.icon;
 
   return (
@@ -101,9 +73,9 @@ export default function CheckStatusPage() {
             <Shield className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h1 className="text-white font-bold text-lg">Verificar Estado da Denúncia</h1>
+            <h1 className="text-white font-bold text-lg">{t('public.statusPageTitle')}</h1>
             <p className="text-white/60 text-xs">
-              Canal de Denúncias — Lei 93/2021
+              {t('public.statusPageSubtitle')}
             </p>
           </div>
         </div>
@@ -112,7 +84,7 @@ export default function CheckStatusPage() {
       <div className="max-w-xl mx-auto p-4 pt-8">
         <div className="bg-white rounded-2xl shadow-xl p-6">
           <p className="text-sm text-gray-600 mb-4">
-            Introduza o <strong>token seguro</strong> que recebeu ao submeter a sua denúncia.
+            {t.rich('public.statusIntro', { strong: (chunks) => <strong>{chunks}</strong> })}
           </p>
 
           <div className="flex gap-3">
@@ -120,7 +92,7 @@ export default function CheckStatusPage() {
               value={token}
               onChange={e => setToken(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleCheck()}
-              placeholder="Token seguro (64 caracteres hexadecimais)"
+              placeholder={t('public.tokenPlaceholder')}
               className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
             />
             <button
@@ -129,7 +101,7 @@ export default function CheckStatusPage() {
               className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
             >
               <Search className="w-4 h-4" />
-              {loading ? 'A verificar...' : 'Verificar'}
+              {t(loading ? 'public.checking' : 'public.check')}
             </button>
           </div>
 
@@ -149,9 +121,9 @@ export default function CheckStatusPage() {
               )}>
                 {StatusIcon && <StatusIcon className="w-5 h-5 flex-shrink-0" />}
                 <div>
-                  <p className="font-semibold text-sm">{statusCfg?.label}</p>
+                  <p className="font-semibold text-sm">{t(`public.statusText.${statusKey}`)}</p>
                   <p className="text-xs opacity-70">
-                    Referência: <span className="font-mono">{data.referenceCode}</span>
+                    {t('public.reference')} <span className="font-mono">{data.referenceCode}</span>
                   </p>
                 </div>
               </div>
@@ -159,50 +131,50 @@ export default function CheckStatusPage() {
               {/* Details */}
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-500">Categoria</span>
+                  <span className="text-gray-500">{t('public.category')}</span>
                   <span className="font-medium">
-                    {CATEGORY_LABELS[data.category] || data.category}
+                    {CATEGORIES.has(data.category) ? t(`category.${data.category}`) : data.category}
                   </span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-500">Data de submissão</span>
+                  <span className="text-gray-500">{t('public.submittedOn')}</span>
                   <span className="font-medium">
-                    {new Date(data.createdAt).toLocaleDateString('pt-PT', {
+                    {new Date(data.createdAt).toLocaleDateString(dateLocale, {
                       day: '2-digit', month: 'long', year: 'numeric',
                     })}
                   </span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-500">Prazo de acuse de recepção</span>
+                  <span className="text-gray-500">{t('ackDeadline')}</span>
                   <span className={cn(
                     'font-medium',
                     !data.acknowledgedAt && new Date(data.ackDeadline) < new Date()
                       ? 'text-red-600'
                       : '',
                   )}>
-                    {new Date(data.ackDeadline).toLocaleDateString('pt-PT')}
+                    {new Date(data.ackDeadline).toLocaleDateString(dateLocale)}
                     {data.acknowledgedAt && ' ✓'}
                   </span>
                 </div>
                 <div className="flex justify-between py-2 border-b border-gray-100">
-                  <span className="text-gray-500">Prazo de resolução</span>
+                  <span className="text-gray-500">{t('resolutionDeadline')}</span>
                   <span className="font-medium">
-                    {new Date(data.resolutionDeadline).toLocaleDateString('pt-PT')}
+                    {new Date(data.resolutionDeadline).toLocaleDateString(dateLocale)}
                   </span>
                 </div>
                 {data.acknowledgedAt && (
                   <div className="flex justify-between py-2 border-b border-gray-100">
-                    <span className="text-gray-500">Acuse enviado em</span>
+                    <span className="text-gray-500">{t('acknowledgedAt')}</span>
                     <span className="font-medium text-green-700">
-                      {new Date(data.acknowledgedAt).toLocaleDateString('pt-PT')}
+                      {new Date(data.acknowledgedAt).toLocaleDateString(dateLocale)}
                     </span>
                   </div>
                 )}
                 {data.concludedAt && (
                   <div className="flex justify-between py-2 border-b border-gray-100">
-                    <span className="text-gray-500">Concluída em</span>
+                    <span className="text-gray-500">{t('concludedAt')}</span>
                     <span className="font-medium">
-                      {new Date(data.concludedAt).toLocaleDateString('pt-PT')}
+                      {new Date(data.concludedAt).toLocaleDateString(dateLocale)}
                     </span>
                   </div>
                 )}
@@ -212,15 +184,14 @@ export default function CheckStatusPage() {
               {data.conclusionSummary && (
                 <div className="p-4 bg-green-50 border border-green-200 rounded-xl">
                   <p className="text-xs font-semibold text-green-700 uppercase tracking-wide mb-1">
-                    Resultado da investigação
+                    {t('public.outcome')}
                   </p>
                   <p className="text-sm text-green-800">{data.conclusionSummary}</p>
                 </div>
               )}
 
               <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-500">
-                Nos termos da Lei 93/2021, tem direito à confidencialidade da sua identidade,
-                protecção contra represálias e acompanhamento do estado da denúncia.
+                {t('public.rights')}
               </div>
             </div>
           )}
@@ -231,7 +202,7 @@ export default function CheckStatusPage() {
             href="/denuncias/submeter"
             className="text-white/60 hover:text-white text-sm transition-colors"
           >
-            ← Submeter uma nova denúncia
+            {t('public.newReport')}
           </a>
         </div>
       </div>

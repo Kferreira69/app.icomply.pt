@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import {
   Headphones, RefreshCw, Send,
   Building2, User, Tag, Flag, Lock, X,
@@ -12,13 +14,7 @@ import { useAuthStore } from '@/store/auth-store';
 
 // ── Labels & colours ──────────────────────────────────────────
 
-const STATUS_LABELS: Record<string, string> = {
-  OPEN: 'Aberto',
-  IN_PROGRESS: 'Em Progresso',
-  WAITING_USER: 'Aguarda Cliente',
-  RESOLVED: 'Resolvido',
-  CLOSED: 'Fechado',
-};
+// labels are in the messages (namespace `adminSupport`)
 const STATUS_COLORS: Record<string, string> = {
   OPEN: 'bg-blue-100 text-blue-700',
   IN_PROGRESS: 'bg-amber-100 text-amber-700',
@@ -32,27 +28,9 @@ const PRIORITY_COLORS: Record<string, string> = {
   HIGH: 'text-orange-600',
   URGENT: 'text-red-600',
 };
-const PRIORITY_LABELS: Record<string, string> = {
-  LOW: 'Baixa', MEDIUM: 'Média', HIGH: 'Alta', URGENT: 'Urgente',
-};
-const CAT_LABELS: Record<string, string> = {
-  ONBOARDING: 'Onboarding',
-  TECHNICAL_ISSUE: 'Problema Técnico',
-  BILLING: 'Faturação',
-  FEATURE_REQUEST: 'Sugestão',
-  BUG_REPORT: 'Bug',
-  SECURITY: 'Segurança',
-  OTHER: 'Outro',
-};
+const CATEGORIES = ['ONBOARDING', 'TECHNICAL_ISSUE', 'BILLING', 'FEATURE_REQUEST', 'BUG_REPORT', 'SECURITY', 'OTHER'];
 
-const STATUS_TABS = [
-  { key: '', label: 'Todos' },
-  { key: 'OPEN', label: 'Abertos' },
-  { key: 'IN_PROGRESS', label: 'Em Progresso' },
-  { key: 'WAITING_USER', label: 'Aguarda Cliente' },
-  { key: 'RESOLVED', label: 'Resolvidos' },
-  { key: 'CLOSED', label: 'Fechados' },
-];
+const STATUS_TABS = ['', 'OPEN', 'IN_PROGRESS', 'WAITING_USER', 'RESOLVED', 'CLOSED'];
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -101,8 +79,9 @@ type Stats = {
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function fmtDate(d: string) {
-  return new Intl.DateTimeFormat('pt-PT', {
+function useFmtDate() {
+  const locale = intlLocale(useLocale());
+  return (d: string) => new Intl.DateTimeFormat(locale, {
     day: '2-digit', month: 'short',
     hour: '2-digit', minute: '2-digit',
   }).format(new Date(d));
@@ -116,6 +95,7 @@ function AttachmentZone({ attachments, onAdd, onRemove, inputId }: {
   onRemove: (index: number) => void;
   inputId: string;
 }) {
+  const tr = useTranslations('adminSupport');
   const [isDragging, setIsDragging] = useState(false);
 
   const handleDrop = (e: React.DragEvent) => {
@@ -135,7 +115,7 @@ function AttachmentZone({ attachments, onAdd, onRemove, inputId }: {
         onClick={() => document.getElementById(inputId)?.click()}
       >
         <Paperclip className="w-3.5 h-3.5 mx-auto mb-0.5" />
-        Anexar ficheiros
+        {tr('attach')}
         <input
           id={inputId}
           type="file"
@@ -155,7 +135,7 @@ function AttachmentZone({ attachments, onAdd, onRemove, inputId }: {
                 <FileSpreadsheet className="w-3 h-3 text-gray-500" />
               )}
               <span className="max-w-[80px] truncate">{f.name}</span>
-              <button onClick={() => onRemove(i)} className="text-gray-400 hover:text-red-500 ml-0.5">×</button>
+              <button onClick={() => onRemove(i)} aria-label={tr('removeFile', { name: f.name })} className="text-gray-400 hover:text-red-500 ml-0.5">×</button>
             </div>
           ))}
         </div>
@@ -208,6 +188,11 @@ const handlePaste = (e: React.ClipboardEvent, onAdd: (files: File[]) => void) =>
 // ── Page ──────────────────────────────────────────────────────
 
 export default function AdminSupportPage() {
+  const tr = useTranslations('adminSupport');
+  const fmtDate = useFmtDate();
+  const statusName = (v: string) => (STATUS_COLORS[v] ? tr(`status.${v}`) : v);
+  const priorityName = (v: string) => (PRIORITY_COLORS[v] ? tr(`priority.${v}`) : v);
+  const categoryName = (v: string) => (CATEGORIES.includes(v) ? tr(`category.${v}`) : v);
   const router = useRouter();
   const { user } = useAuthStore();
 
@@ -285,7 +270,7 @@ export default function AdminSupportPage() {
   // Tickets opened by the automated-test accounts can be cleaned up from here; real customers' tickets cannot be deleted.
   const isTestTicket = !!selectedTicket && /@icomply-test.pt$/i.test((selectedTicket as any).user?.email ?? '');
   const deleteTestTicket = async () => {
-    if (!selectedTicket || !confirm('Apagar este ticket de teste?')) return;
+    if (!selectedTicket || !confirm(tr('confirmDeleteTest'))) return;
     await api.delete(`/support-tickets/${selectedTicket.id}`);
     setSelectedTicket(null);
     load();
@@ -319,8 +304,8 @@ export default function AdminSupportPage() {
                 <Headphones className="w-5 h-5 text-indigo-600" />
               </div>
               <div>
-                <h1 className="text-lg font-semibold text-gray-900">Suporte — Backoffice</h1>
-                <p className="text-xs text-gray-500">Gestão de tickets de clientes</p>
+                <h1 className="text-lg font-semibold text-gray-900">{tr('title')}</h1>
+                <p className="text-xs text-gray-500">{tr('subtitle')}</p>
               </div>
             </div>
             <button
@@ -328,7 +313,7 @@ export default function AdminSupportPage() {
               className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 px-3 py-1.5 border border-gray-200 rounded-lg"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Atualizar
+              {tr('refresh')}
             </button>
           </div>
 
@@ -336,10 +321,10 @@ export default function AdminSupportPage() {
           {stats && (
             <div className="grid grid-cols-4 gap-3 mb-4">
               {[
-                { label: 'Abertos', value: stats.open, color: 'text-blue-600', bg: 'bg-blue-50' },
-                { label: 'Em Progresso', value: stats.inProgress, color: 'text-amber-600', bg: 'bg-amber-50' },
-                { label: 'Aguarda Cliente', value: stats.waitingUser, color: 'text-purple-600', bg: 'bg-purple-50' },
-                { label: 'Resolvidos', value: stats.resolved, color: 'text-green-600', bg: 'bg-green-50' },
+                { label: tr('tab.OPEN'), value: stats.open, color: 'text-blue-600', bg: 'bg-blue-50' },
+                { label: tr('tab.IN_PROGRESS'), value: stats.inProgress, color: 'text-amber-600', bg: 'bg-amber-50' },
+                { label: tr('tab.WAITING_USER'), value: stats.waitingUser, color: 'text-purple-600', bg: 'bg-purple-50' },
+                { label: tr('tab.RESOLVED'), value: stats.resolved, color: 'text-green-600', bg: 'bg-green-50' },
               ].map(s => (
                 <div key={s.label} className={`rounded-xl p-3 ${s.bg}`}>
                   <p className={`text-2xl font-bold ${s.color}`}>{s.value}</p>
@@ -351,17 +336,17 @@ export default function AdminSupportPage() {
 
           {/* Filter tabs */}
           <div className="flex gap-1 flex-wrap">
-            {STATUS_TABS.map(t => (
+            {STATUS_TABS.map(key => (
               <button
-                key={t.key}
-                onClick={() => setStatusFilter(t.key)}
+                key={key}
+                onClick={() => setStatusFilter(key)}
                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                  statusFilter === t.key
+                  statusFilter === key
                     ? 'bg-indigo-600 text-white'
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
-                {t.label}
+                {tr(`tab.${key || 'ALL'}`)}
               </button>
             ))}
           </div>
@@ -370,14 +355,14 @@ export default function AdminSupportPage() {
         {/* Table */}
         <div className="flex-1 overflow-auto">
           {loading ? (
-            <div className="py-16 text-center text-sm text-gray-400">A carregar...</div>
+            <div className="py-16 text-center text-sm text-gray-400">{tr('loading')}</div>
           ) : tickets.length === 0 ? (
-            <div className="py-16 text-center text-sm text-gray-400">Nenhum ticket encontrado.</div>
+            <div className="py-16 text-center text-sm text-gray-400">{tr('empty')}</div>
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-gray-50 border-b border-gray-100 z-10">
                 <tr>
-                  {['Nº', 'Organização / Utilizador', 'Assunto', 'Prioridade', 'Estado', 'Resp.', 'Data'].map(h => (
+                  {[tr('colNumber'), tr('colOrgUser'), tr('colSubject'), tr('colPriority'), tr('colStatus'), tr('colReplies'), tr('colDate')].map(h => (
                     <th key={h} className="text-left text-xs font-medium text-gray-500 px-4 py-2.5">{h}</th>
                   ))}
                 </tr>
@@ -396,16 +381,16 @@ export default function AdminSupportPage() {
                     </td>
                     <td className="px-4 py-3 max-w-xs">
                       <p className="truncate text-gray-800">{t.subject}</p>
-                      <p className="text-xs text-gray-400">{CAT_LABELS[t.category] ?? t.category}</p>
+                      <p className="text-xs text-gray-400">{categoryName(t.category)}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`text-xs font-semibold ${PRIORITY_COLORS[t.priority] ?? 'text-gray-500'}`}>
-                        {PRIORITY_LABELS[t.priority] ?? t.priority}
+                        {priorityName(t.priority)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] ?? 'bg-gray-100 text-gray-500'}`}>
-                        {STATUS_LABELS[t.status] ?? t.status}
+                        {statusName(t.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">{t._count?.replies ?? 0}</td>
@@ -429,7 +414,7 @@ export default function AdminSupportPage() {
                 <div className="flex items-center gap-2 mb-1">
                   <span className="font-mono text-xs text-gray-400">{selectedTicket.ticketNumber}</span>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[selectedTicket.status] ?? ''}`}>
-                    {STATUS_LABELS[selectedTicket.status]}
+                    {statusName(selectedTicket.status)}
                   </span>
                 </div>
                 <h2 className="text-sm font-semibold text-gray-900 truncate">{selectedTicket.subject}</h2>
@@ -441,14 +426,14 @@ export default function AdminSupportPage() {
                     <User className="w-3 h-3" />{selectedTicket.user?.firstName} {selectedTicket.user?.lastName}
                   </span>
                   <span className="flex items-center gap-1 text-xs text-gray-500">
-                    <Tag className="w-3 h-3" />{CAT_LABELS[selectedTicket.category]}
+                    <Tag className="w-3 h-3" />{categoryName(selectedTicket.category)}
                   </span>
                   <span className={`flex items-center gap-1 text-xs font-semibold ${PRIORITY_COLORS[selectedTicket.priority]}`}>
-                    <Flag className="w-3 h-3" />{PRIORITY_LABELS[selectedTicket.priority]}
+                    <Flag className="w-3 h-3" />{priorityName(selectedTicket.priority)}
                   </span>
                 </div>
               </div>
-              <button onClick={() => setSelectedTicket(null)} className="text-gray-400 hover:text-gray-600 p-1">
+              <button onClick={() => setSelectedTicket(null)} aria-label={tr('close')} className="text-gray-400 hover:text-gray-600 p-1">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -456,10 +441,10 @@ export default function AdminSupportPage() {
 
           {/* Status actions */}
           <div className="px-4 py-2.5 border-b border-gray-100 flex items-center gap-2 flex-wrap shrink-0 bg-gray-50">
-            <span className="text-xs text-gray-500 mr-1">Alterar:</span>
+            <span className="text-xs text-gray-500 mr-1">{tr('change')}</span>
             {isTestTicket && (
               <button onClick={deleteTestTicket} className="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 order-last ml-auto">
-                Apagar (ticket de teste)
+                {tr('deleteTest')}
               </button>
             )}
             {(['IN_PROGRESS', 'WAITING_USER', 'RESOLVED', 'CLOSED'] as const).map(s => (
@@ -473,14 +458,14 @@ export default function AdminSupportPage() {
                     : 'border-gray-200 hover:bg-white bg-transparent'
                 }`}
               >
-                {STATUS_LABELS[s]}
+                {statusName(s)}
               </button>
             ))}
           </div>
 
           {/* Description */}
           <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 shrink-0">
-            <p className="text-xs font-medium text-gray-500 mb-1.5">Descrição original</p>
+            <p className="text-xs font-medium text-gray-500 mb-1.5">{tr('originalDescription')}</p>
             <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{selectedTicket.description}</p>
             <AttachmentList attachments={selectedTicket.attachments} />
             <p className="text-xs text-gray-400 mt-2">{fmtDate(selectedTicket.createdAt)}</p>
@@ -489,7 +474,7 @@ export default function AdminSupportPage() {
           {/* Reply thread */}
           <div className="flex-1 overflow-auto p-4 space-y-3">
             {(selectedTicket.replies ?? []).length === 0 ? (
-              <p className="text-xs text-gray-400 text-center py-4">Sem respostas ainda.</p>
+              <p className="text-xs text-gray-400 text-center py-4">{tr('noReplies')}</p>
             ) : (
               (selectedTicket.replies ?? []).map(r => (
                 <div
@@ -508,12 +493,12 @@ export default function AdminSupportPage() {
                     </span>
                     {['SUPER_ADMIN', 'SUPPORT'].includes(r.author.role) && (
                       <span className="text-xs bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded font-medium">
-                        Suporte iComply
+                        {tr('supportBadge')}
                       </span>
                     )}
                     {r.isInternal && (
                       <span className="text-xs bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded font-medium flex items-center gap-1">
-                        <Lock className="w-2.5 h-2.5" /> Nota Interna
+                        <Lock className="w-2.5 h-2.5" /> {tr('internalNote')}
                       </span>
                     )}
                     <span className="text-xs text-gray-400 ml-auto">{fmtDate(r.createdAt)}</span>
@@ -531,7 +516,7 @@ export default function AdminSupportPage() {
               value={replyBody}
               onChange={e => setReplyBody(e.target.value)}
               onPaste={e => handlePaste(e, files => setReplyAttachments(prev => [...prev, ...files]))}
-              placeholder={isInternal ? 'Nota interna (não visível pelo cliente)...' : 'Escreve a resposta ao cliente...'}
+              placeholder={isInternal ? tr('internalPlaceholder') : tr('replyPlaceholder')}
               rows={3}
               className={`w-full text-sm border rounded-xl px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                 isInternal ? 'border-yellow-300 bg-yellow-50' : 'border-gray-200 bg-white'
@@ -552,7 +537,7 @@ export default function AdminSupportPage() {
                   className="rounded border-gray-300"
                 />
                 <Lock className="w-3.5 h-3.5 text-yellow-600" />
-                Nota interna (só equipa de suporte)
+                {tr('internalCheckbox')}
               </label>
               <button
                 onClick={sendReply}
@@ -560,7 +545,7 @@ export default function AdminSupportPage() {
                 className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-xs font-medium rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
               >
                 <Send className="w-3.5 h-3.5" />
-                {sendingReply ? 'A enviar...' : isInternal ? 'Guardar Nota' : 'Enviar Resposta'}
+                {sendingReply ? tr('sending') : isInternal ? tr('saveNote') : tr('sendReply')}
               </button>
             </div>
           </div>

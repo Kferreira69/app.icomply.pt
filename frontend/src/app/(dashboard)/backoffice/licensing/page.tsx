@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { licensingApi } from '@/lib/api';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import {
   Building2, Users, Euro, TrendingUp, Shield, CheckCircle, XCircle,
   Clock, Edit, ChevronRight, BarChart2, Loader2, AlertCircle,
@@ -64,15 +66,19 @@ function StatCard({ icon: Icon, label, value, sub, color }: { icon: any; label: 
 const FIXED_PLANS = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE'];
 const numOrNull = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v));
 const dateInput = (d: any) => (d ? String(d).slice(0, 10) : '');
-const money = (n: any) => `${Number(n ?? 0).toFixed(2).replace('.', ',')} €`;
-const apiError = (e: any) => {
+const formatAmount = (locale: string, n: any) =>
+  `${new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(Number(n ?? 0))} €`;
+const apiError = (e: any, fallback: string) => {
   const m = e?.response?.data?.message;
-  return Array.isArray(m) ? m.join('; ') : m || e?.message || 'Erro';
+  return Array.isArray(m) ? m.join('; ') : m || e?.message || fallback;
 };
 
 // ── Moloni: artigos e faturação do que venceu ──────────────────
 
 function MoloniPanel() {
+  const t = useTranslations('backofficeLicensing');
+  const locale = useLocale();
+  const money = (n: any) => formatAmount(locale, n);
   const qc = useQueryClient();
   const [show, setShow] = useState(false);
   const [confirm, setConfirm] = useState<'articles' | 'billing' | null>(null);
@@ -101,34 +107,35 @@ function MoloniPanel() {
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Faturação no Moloni</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Os artigos que as faturas usam e a faturação dos clientes cuja data de próxima faturação já chegou.</p>
+          <h2 className="text-base font-semibold text-gray-900">{t('moloni.title')}</h2>
+          <p className="text-xs text-gray-500 mt-0.5">{t('moloni.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { setShow(true); if (show) articles.refetch(); }} disabled={articles.isFetching}
             className={cn(button, 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
             {articles.isFetching && <Loader2 className="w-4 h-4 animate-spin" />}
-            Ver artigos
+            {t('moloni.viewArticles')}
           </button>
           {confirm === 'billing' ? (
             <>
-              <button onClick={() => { setConfirm(null); run.mutate(); }} className={cn(button, 'bg-primary text-white')}>Confirmar: faturar agora</button>
-              <button onClick={() => setConfirm(null)} className={cn(button, 'text-gray-500')}>Cancelar</button>
+              <button onClick={() => { setConfirm(null); run.mutate(); }} className={cn(button, 'bg-primary text-white')}>{t('moloni.confirmBill')}</button>
+              <button onClick={() => setConfirm(null)} className={cn(button, 'text-gray-500')}>{t('cancel')}</button>
             </>
           ) : (
             <button onClick={() => setConfirm('billing')} disabled={run.isPending} className={cn(button, 'bg-gray-100 text-gray-700 hover:bg-gray-200')}>
               {run.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Faturar o que venceu
+              {t('moloni.billDue')}
             </button>
           )}
         </div>
       </div>
 
-      {run.isError && <p className="px-6 py-3 text-sm text-red-600">{apiError(run.error)}</p>}
+      {run.isError && <p className="px-6 py-3 text-sm text-red-600">{apiError(run.error, t('error'))}</p>}
       {run.data && (
         <div className="px-6 py-3 text-sm border-b border-gray-100 space-y-1">
-          <p className="text-gray-700">{run.data.billed.length} fatura(s) criada(s), {run.data.skipped.length} por rever.</p>
+          <p className="text-gray-700">{t('moloni.billResult', { billed: String(run.data.billed.length), skipped: String(run.data.skipped.length) })}</p>
           {run.data.billed.map((b: any) => (
+            // i18n-ignore
             <p key={b.invoiceId} className="text-xs text-gray-500">{b.organization}: {money(b.total)}{b.moloni && <span className="text-red-600"> · Moloni: {b.moloni}</span>}</p>
           ))}
           {run.data.skipped.map((s: any) => <p key={s.organization} className="text-xs text-red-600">{s.organization}: {s.reason}</p>)}
@@ -137,39 +144,39 @@ function MoloniPanel() {
 
       {show && (
         <div className="px-6 py-4 space-y-3">
-          {articles.isError && <p className="text-sm text-red-600">{apiError(articles.error)}</p>}
-          {articles.isFetching && <p className="text-xs text-gray-500">A consultar o Moloni artigo a artigo, pode demorar um minuto.</p>}
+          {articles.isError && <p className="text-sm text-red-600">{apiError(articles.error, t('error'))}</p>}
+          {articles.isFetching && <p className="text-xs text-gray-500">{t('moloni.checking')}</p>}
           {articles.data && (
             <>
               <p className="text-xs text-gray-600 bg-blue-50 rounded-lg px-3 py-2">
-                Ligado à empresa do Moloni <strong>{company?.name}</strong> (NIF {company?.vat}). Os artigos ficam nessa empresa, na categoria «iComply», com referências começadas por «ICY-».
+                {t.rich('moloni.connected', { company: company?.name ?? '', vat: String(company?.vat ?? ''), strong: chunks => <strong>{chunks}</strong> })}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-gray-700">{rows.length - missing.length} de {rows.length} artigos já existem no Moloni.</p>
+                <p className="text-sm text-gray-700">{t('moloni.exist', { existing: String(rows.length - missing.length), total: String(rows.length) })}</p>
                 {missing.length > 0 && (confirm === 'articles' ? (
                   <div className="flex gap-2">
-                    <button onClick={() => { setConfirm(null); create.mutate(); }} className={cn(button, 'bg-primary text-white')}>Confirmar: criar {missing.length} artigos</button>
-                    <button onClick={() => setConfirm(null)} className={cn(button, 'text-gray-500')}>Cancelar</button>
+                    <button onClick={() => { setConfirm(null); create.mutate(); }} className={cn(button, 'bg-primary text-white')}>{t('moloni.confirmCreate', { count: String(missing.length) })}</button>
+                    <button onClick={() => setConfirm(null)} className={cn(button, 'text-gray-500')}>{t('cancel')}</button>
                   </div>
                 ) : (
                   <button onClick={() => setConfirm('articles')} disabled={create.isPending} className={cn(button, 'bg-primary text-white')}>
                     {create.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    Criar os {missing.length} que faltam
+                    {t('moloni.createMissing', { count: String(missing.length) })}
                   </button>
                 ))}
               </div>
-              {create.isPending && <p className="text-xs text-gray-500">A criar no Moloni, artigo a artigo. Pode demorar alguns minutos: não feche a página.</p>}
-              {create.isError && <p className="text-sm text-red-600">{apiError(create.error)}</p>}
+              {create.isPending && <p className="text-xs text-gray-500">{t('moloni.creating')}</p>}
+              {create.isError && <p className="text-sm text-red-600">{apiError(create.error, t('error'))}</p>}
               {create.data && (
                 <div className="text-sm">
-                  <p className="text-green-700">{create.data.created.length} criado(s), {create.data.existing} já existiam.</p>
+                  <p className="text-green-700">{t('moloni.createResult', { created: String(create.data.created.length), existing: String(create.data.existing) })}</p>
                   {create.data.failed.map((f: any) => <p key={f.reference} className="text-xs text-red-600 break-words">{f.reference}: {f.message}</p>)}
                 </div>
               )}
               <div className="max-h-72 overflow-auto border border-gray-100 rounded-lg">
                 <table className="w-full text-xs">
                   <thead className="bg-gray-50 sticky top-0">
-                    <tr className="text-left text-gray-500"><th className="px-3 py-2">Referência</th><th className="px-3 py-2">Nome</th><th className="px-3 py-2 text-right">Preço s/ IVA</th><th className="px-3 py-2">No Moloni</th></tr>
+                    <tr className="text-left text-gray-500"><th className="px-3 py-2">{t('moloni.reference')}</th><th className="px-3 py-2">{t('moloni.name')}</th><th className="px-3 py-2 text-right">{t('moloni.priceNoVat')}</th><th className="px-3 py-2">{t('moloni.inMoloni')}</th></tr>
                   </thead>
                   <tbody>
                     {rows.map((a: any) => (
@@ -177,7 +184,7 @@ function MoloniPanel() {
                         <td className="px-3 py-1.5 font-mono">{a.reference}</td>
                         <td className="px-3 py-1.5">{a.name}</td>
                         <td className="px-3 py-1.5 text-right">{money(a.price)}</td>
-                        <td className="px-3 py-1.5">{a.exists ? <span className="text-green-700">existe</span> : <span className="text-amber-700">falta</span>}</td>
+                        <td className="px-3 py-1.5">{a.exists ? <span className="text-green-700">{t('moloni.exists')}</span> : <span className="text-amber-700">{t('moloni.missing')}</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -194,6 +201,7 @@ function MoloniPanel() {
 // ── Add-on catalogue (superadmin cost/margin editor) ───────────
 
 function AddonCatalogueSection() {
+  const t = useTranslations('backofficeLicensing');
   const qc = useQueryClient();
   const [edits, setEdits] = useState<Record<string, { costPrice?: number; marginMultiplier?: number; monthlyPrice?: number; annualPrice?: number }>>({});
 
@@ -216,9 +224,9 @@ function AddonCatalogueSection() {
   return (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
       <div className="px-6 py-4 border-b border-gray-100">
-        <h2 className="text-base font-semibold text-gray-900">Catálogo de Add-ons — Custo &amp; Margem</h2>
+        <h2 className="text-base font-semibold text-gray-900">{t('addonCost.title')}</h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          Preço de custo (o que a iComply paga ao fornecedor) e multiplicador: quando há custo, o preço de venda é custo × multiplicador, e pode sempre escrevê-lo à mão. A margem mostra o que sobra por mês e em que percentagem do preço.
+          {t('addonCost.intro')}
         </p>
       </div>
       {isLoading ? (
@@ -228,7 +236,7 @@ function AddonCatalogueSection() {
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
-                {['Add-on', 'Custo (€/mês)', 'Multiplicador', 'Preço venda (€/mês)', 'Preço venda (€/ano)', 'Margem (€/mês)', ''].map(h => (
+                {[t('addonCost.addon'), t('addonCost.cost'), t('addonCost.multiplier'), t('addonCost.saleMonthly'), t('addonCost.saleAnnual'), t('addonCost.margin'), ''].map(h => (
                   <th key={h} className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -269,7 +277,7 @@ function AddonCatalogueSection() {
                     </td>
                     <td className="px-4 py-2.5 text-xs whitespace-nowrap">
                       {costPrice > 0 ? <span className={margin < 0 ? 'text-red-600' : 'text-gray-900'}>{margin.toFixed(2)} € · {monthlyPrice > 0 ? Math.round((margin / monthlyPrice) * 100) : 0}%</span>
-                        : <span className="text-gray-400">{item.key === 'identity_verification' ? 'por utilização (abaixo)' : 'custo por preencher'}</span>}
+                        : <span className="text-gray-400">{item.key === 'identity_verification' ? t('addonCost.perUse') : t('addonCost.noCost')}</span>}
                     </td>
                     <td className="px-4 py-2.5">
                       <button
@@ -278,7 +286,7 @@ function AddonCatalogueSection() {
                         className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors',
                           dirty ? 'bg-primary text-white hover:bg-primary/90' : 'bg-gray-100 text-gray-400 cursor-not-allowed')}
                       >
-                        Guardar
+                        {t('save')}
                       </button>
                     </td>
                   </tr>
@@ -295,21 +303,23 @@ function AddonCatalogueSection() {
 
 /** Identity verification is billed per use: cost at the provider, sale price and what is left. */
 function KycMarginTable() {
+  const t = useTranslations('backofficeLicensing');
+  const locale = useLocale();
   const rows = [
-    { label: 'Pessoa (KYC), no pack', cost: KYC_COSTS_USD.individual, price: KYC_PRICING.individual },
-    { label: 'Pessoa (KYC), fora do pack', cost: KYC_COSTS_USD.individual, price: KYC_PRICING.outside.individual },
-    { label: 'Empresa (KYB), no pack', cost: KYC_COSTS_USD.business, price: KYC_PRICING.business },
-    { label: 'Empresa (KYB), fora do pack', cost: KYC_COSTS_USD.business, price: KYC_PRICING.outside.business },
-    { label: 'Sanções / PEP, no pack', cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.sanctions },
-    { label: 'Sanções / PEP, fora do pack', cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.outside.sanctions },
+    { label: t('kycMargin.individualPack'), cost: KYC_COSTS_USD.individual, price: KYC_PRICING.individual },
+    { label: t('kycMargin.individualExtra'), cost: KYC_COSTS_USD.individual, price: KYC_PRICING.outside.individual },
+    { label: t('kycMargin.businessPack'), cost: KYC_COSTS_USD.business, price: KYC_PRICING.business },
+    { label: t('kycMargin.businessExtra'), cost: KYC_COSTS_USD.business, price: KYC_PRICING.outside.business },
+    { label: t('kycMargin.sanctionsPack'), cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.sanctions },
+    { label: t('kycMargin.sanctionsExtra'), cost: KYC_COSTS_USD.sanctions, price: KYC_PRICING.outside.sanctions },
   ];
-  const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
+  const eur = (n: number) => formatAmount(locale, n);
   return (
     <div className="border-t border-gray-100 px-6 py-4 overflow-x-auto">
-      <h3 className="text-sm font-semibold text-gray-900">Verificação de Identidade — custo e margem por utilização</h3>
-      <p className="text-xs text-gray-500 mb-2">Mensalidade de {eur(KYC_PRICING.monthlyFee)} com {eur(KYC_PRICING.includedAmount)} de consumo incluído. Custos de tabela do fornecedor em dólares, convertidos a 1 € = {USD_PER_EUR} USD.</p>
+      <h3 className="text-sm font-semibold text-gray-900">{t('kycMargin.title')}</h3>
+      <p className="text-xs text-gray-500 mb-2">{t('kycMargin.intro', { fee: eur(KYC_PRICING.monthlyFee), included: eur(KYC_PRICING.includedAmount), rate: String(USD_PER_EUR) })}</p>
       <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1.5 pr-3">Serviço</th><th className="pr-3 text-right">Custo (USD)</th><th className="pr-3 text-right">Custo (€)</th><th className="pr-3 text-right">Preço (€)</th><th className="text-right">Margem sobre o custo</th></tr></thead>
+        <thead><tr className="text-left text-xs text-gray-500 border-b"><th className="py-1.5 pr-3">{t('kycMargin.service')}</th><th className="pr-3 text-right">{t('kycMargin.costUsd')}</th><th className="pr-3 text-right">{t('kycMargin.costEur')}</th><th className="pr-3 text-right">{t('kycMargin.price')}</th><th className="text-right">{t('kycMargin.marginOnCost')}</th></tr></thead>
         <tbody>
           {rows.map(r => {
             const cost = r.cost / USD_PER_EUR;
@@ -328,16 +338,17 @@ function KycMarginTable() {
 
 // ── Client drawer ─────────────────────────────────────────────
 
-const MODULE_CATALOGUE_MAP: Record<string, string> = {
-  dashboard: 'Dashboard', diagnostic: 'Diagnóstico', projects: 'Projetos',
-  risks: 'Riscos', evidence: 'Evidências', audits: 'Auditorias', capa: 'CAPA',
-  reports: 'Relatórios', policies: 'Políticas', gdpr: 'GDPR', nis2: 'NIS2',
-  dora: 'DORA', soa: 'ISO 27001 SoA', vendors: 'Fornecedores',
-  whistleblow: 'Denúncias', hr_compliance: 'HR Compliance', ai_governance: 'AI Governance',
-  aiAssistant: 'AI Assistant', trustCenter: 'Trust Center', excelImport: 'Import Excel', translations: 'Traduções',
-};
+/** Module codes with a translated name (messages: backofficeLicensing.module.*); others use the catalogue label. */
+const MODULE_CODES = [
+  'dashboard', 'diagnostic', 'projects', 'risks', 'evidence', 'audits', 'capa', 'reports', 'policies', 'gdpr', 'nis2',
+  'dora', 'soa', 'vendors', 'whistleblow', 'hr_compliance', 'ai_governance', 'aiAssistant', 'trustCenter', 'excelImport', 'translations',
+];
+const INVITE_ROLES = ['ADMIN', 'COMPLIANCE_MANAGER', 'CONSULTANT', 'INTERNAL_AUDITOR', 'EXTERNAL_AUDITOR', 'VIEWER'];
 
 function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
+  const t = useTranslations('backofficeLicensing');
+  const locale = useLocale();
+  const money = (n: any) => formatAmount(locale, n);
   const qc = useQueryClient();
   const { data: licence } = useQuery({
     queryKey: ['license', org.id],
@@ -437,10 +448,8 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
     onSuccess:  refresh,
   });
   const cancelInvoice = (inv: any) => {
-    const warning = inv.moloniId
-      ? '\n\nEsta fatura tem um rascunho no Moloni, que não é apagado daqui: apague-o no Moloni. Se já o finalizou, não anule: emita uma nota de crédito.'
-      : '';
-    if (window.confirm(`Anular a fatura de €${Number(inv.totalAmount).toFixed(2)}?${warning}`)) cancelMutation.mutate(inv.id);
+    const warning = inv.moloniId ? `\n\n${t('draftWarning')}` : '';
+    if (window.confirm(`${t('cancelInvoiceConfirm', { amount: Number(inv.totalAmount).toFixed(2) })}${warning}`)) cancelMutation.mutate(inv.id);
   };
   const addonMutation = useMutation({
     mutationFn: (v: { key: string; enabled: boolean; prices: { price?: number; annualPrice?: number | null } }) =>
@@ -511,11 +520,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
     .reduce((s: number, m: any) => s + Number(moduleMap[m.key]?.[priceField] ?? m[priceField] ?? 0), 0);
 
   const tabs = [
-    { key: 'license',  label: 'Licença',       icon: Settings },
-    { key: 'addons',   label: 'Add-ons',        icon: Package  },
-    { key: 'invoices', label: 'Faturas',        icon: FileText },
-    { key: 'users',    label: 'Utilizadores',   icon: Users    },
-    { key: 'events',   label: 'Histórico',      icon: Activity },
+    { key: 'license',  label: t('tab.license'),  icon: Settings },
+    { key: 'addons',   label: t('tab.addons'),   icon: Package  },
+    { key: 'invoices', label: t('tab.invoices'), icon: FileText },
+    { key: 'users',    label: t('tab.users'),    icon: Users    },
+    { key: 'events',   label: t('tab.events'),   icon: Activity },
   ] as const;
 
   return (
@@ -533,8 +542,10 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
               {licence && <Badge text={licence.status || 'ACTIVE'} className={STATUS_COLORS[licence.status] || ''} />}
             </div>
             <p className="text-xs text-gray-500 mt-0.5 ml-10">
-              {org.industry} · {org.country} · {org._count?.users ?? 0} utilizadores
+              {org.industry} · {org.country} · {t('usersCount', { count: org._count?.users ?? 0 })}
+              {/* i18n-ignore */}
               {licence?.stripeCustomerId && <span className="ml-2 text-green-600">✓ Stripe</span>}
+              {/* i18n-ignore */}
               {licence?.moloniCustomerId && <span className="ml-2 text-blue-600">✓ Moloni</span>}
             </p>
           </div>
@@ -542,7 +553,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
             <button onClick={handleSave} disabled={saveMutation.isPending}
               className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
               {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-              Guardar
+              {t('save')}
             </button>
             <button onClick={onClose} className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-2">×</button>
           </div>
@@ -560,32 +571,32 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
-          {saveMutation.isError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{apiError(saveMutation.error)}</p>}
+          {saveMutation.isError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{apiError(saveMutation.error, t('error'))}</p>}
 
           {/* ── License tab ─────────────────────────────────── */}
           {tab === 'license' && form && (
             <>
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { l: 'Plano',      f: 'plan',         opts: ['FREE','STARTER','PROFESSIONAL','ENTERPRISE','CUSTOM'] },
-                  { l: 'Estado',     f: 'status',       opts: ['ACTIVE','TRIAL','SUSPENDED','CANCELLED','PAST_DUE','EXPIRED'] },
-                  { l: 'Faturação',  f: 'billingCycle', opts: ['MONTHLY','ANNUAL'] },
-                  { l: 'Provider IA', f: 'aiProvider',  opts: ['AUTO','ANTHROPIC','OPENAI'] },
+                  { l: t('field.plan'),         f: 'plan',         opts: ['FREE','STARTER','PROFESSIONAL','ENTERPRISE','CUSTOM'] },
+                  { l: t('field.status'),       f: 'status',       opts: ['ACTIVE','TRIAL','SUSPENDED','CANCELLED','PAST_DUE','EXPIRED'] },
+                  { l: t('field.billingCycle'), f: 'billingCycle', opts: ['MONTHLY','ANNUAL'] },
+                  { l: t('field.aiProvider'),   f: 'aiProvider',   opts: ['AUTO','ANTHROPIC','OPENAI'] },
                 ].map(({ l, f, opts }) => (
                   <div key={f}>
                     <label className="block text-xs font-medium text-gray-500 mb-1">{l}</label>
                     <select value={form[f]}
                       onChange={e => (f === 'plan' ? changePlan(e.target.value) : setForm((p: any) => ({ ...p, [f]: e.target.value })))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                      {opts.map(o => <option key={o} value={o}>{f === 'billingCycle' ? (o === 'ANNUAL' ? 'Anual' : 'Mensal') : o}</option>)}
+                      {opts.map(o => <option key={o} value={o}>{f === 'billingCycle' ? (o === 'ANNUAL' ? t('annual') : t('monthly')) : o}</option>)}
                     </select>
                   </div>
                 ))}
                 {[
-                  { l: 'Modelo IA (override)', f: 'aiModel',      ph: 'ex: gpt-4o-mini', num: false },
-                  { l: 'Máx. utilizadores',    f: 'maxUsers',     ph: '',                num: true  },
-                  { l: 'Storage (GB)',          f: 'maxStorageGb', ph: '',                num: true  },
-                  { l: 'AI Credits',            f: 'maxAiCredits', ph: '',                num: true  },
+                  { l: t('field.aiModel'),   f: 'aiModel',      ph: t('field.aiModelPlaceholder'), num: false },
+                  { l: t('field.maxUsers'),  f: 'maxUsers',     ph: '',                            num: true  },
+                  { l: t('field.storage'),   f: 'maxStorageGb', ph: '',                            num: true  },
+                  { l: t('field.aiCredits'), f: 'maxAiCredits', ph: '',                            num: true  },
                 ].map(({ l, f, ph, num }) => (
                   <div key={f}>
                     <label className="block text-xs font-medium text-gray-500 mb-1">{l}</label>
@@ -595,35 +606,38 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   </div>
                 ))}
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Forma de cobrança</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{t('collectionMethod')}</label>
                   <select value={form.collectionMethod}
                     onChange={e => setForm((p: any) => ({ ...p, collectionMethod: e.target.value }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                    <option value="">Automática (Stripe se já houver subscrição, senão transferência)</option>
-                    <option value="STRIPE">Stripe: o cliente paga online (cartão ou débito direto)</option>
-                    <option value="BANK_TRANSFER">Transferência bancária</option>
+                    <option value="">{t('collectionAuto')}</option>
+                    <option value="STRIPE">{t('collectionStripe')}</option>
+                    <option value="BANK_TRANSFER">{t('collectionTransfer')}</option>
                   </select>
                   {licence?.pastDueSince && (
-                    <p className="text-xs text-red-600 mt-1">Pagamento em falta desde {formatDate(licence.pastDueSince)}.</p>
+                    <p className="text-xs text-red-600 mt-1">{t('pastDueSince', { date: formatDate(licence.pastDueSince) })}</p>
                   )}
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Email de faturação</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{t('billingEmail')}</label>
                   <input value={form.contactEmail} onChange={e => setForm((p: any) => ({ ...p, contactEmail: e.target.value }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                 </div>
                 <div>
+                  {/* i18n-ignore */}
                   <label className="block text-xs font-medium text-gray-500 mb-1">Stripe Customer ID</label>
                   <input value={form.stripeCustomerId} onChange={e => setForm((p: any) => ({ ...p, stripeCustomerId: e.target.value, stripeIdTouched: true }))}
+                    // i18n-ignore
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono text-xs" placeholder="cus_..." />
                 </div>
                 <div>
+                  {/* i18n-ignore */}
                   <label className="block text-xs font-medium text-gray-500 mb-1">Moloni Customer ID</label>
                   <input value={form.moloniCustomerId} onChange={e => setForm((p: any) => ({ ...p, moloniCustomerId: e.target.value }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm font-mono text-xs" />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">Notas internas</label>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{t('internalNotes')}</label>
                   <textarea value={form.notes} rows={2} onChange={e => setForm((p: any) => ({ ...p, notes: e.target.value }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" />
                 </div>
@@ -636,10 +650,10 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-gray-900 flex items-center gap-1.5">
                         <Zap className={cn('w-4 h-4 flex-shrink-0', form.isDemoMode ? 'text-amber-500' : 'text-gray-400')} />
-                        Modo Demo
+                        {t('demoMode')}
                       </p>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        Activa todas as funcionalidades ENTERPRISE para demonstrações. Não substitui o plano real.
+                        {t('demoModeDesc')}
                       </p>
                     </div>
                     <button
@@ -658,25 +672,25 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                 </div>
                 <div className="col-span-2 flex items-center gap-2">
                   <input type="checkbox" id="autoRenew" checked={form.autoRenew} onChange={e => setForm((p: any) => ({ ...p, autoRenew: e.target.checked }))} />
-                  <label htmlFor="autoRenew" className="text-sm text-gray-700">Renovação automática</label>
+                  <label htmlFor="autoRenew" className="text-sm text-gray-700">{t('autoRenew')}</label>
                 </div>
               </div>
 
               {/* Dados que vão na fatura */}
               <div className="rounded-xl border border-gray-200 p-3 space-y-3">
-                <h3 className="text-sm font-semibold text-gray-700">Dados de faturação</h3>
+                <h3 className="text-sm font-semibold text-gray-700">{t('billingData')}</h3>
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { f: 'legalName',    l: 'Nome legal',             wide: true },
-                    { f: 'vatNumber',    l: 'NIF / VAT' },
-                    { f: 'country',      l: 'País (2 letras)' },
-                    { f: 'street',       l: 'Morada',                 wide: true },
-                    { f: 'postalCode',   l: 'Código postal' },
-                    { f: 'city',         l: 'Localidade' },
-                    { f: 'billingEmail', l: 'Email da organização',   wide: true },
-                  ].map(({ f, l, wide }) => (
+                    { f: 'legalName',    wide: true },
+                    { f: 'vatNumber' },
+                    { f: 'country' },
+                    { f: 'street',       wide: true },
+                    { f: 'postalCode' },
+                    { f: 'city' },
+                    { f: 'billingEmail', wide: true },
+                  ].map(({ f, wide }) => (
                     <div key={f} className={wide ? 'col-span-2' : ''}>
-                      <label htmlFor={`billing-${f}`} className="block text-xs font-medium text-gray-500 mb-1">{l}</label>
+                      <label htmlFor={`billing-${f}`} className="block text-xs font-medium text-gray-500 mb-1">{t(`billingField.${f}`)}</label>
                       <input id={`billing-${f}`} value={billingValue(f)}
                         onChange={e => setBillingEdits(p => ({ ...p, [f]: e.target.value }))}
                         className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
@@ -684,12 +698,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   ))}
                 </div>
                 {(!billingValue('vatNumber') || !billingValue('street') || !billingValue('city')) && (
-                  <p className="text-xs text-amber-700">Sem NIF, morada e localidade não é possível faturar no Moloni.</p>
+                  <p className="text-xs text-amber-700">{t('missingBillingData')}</p>
                 )}
                 {form.isDemoMode && (
                   <p className="text-xs text-gray-500">
-                    Para este cliente de demonstração passar a pagante: preencha estes dados, desligue o Modo Demo, escolha o plano e o preço,
-                    deixe ativos só os add-ons contratados, indique a próxima faturação e Guarde.
+                    {t('demoToPaying')}
                   </p>
                 )}
               </div>
@@ -699,41 +712,41 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                 <div className="grid grid-cols-2 gap-3">
                   {fixedPlan && (
                     <div>
-                      <label className="block text-xs font-medium text-gray-500 mb-1">Preço do plano para este cliente (€/{annual ? 'ano' : 'mês'}, sem IVA)</label>
-                      <input type="number" step="0.01" min="0" value={form[negotiatedField]} placeholder={`tabela: ${planInfo?.[priceField] ?? ''}`}
+                      <label className="block text-xs font-medium text-gray-500 mb-1">{annual ? t('planPriceAnnual') : t('planPriceMonthly')}</label>
+                      <input type="number" step="0.01" min="0" value={form[negotiatedField]} placeholder={t('listPrice', { price: String(planInfo?.[priceField] ?? '') })}
                         onChange={e => setForm((p: any) => ({ ...p, [negotiatedField]: e.target.value }))}
                         className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                     </div>
                   )}
                   {annual && (
                     <div>
-                      <label className="block text-xs font-medium text-gray-500 mb-1">Fidelização (anos)</label>
-                      <input type="number" min="1" step="1" value={form.commitmentYears} placeholder="sem fidelização"
+                      <label className="block text-xs font-medium text-gray-500 mb-1">{t('commitment')}</label>
+                      <input type="number" min="1" step="1" value={form.commitmentYears} placeholder={t('noCommitment')}
                         onChange={e => setForm((p: any) => ({ ...p, commitmentYears: e.target.value }))}
                         className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                     </div>
                   )}
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Próxima faturação</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('nextBilling')}</label>
                     <input type="date" value={nextDateValue}
                       onChange={e => setForm((p: any) => ({ ...p, nextBillingDate: e.target.value, nextDateTouched: true }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                 </div>
                 <p className="text-xs text-gray-500">
-                  Fatura-se no início de cada período (pré-pago){annual ? '; com fidelização, uma fatura por ano' : ''}.
-                  {fixedPlan && ' Preço do plano vazio = preço de tabela.'}
+                  {annual ? t('prepaidAnnual') : t('prepaid')}
+                  {fixedPlan && t('emptyPlanPrice')}
                 </p>
               </div>
 
               {/* Modules */}
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-sm font-semibold text-gray-700">Módulos</h3>
-                  <span className="text-xs font-bold text-primary">{fixedPlan ? 'Plano + extras' : 'Módulos'}: {money(total)}/{annual ? 'ano' : 'mês'}</span>
+                  <h3 className="text-sm font-semibold text-gray-700">{t('modules')}</h3>
+                  <span className="text-xs font-bold text-primary">{fixedPlan ? t('planPlusExtras') : t('modules')}: {money(total)}{annual ? t('perYear') : t('perMonth')}</span>
                 </div>
                 {preview && preview.lines.length > 0 && (
-                  <p className="text-xs text-gray-500 mb-2">Próxima fatura, com o que está guardado (inclui add-ons): {money(preview.subtotal)} + IVA = {money(preview.total)}</p>
+                  <p className="text-xs text-gray-500 mb-2">{t('nextInvoiceSummary', { subtotal: money(preview.subtotal), total: money(preview.total) })}</p>
                 )}
                 <div className="space-y-1.5">
                   {catalogue?.modules?.map((mod: any) => {
@@ -747,17 +760,17 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                           {enabled && <CheckCircle className="w-3 h-3 text-white" />}
                         </button>
                         <span className={cn('flex-1 text-sm', enabled ? 'text-gray-900 font-medium' : 'text-gray-500')}>
-                          {MODULE_CATALOGUE_MAP[mod.key] || mod.label}
+                          {MODULE_CODES.includes(mod.key) ? t(`module.${mod.key}`) : mod.label}
                         </span>
                         {included.includes(mod.key) ? (
-                          <span className="text-xs text-gray-400">incluído no plano</span>
+                          <span className="text-xs text-gray-400">{t('includedInPlan')}</span>
                         ) : (
                           <>
                             <span className="text-xs text-gray-400">€</span>
                             <input type="number" step="0.01" min="0" value={price}
                               onChange={e => setModMap(p => ({ ...p, [mod.key]: { ...p[mod.key], module: mod.key, enabled, [priceField]: Number(e.target.value) } }))}
                               className="w-20 border border-gray-200 rounded px-2 py-0.5 text-xs text-right" disabled={!enabled} />
-                            <span className="text-xs text-gray-400">/{annual ? 'ano' : 'mês'}</span>
+                            <span className="text-xs text-gray-400">{annual ? t('perYear') : t('perMonth')}</span>
                           </>
                         )}
                       </div>
@@ -772,9 +785,9 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
           {tab === 'addons' && catalogue && (
             <div className="space-y-2">
               <p className="text-xs text-gray-500">
-                Cada add-on ativo é uma linha da fatura. O preço escrito aqui (€/{annual ? 'ano' : 'mês'}, sem IVA) é o que se fatura a esta organização.
+                {annual ? t('addonsIntroAnnual') : t('addonsIntroMonthly')}
               </p>
-              {addonMutation.isError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{apiError(addonMutation.error)}</p>}
+              {addonMutation.isError && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{apiError(addonMutation.error, t('error'))}</p>}
               {catalogue.addons?.map((addon: any) => {
                 const active = licence?.addons?.find((a: any) => a.addonKey === addon.key);
                 const enabled = active?.enabled ?? false;
@@ -793,19 +806,19 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                     <Package className={cn('w-4 h-4 flex-shrink-0', enabled ? 'text-primary' : 'text-gray-400')} />
                     <div className="flex-1 min-w-0">
                       <p className={cn('text-sm font-medium', enabled ? 'text-gray-900' : 'text-gray-500')}>{addon.label}</p>
-                      <p className="text-xs text-gray-400">tabela: €{addon.monthlyPrice}/mês · €{addon.annualPrice}/ano</p>
+                      <p className="text-xs text-gray-400">{t('addonListPrices', { monthly: String(addon.monthlyPrice), annual: String(addon.annualPrice) })}</p>
                     </div>
                     <div className="flex items-center gap-1">
                       <input type="number" step="0.01" min="0" value={value} placeholder={String(fallback)}
-                        aria-label={`Preço de ${addon.label}`}
+                        aria-label={t('addonPriceAria', { addon: addon.label })}
                         onChange={e => setAddonPrices(p => ({ ...p, [addon.key]: e.target.value }))}
                         className="w-24 border border-gray-200 rounded px-2 py-1 text-xs text-right" />
-                      <span className="text-xs text-gray-400">€/{annual ? 'ano' : 'mês'}</span>
+                      <span className="text-xs text-gray-400">€{annual ? t('perYear') : t('perMonth')}</span>
                     </div>
                     {enabled && typed !== undefined && (
                       <button onClick={() => addonMutation.mutate({ key: addon.key, enabled: true, prices })} disabled={addonMutation.isPending}
                         className="px-3 py-1 rounded-lg text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200">
-                        Guardar preço
+                        {t('savePrice')}
                       </button>
                     )}
                     <button
@@ -813,7 +826,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                       disabled={addonMutation.isPending}
                       className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors', enabled ? 'bg-primary text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300')}
                     >
-                      {enabled ? 'Activo' : 'Activar'}
+                      {enabled ? t('addonActive') : t('addonActivate')}
                     </button>
                   </div>
                 );
@@ -827,7 +840,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
               {/* O que a próxima fatura leva */}
               {preview && (
                 <div className="rounded-xl border border-gray-200 p-4 space-y-1">
-                  <h3 className="text-sm font-semibold text-gray-700">Próxima fatura (com o que está guardado)</h3>
+                  <h3 className="text-sm font-semibold text-gray-700">{t('invoice.next')}</h3>
                   {preview.lines.map((l: any) => (
                     <div key={l.reference} className="flex justify-between gap-3 text-xs text-gray-700">
                       <span><span className="font-mono text-gray-400 mr-2">{l.reference}</span>{l.name}</span>
@@ -836,11 +849,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   ))}
                   {preview.lines.length > 0 ? (
                     <div className="border-t border-gray-100 pt-1 text-sm text-right">
-                      <p className="text-xs text-gray-500">Sem IVA {money(preview.subtotal)} · IVA {preview.taxRate} % {money(preview.taxAmount)}</p>
-                      <p className="font-bold text-gray-900">Total {money(preview.total)}</p>
+                      <p className="text-xs text-gray-500">{t('invoice.totals', { subtotal: money(preview.subtotal), rate: String(preview.taxRate), tax: money(preview.taxAmount) })}</p>
+                      <p className="font-bold text-gray-900">{t('invoice.total', { total: money(preview.total) })}</p>
                     </div>
                   ) : (
-                    <p className="text-xs text-gray-500">Nada a faturar com os dados atuais.</p>
+                    <p className="text-xs text-gray-500">{t('invoice.nothing')}</p>
                   )}
                   {preview.vatNote && <p className="text-xs text-amber-700">{preview.vatNote}</p>}
                 </div>
@@ -848,29 +861,29 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
 
               {form?.isDemoMode && (
                 <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
-                  Cliente em Modo Demo: não entra na faturação automática. Uma fatura criada aqui é enviada ao Moloni como a de qualquer cliente.
+                  {t('invoice.demoNotice')}
                 </p>
               )}
 
               {/* Create invoice form */}
               <div className="bg-gray-50 rounded-xl p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-gray-700">Nova Fatura</h3>
+                <h3 className="text-sm font-semibold text-gray-700">{t('invoice.new')}</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2">
                     <input value={invoiceForm.description} onChange={e => setInvoiceForm(p => ({ ...p, description: e.target.value }))}
-                      placeholder="Descrição (vazio: plano e período)"
+                      placeholder={t('invoice.descriptionPlaceholder')}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <input type="date" value={invoiceForm.dueDate} onChange={e => setInvoiceForm(p => ({ ...p, dueDate: e.target.value }))}
                     className="border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   <div className="flex items-center gap-2">
                     <input type="checkbox" id="sendMoloni" checked={invoiceForm.sendToMoloni} onChange={e => setInvoiceForm(p => ({ ...p, sendToMoloni: e.target.checked }))} />
-                    <label htmlFor="sendMoloni" className="text-xs text-gray-600">Enviar para Moloni (série ICY)</label>
+                    <label htmlFor="sendMoloni" className="text-xs text-gray-600">{t('invoice.sendMoloni')}</label>
                   </div>
                   {savedNextDate && (
                     <label className="col-span-2 flex items-center gap-2 text-xs text-gray-600">
                       <input type="checkbox" checked={advanceNext} onChange={e => setInvoiceForm(p => ({ ...p, advance: e.target.checked }))} />
-                      É a fatura do período que começa em {formatDate(licence.nextBillingDate)} (a próxima faturação avança)
+                      {t('invoice.advance', { date: formatDate(licence.nextBillingDate) })}
                     </label>
                   )}
                 </div>
@@ -883,22 +896,23 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   })}
                   className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium">
                   {invoiceMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                  Criar fatura
+                  {t('invoice.create')}
                 </button>
-                {invoiceMutation.isError && <p className="text-sm text-red-600">{apiError(invoiceMutation.error)}</p>}
+                {invoiceMutation.isError && <p className="text-sm text-red-600">{apiError(invoiceMutation.error, t('error'))}</p>}
                 {invoiceMutation.data?.moloni && (invoiceMutation.data.moloni.ok
-                  ? <p className="text-sm text-green-700">Fatura criada e enviada ao Moloni.</p>
-                  : <p className="text-sm text-red-600 break-words">Fatura criada na app, mas o Moloni recusou: {invoiceMutation.data.moloni.message}</p>)}
+                  ? <p className="text-sm text-green-700">{t('invoice.sentMoloni')}</p>
+                  : <p className="text-sm text-red-600 break-words">{t('invoice.refusedMoloni', { message: String(invoiceMutation.data.moloni.message ?? '') })}</p>)}
               </div>
 
+              {/* i18n-ignore */}
               {emitMutation.data && !emitMutation.data.ok && <p className="text-sm text-red-600 break-words">Moloni: {emitMutation.data.message}</p>}
-              {emitMutation.isError && <p className="text-sm text-red-600">{apiError(emitMutation.error)}</p>}
-              {cancelMutation.isError && <p className="text-sm text-red-600">{apiError(cancelMutation.error)}</p>}
+              {emitMutation.isError && <p className="text-sm text-red-600">{apiError(emitMutation.error, t('error'))}</p>}
+              {cancelMutation.isError && <p className="text-sm text-red-600">{apiError(cancelMutation.error, t('error'))}</p>}
               {cancelMutation.data && (
                 <p className="text-sm text-gray-700">
-                  Fatura anulada.
-                  {cancelMutation.data.nextBillingDate && ` A próxima faturação voltou a ${formatDate(cancelMutation.data.nextBillingDate)}.`}
-                  {cancelMutation.data.moloniDraft && ' Falta apagar o rascunho no Moloni.'}
+                  {t('invoice.cancelled')}
+                  {cancelMutation.data.nextBillingDate && t('invoice.nextRestored', { date: formatDate(cancelMutation.data.nextBillingDate) })}
+                  {cancelMutation.data.moloniDraft && t('invoice.deleteDraft')}
                 </p>
               )}
 
@@ -908,13 +922,14 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   <div key={inv.id} className="p-3 bg-gray-50 rounded-xl space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-gray-800 truncate">{inv.description || `Fatura ${inv.id.slice(-6)}`}</p>
+                      <p className="text-sm font-medium text-gray-800 truncate">{inv.description || t('invoice.fallbackName', { id: inv.id.slice(-6) })}</p>
                       <p className="text-xs text-gray-400">
                         {formatDate(inv.createdAt)}
                         {inv.moloniDocNo && <span className="ml-2 text-blue-600">#{inv.moloniDocNo}</span>}
-                        {inv.moloniReceiptNo && <span className="ml-2 text-green-600">Recibo #{inv.moloniReceiptNo}</span>}
+                        {inv.moloniReceiptNo && <span className="ml-2 text-green-600">{t('invoice.receipt', { number: String(inv.moloniReceiptNo) })}</span>}
+                        {/* i18n-ignore */}
                         {inv.stripePaymentIntentId && <span className="ml-2 text-violet-600">✓ Stripe</span>}
-                        {inv.moloniId && !inv.moloniDocNo && <span className="ml-2 text-blue-600">rascunho no Moloni</span>}
+                        {inv.moloniId && !inv.moloniDocNo && <span className="ml-2 text-blue-600">{t('invoice.moloniDraft')}</span>}
                       </p>
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
@@ -923,19 +938,19 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                       {!inv.moloniId && inv.status !== 'CANCELLED' && Array.isArray(inv.lines) && (
                         <button onClick={() => emitMutation.mutate(inv.id)} disabled={emitMutation.isPending}
                           className="text-xs text-blue-700 bg-blue-100 hover:bg-blue-200 px-2 py-1 rounded-lg transition-colors">
-                          Enviar ao Moloni
+                          {t('invoice.emit')}
                         </button>
                       )}
                       {inv.status !== 'PAID' && inv.status !== 'CANCELLED' && (
                         <button onClick={() => markPaidMutation.mutate(inv.id)}
                           className="text-xs text-green-700 bg-green-100 hover:bg-green-200 px-2 py-1 rounded-lg transition-colors">
-                          Marcar pago
+                          {t('invoice.markPaid')}
                         </button>
                       )}
                       {!['PAID', 'SENT', 'CANCELLED'].includes(inv.status) && !inv.moloniDocNo && !inv.stripeInvoiceId && (
                         <button onClick={() => cancelInvoice(inv)} disabled={cancelMutation.isPending}
                           className="text-xs text-red-700 bg-red-50 hover:bg-red-100 px-2 py-1 rounded-lg transition-colors">
-                          Anular
+                          {t('invoice.void')}
                         </button>
                       )}
                     </div>
@@ -961,37 +976,30 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
             <div className="space-y-4">
               {/* Invite form */}
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-3">
-                <p className="text-sm font-semibold text-blue-900">Convidar utilizador</p>
+                <p className="text-sm font-semibold text-blue-900">{t('invite.title')}</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Email *</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('invite.email')}</label>
                     <input value={inviteForm.email} onChange={e => setInviteForm(p => ({ ...p, email: e.target.value }))}
-                      placeholder="email@empresa.pt" type="email"
+                      placeholder={t('invite.emailPlaceholder')} type="email"
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Função</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('invite.role')}</label>
                     <select value={inviteForm.role} onChange={e => setInviteForm(p => ({ ...p, role: e.target.value }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
-                      {[
-                        { v: 'ADMIN',              l: 'Administrador' },
-                        { v: 'COMPLIANCE_MANAGER', l: 'Compliance Manager' },
-                        { v: 'CONSULTANT',         l: 'Consultor / Implementador' },
-                        { v: 'INTERNAL_AUDITOR',   l: 'Auditor Interno' },
-                        { v: 'EXTERNAL_AUDITOR',   l: 'Auditor Externo' },
-                        { v: 'VIEWER',             l: 'Observador (só leitura)' },
-                      ].map(r => <option key={r.v} value={r.v}>{r.l}</option>)}
+                      {INVITE_ROLES.map(role => <option key={role} value={role}>{t(`role.${role}`)}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Primeiro nome</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('invite.firstName')}</label>
                     <input value={inviteForm.firstName} onChange={e => setInviteForm(p => ({ ...p, firstName: e.target.value }))}
-                      placeholder="João" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                      placeholder={t('invite.firstNamePlaceholder')} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Apelido</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('invite.lastName')}</label>
                     <input value={inviteForm.lastName} onChange={e => setInviteForm(p => ({ ...p, lastName: e.target.value }))}
-                      placeholder="Silva" className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                      placeholder={t('invite.lastNamePlaceholder')} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                 </div>
                 {inviteError && <p className="text-xs text-red-600">{inviteError}</p>}
@@ -1005,13 +1013,13 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                       setInviteForm({ email: '', firstName: '', lastName: '', role: 'ADMIN' });
                       refetchUsers();
                     } catch (e: any) {
-                      setInviteError(e?.response?.data?.message || 'Erro ao convidar');
+                      setInviteError(e?.response?.data?.message || t('invite.failed'));
                     } finally { setInviting(false); }
                   }}
                   className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
                 >
                   {inviting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                  Enviar convite
+                  {t('invite.send')}
                 </button>
               </div>
 
@@ -1020,7 +1028,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                 {!orgUsers ? (
                   <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-gray-400" /></div>
                 ) : orgUsers.length === 0 ? (
-                  <p className="text-sm text-gray-400 text-center py-6">Sem utilizadores nesta organização</p>
+                  <p className="text-sm text-gray-400 text-center py-6">{t('noUsers')}</p>
                 ) : orgUsers.map((u: any) => (
                   <div key={u.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary flex-shrink-0">
@@ -1050,7 +1058,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
           {tab === 'events' && (
             <div className="space-y-2">
               {(licence?.events || []).length === 0 ? (
-                <p className="text-sm text-gray-400 text-center py-8">Sem eventos registados</p>
+                <p className="text-sm text-gray-400 text-center py-8">{t('noEvents')}</p>
               ) : (
                 (licence?.events || []).map((ev: any) => (
                   <div key={ev.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
@@ -1085,6 +1093,8 @@ const EMPTY_NEW_CLIENT = {
 };
 
 export default function LicensingPage() {
+  const t = useTranslations('backofficeLicensing');
+  const locale = useLocale();
   const { user } = useAuthStore();
   const qc = useQueryClient();
   const [selectedOrg, setSelectedOrg]   = useState<any>(null);
@@ -1120,8 +1130,8 @@ export default function LicensingPage() {
     return (
       <div className="flex flex-col items-center justify-center h-96 text-center">
         <Shield className="w-12 h-12 text-gray-300 mb-4" />
-        <h2 className="text-lg font-semibold text-gray-600">Acesso Restrito</h2>
-        <p className="text-sm text-gray-400 mt-1">Área exclusiva da Contemporary Constellation</p>
+        <h2 className="text-lg font-semibold text-gray-600">{t('restrictedTitle')}</h2>
+        <p className="text-sm text-gray-400 mt-1">{t('restrictedDesc')}</p>
       </div>
     );
   }
@@ -1140,16 +1150,16 @@ export default function LicensingPage() {
 
       {/* ── KPI strip ─────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Building2}   label="Total clientes"      value={stats?.totalOrgs ?? '—'}  color="bg-blue-50 text-blue-600" />
-        <StatCard icon={CheckCircle} label="Licenças activas"    value={stats?.activeOrgs ?? '—'} sub={`${stats?.trialOrgs ?? 0} em trial`} color="bg-green-50 text-green-600" />
-        <StatCard icon={TrendingUp}  label="MRR estimado"        value={`€${mrr.toLocaleString()}`} sub={`ARR ≈ €${arr.toLocaleString()}`} color="bg-purple-50 text-purple-600" />
-        <StatCard icon={Euro}        label="Receita paga (total)" value={`€${Number(stats?.totalRevenue ?? 0).toFixed(0)}`} sub={`€${Number(stats?.pendingRevenue ?? 0).toFixed(0)} pendente`} color="bg-amber-50 text-amber-600" />
+        <StatCard icon={Building2}   label={t('kpi.totalClients')}      value={stats?.totalOrgs ?? '—'}  color="bg-blue-50 text-blue-600" />
+        <StatCard icon={CheckCircle} label={t('kpi.activeLicences')}    value={stats?.activeOrgs ?? '—'} sub={t('kpi.inTrial', { count: String(stats?.trialOrgs ?? 0) })} color="bg-green-50 text-green-600" />
+        <StatCard icon={TrendingUp}  label={t('kpi.mrr')}        value={`€${mrr.toLocaleString(intlLocale(locale))}`} sub={`ARR ≈ €${arr.toLocaleString(intlLocale(locale))}`} color="bg-purple-50 text-purple-600" />
+        <StatCard icon={Euro}        label={t('kpi.revenue')} value={`€${Number(stats?.totalRevenue ?? 0).toFixed(0)}`} sub={t('kpi.pending', { amount: Number(stats?.pendingRevenue ?? 0).toFixed(0) })} color="bg-amber-50 text-amber-600" />
       </div>
 
       {/* ── Plan distribution ─────────────────────────────────── */}
       {stats?.planDistribution && stats.planDistribution.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Distribuição por Plano</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">{t('planDistribution')}</h3>
           <div className="flex items-end gap-3 h-16">
             {stats.planDistribution.map((p: any) => {
               const maxCount = Math.max(...stats.planDistribution.map((x: any) => x._count));
@@ -1170,20 +1180,20 @@ export default function LicensingPage() {
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-gray-900">Clientes / Organizações</h2>
-            <p className="text-xs text-gray-500 mt-0.5">{filtered.length} de {(clients || []).length} organizações</p>
+            <h2 className="text-base font-semibold text-gray-900">{t('clientsTitle')}</h2>
+            <p className="text-xs text-gray-500 mt-0.5">{t('clientsCount', { shown: String(filtered.length), total: String((clients || []).length) })}</p>
           </div>
           <div className="flex items-center gap-2">
             <select value={planFilter} onChange={e => setPlanFilter(e.target.value)}
               className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-600">
-              <option value="ALL">Todos os planos</option>
+              <option value="ALL">{t('allPlans')}</option>
               {['FREE','STARTER','PROFESSIONAL','ENTERPRISE','CUSTOM'].map(p => <option key={p} value={p}>{p}</option>)}
             </select>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Pesquisar..."
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('search')}
               className="border border-gray-200 rounded-lg px-3 py-2 text-sm w-48 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
             <button onClick={() => setShowNewModal(true)}
               className="flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 whitespace-nowrap">
-              <Plus className="w-4 h-4" /> Nova Organização
+              <Plus className="w-4 h-4" /> {t('newOrg.title')}
             </button>
           </div>
         </div>
@@ -1197,7 +1207,7 @@ export default function LicensingPage() {
             <table className="w-full">
               <thead>
                 <tr className="bg-gray-50 border-b border-gray-100">
-                  {['Cliente', 'Plano', 'Estado', 'Módulos', 'Add-ons', 'Utilizadores', 'MRR', 'Faturação', ''].map(h => (
+                  {[t('column.client'), t('field.plan'), t('field.status'), t('modules'), t('column.addons'), t('column.users'), t('column.mrr'), t('field.billingCycle'), ''].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -1227,19 +1237,21 @@ export default function LicensingPage() {
                         <Badge text={lic?.plan || 'FREE'} className={PLAN_COLORS[lic?.plan] || 'bg-gray-100 text-gray-600'} />
                       </td>
                       <td className="px-4 py-3">
-                        <Badge text={lic?.status || 'NO LICENSE'} className={STATUS_COLORS[lic?.status] || 'bg-gray-100 text-gray-500'} />
+                        <Badge text={lic?.status || t('noLicence')} className={STATUS_COLORS[lic?.status] || 'bg-gray-100 text-gray-500'} />
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-700">{enabledModules.length}</td>
                       <td className="px-4 py-3 text-sm text-gray-700">{enabledAddons.length}</td>
                       <td className="px-4 py-3">
                         <span className="text-sm text-gray-700">{org._count?.users ?? 0} / {lic?.maxUsers ?? org.maxUsers ?? 5}</span>
                       </td>
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-900">€{Number(org.mrr ?? 0).toLocaleString('pt-PT')}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-gray-900">€{Number(org.mrr ?? 0).toLocaleString(intlLocale(locale))}</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1">
+                          {/* i18n-ignore */}
                           {hasStripe && <span className="text-xs bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded">Stripe</span>}
+                          {/* i18n-ignore */}
                           {hasMoloni && <span className="text-xs bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">Moloni</span>}
-                          {!hasStripe && !hasMoloni && <span className="text-xs text-gray-400">Manual</span>}
+                          {!hasStripe && !hasMoloni && <span className="text-xs text-gray-400">{t('manual')}</span>}
                         </div>
                       </td>
                       <td className="px-4 py-3">
@@ -1268,27 +1280,27 @@ export default function LicensingPage() {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between rounded-t-2xl">
               <div>
-                <h2 className="text-base font-bold text-gray-900">Nova Organização</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Criar tenant + convidar primeiro administrador</p>
+                <h2 className="text-base font-bold text-gray-900">{t('newOrg.title')}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{t('newOrg.subtitle')}</p>
               </div>
               <button onClick={() => setShowNewModal(false)} className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1">×</button>
             </div>
             <div className="p-6 space-y-5">
               {/* Org info */}
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Dados da Organização</p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">{t('newOrg.orgData')}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Nome da empresa *</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('newOrg.companyName')}</label>
                     <input value={newForm.name} onChange={e => setNewForm(p => ({ ...p, name: e.target.value }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
-                      placeholder="Ex: Empresa ABC, Lda" />
+                      placeholder={t('newOrg.companyPlaceholder')} />
                   </div>
                   {[
-                    { l: 'Sector', f: 'industry', ph: 'TECHNOLOGY, FINANCE, HEALTH...' },
-                    { l: 'País', f: 'country', ph: 'PT' },
-                    { l: 'NIF/VAT', f: 'vatNumber', ph: '123456789' },
-                    { l: 'Website', f: 'website', ph: 'https://...' },
+                    { l: t('newOrg.industry'), f: 'industry', ph: 'TECHNOLOGY, FINANCE, HEALTH...' }, // i18n-ignore
+                    { l: t('newOrg.country'), f: 'country', ph: 'PT' },
+                    { l: t('newOrg.vat'), f: 'vatNumber', ph: '123456789' },
+                    { l: t('newOrg.website'), f: 'website', ph: 'https://...' },
                   ].map(({ l, f, ph }) => (
                     <div key={f}>
                       <label className="block text-xs font-medium text-gray-500 mb-1">{l}</label>
@@ -1297,12 +1309,12 @@ export default function LicensingPage() {
                     </div>
                   ))}
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Email de faturação</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('billingEmail')}</label>
                     <input type="email" value={newForm.billingEmail} onChange={e => setNewForm(p => ({ ...p, billingEmail: e.target.value }))}
-                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="billing@empresa.pt" />
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder={t('newOrg.billingPlaceholder')} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Plano inicial</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('newOrg.initialPlan')}</label>
                     <select value={newForm.plan} onChange={e => setNewForm(p => ({ ...p, plan: e.target.value }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
                       {['FREE','STARTER','PROFESSIONAL','ENTERPRISE'].map(p => <option key={p} value={p}>{p}</option>)}
@@ -1313,27 +1325,27 @@ export default function LicensingPage() {
                       className={cn('relative w-10 h-5 rounded-full transition-colors', newForm.isDemoMode ? 'bg-amber-500' : 'bg-gray-300')}>
                       <span className={cn('absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform', newForm.isDemoMode ? 'translate-x-5' : 'translate-x-0.5')} />
                     </button>
-                    <label className="text-sm text-gray-700">Modo Demo</label>
+                    <label className="text-sm text-gray-700">{t('demoMode')}</label>
                   </div>
                 </div>
               </div>
 
               {/* Admin user */}
               <div>
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Primeiro Administrador <span className="text-gray-400 font-normal">(opcional)</span></p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">{t('newOrg.firstAdmin')} <span className="text-gray-400 font-normal">{t('newOrg.optional')}</span></p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2">
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Email</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('newOrg.email')}</label>
                     <input type="email" value={newForm.adminEmail} onChange={e => setNewForm(p => ({ ...p, adminEmail: e.target.value }))}
-                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="admin@empresa.pt" />
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder={t('newOrg.adminPlaceholder')} />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Primeiro nome</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('invite.firstName')}</label>
                     <input value={newForm.adminFirstName} onChange={e => setNewForm(p => ({ ...p, adminFirstName: e.target.value }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Último nome</label>
+                    <label className="block text-xs font-medium text-gray-500 mb-1">{t('newOrg.lastName')}</label>
                     <input value={newForm.adminLastName} onChange={e => setNewForm(p => ({ ...p, adminLastName: e.target.value }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
                   </div>
@@ -1341,25 +1353,25 @@ export default function LicensingPage() {
                 {newForm.adminEmail && (
                   <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
                     <CheckCircle className="w-3.5 h-3.5" />
-                    Será enviado convite por email para <strong>{newForm.adminEmail}</strong>
+                    {t.rich('newOrg.inviteNotice', { email: newForm.adminEmail, strong: chunks => <strong>{chunks}</strong> })}
                   </p>
                 )}
               </div>
 
               {createClientMutation.isError && (
                 <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">
-                  {(createClientMutation.error as any)?.response?.data?.message || 'Erro ao criar organização'}
+                  {(createClientMutation.error as any)?.response?.data?.message || t('newOrg.failed')}
                 </p>
               )}
             </div>
             <div className="sticky bottom-0 bg-white border-t px-6 py-4 flex justify-end gap-3 rounded-b-2xl">
-              <button onClick={() => setShowNewModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">Cancelar</button>
+              <button onClick={() => setShowNewModal(false)} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900">{t('cancel')}</button>
               <button
                 onClick={() => createClientMutation.mutate(newForm)}
                 disabled={!newForm.name.trim() || createClientMutation.isPending}
                 className="flex items-center gap-1.5 bg-primary text-white px-5 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
                 {createClientMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                Criar Organização
+                {t('newOrg.create')}
               </button>
             </div>
           </div>

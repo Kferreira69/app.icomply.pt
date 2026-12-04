@@ -10,6 +10,16 @@ import {
   Star,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocale, useTranslations } from 'next-intl';
+import { integrationDescriptionsPt, type IntegrationDescriptions } from './descriptions.pt';
+import { integrationDescriptionsEn } from './descriptions.en';
+import { integrationDescriptionsEs } from './descriptions.es';
+import { integrationDescriptionsFr } from './descriptions.fr';
+
+const DESCRIPTIONS: Record<string, IntegrationDescriptions> = {
+  pt: integrationDescriptionsPt, en: integrationDescriptionsEn, es: integrationDescriptionsEs, fr: integrationDescriptionsFr,
+};
+const useDescriptions = () => DESCRIPTIONS[useLocale()] ?? integrationDescriptionsPt;
 
 // ─── Integration catalog ──────────────────────────────────────────────────────
 
@@ -18,168 +28,167 @@ type IntegrationEntry = {
   name: string;
   category: string;
   type: 'native' | 'truto';
-  description: string;
   popular?: boolean;
 };
 
 const CATALOG: IntegrationEntry[] = [
   // IAM
-  { key: 'okta', name: 'Okta', category: 'iam', type: 'truto', description: 'Identity & Access Management — utilizadores, grupos, MFA, SSO', popular: true },
-  { key: 'entra-id', name: 'Microsoft Entra ID', category: 'iam', type: 'native', description: 'Azure AD — auditoria de acessos, utilizadores, sign-in logs', popular: true },
-  { key: 'google-workspace', name: 'Google Workspace', category: 'iam', type: 'truto', description: 'Contas, grupos, auditoria de actividade, políticas de segurança', popular: true },
-  { key: 'jumpcloud', name: 'JumpCloud', category: 'iam', type: 'truto', description: 'Directório de utilizadores, dispositivos, políticas' },
-  { key: 'onelogin', name: 'OneLogin', category: 'iam', type: 'truto', description: 'SSO events, utilizadores, grupos' },
-  { key: 'duo', name: 'Duo Security', category: 'iam', type: 'truto', description: 'MFA events, dispositivos confiáveis, bypass codes' },
-  { key: 'auth0', name: 'Auth0', category: 'iam', type: 'truto', description: 'Logs de autenticação, utilizadores, aplicações' },
-  { key: 'aws-iam', name: 'AWS IAM', category: 'iam', type: 'truto', description: 'Policies, roles, utilizadores, access keys' },
-  { key: 'keycloak', name: 'Keycloak', category: 'iam', type: 'truto', description: 'Realm events, utilizadores, sessões' },
-  { key: 'cyberark', name: 'CyberArk', category: 'iam', type: 'truto', description: 'Privileged sessions, vault accounts' },
-  { key: 'sailpoint', name: 'SailPoint', category: 'iam', type: 'truto', description: 'Identity governance, access certifications' },
-  { key: 'beyondtrust', name: 'BeyondTrust', category: 'iam', type: 'truto', description: 'Privileged access sessions, password safe' },
-  { key: 'hashicorp-vault', name: 'HashiCorp Vault', category: 'iam', type: 'truto', description: 'Audit logs, secrets access, policies' },
-  { key: 'cloudflare-access', name: 'Cloudflare Access', category: 'iam', type: 'truto', description: 'Access logs, políticas Zero Trust' },
-  { key: 'zscaler', name: 'Zscaler', category: 'iam', type: 'truto', description: 'ZTNA access logs, políticas de acesso' },
-  { key: '1password', name: '1Password Teams', category: 'iam', type: 'truto', description: 'Audit events, vault access, team memberships' },
-  { key: 'ping-identity', name: 'Ping Identity', category: 'iam', type: 'truto', description: 'SSO events, identity policies' },
-  { key: 'forgerock', name: 'ForgeRock', category: 'iam', type: 'truto', description: 'Identity events, access logs' },
+  { key: 'okta', name: 'Okta', category: 'iam', type: 'truto', popular: true },
+  { key: 'entra-id', name: 'Microsoft Entra ID', category: 'iam', type: 'native', popular: true },
+  { key: 'google-workspace', name: 'Google Workspace', category: 'iam', type: 'truto', popular: true },
+  { key: 'jumpcloud', name: 'JumpCloud', category: 'iam', type: 'truto' },
+  { key: 'onelogin', name: 'OneLogin', category: 'iam', type: 'truto' },
+  { key: 'duo', name: 'Duo Security', category: 'iam', type: 'truto' },
+  { key: 'auth0', name: 'Auth0', category: 'iam', type: 'truto' },
+  { key: 'aws-iam', name: 'AWS IAM', category: 'iam', type: 'truto' },
+  { key: 'keycloak', name: 'Keycloak', category: 'iam', type: 'truto' },
+  { key: 'cyberark', name: 'CyberArk', category: 'iam', type: 'truto' },
+  { key: 'sailpoint', name: 'SailPoint', category: 'iam', type: 'truto' },
+  { key: 'beyondtrust', name: 'BeyondTrust', category: 'iam', type: 'truto' },
+  { key: 'hashicorp-vault', name: 'HashiCorp Vault', category: 'iam', type: 'truto' },
+  { key: 'cloudflare-access', name: 'Cloudflare Access', category: 'iam', type: 'truto' },
+  { key: 'zscaler', name: 'Zscaler', category: 'iam', type: 'truto' },
+  { key: '1password', name: '1Password Teams', category: 'iam', type: 'truto' },
+  { key: 'ping-identity', name: 'Ping Identity', category: 'iam', type: 'truto' },
+  { key: 'forgerock', name: 'ForgeRock', category: 'iam', type: 'truto' },
   // MDM
-  { key: 'jamf', name: 'Jamf Pro', category: 'mdm', type: 'truto', description: 'Dispositivos Apple, compliance status, patches, encriptação', popular: true },
-  { key: 'intune', name: 'Microsoft Intune', category: 'mdm', type: 'truto', description: 'Dispositivos Windows/iOS/Android, compliance policies', popular: true },
-  { key: 'kandji', name: 'Kandji', category: 'mdm', type: 'truto', description: 'Dispositivos Apple, blueprints, compliance checks' },
-  { key: 'workspace-one', name: 'VMware Workspace ONE', category: 'mdm', type: 'truto', description: 'Dispositivos multi-OS, compliance policies, apps' },
-  { key: 'mosyle', name: 'Mosyle', category: 'mdm', type: 'truto', description: 'Dispositivos Apple, segurança, compliance' },
-  { key: 'addigy', name: 'Addigy', category: 'mdm', type: 'truto', description: 'Dispositivos macOS, patches, compliance' },
-  { key: 'simplemdm', name: 'SimpleMDM', category: 'mdm', type: 'truto', description: 'Dispositivos Apple, perfis, apps' },
-  { key: 'hexnode', name: 'Hexnode', category: 'mdm', type: 'truto', description: 'Dispositivos multi-OS, políticas, compliance' },
-  { key: 'soti', name: 'SOTI MobiControl', category: 'mdm', type: 'truto', description: 'Dispositivos enterprise, compliance, segurança' },
-  { key: 'meraki-mdm', name: 'Cisco Meraki MDM', category: 'mdm', type: 'truto', description: 'Dispositivos, perfis, compliance' },
-  { key: 'esper', name: 'Esper', category: 'mdm', type: 'truto', description: 'Dispositivos Android, compliance, kiosk mode' },
-  { key: 'miradore', name: 'Miradore', category: 'mdm', type: 'truto', description: 'Dispositivos multi-OS, compliance, inventário' },
+  { key: 'jamf', name: 'Jamf Pro', category: 'mdm', type: 'truto', popular: true },
+  { key: 'intune', name: 'Microsoft Intune', category: 'mdm', type: 'truto', popular: true },
+  { key: 'kandji', name: 'Kandji', category: 'mdm', type: 'truto' },
+  { key: 'workspace-one', name: 'VMware Workspace ONE', category: 'mdm', type: 'truto' },
+  { key: 'mosyle', name: 'Mosyle', category: 'mdm', type: 'truto' },
+  { key: 'addigy', name: 'Addigy', category: 'mdm', type: 'truto' },
+  { key: 'simplemdm', name: 'SimpleMDM', category: 'mdm', type: 'truto' },
+  { key: 'hexnode', name: 'Hexnode', category: 'mdm', type: 'truto' },
+  { key: 'soti', name: 'SOTI MobiControl', category: 'mdm', type: 'truto' },
+  { key: 'meraki-mdm', name: 'Cisco Meraki MDM', category: 'mdm', type: 'truto' },
+  { key: 'esper', name: 'Esper', category: 'mdm', type: 'truto' },
+  { key: 'miradore', name: 'Miradore', category: 'mdm', type: 'truto' },
   // HRIS
-  { key: 'rippling', name: 'Rippling', category: 'hris', type: 'truto', description: 'Colaboradores, departamentos, onboarding/offboarding, apps', popular: true },
-  { key: 'bamboohr', name: 'BambooHR', category: 'hris', type: 'truto', description: 'Perfis de colaboradores, offboarding, políticas de RH', popular: true },
-  { key: 'workday', name: 'Workday', category: 'hris', type: 'truto', description: 'Colaboradores, estrutura organizacional, contratos' },
-  { key: 'adp', name: 'ADP Workforce Now', category: 'hris', type: 'truto', description: 'Colaboradores, payroll compliance, departamentos' },
-  { key: 'sap-sf', name: 'SAP SuccessFactors', category: 'hris', type: 'truto', description: 'HCM, formação, performance' },
-  { key: 'gusto', name: 'Gusto', category: 'hris', type: 'truto', description: 'Colaboradores, payroll, benefits compliance' },
-  { key: 'hibob', name: 'HiBob', category: 'hris', type: 'truto', description: 'People data, onboarding, offboarding' },
-  { key: 'personio', name: 'Personio', category: 'hris', type: 'truto', description: 'Colaboradores, ausências, contratos' },
-  { key: 'paycor', name: 'Paycor', category: 'hris', type: 'truto', description: 'Colaboradores, payroll, compliance' },
-  { key: 'deel', name: 'Deel', category: 'hris', type: 'truto', description: 'Contratos globais, colaboradores internacionais' },
-  { key: 'remote', name: 'Remote', category: 'hris', type: 'truto', description: 'EOR data, colaboradores globais' },
-  { key: 'greenhouse', name: 'Greenhouse', category: 'hris', type: 'truto', description: 'Recrutamento, onboarding pipeline' },
-  { key: 'lattice', name: 'Lattice', category: 'hris', type: 'truto', description: 'Performance reviews, OKRs, compliance de formação' },
+  { key: 'rippling', name: 'Rippling', category: 'hris', type: 'truto', popular: true },
+  { key: 'bamboohr', name: 'BambooHR', category: 'hris', type: 'truto', popular: true },
+  { key: 'workday', name: 'Workday', category: 'hris', type: 'truto' },
+  { key: 'adp', name: 'ADP Workforce Now', category: 'hris', type: 'truto' },
+  { key: 'sap-sf', name: 'SAP SuccessFactors', category: 'hris', type: 'truto' },
+  { key: 'gusto', name: 'Gusto', category: 'hris', type: 'truto' },
+  { key: 'hibob', name: 'HiBob', category: 'hris', type: 'truto' },
+  { key: 'personio', name: 'Personio', category: 'hris', type: 'truto' },
+  { key: 'paycor', name: 'Paycor', category: 'hris', type: 'truto' },
+  { key: 'deel', name: 'Deel', category: 'hris', type: 'truto' },
+  { key: 'remote', name: 'Remote', category: 'hris', type: 'truto' },
+  { key: 'greenhouse', name: 'Greenhouse', category: 'hris', type: 'truto' },
+  { key: 'lattice', name: 'Lattice', category: 'hris', type: 'truto' },
   // Ticketing
-  { key: 'jira', name: 'Jira', category: 'ticketing', type: 'truto', description: 'Issues, projectos, status de tarefas de compliance', popular: true },
-  { key: 'linear', name: 'Linear', category: 'ticketing', type: 'truto', description: 'Issues, cycles, milestones de compliance' },
-  { key: 'asana', name: 'Asana', category: 'ticketing', type: 'truto', description: 'Tarefas, projectos, responsáveis' },
-  { key: 'monday', name: 'Monday.com', category: 'ticketing', type: 'truto', description: 'Boards, tarefas, prazos' },
-  { key: 'servicenow', name: 'ServiceNow', category: 'ticketing', type: 'truto', description: 'ITSM tickets, change management, incidents' },
-  { key: 'zendesk', name: 'Zendesk', category: 'ticketing', type: 'truto', description: 'Tickets de suporte, SLA compliance' },
-  { key: 'clickup', name: 'ClickUp', category: 'ticketing', type: 'truto', description: 'Tarefas, projectos, automações' },
-  { key: 'trello', name: 'Trello', category: 'ticketing', type: 'truto', description: 'Boards, cards, listas' },
-  { key: 'notion', name: 'Notion', category: 'ticketing', type: 'truto', description: 'Docs, databases, pages de compliance' },
-  { key: 'freshservice', name: 'Freshservice', category: 'ticketing', type: 'truto', description: 'ITSM, change management' },
-  { key: 'azure-devops', name: 'Azure DevOps', category: 'ticketing', type: 'truto', description: 'Work items, boards, pipelines' },
-  { key: 'shortcut', name: 'Shortcut', category: 'ticketing', type: 'truto', description: 'Stories, epics, iterations' },
-  { key: 'github-issues', name: 'GitHub Issues', category: 'ticketing', type: 'native', description: 'Issues, labels, milestones' },
+  { key: 'jira', name: 'Jira', category: 'ticketing', type: 'truto', popular: true },
+  { key: 'linear', name: 'Linear', category: 'ticketing', type: 'truto' },
+  { key: 'asana', name: 'Asana', category: 'ticketing', type: 'truto' },
+  { key: 'monday', name: 'Monday.com', category: 'ticketing', type: 'truto' },
+  { key: 'servicenow', name: 'ServiceNow', category: 'ticketing', type: 'truto' },
+  { key: 'zendesk', name: 'Zendesk', category: 'ticketing', type: 'truto' },
+  { key: 'clickup', name: 'ClickUp', category: 'ticketing', type: 'truto' },
+  { key: 'trello', name: 'Trello', category: 'ticketing', type: 'truto' },
+  { key: 'notion', name: 'Notion', category: 'ticketing', type: 'truto' },
+  { key: 'freshservice', name: 'Freshservice', category: 'ticketing', type: 'truto' },
+  { key: 'azure-devops', name: 'Azure DevOps', category: 'ticketing', type: 'truto' },
+  { key: 'shortcut', name: 'Shortcut', category: 'ticketing', type: 'truto' },
+  { key: 'github-issues', name: 'GitHub Issues', category: 'ticketing', type: 'native' },
   // Cloud Security
-  { key: 'aws-cloudtrail', name: 'AWS CloudTrail', category: 'cloud', type: 'native', description: 'Logs de auditoria de toda a actividade AWS', popular: true },
-  { key: 'gcp-audit', name: 'GCP Audit Logs', category: 'cloud', type: 'native', description: 'Logs de actividade Google Cloud' },
-  { key: 'sentinel', name: 'Microsoft Sentinel', category: 'cloud', type: 'truto', description: 'SIEM incidents, security alerts' },
-  { key: 'aws-security-hub', name: 'AWS Security Hub', category: 'cloud', type: 'truto', description: 'Security findings, compliance checks (CIS, PCI)' },
-  { key: 'aws-guardduty', name: 'AWS GuardDuty', category: 'cloud', type: 'truto', description: 'Threat detections, findings' },
-  { key: 'wiz', name: 'Wiz', category: 'cloud', type: 'truto', description: 'Cloud vulnerabilities, misconfigurations, CSPM findings' },
-  { key: 'snyk', name: 'Snyk', category: 'cloud', type: 'truto', description: 'Vulnerabilidades em código e dependências' },
-  { key: 'lacework', name: 'Lacework', category: 'cloud', type: 'truto', description: 'Cloud security anomalies, compliance' },
-  { key: 'crowdstrike', name: 'CrowdStrike Falcon', category: 'cloud', type: 'truto', description: 'Endpoint detections, vulnerabilities, incidents', popular: true },
-  { key: 'prisma-cloud', name: 'Prisma Cloud', category: 'cloud', type: 'truto', description: 'CNAPP findings, compliance checks' },
-  { key: 'orca', name: 'Orca Security', category: 'cloud', type: 'truto', description: 'CSPM agentless findings' },
-  { key: 'tenable', name: 'Tenable.io', category: 'cloud', type: 'truto', description: 'Vulnerability findings, scan results' },
-  { key: 'qualys', name: 'Qualys VMDR', category: 'cloud', type: 'truto', description: 'Vulnerability management results' },
-  { key: 'rapid7', name: 'Rapid7 InsightVM', category: 'cloud', type: 'truto', description: 'Vulnerability data, remediation tracking' },
-  { key: 'datadog', name: 'Datadog', category: 'cloud', type: 'truto', description: 'Security signals, compliance monitors' },
+  { key: 'aws-cloudtrail', name: 'AWS CloudTrail', category: 'cloud', type: 'native', popular: true },
+  { key: 'gcp-audit', name: 'GCP Audit Logs', category: 'cloud', type: 'native' },
+  { key: 'sentinel', name: 'Microsoft Sentinel', category: 'cloud', type: 'truto' },
+  { key: 'aws-security-hub', name: 'AWS Security Hub', category: 'cloud', type: 'truto' },
+  { key: 'aws-guardduty', name: 'AWS GuardDuty', category: 'cloud', type: 'truto' },
+  { key: 'wiz', name: 'Wiz', category: 'cloud', type: 'truto' },
+  { key: 'snyk', name: 'Snyk', category: 'cloud', type: 'truto' },
+  { key: 'lacework', name: 'Lacework', category: 'cloud', type: 'truto' },
+  { key: 'crowdstrike', name: 'CrowdStrike Falcon', category: 'cloud', type: 'truto', popular: true },
+  { key: 'prisma-cloud', name: 'Prisma Cloud', category: 'cloud', type: 'truto' },
+  { key: 'orca', name: 'Orca Security', category: 'cloud', type: 'truto' },
+  { key: 'tenable', name: 'Tenable.io', category: 'cloud', type: 'truto' },
+  { key: 'qualys', name: 'Qualys VMDR', category: 'cloud', type: 'truto' },
+  { key: 'rapid7', name: 'Rapid7 InsightVM', category: 'cloud', type: 'truto' },
+  { key: 'datadog', name: 'Datadog', category: 'cloud', type: 'truto' },
   // DevSecOps
-  { key: 'github', name: 'GitHub', category: 'devsecops', type: 'native', description: 'Audit log, repositórios, secret scanning, dependências vulneráveis', popular: true },
-  { key: 'gitlab', name: 'GitLab', category: 'devsecops', type: 'truto', description: 'CI/CD logs, vulnerabilities, compliance checks' },
-  { key: 'bitbucket', name: 'Bitbucket', category: 'devsecops', type: 'truto', description: 'Repositórios, pipelines, audit log' },
-  { key: 'sonarqube', name: 'SonarQube', category: 'devsecops', type: 'truto', description: 'Code quality, security hotspots, vulnerabilities' },
-  { key: 'checkmarx', name: 'Checkmarx', category: 'devsecops', type: 'truto', description: 'SAST findings, vulnerabilidades em código' },
-  { key: 'veracode', name: 'Veracode', category: 'devsecops', type: 'truto', description: 'Application security results' },
-  { key: 'semgrep', name: 'Semgrep', category: 'devsecops', type: 'truto', description: 'SAST findings, custom rules violations' },
-  { key: 'terraform', name: 'Terraform Cloud', category: 'devsecops', type: 'truto', description: 'IaC compliance, run history, policy violations' },
-  { key: 'kubernetes', name: 'Kubernetes', category: 'devsecops', type: 'truto', description: 'Cluster config, RBAC, security policies' },
-  { key: 'docker', name: 'Docker Hub', category: 'devsecops', type: 'truto', description: 'Image vulnerabilities, scan results' },
-  { key: 'circleci', name: 'CircleCI', category: 'devsecops', type: 'truto', description: 'Pipeline logs, compliance checks' },
-  { key: 'argocd', name: 'ArgoCD', category: 'devsecops', type: 'truto', description: 'Deployment audit log, sync history' },
+  { key: 'github', name: 'GitHub', category: 'devsecops', type: 'native', popular: true },
+  { key: 'gitlab', name: 'GitLab', category: 'devsecops', type: 'truto' },
+  { key: 'bitbucket', name: 'Bitbucket', category: 'devsecops', type: 'truto' },
+  { key: 'sonarqube', name: 'SonarQube', category: 'devsecops', type: 'truto' },
+  { key: 'checkmarx', name: 'Checkmarx', category: 'devsecops', type: 'truto' },
+  { key: 'veracode', name: 'Veracode', category: 'devsecops', type: 'truto' },
+  { key: 'semgrep', name: 'Semgrep', category: 'devsecops', type: 'truto' },
+  { key: 'terraform', name: 'Terraform Cloud', category: 'devsecops', type: 'truto' },
+  { key: 'kubernetes', name: 'Kubernetes', category: 'devsecops', type: 'truto' },
+  { key: 'docker', name: 'Docker Hub', category: 'devsecops', type: 'truto' },
+  { key: 'circleci', name: 'CircleCI', category: 'devsecops', type: 'truto' },
+  { key: 'argocd', name: 'ArgoCD', category: 'devsecops', type: 'truto' },
   // Communications
-  { key: 'slack', name: 'Slack', category: 'comms', type: 'truto', description: 'Notificações de compliance, alertas, channel audit logs', popular: true },
-  { key: 'teams', name: 'Microsoft Teams', category: 'comms', type: 'truto', description: 'Notificações de alertas, compliance channels' },
-  { key: 'google-chat', name: 'Google Chat', category: 'comms', type: 'truto', description: 'Notificações via Spaces' },
-  { key: 'zoom', name: 'Zoom', category: 'comms', type: 'truto', description: 'Gravações, acesso a reuniões, audit log' },
-  { key: 'webex', name: 'Cisco Webex', category: 'comms', type: 'truto', description: 'Audit log, compliance recording' },
-  { key: 'pagerduty', name: 'PagerDuty', category: 'comms', type: 'truto', description: 'Alertas críticos de compliance, incident management' },
+  { key: 'slack', name: 'Slack', category: 'comms', type: 'truto', popular: true },
+  { key: 'teams', name: 'Microsoft Teams', category: 'comms', type: 'truto' },
+  { key: 'google-chat', name: 'Google Chat', category: 'comms', type: 'truto' },
+  { key: 'zoom', name: 'Zoom', category: 'comms', type: 'truto' },
+  { key: 'webex', name: 'Cisco Webex', category: 'comms', type: 'truto' },
+  { key: 'pagerduty', name: 'PagerDuty', category: 'comms', type: 'truto' },
   // GRC
-  { key: 'vanta', name: 'Vanta', category: 'grc', type: 'truto', description: 'Compliance checks, evidence collection' },
-  { key: 'drata', name: 'Drata', category: 'grc', type: 'truto', description: 'Continuous compliance, evidence sync' },
-  { key: 'secureframe', name: 'Secureframe', category: 'grc', type: 'truto', description: 'Compliance automation data' },
-  { key: 'sprinto', name: 'Sprinto', category: 'grc', type: 'truto', description: 'GRC data, compliance checks' },
-  { key: 'onetrust', name: 'OneTrust', category: 'grc', type: 'truto', description: 'Privacy compliance, consent management' },
-  { key: 'logicgate', name: 'LogicGate', category: 'grc', type: 'truto', description: 'Risk and compliance workflows' },
-  { key: 'hyperproof', name: 'Hyperproof', category: 'grc', type: 'truto', description: 'Compliance operations data' },
-  { key: 'metacompliance', name: 'MetaCompliance', category: 'grc', type: 'truto', description: 'Policy management, awareness data' },
+  { key: 'vanta', name: 'Vanta', category: 'grc', type: 'truto' },
+  { key: 'drata', name: 'Drata', category: 'grc', type: 'truto' },
+  { key: 'secureframe', name: 'Secureframe', category: 'grc', type: 'truto' },
+  { key: 'sprinto', name: 'Sprinto', category: 'grc', type: 'truto' },
+  { key: 'onetrust', name: 'OneTrust', category: 'grc', type: 'truto' },
+  { key: 'logicgate', name: 'LogicGate', category: 'grc', type: 'truto' },
+  { key: 'hyperproof', name: 'Hyperproof', category: 'grc', type: 'truto' },
+  { key: 'metacompliance', name: 'MetaCompliance', category: 'grc', type: 'truto' },
   // Training
-  { key: 'knowbe4', name: 'KnowBe4', category: 'training', type: 'truto', description: 'Training completion, phishing simulation results', popular: true },
-  { key: 'proofpoint-aware', name: 'Proofpoint Security Awareness', category: 'training', type: 'truto', description: 'Training data, simulation results' },
-  { key: 'sans', name: 'SANS Awareness', category: 'training', type: 'truto', description: 'Training completions, certifications' },
-  { key: 'mimecast-train', name: 'Mimecast Training', category: 'training', type: 'truto', description: 'Awareness training data' },
-  { key: 'curricula', name: 'Curricula', category: 'training', type: 'truto', description: 'Training completions, quiz results' },
-  { key: 'ninjio', name: 'Ninjio', category: 'training', type: 'truto', description: 'Micro-training completion data' },
-  { key: 'docebo', name: 'Docebo LMS', category: 'training', type: 'truto', description: 'Formação, certificações, compliance training' },
+  { key: 'knowbe4', name: 'KnowBe4', category: 'training', type: 'truto', popular: true },
+  { key: 'proofpoint-aware', name: 'Proofpoint Security Awareness', category: 'training', type: 'truto' },
+  { key: 'sans', name: 'SANS Awareness', category: 'training', type: 'truto' },
+  { key: 'mimecast-train', name: 'Mimecast Training', category: 'training', type: 'truto' },
+  { key: 'curricula', name: 'Curricula', category: 'training', type: 'truto' },
+  { key: 'ninjio', name: 'Ninjio', category: 'training', type: 'truto' },
+  { key: 'docebo', name: 'Docebo LMS', category: 'training', type: 'truto' },
   // SIEM
-  { key: 'splunk', name: 'Splunk', category: 'siem', type: 'truto', description: 'Security events, compliance logs, SIEM alerts' },
-  { key: 'qradar', name: 'IBM QRadar', category: 'siem', type: 'truto', description: 'Security offenses, compliance reports' },
-  { key: 'elastic-siem', name: 'Elastic SIEM', category: 'siem', type: 'truto', description: 'Security signals, alerts' },
-  { key: 'sumo-logic', name: 'Sumo Logic', category: 'siem', type: 'truto', description: 'Cloud logs, security insights' },
-  { key: 'logrhythm', name: 'LogRhythm', category: 'siem', type: 'truto', description: 'SIEM events, compliance reports' },
-  { key: 'exabeam', name: 'Exabeam', category: 'siem', type: 'truto', description: 'UEBA insights, SIEM data' },
-  { key: 'new-relic', name: 'New Relic', category: 'siem', type: 'truto', description: 'Security alerts, SLA compliance data' },
+  { key: 'splunk', name: 'Splunk', category: 'siem', type: 'truto' },
+  { key: 'qradar', name: 'IBM QRadar', category: 'siem', type: 'truto' },
+  { key: 'elastic-siem', name: 'Elastic SIEM', category: 'siem', type: 'truto' },
+  { key: 'sumo-logic', name: 'Sumo Logic', category: 'siem', type: 'truto' },
+  { key: 'logrhythm', name: 'LogRhythm', category: 'siem', type: 'truto' },
+  { key: 'exabeam', name: 'Exabeam', category: 'siem', type: 'truto' },
+  { key: 'new-relic', name: 'New Relic', category: 'siem', type: 'truto' },
   // Email Security
-  { key: 'proofpoint', name: 'Proofpoint', category: 'email', type: 'truto', description: 'Email threat data, DLP violations, compliance logs', popular: true },
-  { key: 'mimecast', name: 'Mimecast', category: 'email', type: 'truto', description: 'Email security events, archiving compliance' },
-  { key: 'abnormal', name: 'Abnormal Security', category: 'email', type: 'truto', description: 'BEC/phishing detections' },
-  { key: 'barracuda', name: 'Barracuda', category: 'email', type: 'truto', description: 'Email security events' },
-  { key: 'cofense', name: 'Cofense', category: 'email', type: 'truto', description: 'Phishing simulation results, incident reports' },
+  { key: 'proofpoint', name: 'Proofpoint', category: 'email', type: 'truto', popular: true },
+  { key: 'mimecast', name: 'Mimecast', category: 'email', type: 'truto' },
+  { key: 'abnormal', name: 'Abnormal Security', category: 'email', type: 'truto' },
+  { key: 'barracuda', name: 'Barracuda', category: 'email', type: 'truto' },
+  { key: 'cofense', name: 'Cofense', category: 'email', type: 'truto' },
   // Other
-  { key: 'palo-alto', name: 'Palo Alto Networks', category: 'other', type: 'truto', description: 'Firewall logs, threat prevention' },
-  { key: 'fortinet', name: 'Fortinet', category: 'other', type: 'truto', description: 'Network security events, compliance reports' },
-  { key: 'cisco-security', name: 'Cisco Security', category: 'other', type: 'truto', description: 'XDR events, Duo MFA, Umbrella logs' },
-  { key: 'veeam', name: 'Veeam', category: 'other', type: 'truto', description: 'Backup compliance, recovery point objectives' },
-  { key: 'rubrik', name: 'Rubrik', category: 'other', type: 'truto', description: 'Data protection status, backup compliance' },
-  { key: 'box', name: 'Box', category: 'other', type: 'truto', description: 'File access logs, DLP, compliance reports' },
-  { key: 'dropbox', name: 'Dropbox Business', category: 'other', type: 'truto', description: 'File access audit, sharing compliance' },
-  { key: 'hackerone', name: 'HackerOne', category: 'other', type: 'truto', description: 'Bug bounty findings, vulnerability reports' },
-  { key: 'salt-security', name: 'Salt Security', category: 'other', type: 'truto', description: 'API security violations, abuse patterns' },
-  { key: 'sysdig', name: 'Sysdig', category: 'other', type: 'truto', description: 'Container runtime security, compliance' },
-  { key: 'falco', name: 'Falco', category: 'other', type: 'truto', description: 'Runtime security alerts, policy violations' },
-  { key: 'nessus', name: 'Nessus', category: 'other', type: 'truto', description: 'Vulnerability scan results' },
+  { key: 'palo-alto', name: 'Palo Alto Networks', category: 'other', type: 'truto' },
+  { key: 'fortinet', name: 'Fortinet', category: 'other', type: 'truto' },
+  { key: 'cisco-security', name: 'Cisco Security', category: 'other', type: 'truto' },
+  { key: 'veeam', name: 'Veeam', category: 'other', type: 'truto' },
+  { key: 'rubrik', name: 'Rubrik', category: 'other', type: 'truto' },
+  { key: 'box', name: 'Box', category: 'other', type: 'truto' },
+  { key: 'dropbox', name: 'Dropbox Business', category: 'other', type: 'truto' },
+  { key: 'hackerone', name: 'HackerOne', category: 'other', type: 'truto' },
+  { key: 'salt-security', name: 'Salt Security', category: 'other', type: 'truto' },
+  { key: 'sysdig', name: 'Sysdig', category: 'other', type: 'truto' },
+  { key: 'falco', name: 'Falco', category: 'other', type: 'truto' },
+  { key: 'nessus', name: 'Nessus', category: 'other', type: 'truto' },
 ];
 
 const CATEGORIES = [
-  { key: 'all',        label: 'Todas',              icon: Plug2 },
-  { key: 'popular',   label: 'Populares',           icon: Star },
-  { key: 'iam',       label: 'Identidade & Acesso', icon: Shield },
-  { key: 'mdm',       label: 'MDM',                 icon: Smartphone },
-  { key: 'hris',      label: 'Recursos Humanos',    icon: Users },
-  { key: 'ticketing', label: 'Ticketing',           icon: Briefcase },
-  { key: 'cloud',     label: 'Cloud Security',      icon: Cloud },
-  { key: 'devsecops', label: 'DevSecOps',           icon: Code2 },
-  { key: 'comms',     label: 'Comunicações',        icon: MessageSquare },
-  { key: 'grc',       label: 'GRC',                 icon: Scale },
-  { key: 'training',  label: 'Formação',            icon: BookOpen },
-  { key: 'siem',      label: 'SIEM',                icon: Activity },
-  { key: 'email',     label: 'Email Security',      icon: Mail },
-  { key: 'other',     label: 'Outros',              icon: Server },
+  { key: 'all', icon: Plug2 },
+  { key: 'popular', icon: Star },
+  { key: 'iam', icon: Shield },
+  { key: 'mdm', icon: Smartphone },
+  { key: 'hris', icon: Users },
+  { key: 'ticketing', icon: Briefcase },
+  { key: 'cloud', icon: Cloud },
+  { key: 'devsecops', icon: Code2 },
+  { key: 'comms', icon: MessageSquare },
+  { key: 'grc', icon: Scale },
+  { key: 'training', icon: BookOpen },
+  { key: 'siem', icon: Activity },
+  { key: 'email', icon: Mail },
+  { key: 'other', icon: Server },
 ];
 
 // ─── Truto key modal ─────────────────────────────────────────────────────────
@@ -187,6 +196,7 @@ const CATEGORIES = [
 function TrutoKeyModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [apiKey, setApiKey] = useState('');
   const [saving, setSaving] = useState(false);
+  const t = useTranslations('integrationHub');
 
   const save = async () => {
     if (!apiKey.trim()) return;
@@ -205,14 +215,14 @@ function TrutoKeyModal({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-bold text-gray-900 flex items-center gap-2">
-            <Key className="w-5 h-5 text-blue-600" /> Configurar Truto API Key
+            <Key className="w-5 h-5 text-blue-600" /> {t('configureKeyTitle')}
           </h3>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg">
             <X className="w-4 h-4 text-gray-400" />
           </button>
         </div>
         <p className="text-sm text-gray-500 mb-4">
-          Introduz a tua chave API Truto para activar 200+ integrações. Podes obter a chave em{' '}
+          {t('configureKeyText')}{' '}
           <span className="text-blue-600">truto.one</span>.
         </p>
         <input
@@ -224,7 +234,7 @@ function TrutoKeyModal({ onClose, onSaved }: { onClose: () => void; onSaved: () 
         />
         <div className="flex gap-3">
           <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
-            Cancelar
+            {t('cancel')}
           </button>
           <button
             onClick={save}
@@ -232,7 +242,7 @@ function TrutoKeyModal({ onClose, onSaved }: { onClose: () => void; onSaved: () 
             className="flex-1 px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-            Guardar chave
+            {t('saveKey')}
           </button>
         </div>
       </div>
@@ -255,6 +265,8 @@ function IntegrationCard({
   onDisconnect: () => void;
   loading: boolean;
 }) {
+  const t = useTranslations('integrationHub');
+  const descriptions = useDescriptions();
   return (
     <div className={cn(
       'bg-white rounded-2xl border p-4 flex flex-col gap-3 transition-all hover:shadow-md',
@@ -274,13 +286,13 @@ function IntegrationCard({
               'text-[10px] font-medium px-1.5 py-0.5 rounded-full',
               item.type === 'native' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500',
             )}>
-              {item.type === 'native' ? 'Nativa' : 'Truto'}
+              {item.type === 'native' ? t('native') : 'Truto'}
             </span>
           </div>
         </div>
         {connected && <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />}
       </div>
-      <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">{item.description}</p>
+      <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">{descriptions[item.key]}</p>
       <div className="flex gap-2 mt-auto">
         {connected ? (
           <button
@@ -289,7 +301,7 @@ function IntegrationCard({
             className="flex-1 px-3 py-1.5 border border-red-200 text-red-600 rounded-lg text-xs font-medium hover:bg-red-50 disabled:opacity-50 flex items-center justify-center gap-1"
           >
             {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
-            Desligar
+            {t('disconnect')}
           </button>
         ) : (
           <button
@@ -298,7 +310,7 @@ function IntegrationCard({
             className="flex-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-1"
           >
             {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plug2 className="w-3 h-3" />}
-            Ligar
+            {t('connect')}
           </button>
         )}
       </div>
@@ -316,6 +328,8 @@ export default function IntegrationsPage() {
   const [showTrutoModal, setShowTrutoModal] = useState(false);
   const [trutoConfigured, setTrutoConfigured] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
+  const t = useTranslations('integrationHub');
+  const descriptions = useDescriptions();
 
   useEffect(() => {
     Promise.all([
@@ -335,10 +349,10 @@ export default function IntegrationsPage() {
     else if (activeCategory !== 'all') items = items.filter(i => i.category === activeCategory);
     if (search.trim()) {
       const q = search.toLowerCase();
-      items = items.filter(i => i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q));
+      items = items.filter(i => i.name.toLowerCase().includes(q) || (descriptions[i.key] ?? '').toLowerCase().includes(q));
     }
     return items;
-  }, [activeCategory, search]);
+  }, [activeCategory, search, descriptions]);
 
   const connect = async (item: IntegrationEntry) => {
     setLoadingKeys(prev => new Set(prev).add(item.key));
@@ -378,10 +392,11 @@ export default function IntegrationsPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Plug2 className="w-6 h-6 text-blue-600" />
+            {/* i18n-ignore: module name, as in the sidebar */}
             Integration Hub
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {CATALOG.length}+ integrações disponíveis · {connectedCount} ligadas
+            {t('summary', { total: CATALOG.length, connected: connectedCount })}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -389,14 +404,14 @@ export default function IntegrationsPage() {
             'text-xs font-medium px-3 py-1.5 rounded-full',
             trutoConfigured ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700',
           )}>
-            {trutoConfigured ? '✓ Truto configurado' : '⚠ Truto não configurado'}
+            {trutoConfigured ? t('trutoConfigured') : t('trutoNotConfigured')}
           </span>
           <button
             onClick={() => setShowTrutoModal(true)}
             className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700"
           >
             <Settings2 className="w-4 h-4" />
-            Configurar Truto
+            {t('configureTruto')}
           </button>
         </div>
       </div>
@@ -408,16 +423,16 @@ export default function IntegrationsPage() {
             <Key className="w-5 h-5 text-white" />
           </div>
           <div className="flex-1">
-            <p className="font-semibold text-blue-900">Activa 200+ integrações com uma única chave API</p>
+            <p className="font-semibold text-blue-900">{t('bannerTitle')}</p>
             <p className="text-sm text-blue-700 mt-0.5">
-              O iComply usa o Truto para conectar com toda a tua stack tecnológica. Configura a chave API uma vez e liga as integrações que precisares quando precisares.
+              {t('bannerText')}
             </p>
           </div>
           <button
             onClick={() => setShowTrutoModal(true)}
             className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 whitespace-nowrap"
           >
-            Configurar agora
+            {t('configureNow')}
             <ExternalLink className="w-4 h-4" />
           </button>
         </div>
@@ -429,7 +444,7 @@ export default function IntegrationsPage() {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Pesquisar integrações..."
+          placeholder={t('searchPlaceholder')}
           className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </div>
@@ -453,7 +468,7 @@ export default function IntegrationsPage() {
               )}
             >
               <Icon className="w-3.5 h-3.5" />
-              {cat.label}
+              {t(`cat_${cat.key}`)}
               <span className={cn(
                 'text-[10px] px-1 rounded-full',
                 activeCategory === cat.key ? 'bg-blue-500 text-white' : 'bg-gray-200 text-gray-500',
@@ -469,7 +484,7 @@ export default function IntegrationsPage() {
       {filtered.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <Plug2 className="w-8 h-8 mx-auto mb-2 opacity-40" />
-          <p className="text-sm">Nenhuma integração encontrada</p>
+          <p className="text-sm">{t('noneFound')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Clock, Loader2, ChevronLeft, ChevronRight, BarChart2 } from 'lucide-react';
@@ -65,12 +67,12 @@ function getMonthRange(offset = 0): { start: Date; end: Date } {
   return { start, end };
 }
 
-function formatDateDisplay(d: Date): string {
-  return d.toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function formatDateDisplay(d: Date, locale: string): string {
+  return d.toLocaleDateString(intlLocale(locale), { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function formatEntryDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function formatEntryDate(dateStr: string, locale: string): string {
+  return new Date(dateStr).toLocaleDateString(intlLocale(locale), { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 // ── API ───────────────────────────────────────────────────────
@@ -89,6 +91,8 @@ type RangeType = 'week' | 'month' | 'custom';
 const PAGE_LIMIT = 20;
 
 export default function TimeReportPage() {
+  const t = useTranslations('reports.timeReport');
+  const locale = useLocale();
   const [rangeType, setRangeType] = useState<RangeType>('week');
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
@@ -139,7 +143,7 @@ export default function TimeReportPage() {
     const map: Record<string, { name: string; minutes: number; count: number }> = {};
     completedFiltered.forEach(e => {
       const pid = e.task?.project?.id ?? 'unknown';
-      const pname = e.task?.project?.name ?? 'Sem projeto';
+      const pname = e.task?.project?.name ?? t('noProject');
       if (!map[pid]) map[pid] = { name: pname, minutes: 0, count: 0 };
       map[pid].minutes += e.durationMinutes ?? 0;
       map[pid].count += 1;
@@ -148,7 +152,7 @@ export default function TimeReportPage() {
       .map(([id, v]) => ({ id, ...v }))
       .sort((a, b) => b.minutes - a.minutes)
       .slice(0, 5);
-  }, [completedFiltered]);
+  }, [completedFiltered, t]);
 
   // Pagination of filtered entries (client-side slice for filtered, or raw paged for "all")
   const paginatedEntries = useMemo(() => {
@@ -162,9 +166,9 @@ export default function TimeReportPage() {
 
   // Label for current range
   const rangeLabel = useMemo(() => {
-    if (!range) return 'Período personalizado';
-    return `${formatDateDisplay(range.start)} – ${formatDateDisplay(range.end)}`;
-  }, [range]);
+    if (!range) return t('customPeriod');
+    return `${formatDateDisplay(range.start, locale)} – ${formatDateDisplay(range.end, locale)}`;
+  }, [range, locale, t]);
 
   return (
     <div className="space-y-6">
@@ -175,13 +179,13 @@ export default function TimeReportPage() {
             <Clock className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">Relatório de Tempo</h1>
+            <h1 className="text-xl font-bold text-gray-900">{t('title')}</h1>
             <p className="text-sm text-gray-500">{rangeLabel}</p>
           </div>
         </div>
         {/* Total badge */}
         <div className="bg-blue-50 border border-blue-200 rounded-xl px-5 py-2.5 text-center">
-          <p className="text-xs text-blue-500 font-medium">Total no período</p>
+          <p className="text-xs text-blue-500 font-medium">{t('periodTotal')}</p>
           <p className="text-2xl font-bold text-blue-700">{formatMinutes(totalMinutesFiltered)}</p>
         </div>
       </div>
@@ -196,7 +200,7 @@ export default function TimeReportPage() {
               onClick={() => { setRangeType(type); setPage(1); }}
               className={`px-3 py-1.5 rounded-md text-sm font-medium transition-all ${rangeType === type ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
             >
-              {type === 'week' ? 'Esta semana' : type === 'month' ? 'Este mês' : 'Personalizado'}
+              {type === 'week' ? t('thisWeek') : type === 'month' ? t('thisMonth') : t('custom')}
             </button>
           ))}
         </div>
@@ -236,7 +240,7 @@ export default function TimeReportPage() {
               onChange={e => { setCustomStart(e.target.value); setPage(1); }}
               className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
             />
-            <span className="text-gray-400 text-sm">até</span>
+            <span className="text-gray-400 text-sm">{t('until')}</span>
             <input
               type="date"
               value={customEnd}
@@ -251,7 +255,7 @@ export default function TimeReportPage() {
       {projectBreakdown.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
           <h2 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
-            <BarChart2 className="w-4 h-4 text-gray-500" /> Top projetos por tempo
+            <BarChart2 className="w-4 h-4 text-gray-500" /> {t('topProjects')}
           </h2>
           <div className="space-y-3">
             {projectBreakdown.map(proj => {
@@ -261,7 +265,7 @@ export default function TimeReportPage() {
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-medium text-gray-700">{proj.name}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-400">{proj.count} entradas</span>
+                      <span className="text-xs text-gray-400">{t('entriesCount', { count: proj.count })}</span>
                       <span className="text-sm font-semibold text-gray-900">{formatMinutes(proj.minutes)}</span>
                       <span className="text-xs text-blue-500 font-medium w-10 text-right">{pct}%</span>
                     </div>
@@ -283,7 +287,7 @@ export default function TimeReportPage() {
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b">
           <h2 className="text-sm font-semibold text-gray-700">
-            Entradas de tempo
+            {t('entries')}
             {completedFiltered.length > 0 && (
               <span className="ml-2 text-gray-400 font-normal">({completedFiltered.length})</span>
             )}
@@ -297,7 +301,7 @@ export default function TimeReportPage() {
         ) : paginatedEntries.length === 0 ? (
           <div className="text-center py-16 text-gray-400">
             <Clock className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm">Sem entradas de tempo no período selecionado.</p>
+            <p className="text-sm">{t('empty')}</p>
           </div>
         ) : (
           <>
@@ -305,18 +309,18 @@ export default function TimeReportPage() {
               <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Data</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Tarefa</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Projeto</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Duração</th>
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Descrição</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('col.date')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('col.task')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('col.project')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('col.duration')}</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('col.description')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paginatedEntries.map(entry => (
                     <tr key={entry.id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
                       <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
-                        {formatEntryDate(entry.startedAt)}
+                        {formatEntryDate(entry.startedAt, locale)}
                       </td>
                       <td className="px-4 py-3">
                         <span className="text-sm font-medium text-gray-800">
@@ -342,7 +346,7 @@ export default function TimeReportPage() {
                 <tfoot className="bg-gray-50 border-t border-gray-100">
                   <tr>
                     <td colSpan={3} className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                      Total no período
+                      {t('periodTotal')}
                     </td>
                     <td className="px-4 py-3 text-sm font-bold text-gray-900">
                       {formatMinutes(totalMinutesFiltered)}
@@ -357,7 +361,7 @@ export default function TimeReportPage() {
             {totalPages > 1 && (
               <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-between">
                 <span className="text-xs text-gray-500">
-                  Página {page} de {totalPages}
+                  {t('page', { page, total: totalPages })}
                 </span>
                 <div className="flex items-center gap-2">
                   <button

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   RadarChart,
   PolarGrid,
@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { tasksApi, projectsApi, diagnosticsApi } from '@/lib/api';
+import { diagnosticContent, type DiagnosticContent } from './content';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -59,8 +60,6 @@ type FrameworkKey =
 interface FrameworkDef {
   key: FrameworkKey;
   name: string;
-  subtitle: string;
-  description: string;
   color: string;
   bgColor: string;
   borderColor: string;
@@ -78,29 +77,26 @@ type FrameworkCategory =
 
 interface FrameworkCategoryDef {
   key: FrameworkCategory;
-  label: string;
   icon: string;
 }
 
 const FRAMEWORK_CATEGORIES: FrameworkCategoryDef[] = [
-  { key: 'seguranca', label: 'Segurança da Informação', icon: '🔐' },
-  { key: 'privacidade', label: 'Privacidade de Dados', icon: '🛡️' },
-  { key: 'resiliencia', label: 'Resiliência & Continuidade', icon: '♻️' },
-  { key: 'qualidade', label: 'Qualidade & Governança', icon: '🏆' },
-  { key: 'regulatorio', label: 'Regulatório & Compliance', icon: '⚖️' },
-  { key: 'setor', label: 'Frameworks Setoriais', icon: '🏭' },
+  { key: 'seguranca', icon: '🔐' },
+  { key: 'privacidade', icon: '🛡️' },
+  { key: 'resiliencia', icon: '♻️' },
+  { key: 'qualidade', icon: '🏆' },
+  { key: 'regulatorio', icon: '⚖️' },
+  { key: 'setor', icon: '🏭' },
 ];
 
 interface Question {
   id: string;
-  text: string;
   category: CategoryKey;
   frameworks: FrameworkKey[];
 }
 
 interface Category {
   key: CategoryKey;
-  label: string;
   questions: Question[];
 }
 
@@ -125,8 +121,6 @@ interface Recommendation {
   id: string;
   priority: 'critica' | 'alta' | 'media' | 'baixa';
   area: CategoryKey;
-  title: string;
-  effort: string;
   impactPts: number;
   dismissed: boolean;
   taskCreated: boolean;
@@ -141,8 +135,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ISO_27001',
     name: 'ISO 27001:2022',
-    subtitle: 'Segurança da Informação',
-    description: 'Sistema de Gestão de Segurança da Informação — requisitos para proteção de dados e ativos de informação.',
     color: 'text-blue-700',
     bgColor: 'bg-blue-50',
     borderColor: 'border-blue-300',
@@ -152,8 +144,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'NIS2',
     name: 'NIS2',
-    subtitle: 'Segurança de Redes e Sistemas',
-    description: 'Diretiva de Segurança de Redes e Sistemas de Informação — obrigatória para entidades essenciais e importantes.',
     color: 'text-indigo-700',
     bgColor: 'bg-indigo-50',
     borderColor: 'border-indigo-300',
@@ -163,8 +153,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'DORA',
     name: 'DORA',
-    subtitle: 'Resiliência Operacional Digital',
-    description: 'Digital Operational Resilience Act — resiliência digital para entidades do setor financeiro.',
     color: 'text-orange-700',
     bgColor: 'bg-orange-50',
     borderColor: 'border-orange-300',
@@ -174,8 +162,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'SOC2',
     name: 'SOC 2 Type II',
-    subtitle: 'Service Organization Controls',
-    description: 'Critérios de confiança para organizações de serviços — segurança, disponibilidade, confidencialidade e privacidade.',
     color: 'text-teal-700',
     bgColor: 'bg-teal-50',
     borderColor: 'border-teal-300',
@@ -185,8 +171,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'CIS',
     name: 'CIS Controls v8',
-    subtitle: 'Controlos de Segurança Críticos',
-    description: 'Center for Internet Security — 18 controlos críticos de segurança para proteção cibernética.',
     color: 'text-cyan-700',
     bgColor: 'bg-cyan-50',
     borderColor: 'border-cyan-300',
@@ -196,8 +180,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'PCI_DSS',
     name: 'PCI DSS v4.0',
-    subtitle: 'Segurança de Dados de Pagamento',
-    description: 'Payment Card Industry Data Security Standard — proteção de dados de titulares de cartões de pagamento.',
     color: 'text-red-700',
     bgColor: 'bg-red-50',
     borderColor: 'border-red-300',
@@ -208,8 +190,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'GDPR',
     name: 'RGPD / GDPR',
-    subtitle: 'Proteção de Dados Pessoais',
-    description: 'Regulamento Geral de Proteção de Dados — conformidade com o tratamento de dados pessoais de cidadãos da UE.',
     color: 'text-purple-700',
     bgColor: 'bg-purple-50',
     borderColor: 'border-purple-300',
@@ -219,8 +199,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ISO_27701',
     name: 'ISO 27701',
-    subtitle: 'Gestão da Privacidade',
-    description: 'Extensão à ISO 27001 para gestão de informação de privacidade (PIMS) — alinha com o RGPD.',
     color: 'text-violet-700',
     bgColor: 'bg-violet-50',
     borderColor: 'border-violet-300',
@@ -230,8 +208,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ePRIVACY',
     name: 'ePrivacy',
-    subtitle: 'Diretiva Cookies e Comunicações',
-    description: 'Diretiva de privacidade e comunicações eletrónicas — cookies, marketing direto e metadados de comunicação.',
     color: 'text-fuchsia-700',
     bgColor: 'bg-fuchsia-50',
     borderColor: 'border-fuchsia-300',
@@ -242,8 +218,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ISO_22301',
     name: 'ISO 22301:2019',
-    subtitle: 'Continuidade de Negócio',
-    description: 'Sistema de Gestão de Continuidade de Negócio — preparação e recuperação face a incidentes disruptivos.',
     color: 'text-amber-700',
     bgColor: 'bg-amber-50',
     borderColor: 'border-amber-300',
@@ -253,8 +227,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ISO_31000',
     name: 'ISO 31000:2018',
-    subtitle: 'Gestão de Riscos',
-    description: 'Princípios e diretrizes para gestão de riscos — framework universal aplicável a qualquer organização.',
     color: 'text-lime-700',
     bgColor: 'bg-lime-50',
     borderColor: 'border-lime-300',
@@ -265,8 +237,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ISO_9001',
     name: 'ISO 9001:2015',
-    subtitle: 'Gestão da Qualidade',
-    description: 'Sistema de Gestão da Qualidade — melhoria contínua, satisfação do cliente e eficiência operacional.',
     color: 'text-green-700',
     bgColor: 'bg-green-50',
     borderColor: 'border-green-300',
@@ -276,8 +246,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'MENAC',
     name: 'MENAC',
-    subtitle: 'Mecanismo Nacional Anticorrupção',
-    description: 'Lei 93/2021 — Regime Geral de Prevenção da Corrupção e mecanismo nacional de combate à corrupção.',
     color: 'text-yellow-700',
     bgColor: 'bg-yellow-50',
     borderColor: 'border-yellow-300',
@@ -287,8 +255,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'ESG_CSRD',
     name: 'ESG / CSRD',
-    subtitle: 'Sustentabilidade e Reporte',
-    description: 'Corporate Sustainability Reporting Directive — reporte de sustentabilidade ambiental, social e de governança.',
     color: 'text-emerald-700',
     bgColor: 'bg-emerald-50',
     borderColor: 'border-emerald-300',
@@ -299,8 +265,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'LEI_93_2021',
     name: 'Lei 93/2021',
-    subtitle: 'Canal de Denúncias',
-    description: 'Regime de proteção de denunciantes — transpõe a Diretiva UE 2019/1937, obrigatório para organizações ≥50 trabalhadores.',
     color: 'text-rose-700',
     bgColor: 'bg-rose-50',
     borderColor: 'border-rose-300',
@@ -310,8 +274,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'AML',
     name: 'AML / LBCFT',
-    subtitle: 'Prevenção de Branqueamento',
-    description: 'Anti-Money Laundering — Lei n.º 83/2017 e diretivas UE de prevenção de branqueamento de capitais e financiamento do terrorismo.',
     color: 'text-slate-700',
     bgColor: 'bg-slate-50',
     borderColor: 'border-slate-300',
@@ -321,8 +283,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'EU_AI_ACT',
     name: 'EU AI Act',
-    subtitle: 'Governança de Inteligência Artificial',
-    description: 'Regulamento europeu de IA — classificação de risco de sistemas de IA e obrigações para operadores de IA de alto risco.',
     color: 'text-sky-700',
     bgColor: 'bg-sky-50',
     borderColor: 'border-sky-300',
@@ -333,8 +293,6 @@ const FRAMEWORKS: FrameworkDef[] = [
   {
     key: 'TISAX',
     name: 'TISAX',
-    subtitle: 'Segurança na Indústria Automóvel',
-    description: 'Trusted Information Security Assessment Exchange — avaliação de segurança da informação para fornecedores da indústria automóvel.',
     color: 'text-zinc-700',
     bgColor: 'bg-zinc-50',
     borderColor: 'border-zinc-300',
@@ -348,53 +306,44 @@ const FRAMEWORKS: FrameworkDef[] = [
 const CATEGORIES: Category[] = [
   {
     key: 'riscos',
-    label: 'Gestão de Riscos',
     questions: [
       {
         id: 'r1',
-        text: 'Tem registo de riscos atualizado?',
         category: 'riscos',
         frameworks: ['ISO_27001', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'ISO_22301', 'PCI_DSS', 'ISO_31000', 'EU_AI_ACT', 'AML'],
       },
       {
         id: 'r2',
-        text: 'Riscos são avaliados regularmente (mínimo anual)?',
         category: 'riscos',
         frameworks: ['ISO_27001', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'ISO_22301', 'ISO_31000', 'AML'],
       },
       {
         id: 'r3',
-        text: 'Existe plano de mitigação para os riscos identificados?',
         category: 'riscos',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'ISO_22301', 'PCI_DSS', 'ISO_31000'],
       },
       {
         id: 'r4',
-        text: 'Riscos críticos têm um owner definido?',
         category: 'riscos',
         frameworks: ['ISO_27001', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'ISO_31000'],
       },
       {
         id: 'r5',
-        text: 'A organização tem um contexto e critérios de risco formalmente definidos?',
         category: 'riscos',
         frameworks: ['ISO_31000', 'ISO_27001', 'ISO_9001', 'ISO_22301'],
       },
       {
         id: 'r6',
-        text: 'Os riscos de cibersegurança são avaliados com metodologia estruturada?',
         category: 'riscos',
         frameworks: ['NIS2', 'DORA', 'ISO_27001', 'CIS', 'SOC2', 'PCI_DSS'],
       },
       {
         id: 'r7',
-        text: 'Existe avaliação de risco específica para fornecedores e terceiros?',
         category: 'riscos',
         frameworks: ['DORA', 'NIS2', 'ISO_27001', 'SOC2', 'AML'],
       },
       {
         id: 'r8',
-        text: 'A organização avaliou os riscos de sistemas de IA utilizados?',
         category: 'riscos',
         frameworks: ['EU_AI_ACT'],
       },
@@ -402,29 +351,24 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'evidencias',
-    label: 'Evidências',
     questions: [
       {
         id: 'e1',
-        text: 'Evidências são recolhidas sistematicamente?',
         category: 'evidencias',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'SOC2', 'ISO_9001', 'PCI_DSS', 'CIS'],
       },
       {
         id: 'e2',
-        text: 'Evidências têm data de validade definida?',
         category: 'evidencias',
         frameworks: ['ISO_27001', 'SOC2', 'PCI_DSS'],
       },
       {
         id: 'e3',
-        text: 'Taxa de evidências válidas superior a 80%?',
         category: 'evidencias',
         frameworks: ['ISO_27001', 'SOC2', 'ISO_9001', 'PCI_DSS'],
       },
       {
         id: 'e4',
-        text: 'Existe processo de revisão de evidências?',
         category: 'evidencias',
         frameworks: ['ISO_27001', 'GDPR', 'SOC2', 'ISO_9001'],
       },
@@ -432,23 +376,19 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'tarefas',
-    label: 'Tarefas e CAPAs',
     questions: [
       {
         id: 't1',
-        text: 'CAPAs têm prazo de conclusão definido?',
         category: 'tarefas',
         frameworks: ['ISO_27001', 'ISO_9001', 'NIS2', 'SOC2'],
       },
       {
         id: 't2',
-        text: 'Taxa de conclusão de tarefas superior a 70%?',
         category: 'tarefas',
         frameworks: ['ISO_27001', 'ISO_9001', 'NIS2', 'DORA', 'SOC2'],
       },
       {
         id: 't3',
-        text: 'Existe processo de escalamento para tarefas em atraso?',
         category: 'tarefas',
         frameworks: ['ISO_27001', 'ISO_9001', 'NIS2'],
       },
@@ -456,23 +396,19 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'auditorias',
-    label: 'Auditorias',
     questions: [
       {
         id: 'a1',
-        text: 'Auditorias internas são realizadas regularmente?',
         category: 'auditorias',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'ISO_22301', 'PCI_DSS', 'ISO_27701', 'CIS'],
       },
       {
         id: 'a2',
-        text: 'Auditorias externas estão planeadas?',
         category: 'auditorias',
         frameworks: ['ISO_27001', 'SOC2', 'ISO_9001', 'PCI_DSS', 'TISAX'],
       },
       {
         id: 'a3',
-        text: 'Findings de auditoria são tratados e fechados?',
         category: 'auditorias',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'SOC2', 'ISO_9001', 'PCI_DSS', 'MENAC'],
       },
@@ -480,29 +416,24 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'politicas',
-    label: 'Políticas',
     questions: [
       {
         id: 'p1',
-        text: 'Políticas de compliance estão publicadas e acessíveis?',
         category: 'politicas',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'ISO_22301', 'PCI_DSS', 'LEI_93_2021', 'MENAC', 'AML', 'EU_AI_ACT'],
       },
       {
         id: 'p2',
-        text: 'Políticas são revistas anualmente?',
         category: 'politicas',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'SOC2', 'ISO_9001', 'PCI_DSS', 'AML', 'LEI_93_2021'],
       },
       {
         id: 'p3',
-        text: 'Colaboradores confirmaram leitura das políticas?',
         category: 'politicas',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'SOC2', 'PCI_DSS', 'LEI_93_2021', 'MENAC'],
       },
       {
         id: 'p4',
-        text: 'Existe Código de Conduta aprovado e comunicado?',
         category: 'politicas',
         frameworks: ['MENAC', 'LEI_93_2021', 'ESG_CSRD', 'AML'],
       },
@@ -510,23 +441,19 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'formacao',
-    label: 'Formação',
     questions: [
       {
         id: 'f1',
-        text: 'Existe programa de formação de compliance?',
         category: 'formacao',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'DORA', 'SOC2', 'ISO_9001', 'PCI_DSS', 'LEI_93_2021', 'MENAC', 'AML'],
       },
       {
         id: 'f2',
-        text: 'Taxa de conclusão de formação superior a 80%?',
         category: 'formacao',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'SOC2', 'ISO_9001', 'PCI_DSS', 'AML'],
       },
       {
         id: 'f3',
-        text: 'Formações são documentadas e rastreadas?',
         category: 'formacao',
         frameworks: ['ISO_27001', 'GDPR', 'NIS2', 'SOC2', 'ISO_9001', 'PCI_DSS', 'LEI_93_2021'],
       },
@@ -535,41 +462,34 @@ const CATEGORIES: Category[] = [
   // ── Novas categorias para novos frameworks ───────────────────
   {
     key: 'incidentes',
-    label: 'Gestão de Incidentes',
     questions: [
       {
         id: 'i1',
-        text: 'Existe um processo formal de gestão e resposta a incidentes?',
         category: 'incidentes',
         frameworks: ['ISO_27001', 'NIS2', 'DORA', 'SOC2', 'PCI_DSS', 'CIS'],
       },
       {
         id: 'i2',
-        text: 'Incidentes significativos de TIC são notificados às autoridades no prazo legal (24h/72h)?',
         category: 'incidentes',
         frameworks: ['NIS2', 'DORA', 'GDPR'],
       },
       {
         id: 'i3',
-        text: 'A organização tem um registo de incidentes TIC com categorização de impacto?',
         category: 'incidentes',
         frameworks: ['DORA', 'NIS2', 'ISO_27001'],
       },
       {
         id: 'i4',
-        text: 'Existem testes de penetração ou resiliência operacional realizados pelo menos anualmente?',
         category: 'incidentes',
         frameworks: ['DORA', 'NIS2', 'PCI_DSS', 'ISO_27001', 'CIS'],
       },
       {
         id: 'i5',
-        text: 'A organização mapeia as dependências críticas de fornecedores TIC?',
         category: 'incidentes',
         frameworks: ['DORA', 'NIS2'],
       },
       {
         id: 'i6',
-        text: 'Violações de dados pessoais são notificadas à CNPD em ≤72 horas?',
         category: 'incidentes',
         frameworks: ['GDPR', 'ISO_27701'],
       },
@@ -577,47 +497,39 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'privacidade',
-    label: 'Privacidade e Dados',
     questions: [
       {
         id: 'priv1',
-        text: 'Existe um registo de atividades de tratamento de dados (ROPA)?',
         category: 'privacidade',
         frameworks: ['GDPR', 'ISO_27701'],
       },
       {
         id: 'priv2',
-        text: 'As DPIAs (avaliações de impacto) são realizadas para tratamentos de alto risco?',
         category: 'privacidade',
         frameworks: ['GDPR', 'ISO_27701', 'EU_AI_ACT'],
       },
       {
         id: 'priv3',
-        text: 'Existe um DPO (Encarregado de Proteção de Dados) nomeado?',
         category: 'privacidade',
         frameworks: ['GDPR', 'ISO_27701'],
       },
       {
         id: 'priv4',
-        text: 'Os titulares de dados podem exercer os seus direitos (acesso, apagamento, portabilidade)?',
         category: 'privacidade',
         frameworks: ['GDPR', 'ISO_27701'],
       },
       {
         id: 'priv5',
-        text: 'O website/app tem banner de cookies conforme e política de privacidade atualizada?',
         category: 'privacidade',
         frameworks: ['ePRIVACY', 'GDPR'],
       },
       {
         id: 'priv6',
-        text: 'Cookies de terceiros e rastreamento requerem consentimento explícito do utilizador?',
         category: 'privacidade',
         frameworks: ['ePRIVACY'],
       },
       {
         id: 'priv7',
-        text: 'Transferências de dados para países terceiros têm salvaguardas adequadas (SCCs, BCRs)?',
         category: 'privacidade',
         frameworks: ['GDPR', 'ISO_27701'],
       },
@@ -625,35 +537,29 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'continuidade',
-    label: 'Continuidade e Resiliência',
     questions: [
       {
         id: 'cont1',
-        text: 'Existe um Plano de Continuidade de Negócio (PCN) documentado?',
         category: 'continuidade',
         frameworks: ['ISO_22301', 'DORA', 'ISO_27001', 'SOC2'],
       },
       {
         id: 'cont2',
-        text: 'O PCN foi testado nos últimos 12 meses?',
         category: 'continuidade',
         frameworks: ['ISO_22301', 'DORA'],
       },
       {
         id: 'cont3',
-        text: 'A organização tem RTO e RPO definidos para sistemas críticos?',
         category: 'continuidade',
         frameworks: ['ISO_22301', 'DORA', 'ISO_27001'],
       },
       {
         id: 'cont4',
-        text: 'Existem backups testados regularmente e armazenados em local separado?',
         category: 'continuidade',
         frameworks: ['ISO_22301', 'ISO_27001', 'PCI_DSS', 'DORA', 'CIS'],
       },
       {
         id: 'cont5',
-        text: 'Existe análise de impacto de negócio (BIA) atualizada?',
         category: 'continuidade',
         frameworks: ['ISO_22301', 'DORA'],
       },
@@ -661,41 +567,34 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'denuncias',
-    label: 'Canal de Denúncias',
     questions: [
       {
         id: 'den1',
-        text: 'A organização tem um canal de denúncias implementado e acessível (interno e/ou externo)?',
         category: 'denuncias',
         frameworks: ['LEI_93_2021', 'MENAC'],
       },
       {
         id: 'den2',
-        text: 'Existe um responsável pelo tratamento de denúncias nomeado?',
         category: 'denuncias',
         frameworks: ['LEI_93_2021', 'MENAC'],
       },
       {
         id: 'den3',
-        text: 'As denúncias são acusadas de receção em ≤7 dias e tratadas em ≤3 meses?',
         category: 'denuncias',
         frameworks: ['LEI_93_2021'],
       },
       {
         id: 'den4',
-        text: 'A confidencialidade e proteção do denunciante são garantidas no processo?',
         category: 'denuncias',
         frameworks: ['LEI_93_2021', 'MENAC'],
       },
       {
         id: 'den5',
-        text: 'Os colaboradores foram informados e formados sobre o canal de denúncias?',
         category: 'denuncias',
         frameworks: ['LEI_93_2021', 'MENAC'],
       },
       {
         id: 'den6',
-        text: 'Existe um Plano de Prevenção de Riscos de Corrupção (PPRC) aprovado?',
         category: 'denuncias',
         frameworks: ['MENAC'],
       },
@@ -703,83 +602,69 @@ const CATEGORIES: Category[] = [
   },
   {
     key: 'setorial',
-    label: 'Requisitos Setoriais',
     questions: [
       {
         id: 'set1',
-        text: 'Os dados de cartões de pagamento são armazenados com cifragem AES-256 ou equivalente?',
         category: 'setorial',
         frameworks: ['PCI_DSS'],
       },
       {
         id: 'set2',
-        text: 'Existe segmentação de rede para sistemas que processam dados de pagamento (CDE)?',
         category: 'setorial',
         frameworks: ['PCI_DSS'],
       },
       {
         id: 'set3',
-        text: 'Os scans de vulnerabilidades são realizados trimestralmente por entidade aprovada (ASV)?',
         category: 'setorial',
         frameworks: ['PCI_DSS'],
       },
       {
         id: 'set4',
-        text: 'A organização possui uma avaliação TISAX válida para partilha de informação com OEMs?',
         category: 'setorial',
         frameworks: ['TISAX'],
       },
       {
         id: 'set5',
-        text: 'Os 18 controlos CIS estão priorizados e em implementação por Grupos de Implementação?',
         category: 'setorial',
         frameworks: ['CIS'],
       },
       {
         id: 'set6',
-        text: 'Existem procedimentos de Customer Due Diligence (CDD) e KYC implementados?',
         category: 'setorial',
         frameworks: ['AML'],
       },
       {
         id: 'set7',
-        text: 'Transações suspeitas são reportadas às autoridades competentes (DCIAP/UIF)?',
         category: 'setorial',
         frameworks: ['AML'],
       },
       {
         id: 'set8',
-        text: 'Os sistemas de IA de alto risco têm documentação técnica e registo de conformidade?',
         category: 'setorial',
         frameworks: ['EU_AI_ACT'],
       },
       {
         id: 'set9',
-        text: 'Existe supervisão humana adequada sobre sistemas de IA que tomam decisões com impacto em pessoas?',
         category: 'setorial',
         frameworks: ['EU_AI_ACT'],
       },
       {
         id: 'set10',
-        text: 'A organização publica um relatório de sustentabilidade alinhado com ESRS (CSRD)?',
         category: 'setorial',
         frameworks: ['ESG_CSRD'],
       },
       {
         id: 'set11',
-        text: 'Existem métricas ESG (ambiental, social, governança) definidas e monitorizadas?',
         category: 'setorial',
         frameworks: ['ESG_CSRD'],
       },
       {
         id: 'set12',
-        text: 'A organização realizou análise de dupla materialidade (impacto + financeiro)?',
         category: 'setorial',
         frameworks: ['ESG_CSRD'],
       },
       {
         id: 'set13',
-        text: 'A ISO 27701 está implementada como extensão ao SGSI existente?',
         category: 'setorial',
         frameworks: ['ISO_27701'],
       },
@@ -809,26 +694,9 @@ const ANSWER_SCORE: Record<NonNullable<Answer>, number> = {
   nao: 0,
 };
 
-const CATEGORY_LABELS: Record<CategoryKey, string> = {
-  riscos: 'Riscos',
-  evidencias: 'Evidências',
-  tarefas: 'Tarefas',
-  auditorias: 'Auditorias',
-  politicas: 'Políticas',
-  formacao: 'Formação',
-  incidentes: 'Incidentes',
-  privacidade: 'Privacidade',
-  continuidade: 'Continuidade',
-  denuncias: 'Denúncias',
-  setorial: 'Setorial',
-};
-
-const PRIORITY_LABEL: Record<Recommendation['priority'], string> = {
-  critica: 'Crítica',
-  alta: 'Alta',
-  media: 'Média',
-  baixa: 'Baixa',
-};
+function frameworkName(content: DiagnosticContent, fw: FrameworkDef): string {
+  return content.frameworkNames[fw.key] ?? fw.name;
+}
 
 const PRIORITY_COLORS: Record<Recommendation['priority'], string> = {
   critica: 'bg-red-100 text-red-700 border-red-200',
@@ -845,11 +713,11 @@ const PRIORITY_BORDER: Record<Recommendation['priority'], string> = {
 };
 
 const MATURITY_LEVELS = [
-  { min: 0, max: 40, label: 'Inicial', color: 'text-red-600', bg: 'bg-red-50' },
-  { min: 41, max: 60, label: 'Em Desenvolvimento', color: 'text-orange-600', bg: 'bg-orange-50' },
-  { min: 61, max: 80, label: 'Definido', color: 'text-yellow-600', bg: 'bg-yellow-50' },
-  { min: 81, max: 90, label: 'Gerido', color: 'text-blue-600', bg: 'bg-blue-50' },
-  { min: 91, max: 100, label: 'Otimizado', color: 'text-green-600', bg: 'bg-green-50' },
+  { min: 0, max: 40, key: 'INITIAL', color: 'text-red-600', bg: 'bg-red-50' },
+  { min: 41, max: 60, key: 'DEVELOPING', color: 'text-orange-600', bg: 'bg-orange-50' },
+  { min: 61, max: 80, key: 'DEFINED', color: 'text-yellow-600', bg: 'bg-yellow-50' },
+  { min: 81, max: 90, key: 'MANAGED', color: 'text-blue-600', bg: 'bg-blue-50' },
+  { min: 91, max: 100, key: 'OPTIMIZED', color: 'text-green-600', bg: 'bg-green-50' },
 ];
 
 const TARGET_SCORE = 80;
@@ -891,295 +759,333 @@ const REC_MAP: Array<{
   answer: Answer;
   priority: Recommendation['priority'];
   area: CategoryKey;
-  title: string;
-  effort: string;
   impactPts: number;
   prefilledTitle: string;
   prefilledDescription: string;
 }> = [
   {
     questionId: 'r1', answer: 'nao', priority: 'critica', area: 'riscos',
-    title: 'Criar registo de riscos formal',
-    effort: '1-2 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Criar registo de riscos formal',
+    // i18n-ignore
     prefilledDescription: 'Estabelecer e manter um registo centralizado de todos os riscos identificados, incluindo descrição, probabilidade, impacto e owner.',
   },
   {
     questionId: 'r1', answer: 'parcial', priority: 'alta', area: 'riscos',
-    title: 'Completar e atualizar registo de riscos',
-    effort: '1 semana', impactPts: 10,
+    impactPts: 10,
+    // i18n-ignore
     prefilledTitle: 'Completar registo de riscos',
+    // i18n-ignore
     prefilledDescription: 'Atualizar o registo de riscos existente para garantir que todos os riscos relevantes estão documentados e classificados.',
   },
   {
     questionId: 'r2', answer: 'nao', priority: 'alta', area: 'riscos',
-    title: 'Implementar revisão periódica de riscos',
-    effort: '2-3 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Implementar revisão periódica de riscos',
+    // i18n-ignore
     prefilledDescription: 'Definir cadência de avaliação de riscos (trimestral recomendado) e nomear responsável pelo processo.',
   },
   {
     questionId: 'r3', answer: 'nao', priority: 'critica', area: 'riscos',
-    title: 'Desenvolver planos de mitigação de riscos',
-    effort: '3-4 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Desenvolver planos de mitigação de riscos',
+    // i18n-ignore
     prefilledDescription: 'Para cada risco identificado, definir ações de mitigação, responsável e prazo de implementação.',
   },
   {
     questionId: 'r4', answer: 'nao', priority: 'alta', area: 'riscos',
-    title: 'Atribuir owners a riscos críticos',
-    effort: '1 semana', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Atribuir owners a riscos críticos',
+    // i18n-ignore
     prefilledDescription: 'Nomear responsáveis para todos os riscos classificados como críticos e comunicar as responsabilidades.',
   },
   {
     questionId: 'e1', answer: 'nao', priority: 'critica', area: 'evidencias',
-    title: 'Criar processo de recolha sistemática de evidências',
-    effort: '2-3 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Criar processo de recolha de evidências',
+    // i18n-ignore
     prefilledDescription: 'Definir processo formal para recolha, armazenamento e gestão de evidências de compliance.',
   },
   {
     questionId: 'e2', answer: 'nao', priority: 'alta', area: 'evidencias',
-    title: 'Definir datas de validade para evidências',
-    effort: '1 semana', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Definir validade das evidências',
+    // i18n-ignore
     prefilledDescription: 'Estabelecer política de validade para cada tipo de evidência e configurar alertas de renovação.',
   },
   {
     questionId: 'e3', answer: 'nao', priority: 'alta', area: 'evidencias',
-    title: 'Aumentar taxa de evidências válidas para >80%',
-    effort: '4-6 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Melhorar taxa de evidências válidas',
+    // i18n-ignore
     prefilledDescription: 'Identificar e renovar evidências expiradas para atingir taxa mínima de 80% de evidências válidas.',
   },
   {
     questionId: 'e4', answer: 'nao', priority: 'media', area: 'evidencias',
-    title: 'Implementar processo de revisão de evidências',
-    effort: '2 semanas', impactPts: 10,
+    impactPts: 10,
+    // i18n-ignore
     prefilledTitle: 'Implementar revisão de evidências',
+    // i18n-ignore
     prefilledDescription: 'Criar processo regular de revisão e validação de evidências existentes.',
   },
   {
     questionId: 't1', answer: 'nao', priority: 'alta', area: 'tarefas',
-    title: 'Garantir que todas as CAPAs têm prazo definido',
-    effort: '1 semana', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Atualizar prazos de CAPAs',
+    // i18n-ignore
     prefilledDescription: 'Rever todas as CAPAs abertas e garantir que cada uma tem data de conclusão definida.',
   },
   {
     questionId: 't2', answer: 'nao', priority: 'alta', area: 'tarefas',
-    title: 'Melhorar taxa de conclusão de tarefas',
-    effort: '3-4 semanas', impactPts: 18,
+    impactPts: 18,
+    // i18n-ignore
     prefilledTitle: 'Melhorar taxa de conclusão de tarefas',
+    // i18n-ignore
     prefilledDescription: 'Analisar causas de incumprimento e implementar medidas para atingir taxa de conclusão >70%.',
   },
   {
     questionId: 't3', answer: 'nao', priority: 'media', area: 'tarefas',
-    title: 'Implementar processo de escalamento de tarefas overdue',
-    effort: '1-2 semanas', impactPts: 10,
+    impactPts: 10,
+    // i18n-ignore
     prefilledTitle: 'Implementar escalamento de tarefas overdue',
+    // i18n-ignore
     prefilledDescription: 'Definir regras de escalamento automático para tarefas em atraso e notificações às chefias.',
   },
   {
     questionId: 'a1', answer: 'nao', priority: 'critica', area: 'auditorias',
-    title: 'Implementar programa de auditorias internas',
-    effort: '4-8 semanas', impactPts: 25,
+    impactPts: 25,
+    // i18n-ignore
     prefilledTitle: 'Implementar programa de auditorias internas',
+    // i18n-ignore
     prefilledDescription: 'Criar calendário anual de auditorias internas, definir scope e responsáveis.',
   },
   {
     questionId: 'a2', answer: 'nao', priority: 'alta', area: 'auditorias',
-    title: 'Planear auditorias externas',
-    effort: '2-4 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Planear auditorias externas',
+    // i18n-ignore
     prefilledDescription: 'Identificar auditorias externas necessárias e agendar para o ano corrente.',
   },
   {
     questionId: 'a3', answer: 'nao', priority: 'alta', area: 'auditorias',
-    title: 'Tratar e fechar findings de auditoria',
-    effort: '3-6 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Tratar findings de auditoria',
+    // i18n-ignore
     prefilledDescription: 'Criar plano de ação para tratar todos os findings abertos e implementar acompanhamento.',
   },
   {
     questionId: 'p1', answer: 'nao', priority: 'critica', area: 'politicas',
-    title: 'Publicar políticas de compliance',
-    effort: '2-4 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Publicar políticas de compliance',
+    // i18n-ignore
     prefilledDescription: 'Elaborar e publicar todas as políticas de compliance em falta, tornando-as acessíveis a todos os colaboradores.',
   },
   {
     questionId: 'p1', answer: 'parcial', priority: 'alta', area: 'politicas',
-    title: 'Completar publicação de políticas em falta',
-    effort: '1-2 semanas', impactPts: 10,
+    impactPts: 10,
+    // i18n-ignore
     prefilledTitle: 'Completar publicação de políticas',
+    // i18n-ignore
     prefilledDescription: 'Identificar políticas em falta e garantir publicação completa.',
   },
   {
     questionId: 'p2', answer: 'nao', priority: 'alta', area: 'politicas',
-    title: 'Implementar revisão anual de políticas',
-    effort: '2 semanas', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Implementar revisão anual de políticas',
+    // i18n-ignore
     prefilledDescription: 'Definir processo de revisão anual para todas as políticas e agendar próxima revisão.',
   },
   {
     questionId: 'p3', answer: 'nao', priority: 'media', area: 'politicas',
-    title: 'Implementar confirmação de leitura de políticas',
-    effort: '1-2 semanas', impactPts: 10,
+    impactPts: 10,
+    // i18n-ignore
     prefilledTitle: 'Implementar confirmação de leitura de políticas',
+    // i18n-ignore
     prefilledDescription: 'Criar mecanismo para colaboradores confirmarem a leitura e compreensão das políticas.',
   },
   {
     questionId: 'f1', answer: 'nao', priority: 'critica', area: 'formacao',
-    title: 'Criar programa de formação de compliance',
-    effort: '4-8 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Criar programa de formação de compliance',
+    // i18n-ignore
     prefilledDescription: 'Desenvolver currículo de formação obrigatória em compliance para todos os colaboradores.',
   },
   {
     questionId: 'f2', answer: 'nao', priority: 'alta', area: 'formacao',
-    title: 'Aumentar taxa de conclusão de formação para >80%',
-    effort: '3-4 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Aumentar taxa de conclusão de formação',
+    // i18n-ignore
     prefilledDescription: 'Identificar colaboradores com formação incompleta e implementar ações para atingir taxa >80%.',
   },
   {
     questionId: 'f3', answer: 'nao', priority: 'media', area: 'formacao',
-    title: 'Documentar e rastrear formações realizadas',
-    effort: '1-2 semanas', impactPts: 10,
+    impactPts: 10,
+    // i18n-ignore
     prefilledTitle: 'Documentar formações realizadas',
+    // i18n-ignore
     prefilledDescription: 'Criar registo centralizado de todas as formações realizadas com data, participantes e duração.',
   },
   // ── Incidentes ───────────────────────────────────────────────
   {
     questionId: 'i1', answer: 'nao', priority: 'critica', area: 'incidentes',
-    title: 'Implementar processo formal de gestão de incidentes',
-    effort: '3-4 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Criar processo de gestão de incidentes',
+    // i18n-ignore
     prefilledDescription: 'Definir processo formal de deteção, classificação, resposta e registo de incidentes de segurança.',
   },
   {
     questionId: 'i2', answer: 'nao', priority: 'critica', area: 'incidentes',
-    title: 'Implementar notificação de incidentes às autoridades (NIS2/DORA)',
-    effort: '2-3 semanas', impactPts: 18,
+    impactPts: 18,
+    // i18n-ignore
     prefilledTitle: 'Implementar procedimentos de notificação regulatória',
+    // i18n-ignore
     prefilledDescription: 'Criar procedimentos para notificar incidentes significativos à CNCS/BdP nos prazos legais (24h notificação inicial, 72h relatório intermédio).',
   },
   {
     questionId: 'i3', answer: 'nao', priority: 'alta', area: 'incidentes',
-    title: 'Criar registo de incidentes TIC com categorização de impacto',
-    effort: '1-2 semanas', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Criar registo de incidentes TIC',
+    // i18n-ignore
     prefilledDescription: 'Implementar registo centralizado de incidentes TIC com campos de severidade, impacto, sistemas afetados e estado de resolução.',
   },
   {
     questionId: 'i4', answer: 'nao', priority: 'alta', area: 'incidentes',
-    title: 'Agendar testes de penetração e resiliência operacional',
-    effort: '4-8 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Agendar teste de penetração anual',
+    // i18n-ignore
     prefilledDescription: 'Contratar entidade especializada para realização de testes de penetração e avaliação de vulnerabilidades com periodicidade anual.',
   },
   {
     questionId: 'i6', answer: 'nao', priority: 'critica', area: 'incidentes',
-    title: 'Implementar procedimento de notificação de violações de dados à CNPD',
-    effort: '2 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Procedimento de notificação de violações RGPD',
+    // i18n-ignore
     prefilledDescription: 'Criar procedimento para deteção e notificação de violações de dados à CNPD em ≤72 horas e aos titulares quando necessário.',
   },
   // ── Privacidade ──────────────────────────────────────────────
   {
     questionId: 'priv1', answer: 'nao', priority: 'critica', area: 'privacidade',
-    title: 'Criar Registo de Atividades de Tratamento (ROPA)',
-    effort: '3-4 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Criar Registo de Atividades de Tratamento',
+    // i18n-ignore
     prefilledDescription: 'Elaborar e manter registo de todas as atividades de tratamento de dados pessoais conforme Art.30 RGPD.',
   },
   {
     questionId: 'priv2', answer: 'nao', priority: 'alta', area: 'privacidade',
-    title: 'Implementar processo de DPIA para tratamentos de alto risco',
-    effort: '4-6 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Implementar processo de DPIA',
+    // i18n-ignore
     prefilledDescription: 'Criar metodologia e templates para avaliação de impacto sobre proteção de dados para tratamentos de alto risco.',
   },
   {
     questionId: 'priv3', answer: 'nao', priority: 'alta', area: 'privacidade',
-    title: 'Nomear Encarregado de Proteção de Dados (DPO)',
-    effort: '2-3 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Nomear DPO',
+    // i18n-ignore
     prefilledDescription: 'Verificar obrigação de nomeação de DPO e, se aplicável, designar internamente ou contratar externamente.',
   },
   {
     questionId: 'priv5', answer: 'nao', priority: 'alta', area: 'privacidade',
-    title: 'Atualizar banner de cookies e política de privacidade',
-    effort: '2 semanas', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Atualizar conformidade ePrivacy',
+    // i18n-ignore
     prefilledDescription: 'Implementar solução de gestão de consentimento (CMP) conforme ePrivacy e atualizar política de privacidade.',
   },
   // ── Continuidade ─────────────────────────────────────────────
   {
     questionId: 'cont1', answer: 'nao', priority: 'critica', area: 'continuidade',
-    title: 'Criar Plano de Continuidade de Negócio (PCN)',
-    effort: '6-8 semanas', impactPts: 25,
+    impactPts: 25,
+    // i18n-ignore
     prefilledTitle: 'Criar Plano de Continuidade de Negócio',
+    // i18n-ignore
     prefilledDescription: 'Desenvolver PCN completo incluindo BIA, estratégias de recuperação, procedimentos de ativação e comunicação.',
   },
   {
     questionId: 'cont2', answer: 'nao', priority: 'alta', area: 'continuidade',
-    title: 'Realizar teste do Plano de Continuidade de Negócio',
-    effort: '3-4 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Testar PCN',
+    // i18n-ignore
     prefilledDescription: 'Planear e executar exercício de teste do PCN (tabletop ou simulação real) e documentar resultados e lições aprendidas.',
   },
   {
     questionId: 'cont3', answer: 'nao', priority: 'alta', area: 'continuidade',
-    title: 'Definir RTO e RPO para sistemas críticos',
-    effort: '2-3 semanas', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Definir objetivos de recuperação',
+    // i18n-ignore
     prefilledDescription: 'Identificar sistemas críticos e definir Recovery Time Objective (RTO) e Recovery Point Objective (RPO) para cada um.',
   },
   // ── Denúncias ────────────────────────────────────────────────
   {
     questionId: 'den1', answer: 'nao', priority: 'critica', area: 'denuncias',
-    title: 'Implementar canal de denúncias (Lei 93/2021)',
-    effort: '3-4 semanas', impactPts: 22,
+    impactPts: 22,
+    // i18n-ignore
     prefilledTitle: 'Implementar canal de denúncias',
+    // i18n-ignore
     prefilledDescription: 'Criar canal de denúncias interno (e externo se aplicável) conforme Lei 93/2021, com formulário seguro e garantia de confidencialidade.',
   },
   {
     questionId: 'den2', answer: 'nao', priority: 'alta', area: 'denuncias',
-    title: 'Nomear responsável pelo tratamento de denúncias',
-    effort: '1 semana', impactPts: 12,
+    impactPts: 12,
+    // i18n-ignore
     prefilledTitle: 'Nomear gestor de denúncias',
+    // i18n-ignore
     prefilledDescription: 'Designar formalmente um responsável pelo tratamento de denúncias com independência e sem conflito de interesses.',
   },
   {
     questionId: 'den6', answer: 'nao', priority: 'alta', area: 'denuncias',
-    title: 'Criar Plano de Prevenção de Riscos de Corrupção (PPRC)',
-    effort: '4-6 semanas', impactPts: 18,
+    impactPts: 18,
+    // i18n-ignore
     prefilledTitle: 'Criar PPRC (MENAC)',
+    // i18n-ignore
     prefilledDescription: 'Elaborar Plano de Prevenção de Riscos de Corrupção conforme orientações do MENAC e submetê-lo à aprovação do órgão de gestão.',
   },
   // ── Setorial ─────────────────────────────────────────────────
   {
     questionId: 'set8', answer: 'nao', priority: 'critica', area: 'setorial',
-    title: 'Documentar sistemas de IA de alto risco (EU AI Act)',
-    effort: '4-6 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Documentar sistemas IA de alto risco',
+    // i18n-ignore
     prefilledDescription: 'Catalogar e classificar sistemas de IA utilizados. Para sistemas de alto risco, elaborar documentação técnica conforme Anexo IV do EU AI Act.',
   },
   {
     questionId: 'set10', answer: 'nao', priority: 'alta', area: 'setorial',
-    title: 'Iniciar relatório de sustentabilidade CSRD',
-    effort: '8-12 semanas', impactPts: 15,
+    impactPts: 15,
+    // i18n-ignore
     prefilledTitle: 'Iniciar reporte CSRD/ESRS',
+    // i18n-ignore
     prefilledDescription: 'Verificar obrigação de aplicação da CSRD e, se aplicável, iniciar processo de recolha de dados ESG para relatório de sustentabilidade conforme ESRS.',
   },
   {
     questionId: 'set6', answer: 'nao', priority: 'critica', area: 'setorial',
-    title: 'Implementar procedimentos CDD/KYC (AML)',
-    effort: '4-8 semanas', impactPts: 20,
+    impactPts: 20,
+    // i18n-ignore
     prefilledTitle: 'Implementar procedimentos KYC/CDD',
+    // i18n-ignore
     prefilledDescription: 'Definir e implementar procedimentos de Customer Due Diligence e Know Your Customer conforme Lei 83/2017 de prevenção de branqueamento de capitais.',
   },
 ];
@@ -1205,8 +1111,6 @@ function generateRecommendations(
           id: key,
           priority: entry.priority,
           area: entry.area,
-          title: entry.title,
-          effort: entry.effort,
           impactPts: entry.impactPts,
           dismissed: false,
           taskCreated: false,
@@ -1220,15 +1124,19 @@ function generateRecommendations(
   return recs.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
 }
 
-function exportCsv(recommendations: Recommendation[]) {
-  const header = ['Prioridade', 'Área', 'Título', 'Esforço', 'Impacto (pts)'];
+function exportCsv(
+  recommendations: Recommendation[],
+  t: ReturnType<typeof useTranslations>,
+  content: DiagnosticContent,
+) {
+  const header = ['priority', 'area', 'title', 'effort', 'impact'].map((k) => t(`csv.${k}`));
   const rows = recommendations
     .filter((r) => !r.dismissed)
     .map((r) => [
-      PRIORITY_LABEL[r.priority],
-      CATEGORY_LABELS[r.area],
-      r.title,
-      r.effort,
+      t(`priority.${r.priority}`),
+      content.categories[r.area].short,
+      content.recommendations[r.id].title,
+      content.recommendations[r.id].effort,
       String(r.impactPts),
     ]);
   const csv = [header, ...rows].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
@@ -1236,7 +1144,7 @@ function exportCsv(recommendations: Recommendation[]) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'plano_acao_compliance.csv';
+  a.download = `${t('csv.fileName')}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -1296,10 +1204,11 @@ function ProgressBar({ value }: { value: number }) {
 }
 
 function ScoreBadge({ score }: { score: number }) {
+  const t = useTranslations('diagnostic');
   const maturity = getMaturity(score);
   return (
     <span className={cn('text-xs font-semibold px-2 py-0.5 rounded-full', maturity.bg, maturity.color)}>
-      {maturity.label}
+      {t(`maturity.${maturity.key}`)}
     </span>
   );
 }
@@ -1313,6 +1222,8 @@ function FrameworkSelector({
   selected: FrameworkKey[];
   onConfirm: (keys: FrameworkKey[]) => void;
 }) {
+  const t = useTranslations('diagnostic');
+  const content = diagnosticContent(useLocale());
   const [draft, setDraft] = useState<FrameworkKey[]>(selected);
 
   function toggle(key: FrameworkKey) {
@@ -1341,10 +1252,10 @@ function FrameworkSelector({
           </div>
           <div>
             <h2 className="text-lg font-bold text-gray-900 mb-1">
-              Passo 1 — Selecione os Frameworks Aplicáveis
+              {t('selector.title')}
             </h2>
             <p className="text-sm text-gray-500">
-              Selecione os regulamentos e normas que se aplicam à sua organização. O diagnóstico será filtrado para mostrar apenas as questões relevantes para os frameworks escolhidos.
+              {t('selector.intro')}
             </p>
           </div>
         </div>
@@ -1355,21 +1266,21 @@ function FrameworkSelector({
               onClick={selectAll}
               className="text-xs text-primary hover:underline font-medium"
             >
-              Selecionar todos
+              {t('selector.selectAll')}
             </button>
             <span className="text-gray-300">·</span>
             <button
               onClick={clearAll}
               className="text-xs text-gray-400 hover:text-gray-600 hover:underline"
             >
-              Limpar
+              {t('selector.clear')}
             </button>
           </div>
           <div className="text-sm text-gray-500">
-            {draft.length} framework{draft.length !== 1 ? 's' : ''} selecionado{draft.length !== 1 ? 's' : ''}
+            {t('selector.selected', { count: draft.length })}
             {draft.length > 0 && (
               <span className="ml-2 text-primary font-medium">
-                · {totalQuestionsForDraft} questões
+                · {t('questionCount', { count: totalQuestionsForDraft })}
               </span>
             )}
           </div>
@@ -1388,7 +1299,7 @@ function FrameworkSelector({
               <div className="flex items-center gap-3 mb-2">
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm">{cat.icon}</span>
-                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{cat.label}</span>
+                  <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{content.frameworkCategories[cat.key]}</span>
                 </div>
                 <div className="flex-1 h-px bg-gray-100" />
                 <button
@@ -1402,7 +1313,7 @@ function FrameworkSelector({
                   }}
                   className="text-xs text-primary hover:underline shrink-0"
                 >
-                  {allCatSelected ? 'Remover todos' : 'Selecionar todos'}
+                  {allCatSelected ? t('selector.removeAll') : t('selector.selectAll')}
                 </button>
               </div>
               {/* Frameworks in category */}
@@ -1428,13 +1339,13 @@ function FrameworkSelector({
                         )}
                       </div>
                       <div className={cn('text-xs font-bold leading-tight', isSelected ? fw.color : 'text-gray-900')}>
-                        {fw.name}
+                        {frameworkName(content, fw)}
                       </div>
                       <p className={cn('text-xs mt-0.5 leading-tight', isSelected ? fw.color : 'text-gray-500')}>
-                        {fw.subtitle}
+                        {content.frameworks[fw.key].subtitle}
                       </p>
                       <p className="text-xs text-gray-400 mt-1.5">
-                        {qCount} questõe{qCount !== 1 ? 's' : ''}
+                        {t('questionCount', { count: qCount })}
                       </p>
                     </button>
                   );
@@ -1449,12 +1360,14 @@ function FrameworkSelector({
       <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 shadow-sm px-6 py-4">
         <div className="text-sm text-gray-500">
           {draft.length === 0 ? (
-            <span className="text-amber-600 font-medium">Selecione pelo menos um framework para continuar</span>
+            <span className="text-amber-600 font-medium">{t('selector.pickOne')}</span>
           ) : (
             <span>
-              O diagnóstico incluirá{' '}
-              <strong className="text-gray-900">{totalQuestionsForDraft} questões</strong>{' '}
-              distribuídas por {getFilteredCategories(draft).length} categorias.
+              {t.rich('selector.summary', {
+                questions: totalQuestionsForDraft,
+                categories: getFilteredCategories(draft).length,
+                b: (chunks) => <strong className="text-gray-900">{chunks}</strong>,
+              })}
             </span>
           )}
         </div>
@@ -1473,7 +1386,7 @@ function FrameworkSelector({
               : 'bg-gray-100 text-gray-400 cursor-not-allowed',
           )}
         >
-          Iniciar Diagnóstico
+          {t('selector.start')}
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
@@ -1495,6 +1408,7 @@ function WizardTab({
   onComplete: () => void;
 }) {
   const tDiag = useTranslations('diagnostic');
+  const content = diagnosticContent(useLocale());
   const [catIdx, setCatIdx] = useState(0);
 
   const filteredCategories = getFilteredCategories(selectedFrameworks);
@@ -1529,7 +1443,7 @@ function WizardTab({
   if (!category) {
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
-        <p className="text-gray-500">Sem questões para os frameworks selecionados.</p>
+        <p className="text-gray-500">{tDiag('wizard.noQuestions')}</p>
       </div>
     );
   }
@@ -1545,7 +1459,7 @@ function WizardTab({
               key={fk}
               className={cn('text-xs font-medium px-2.5 py-1 rounded-full', fw.bgColor, fw.color)}
             >
-              {fw.icon} {fw.name}
+              {fw.icon} {frameworkName(content, fw)}
             </span>
           );
         })}
@@ -1554,10 +1468,10 @@ function WizardTab({
       {/* Overall progress */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-600">Progresso geral</span>
+          <span className="text-sm font-medium text-gray-600">{tDiag('wizard.progress')}</span>
           <div className="flex items-center gap-3">
             {answeredCount > 0 && (
-              <span className="text-sm text-gray-500">{answeredCount}/{TOTAL_QUESTIONS} questões</span>
+              <span className="text-sm text-gray-500">{tDiag('wizard.answered', { answered: answeredCount, total: TOTAL_QUESTIONS })}</span>
             )}
             <span className="text-sm font-bold text-primary">{progress}%</span>
           </div>
@@ -1583,7 +1497,7 @@ function WizardTab({
                 )}
               >
                 {done && !active && <CheckCircle2 className="inline w-3 h-3 mr-1" />}
-                {c.label}
+                {content.categories[c.key].label}
               </button>
             );
           })}
@@ -1595,9 +1509,9 @@ function WizardTab({
         <div className="flex items-start justify-between mb-6">
           <div>
             <p className="text-xs font-medium text-gray-400 uppercase tracking-wider mb-1">
-              Categoria {catIdx + 1} de {filteredCategories.length}
+              {tDiag('wizard.categoryOf', { current: catIdx + 1, total: filteredCategories.length })}
             </p>
-            <h3 className="text-xl font-bold text-gray-900">{category.label}</h3>
+            <h3 className="text-xl font-bold text-gray-900">{content.categories[category.key].label}</h3>
           </div>
           {catAnswered > 0 && (
             <div className="text-right">
@@ -1612,7 +1526,7 @@ function WizardTab({
             const val = answers[q.id];
             return (
               <div key={q.id} className="rounded-lg border border-gray-100 p-4 bg-gray-50/50">
-                <p className="text-sm font-medium text-gray-800 mb-3">{q.text}</p>
+                <p className="text-sm font-medium text-gray-800 mb-3">{content.questions[q.id]}</p>
                 <div className="flex gap-2">
                   {([
                     { v: 'sim' as Answer, label: tDiag('answers.yes'), active: 'bg-green-500 text-white border-green-500', inactive: 'border-gray-200 text-gray-600 hover:border-green-300 hover:text-green-700' },
@@ -1644,12 +1558,12 @@ function WizardTab({
           disabled={catIdx === 0}
           className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <ChevronLeft className="w-4 h-4" /> Anterior
+          <ChevronLeft className="w-4 h-4" /> {tDiag('wizard.previous')}
         </button>
 
         {answeredCount > 0 && (
           <div className="text-center">
-            <div className="text-sm text-gray-500">Score geral</div>
+            <div className="text-sm text-gray-500">{tDiag('wizard.overall')}</div>
             <div className="flex items-center gap-2">
               <span className="text-lg font-bold text-gray-900">{overall}</span>
               <ScoreBadge score={overall} />
@@ -1668,9 +1582,9 @@ function WizardTab({
           )}
         >
           {catIdx === filteredCategories.length - 1 ? (
-            <>Ver Análise <Zap className="w-4 h-4" /></>
+            <>{tDiag('wizard.seeAnalysis')} <Zap className="w-4 h-4" /></>
           ) : (
-            <>Próxima categoria <ChevronRight className="w-4 h-4" /></>
+            <>{tDiag('wizard.next')} <ChevronRight className="w-4 h-4" /></>
           )}
         </button>
       </div>
@@ -1687,15 +1601,17 @@ function GapTab({
   answers: WizardAnswers;
   selectedFrameworks: FrameworkKey[];
 }) {
+  const t = useTranslations('diagnostic');
+  const content = diagnosticContent(useLocale());
   const filteredCategories = getFilteredCategories(selectedFrameworks);
   const allFilteredQuestions = getAllFilteredQuestions(selectedFrameworks);
 
   const radarData = filteredCategories.map((c) => {
     const score = categoryScore(answers, c);
     return {
-      subject: CATEGORY_LABELS[c.key],
-      'Score Diagnóstico': score,
-      'Score Alvo': TARGET_SCORE,
+      subject: content.categories[c.key].short,
+      current: score,
+      target: TARGET_SCORE,
     };
   });
 
@@ -1711,7 +1627,7 @@ function GapTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
         <BarChart3 className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-        <p className="text-gray-500">Complete o Diagnóstico Rápido para ver a análise de gaps.</p>
+        <p className="text-gray-500">{t('gaps.empty')}</p>
       </div>
     );
   }
@@ -1720,8 +1636,8 @@ function GapTab({
     <div className="space-y-6">
       {/* Radar chart */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-        <h3 className="font-semibold text-gray-900 mb-1">Radar de Maturidade</h3>
-        <p className="text-sm text-gray-500 mb-4">Score atual por área vs. score alvo (80)</p>
+        <h3 className="font-semibold text-gray-900 mb-1">{t('gaps.radarTitle')}</h3>
+        <p className="text-sm text-gray-500 mb-4">{t('gaps.radarSubtitle', { target: TARGET_SCORE })}</p>
         <div className="min-w-0">
           <ResponsiveContainer width="100%" height={340} className="md:!h-[340px] !h-[256px]">
             <RadarChart data={radarData} margin={{ top: 10, right: 30, bottom: 10, left: 30 }}>
@@ -1729,16 +1645,16 @@ function GapTab({
               <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fill: '#6b7280' }} />
               <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 10, fill: '#9ca3af' }} />
               <Radar
-                name="Score Diagnóstico"
-                dataKey="Score Diagnóstico"
+                name={t('gaps.diagnosticScore')}
+                dataKey="current"
                 stroke="#3b82f6"
                 fill="#3b82f6"
                 fillOpacity={0.25}
                 strokeWidth={2}
               />
               <Radar
-                name="Score Alvo"
-                dataKey="Score Alvo"
+                name={t('gaps.targetScore')}
+                dataKey="target"
                 stroke="#10b981"
                 fill="#10b981"
                 fillOpacity={0.08}
@@ -1755,18 +1671,18 @@ function GapTab({
       {/* Gap table */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100">
-          <h3 className="font-semibold text-gray-900">Tabela de Gaps por Área</h3>
+          <h3 className="font-semibold text-gray-900">{t('gaps.tableTitle')}</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
-                <th className="text-left px-6 py-3">Área</th>
-                <th className="text-center px-4 py-3 hidden md:table-cell">Score Atual</th>
-                <th className="text-center px-4 py-3 hidden md:table-cell">Score Alvo</th>
-                <th className="text-center px-4 py-3">Gap</th>
-                <th className="text-center px-4 py-3">Prioridade</th>
-                <th className="text-right px-6 py-3 hidden md:table-cell">Progresso</th>
+                <th className="text-left px-6 py-3">{t('gaps.area')}</th>
+                <th className="text-center px-4 py-3 hidden md:table-cell">{t('gaps.currentScore')}</th>
+                <th className="text-center px-4 py-3 hidden md:table-cell">{t('gaps.targetScore')}</th>
+                <th className="text-center px-4 py-3">{t('gaps.gap')}</th>
+                <th className="text-center px-4 py-3">{t('gaps.priority')}</th>
+                <th className="text-right px-6 py-3 hidden md:table-cell">{t('gaps.progress')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -1778,10 +1694,10 @@ function GapTab({
                   green: { badge: 'bg-green-100 text-green-700', bar: 'bg-green-500', text: 'text-green-700' },
                 };
                 const sc = severityColors[severity];
-                const priorityLabel = gap > 30 ? 'Alta' : gap > 15 ? 'Média' : 'Baixa';
+                const priorityLabel = t(`priority.${gap > 30 ? 'alta' : gap > 15 ? 'media' : 'baixa'}`);
                 return (
                   <tr key={cat.key} className="hover:bg-gray-50/50">
-                    <td className="px-6 py-4 font-medium text-gray-900">{cat.label}</td>
+                    <td className="px-6 py-4 font-medium text-gray-900">{content.categories[cat.key].label}</td>
                     <td className="px-4 py-4 text-center hidden md:table-cell">
                       <span className={cn('font-bold text-lg', sc.text)}>{score}</span>
                     </td>
@@ -1828,18 +1744,18 @@ function GapTab({
             <>
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
                 <div className={cn('text-3xl font-bold mb-1', maturity.color)}>{overall}</div>
-                <div className="text-sm text-gray-500">Score Global</div>
+                <div className="text-sm text-gray-500">{t('gaps.globalScore')}</div>
                 <ScoreBadge score={overall} />
               </div>
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
                 <div className="text-3xl font-bold text-red-600 mb-1">{criticalAreas}</div>
-                <div className="text-sm text-gray-500">Áreas Críticas</div>
-                <div className="text-xs text-gray-400">gap &gt;30 pts</div>
+                <div className="text-sm text-gray-500">{t('gaps.criticalAreas')}</div>
+                <div className="text-xs text-gray-400">{t('gaps.criticalHint')}</div>
               </div>
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
                 <div className="text-3xl font-bold text-green-600 mb-1">{okAreas}</div>
-                <div className="text-sm text-gray-500">Áreas OK</div>
-                <div className="text-xs text-gray-400">gap ≤15 pts</div>
+                <div className="text-sm text-gray-500">{t('gaps.okAreas')}</div>
+                <div className="text-xs text-gray-400">{t('gaps.okHint')}</div>
               </div>
             </>
           );
@@ -1858,6 +1774,8 @@ function FrameworkScoresTab({
   answers: WizardAnswers;
   selectedFrameworks: FrameworkKey[];
 }) {
+  const t = useTranslations('diagnostic');
+  const content = diagnosticContent(useLocale());
   const allFilteredQuestions = getAllFilteredQuestions(selectedFrameworks);
   const noAnswers = allFilteredQuestions.every((q) => answers[q.id] == null);
 
@@ -1865,7 +1783,7 @@ function FrameworkScoresTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
         <Shield className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-        <p className="text-gray-500">Complete o Diagnóstico Rápido para ver os scores por framework.</p>
+        <p className="text-gray-500">{t('frameworks.empty')}</p>
       </div>
     );
   }
@@ -1892,22 +1810,22 @@ function FrameworkScoresTab({
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
           <div className={cn('text-3xl font-bold mb-1', getMaturity(overallAvg).color)}>{overallAvg}</div>
-          <div className="text-sm text-gray-500">Score Médio</div>
+          <div className="text-sm text-gray-500">{t('frameworks.average')}</div>
           <ScoreBadge score={overallAvg} />
         </div>
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
           <div className="text-3xl font-bold text-green-600 mb-1">
             {fwScores.filter((f) => f.score >= TARGET_SCORE).length}
           </div>
-          <div className="text-sm text-gray-500">Frameworks OK</div>
-          <div className="text-xs text-gray-400">score ≥ {TARGET_SCORE}</div>
+          <div className="text-sm text-gray-500">{t('frameworks.ok')}</div>
+          <div className="text-xs text-gray-400">{t('frameworks.scoreRule', { rule: `≥ ${TARGET_SCORE}` })}</div>
         </div>
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
           <div className="text-3xl font-bold text-red-600 mb-1">
             {fwScores.filter((f) => f.score < 60).length}
           </div>
-          <div className="text-sm text-gray-500">Atenção Urgente</div>
-          <div className="text-xs text-gray-400">score &lt; 60</div>
+          <div className="text-sm text-gray-500">{t('frameworks.urgent')}</div>
+          <div className="text-xs text-gray-400">{t('frameworks.scoreRule', { rule: '< 60' })}</div>
         </div>
       </div>
 
@@ -1926,8 +1844,8 @@ function FrameworkScoresTab({
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <div className="font-semibold text-gray-900">{fw.name}</div>
-                    <div className={cn('text-xs font-medium', fw.color)}>{fw.subtitle}</div>
+                    <div className="font-semibold text-gray-900">{frameworkName(content, fw)}</div>
+                    <div className={cn('text-xs font-medium', fw.color)}>{content.frameworks[fw.key].subtitle}</div>
                   </div>
                   <div className="text-right shrink-0">
                     <div className={cn('text-2xl font-bold', maturity.color)}>{score}</div>
@@ -1938,16 +1856,16 @@ function FrameworkScoresTab({
                 {/* Progress bar */}
                 <div className="mt-3">
                   <div className="flex items-center justify-between text-xs text-gray-400 mb-1">
-                    <span>{answeredCount} de {relevantQs.length} questões respondidas</span>
+                    <span>{t('frameworks.answeredOf', { answered: answeredCount, total: relevantQs.length })}</span>
                     {gap > 0 ? (
                       <span className={cn(
                         'font-medium',
                         gap > 30 ? 'text-red-600' : gap > 15 ? 'text-amber-600' : 'text-yellow-600',
                       )}>
-                        Gap: -{gap} pts para o alvo
+                        {t('frameworks.gapToTarget', { gap })}
                       </span>
                     ) : (
-                      <span className="text-green-600 font-medium">Acima do alvo</span>
+                      <span className="text-green-600 font-medium">{t('frameworks.aboveTarget')}</span>
                     )}
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-2.5 relative">
@@ -1979,8 +1897,7 @@ function FrameworkScoresTab({
 
       {/* Export note */}
       <p className="text-xs text-gray-400 text-center">
-        Os scores por framework são calculados com base nas questões respondidas no diagnóstico que se aplicam a cada norma.
-        A linha vertical cinzenta na barra indica o score alvo de {TARGET_SCORE} pontos.
+        {t('frameworks.note', { target: TARGET_SCORE })}
       </p>
     </div>
   );
@@ -1996,6 +1913,7 @@ function ActionPlanTab({
   selectedFrameworks: FrameworkKey[];
 }) {
   const tDiag = useTranslations('diagnostic');
+  const content = diagnosticContent(useLocale());
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [creatingTaskFor, setCreatingTaskFor] = useState<string | null>(null);
   const [createdTasks, setCreatedTasks] = useState<Set<string>>(new Set());
@@ -2049,7 +1967,7 @@ function ActionPlanTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
         <ClipboardList className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-        <p className="text-gray-500">Complete o Diagnóstico Rápido para gerar o plano de ação.</p>
+        <p className="text-gray-500">{tDiag('plan.empty')}</p>
       </div>
     );
   }
@@ -2058,8 +1976,8 @@ function ActionPlanTab({
     return (
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-12 text-center">
         <CheckCircle2 className="w-12 h-12 text-green-500 mx-auto mb-3" />
-        <p className="text-gray-700 font-semibold">Excelente! Nenhuma ação pendente.</p>
-        <p className="text-gray-400 text-sm mt-1">Todos os itens foram tratados ou ignorados.</p>
+        <p className="text-gray-700 font-semibold">{tDiag('plan.allDone')}</p>
+        <p className="text-gray-400 text-sm mt-1">{tDiag('plan.allDoneHint')}</p>
       </div>
     );
   }
@@ -2069,12 +1987,12 @@ function ActionPlanTab({
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-gray-900">
-            {visible.length} recomendaç{visible.length === 1 ? 'ão' : 'ões'} pendente{visible.length !== 1 ? 's' : ''}
+            {tDiag('plan.pending', { count: visible.length })}
           </h3>
-          <p className="text-sm text-gray-500">Ordenadas por prioridade</p>
+          <p className="text-sm text-gray-500">{tDiag('plan.sorted')}</p>
         </div>
         <button
-          onClick={() => exportCsv(recommendations)}
+          onClick={() => exportCsv(recommendations, tDiag, content)}
           className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 transition-colors font-medium text-gray-700"
         >
           <Download className="w-4 h-4" /> {tDiag('exportPlan')}
@@ -2084,16 +2002,20 @@ function ActionPlanTab({
       {/* Project selector — required to create tasks */}
       <div className="flex items-center gap-3 bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
         <Briefcase className="w-4 h-4 text-blue-500 flex-shrink-0" />
-        <label className="text-sm font-medium text-blue-800 whitespace-nowrap">Adicionar tarefas ao projeto:</label>
+        <label className="text-sm font-medium text-blue-800 whitespace-nowrap">{tDiag('plan.addToProject')}</label>
         {projects.length === 0 ? (
-          <span className="text-sm text-blue-600 italic">Sem projetos disponíveis — crie um projeto primeiro em <a href="/action-plans" className="underline">Planos de Ação</a></span>
+          <span className="text-sm text-blue-600 italic">
+            {tDiag.rich('plan.noProjects', {
+              link: (chunks) => <a href="/action-plans" className="underline">{chunks}</a>,
+            })}
+          </span>
         ) : (
           <select
             value={selectedProjectId}
             onChange={e => setSelectedProjectId(e.target.value)}
             className="flex-1 border border-blue-200 bg-white rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
           >
-            <option value="">— Selecionar projeto —</option>
+            <option value="">{tDiag('plan.selectProject')}</option>
             {projects.map((p: any) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -2118,21 +2040,24 @@ function ActionPlanTab({
                     PRIORITY_COLORS[rec.priority],
                   )}
                 >
-                  {PRIORITY_LABEL[rec.priority]}
+                  {tDiag(`priority.${rec.priority}`)}
                 </span>
                 <span className="text-xs text-gray-400 bg-gray-100 px-2.5 py-0.5 rounded-full">
-                  {CATEGORY_LABELS[rec.area]}
+                  {content.categories[rec.area].short}
                 </span>
               </div>
-              <h4 className="font-semibold text-gray-900 mb-2">{rec.title}</h4>
+              <h4 className="font-semibold text-gray-900 mb-2">{content.recommendations[rec.id].title}</h4>
               <div className="flex items-center gap-4 text-xs text-gray-500">
                 <span>
-                  <span className="font-medium text-gray-700">Esforço:</span> {rec.effort}
+                  <span className="font-medium text-gray-700">{tDiag('plan.effort')}</span> {content.recommendations[rec.id].effort}
                 </span>
                 <span>
-                  <span className="font-medium text-gray-700">Impacto:</span>{' '}
-                  <span className="text-primary font-semibold">+{rec.impactPts} pts</span> em{' '}
-                  {CATEGORY_LABELS[rec.area]}
+                  <span className="font-medium text-gray-700">{tDiag('plan.impact')}</span>{' '}
+                  {tDiag.rich('plan.impactLine', {
+                    points: rec.impactPts,
+                    area: content.categories[rec.area].short,
+                    pts: (chunks) => <span className="text-primary font-semibold">{chunks}</span>,
+                  })}
                 </span>
               </div>
             </div>
@@ -2140,13 +2065,13 @@ function ActionPlanTab({
             <div className="flex items-center gap-2 shrink-0">
               {rec.taskCreated || createdTasks.has(rec.id) ? (
                 <span className="flex items-center gap-1 text-xs text-green-700 bg-green-50 px-3 py-1.5 rounded-lg font-medium">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Tarefa criada
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {tDiag('plan.taskCreated')}
                 </span>
               ) : (
                 <button
                   onClick={() => createTask(rec)}
                   disabled={creatingTaskFor === rec.id || !selectedProjectId}
-                  title={!selectedProjectId ? 'Selecione um projeto acima primeiro' : undefined}
+                  title={!selectedProjectId ? tDiag('plan.selectFirst') : undefined}
                   className="flex items-center gap-1.5 text-xs bg-primary text-white px-3 py-1.5 rounded-lg font-medium hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                 >
                   {creatingTaskFor === rec.id ? (
@@ -2160,7 +2085,7 @@ function ActionPlanTab({
               <button
                 onClick={() => dismiss(rec.id)}
                 className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                title="Ignorar"
+                title={tDiag('plan.ignore')}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2171,9 +2096,7 @@ function ActionPlanTab({
 
       {recommendations.filter((r) => r.dismissed).length > 0 && (
         <p className="text-xs text-gray-400 text-center pt-2">
-          {recommendations.filter((r) => r.dismissed).length} recomendaç
-          {recommendations.filter((r) => r.dismissed).length === 1 ? 'ão ignorada' : 'ões ignoradas'}
-          {' '}— não incluída{recommendations.filter((r) => r.dismissed).length !== 1 ? 's' : ''} na exportação
+          {tDiag('plan.ignored', { count: recommendations.filter((r) => r.dismissed).length })}
         </p>
       )}
     </div>
@@ -2326,7 +2249,7 @@ export default function DiagnosticPage() {
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: 'wizard', label: t('tabs.wizard'), icon: <ClipboardList className="w-4 h-4" /> },
     { key: 'gaps', label: t('tabs.gaps'), icon: <BarChart3 className="w-4 h-4" /> },
-    { key: 'frameworks', label: 'Por Framework', icon: <Shield className="w-4 h-4" /> },
+    { key: 'frameworks', label: t('tabs.frameworks'), icon: <Shield className="w-4 h-4" /> },
     { key: 'plan', label: t('tabs.plan'), icon: <Zap className="w-4 h-4" /> },
   ];
 
@@ -2337,14 +2260,14 @@ export default function DiagnosticPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
           <p className="text-gray-500 text-sm mt-1">
-            Avalie o estado atual do seu programa de compliance e obtenha recomendações personalizadas.
+            {t('subtitle')}
           </p>
         </div>
         <div className="flex items-center gap-3">
           {answeredCount > 0 && (
             <div className={cn('text-center px-4 py-2 rounded-xl', maturity.bg)}>
               <div className={cn('text-xl font-bold', maturity.color)}>{overall}</div>
-              <div className="text-xs text-gray-500">{maturity.label}</div>
+              <div className="text-xs text-gray-500">{t(`maturity.${maturity.key}`)}</div>
             </div>
           )}
           {step === 'diagnostic' && (
@@ -2352,7 +2275,7 @@ export default function DiagnosticPage() {
               onClick={changeFrameworks}
               className="text-xs text-primary hover:text-primary/80 px-3 py-1.5 border border-primary/30 rounded-lg hover:bg-primary/5 transition-colors"
             >
-              Mudar frameworks
+              {t('changeFrameworks')}
             </button>
           )}
           {answeredCount > 0 && (
@@ -2371,8 +2294,10 @@ export default function DiagnosticPage() {
         <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 text-sm text-blue-800">
           <span className="text-blue-500 mt-0.5 flex-shrink-0">⚡</span>
           <span>
-            <span className="font-semibold">{autoFilledCount} respostas pré-preenchidas automaticamente</span> com base nos dados reais da plataforma (riscos, políticas, evidências, tarefas, auditorias e formações).
-            As suas respostas manuais têm sempre prioridade.
+            {t.rich('autoFill', {
+              count: autoFilledCount,
+              b: (chunks) => <span className="font-semibold">{chunks}</span>,
+            })}
           </span>
           <button onClick={() => setAutoFilledCount(0)} className="ml-auto text-blue-400 hover:text-blue-600 flex-shrink-0">✕</button>
         </div>
@@ -2391,7 +2316,7 @@ export default function DiagnosticPage() {
           ) : (
             <CheckCircle2 className="w-3.5 h-3.5" />
           )}
-          <span>Seleção de Frameworks</span>
+          <span>{t('steps.selection')}</span>
           {step !== 'selector' && selectedFrameworks.length > 0 && (
             <span className="text-green-600 font-normal">
               ({selectedFrameworks.length})
@@ -2406,7 +2331,7 @@ export default function DiagnosticPage() {
             : 'bg-gray-50 text-gray-400 border-gray-200',
         )}>
           <span>2</span>
-          <span>Diagnóstico</span>
+          <span>{t('steps.diagnostic')}</span>
         </div>
       </div>
 
@@ -2427,14 +2352,14 @@ export default function DiagnosticPage() {
               <div className="flex items-center gap-2 text-blue-700 text-sm">
                 <AlertTriangle className="w-4 h-4" />
                 <span>
-                  Diagnóstico em progresso — {answeredCount} de {TOTAL_QUESTIONS} questões respondidas.
+                  {t('inProgress', { answered: answeredCount, total: TOTAL_QUESTIONS })}
                 </span>
               </div>
               <button
                 onClick={() => setActiveTab('wizard')}
                 className="text-xs text-blue-700 underline hover:no-underline"
               >
-                Continuar
+                {t('continue')}
               </button>
             </div>
           )}

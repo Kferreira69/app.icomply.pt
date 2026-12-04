@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
 import { projectsApi } from '@/lib/api';
 import { cn, formatDate } from '@/lib/utils';
@@ -13,6 +14,8 @@ import Link from 'next/link';
 
 // ─── Summary strip ────────────────────────────────────────────────────────────
 function PortfolioSummary({ projects }: { projects: any[] }) {
+  const t = useTranslations('portfolio');
+  const tRag = useTranslations('rag');
   const counts = {
     GREEN: projects.filter(p => p.ragStatus === 'GREEN').length,
     AMBER: projects.filter(p => p.ragStatus === 'AMBER').length,
@@ -26,17 +29,17 @@ function PortfolioSummary({ projects }: { projects: any[] }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 col-span-2 sm:col-span-1">
-        <p className="text-xs text-gray-500 mb-1">Projetos</p>
+        <p className="text-xs text-gray-500 mb-1">{t('projects')}</p>
         <p className="text-2xl font-bold text-gray-900">{projects.length}</p>
       </div>
       {(['GREEN', 'AMBER', 'RED'] as RagStatus[]).map(s => (
         <div key={s} className={cn('rounded-xl border-2 shadow-sm p-4', RAG_META[s].bg, RAG_META[s].border)}>
-          <p className={cn('text-xs font-medium mb-1', RAG_META[s].color)}>{RAG_META[s].label}</p>
+          <p className={cn('text-xs font-medium mb-1', RAG_META[s].color)}>{tRag(`status.${s}`)}</p>
           <p className={cn('text-2xl font-bold', RAG_META[s].color)}>{counts[s]}</p>
         </div>
       ))}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
-        <p className="text-xs text-gray-500 mb-1">Score médio</p>
+        <p className="text-xs text-gray-500 mb-1">{t('avgScore')}</p>
         <p className={cn('text-2xl font-bold', avgScore >= 70 ? 'text-green-600' : avgScore >= 40 ? 'text-amber-500' : 'text-red-500')}>
           {avgScore}%
         </p>
@@ -47,6 +50,7 @@ function PortfolioSummary({ projects }: { projects: any[] }) {
 
 // ─── Project card ─────────────────────────────────────────────────────────────
 function PortfolioCard({ project }: { project: any }) {
+  const t = useTranslations('portfolio');
   const score = project.complianceScore ?? 0;
 
   return (
@@ -84,7 +88,7 @@ function PortfolioCard({ project }: { project: any }) {
         {/* Score bar */}
         <div>
           <div className="flex justify-between text-xs text-gray-500 mb-1">
-            <span>Conformidade</span>
+            <span>{t('compliance')}</span>
             <span className="font-semibold">{Math.round(score)}%</span>
           </div>
           <div className="w-full bg-gray-100 rounded-full h-2">
@@ -98,8 +102,8 @@ function PortfolioCard({ project }: { project: any }) {
         {/* Stats row */}
         <div className="flex items-center justify-between text-xs text-gray-500">
           <div className="flex items-center gap-3">
-            <span>{project._count?.tasks ?? 0} tarefas</span>
-            <span>{project._count?.risks ?? 0} riscos</span>
+            <span>{t('tasksCount', { count: project._count?.tasks ?? 0 })}</span>
+            <span>{t('risksCount', { count: project._count?.risks ?? 0 })}</span>
           </div>
           {project.targetDate && (
             <div className="flex items-center gap-1">
@@ -154,6 +158,9 @@ function PortfolioRow({ project }: { project: any }) {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function PortfolioPage() {
+  const t = useTranslations('portfolio');
+  const tc = useTranslations('common');
+  const tRag = useTranslations('rag');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filterRag, setFilterRag] = useState<RagStatus | 'ALL'>('ALL');
 
@@ -171,8 +178,8 @@ export default function PortfolioPage() {
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Portfolio</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Vista executiva de todos os projetos GRC</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+          <p className="text-sm text-gray-500 mt-0.5">{t('subtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -188,7 +195,7 @@ export default function PortfolioPage() {
                   : 'bg-gray-100 text-gray-500 hover:bg-gray-200',
               )}
             >
-              {s === 'ALL' ? 'Todos' : RAG_META[s as RagStatus].label}
+              {s === 'ALL' ? tc('all') : tRag(`status.${s}`)}
             </button>
           ))}
 
@@ -209,7 +216,7 @@ export default function PortfolioPage() {
       ) : data?.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <FolderOpen className="w-14 h-14 text-gray-200 mb-3" />
-          <p className="text-gray-500 font-medium">Sem projetos</p>
+          <p className="text-gray-500 font-medium">{t('noProjects')}</p>
         </div>
       ) : (
         <>
@@ -224,8 +231,8 @@ export default function PortfolioPage() {
               <table className="min-w-full text-sm">
                 <thead className="bg-gray-50">
                   <tr>
-                    {['Projeto', 'RAG', 'Narrativa', 'Score', 'Data alvo'].map(h => (
-                      <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500">{h}</th>
+                    {['project', 'rag', 'narrative', 'score', 'target'].map(h => (
+                      <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-gray-500">{t(`columns.${h}`)}</th>
                     ))}
                   </tr>
                 </thead>

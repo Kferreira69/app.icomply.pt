@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
 
@@ -21,13 +22,8 @@ const PROVIDERS = {
   OPENAI: { name: 'OpenAI (GPT)', console: 'https://platform.openai.com/api-keys', defaultModel: 'gpt-4o-mini' },
 } as const;
 
-const SOURCE_TEXT: Record<KeyStatus['source'], string> = {
-  OWN: 'A usar a chave da sua organização: o consumo é faturado na sua conta do fornecedor.',
-  PLATFORM: 'A usar a IA da plataforma iComply.',
-  NONE: 'Sem IA configurada: o assistente não consegue responder até guardar uma chave.',
-};
-
 export function OwnAiKeyCard() {
+  const t = useTranslations('aiUsage.key');
   const { user } = useAuthStore();
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
   const queryClient = useQueryClient();
@@ -59,65 +55,66 @@ export function OwnAiKeyCard() {
       <div className="mb-4 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50"><KeyRound className="h-5 w-5 text-violet-600" /></div>
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Chave de IA da organização</h2>
-          <p className="text-xs text-gray-500">Use a sua própria conta de IA no assistente e nas ferramentas de IA</p>
+          <h2 className="text-base font-semibold text-gray-900">{t('title')}</h2>
+          <p className="text-xs text-gray-500">{t('subtitle')}</p>
         </div>
       </div>
 
-      {!isAdmin && <p className="text-sm text-gray-600">Só o administrador da organização pode configurar a chave.</p>}
+      {!isAdmin && <p className="text-sm text-gray-600">{t('adminOnly')}</p>}
       {isAdmin && isLoading && <Loader2 className="h-5 w-5 animate-spin text-violet-600" />}
-      {isAdmin && isError && <p role="alert" className="text-sm text-red-700">Não foi possível ler a configuração.</p>}
+      {isAdmin && isError && <p role="alert" className="text-sm text-red-700">{t('loadError')}</p>}
 
       {isAdmin && status && (
         <div className="space-y-4">
-          <p className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">{SOURCE_TEXT[status.source]}</p>
+          <p className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">{t(`source${status.source}`)}</p>
 
           {status.source === 'OWN' && status.provider && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-green-100 bg-green-50 px-3 py-2">
               <p className="flex items-center gap-2 text-sm text-green-800">
                 <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
-                {PROVIDERS[status.provider].name} · termina em {status.last4} · modelo {status.model || PROVIDERS[status.provider].defaultModel}
+                {t('current', { provider: PROVIDERS[status.provider].name, last4: status.last4 ?? '', model: status.model || PROVIDERS[status.provider].defaultModel })}
               </p>
-              <button onClick={() => { if (window.confirm('Remover a chave da organização?')) remove.mutate(); }} disabled={remove.isPending}
-                className="text-sm font-medium text-red-600 hover:underline">Remover</button>
+              <button onClick={() => { if (window.confirm(t('removeConfirm'))) remove.mutate(); }} disabled={remove.isPending}
+                className="text-sm font-medium text-red-600 hover:underline">{t('remove')}</button>
             </div>
           )}
 
           {!status.canStore ? (
-            <p className="text-sm text-amber-700">Este servidor ainda não está preparado para guardar chaves. Contacte o suporte.</p>
+            <p className="text-sm text-amber-700">{t('cannotStore')}</p>
           ) : (
             <form onSubmit={e => { e.preventDefault(); save.mutate(); }} className="space-y-3" autoComplete="off">
               <label className="block text-xs font-semibold text-gray-600">
-                Fornecedor
+                {t('provider')}
                 <select value={provider} onChange={e => setProvider(e.target.value as keyof typeof PROVIDERS)} className={field + ' mt-1'}>
                   {Object.entries(PROVIDERS).map(([id, p]) => <option key={id} value={id}>{p.name}</option>)}
                 </select>
               </label>
               <label className="block text-xs font-semibold text-gray-600">
-                Chave de API {status.source === 'OWN' && '(para substituir a atual)'}
+                {t('apiKey')} {status.source === 'OWN' && t('replaceHint')}
                 <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} className={field + ' mt-1'}
-                  autoComplete="new-password" spellCheck={false} placeholder="Cole aqui a chave" />
+                  autoComplete="new-password" spellCheck={false} placeholder={t('pasteHere')} />
               </label>
               <label className="block text-xs font-semibold text-gray-600">
-                Modelo (opcional)
+                {t('model')}
                 <input value={model} onChange={e => setModel(e.target.value)} className={field + ' mt-1'} placeholder={PROVIDERS[provider].defaultModel} />
               </label>
               {message && <p role="alert" className="text-sm text-red-700">{Array.isArray(message) ? message.join(' ') : message}</p>}
               <button type="submit" disabled={apiKey.trim().length < 20 || save.isPending}
                 className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-500 disabled:opacity-40">
-                {save.isPending ? 'A validar…' : 'Validar e guardar'}
+                {save.isPending ? t('validating') : t('save')}
               </button>
             </form>
           )}
 
           <ul className="space-y-1 text-xs text-gray-500">
             <li>
-              Crie a chave na <a href={PROVIDERS[provider].console} target="_blank" rel="noreferrer" className="text-violet-600 underline">consola do fornecedor</a>.
-              Uma assinatura do Claude ou do ChatGPT não é uma chave de API.
+              {t.rich('createAt', {
+                link: chunks => <a href={PROVIDERS[provider].console} target="_blank" rel="noreferrer" className="text-violet-600 underline">{chunks}</a>,
+              })}
             </li>
-            <li>O add-on AI Copilot custa 99 €/mês com a IA da plataforma e 49 €/mês com a chave da sua organização (valores sem IVA).</li>
-            <li>A chave é guardada cifrada, nunca volta a ser mostrada e pode removê-la quando quiser.</li>
-            <li>Com a sua chave, um resumo dos dados de conformidade da organização é enviado ao fornecedor que escolher.</li>
+            <li>{t('pricing')}</li>
+            <li>{t('encrypted')}</li>
+            <li>{t('dataSent')}</li>
           </ul>
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { risksApi } from '@/lib/api';
@@ -21,23 +22,25 @@ interface Props {
 }
 
 const TREATMENT_TYPES: { value: TreatmentType; label: string; desc: string }[] = [
-  { value: 'MITIGATE',  label: 'Mitigar',    desc: 'Implementar controlos para reduzir a probabilidade ou impacto' },
-  { value: 'ACCEPT',   label: 'Aceitar',     desc: 'Aceitar o risco dentro do apetite de risco da organização' },
-  { value: 'TRANSFER', label: 'Transferir',  desc: 'Transferir o risco para terceiros (seguros, outsourcing)' },
-  { value: 'AVOID',    label: 'Evitar',      desc: 'Eliminar a actividade que origina o risco' },
+  { value: 'MITIGATE',  label: 'treatmentTypes.MITIGATE',    desc: 'treatmentTypeDesc.MITIGATE' },
+  { value: 'ACCEPT',   label: 'treatmentTypes.ACCEPT',     desc: 'treatmentTypeDesc.ACCEPT' },
+  { value: 'TRANSFER', label: 'treatmentTypes.TRANSFER',  desc: 'treatmentTypeDesc.TRANSFER' },
+  { value: 'AVOID',    label: 'treatmentTypes.AVOID',      desc: 'treatmentTypeDesc.AVOID' },
 ];
 
 const RESIDUAL_LEVELS: { value: ResidualLevel; label: string; color: string }[] = [
-  { value: 'CRITICAL',   label: 'Crítico',    color: 'text-red-600' },
-  { value: 'HIGH',       label: 'Alto',       color: 'text-orange-600' },
-  { value: 'MEDIUM',     label: 'Médio',      color: 'text-yellow-600' },
-  { value: 'LOW',        label: 'Baixo',      color: 'text-green-600' },
-  { value: 'NEGLIGIBLE', label: 'Negligível', color: 'text-gray-500' },
+  { value: 'CRITICAL',   label: 'residualLevels.CRITICAL',    color: 'text-red-600' },
+  { value: 'HIGH',       label: 'residualLevels.HIGH',       color: 'text-orange-600' },
+  { value: 'MEDIUM',     label: 'residualLevels.MEDIUM',      color: 'text-yellow-600' },
+  { value: 'LOW',        label: 'residualLevels.LOW',      color: 'text-green-600' },
+  { value: 'NEGLIGIBLE', label: 'residualLevels.NEGLIGIBLE', color: 'text-gray-500' },
 ];
 
 const INP = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-colors';
 
 export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
+  const t = useTranslations('risks');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const [type, setType]               = useState<TreatmentType>('MITIGATE');
   const [description, setDescription] = useState('');
@@ -58,7 +61,7 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
   function validate(): boolean {
     const e: Record<string, string> = {};
     if ((type === 'MITIGATE' || type === 'TRANSFER') && !description.trim()) {
-      e.description = 'Descrição obrigatória para este tipo de tratamento.';
+      e.description = t('descriptionRequiredForType');
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -88,7 +91,7 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <Shield className="w-4 h-4 text-blue-600" />
-              <h3 className="text-base font-bold text-gray-900">Plano de Tratamento</h3>
+              <h3 className="text-base font-bold text-gray-900">{t('treatmentPlanTitle')}</h3>
             </div>
             <p className="text-sm text-gray-500 line-clamp-2 max-w-sm">{risk.title}</p>
           </div>
@@ -101,7 +104,7 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
           {/* Treatment type */}
           <div>
             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
-              Tipo de Tratamento *
+              {t('treatmentTypeRequired')}
             </label>
             <div className="grid grid-cols-2 gap-2">
               {TREATMENT_TYPES.map(opt => (
@@ -117,9 +120,9 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
                   )}
                 >
                   <p className={cn('font-semibold', type === opt.value ? 'text-blue-700' : 'text-gray-800')}>
-                    {opt.label}
+                    {t(opt.label)}
                   </p>
-                  <p className="text-xs text-gray-500 mt-0.5 leading-tight">{opt.desc}</p>
+                  <p className="text-xs text-gray-500 mt-0.5 leading-tight">{t(opt.desc)}</p>
                 </button>
               ))}
             </div>
@@ -128,14 +131,14 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
           {/* Description */}
           <div>
             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">
-              Descrição do plano
+              {t('planDescription')}
               {(type === 'MITIGATE' || type === 'TRANSFER') && ' *'}
             </label>
             <textarea
               rows={4}
               value={description}
               onChange={e => setDescription(e.target.value)}
-              placeholder="Descrição do plano de tratamento..."
+              placeholder={t('planDescriptionPlaceholder')}
               className={cn(INP, 'resize-none', errors.description && 'border-red-400 focus:border-red-500')}
             />
             {errors.description && (
@@ -147,19 +150,19 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">
-                Responsável
+                {tCommon('owner')}
               </label>
               <input
                 type="text"
                 value={responsible}
                 onChange={e => setResponsible(e.target.value)}
-                placeholder="Nome ou email..."
+                placeholder={t('ownerPlaceholder')}
                 className={INP}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">
-                Prazo
+                {t('colDueDate')}
               </label>
               <input
                 type="date"
@@ -173,16 +176,16 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
           {/* Expected residual level */}
           <div>
             <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">
-              Nível Residual Esperado
+              {t('expectedResidualLevel')}
             </label>
             <select
               value={residualLevel}
               onChange={e => setResidualLevel(e.target.value as ResidualLevel | '')}
               className={INP}
             >
-              <option value="">Selecionar nível residual esperado...</option>
+              <option value="">{t('selectExpectedResidualLevel')}</option>
               {RESIDUAL_LEVELS.map(l => (
-                <option key={l.value} value={l.value}>{l.label}</option>
+                <option key={l.value} value={l.value}>{t(l.label)}</option>
               ))}
             </select>
           </div>
@@ -194,7 +197,7 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
               onClick={onClose}
               className="flex-1 border border-gray-200 rounded-xl py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
             >
-              Cancelar
+              {tCommon('cancel')}
             </button>
             <button
               type="submit"
@@ -205,7 +208,7 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <CheckCircle2 className="w-4 h-4" />
               }
-              Guardar Plano
+              {t('savePlan')}
             </button>
           </div>
         </form>

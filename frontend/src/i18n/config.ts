@@ -2,11 +2,12 @@ export const locales = ['pt', 'en', 'fr', 'es'] as const;
 export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = 'pt';
 
+// each language is listed by its own name
 export const localeNames: Record<Locale, string> = {
-  pt: 'Português',
+  pt: 'Português', // i18n-ignore
   en: 'English',
-  fr: 'Français',
-  es: 'Español',
+  fr: 'Français', // i18n-ignore
+  es: 'Español', // i18n-ignore
 };
 
 export const localeFlags: Record<Locale, string> = {

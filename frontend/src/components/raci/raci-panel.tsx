@@ -1,17 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { raciApi, type RaciRole, type RaciEntityType } from '@/lib/api';
 import { usersApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Plus, X, Loader2, Users, ChevronDown } from 'lucide-react';
 
-const ROLE_META: Record<RaciRole, { label: string; full: string; color: string; bg: string; description: string }> = {
-  R: { label: 'R', full: 'Responsible',  color: 'text-blue-700',   bg: 'bg-blue-100',   description: 'Executa o trabalho' },
-  A: { label: 'A', full: 'Accountable',  color: 'text-purple-700', bg: 'bg-purple-100', description: 'Responsável pelo resultado, assina' },
-  C: { label: 'C', full: 'Consulted',    color: 'text-amber-700',  bg: 'bg-amber-100',  description: 'Consultado antes de decisões' },
-  I: { label: 'I', full: 'Informed',     color: 'text-green-700',  bg: 'bg-green-100',  description: 'Informado sobre progressos' },
+const ROLE_META: Record<RaciRole, { label: string; full: string; color: string; bg: string }> = {
+  R: { label: 'R', full: 'Responsible',  color: 'text-blue-700',   bg: 'bg-blue-100' },
+  A: { label: 'A', full: 'Accountable',  color: 'text-purple-700', bg: 'bg-purple-100' },
+  C: { label: 'C', full: 'Consulted',    color: 'text-amber-700',  bg: 'bg-amber-100' },
+  I: { label: 'I', full: 'Informed',     color: 'text-green-700',  bg: 'bg-green-100' },
 };
 
 interface RaciPanelProps {
@@ -37,6 +38,8 @@ function UserAvatar({ user, size = 'sm' }: { user: UserOption; size?: 'sm' | 'xs
 }
 
 function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: RaciRole) => void; excludeIds: string[] }) {
+  const t = useTranslations('raci');
+  const tc = useTranslations('common');
   const [open, setOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserOption | null>(null);
   const [selectedRole, setSelectedRole] = useState<RaciRole>('R');
@@ -63,14 +66,14 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
         onClick={() => setOpen(o => !o)}
         className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 font-medium px-2 py-1 rounded-lg hover:bg-primary/5 transition-colors"
       >
-        <Plus className="w-3.5 h-3.5" /> Adicionar
+        <Plus className="w-3.5 h-3.5" /> {tc('add')}
       </button>
 
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute left-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-20 p-3 space-y-3">
-            <p className="text-xs font-semibold text-gray-600">Atribuir papel RACI</p>
+            <p className="text-xs font-semibold text-gray-600">{t('assignRole')}</p>
 
             {/* Role selector */}
             <div className="grid grid-cols-4 gap-1">
@@ -85,12 +88,12 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-gray-400">{ROLE_META[selectedRole].description}</p>
+            <p className="text-[10px] text-gray-400">{t(`description.${selectedRole}`)}</p>
 
             {/* User selector */}
             <div className="max-h-40 overflow-y-auto space-y-0.5 border border-gray-100 rounded-lg p-1">
               {users.length === 0 && (
-                <p className="text-xs text-gray-400 text-center py-3">Sem utilizadores disponíveis</p>
+                <p className="text-xs text-gray-400 text-center py-3">{t('noUsers')}</p>
               )}
               {users.map(u => (
                 <button key={u.id} onClick={() => setSelectedUser(u)}
@@ -111,7 +114,7 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
               disabled={!selectedUser}
               className="w-full bg-primary text-white rounded-lg py-2 text-xs font-medium hover:bg-primary/90 disabled:opacity-40"
             >
-              Atribuir {selectedRole && `como ${ROLE_META[selectedRole].full}`}
+              {t('assignAs', { role: ROLE_META[selectedRole].full })}
             </button>
           </div>
         </>
@@ -121,6 +124,7 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
 }
 
 export function RaciPanel({ entityType, entityId, readonly = false, compact = false }: RaciPanelProps) {
+  const t = useTranslations('raci');
   const qc = useQueryClient();
   const qKey = ['raci', entityType, entityId];
 
@@ -164,7 +168,7 @@ export function RaciPanel({ entityType, entityId, readonly = false, compact = fa
           ));
         })}
         {allAssigned.length === 0 && (
-          <span className="text-xs text-gray-400 italic">Sem RACI definido</span>
+          <span className="text-xs text-gray-400 italic">{t('notDefined')}</span>
         )}
       </div>
     );
@@ -175,7 +179,7 @@ export function RaciPanel({ entityType, entityId, readonly = false, compact = fa
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Users className="w-4 h-4 text-gray-400" />
-          <h4 className="text-sm font-semibold text-gray-700">Matriz RACI</h4>
+          <h4 className="text-sm font-semibold text-gray-700">{t('matrixTitle')}</h4>
         </div>
         {!readonly && (
           <AddUserDropdown
@@ -197,13 +201,13 @@ export function RaciPanel({ entityType, entityId, readonly = false, compact = fa
                 </span>
                 <div>
                   <p className="text-xs font-semibold text-gray-700 leading-tight">{meta.full}</p>
-                  <p className="text-[10px] text-gray-400 leading-tight">{meta.description}</p>
+                  <p className="text-[10px] text-gray-400 leading-tight">{t(`description.${role}`)}</p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 {items.length === 0 && (
-                  <p className="text-[10px] text-gray-300 italic">Não atribuído</p>
+                  <p className="text-[10px] text-gray-300 italic">{t('unassigned')}</p>
                 )}
                 {items.map((a: any) => (
                   <div key={a.id} className="flex items-center gap-1.5 group">

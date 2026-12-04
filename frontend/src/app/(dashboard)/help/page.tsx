@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useMemo, useEffect } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   Mail, BookOpen, MessageCircle, FileText,
   ChevronRight, ExternalLink, Phone, Clock,
@@ -13,92 +14,46 @@ import {
   AlertCircle, Paperclip, FileSpreadsheet,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { FAQ, KB_CATEGORIES } from '@/lib/content/help-kb';
+import { getFaq, getKbCategories } from '@/lib/content/help-kb';
+import { intlLocale } from '@/i18n/format';
 
+
+// Titles and texts come from the `helpPage` messages; only keys, links and styles live here.
 
 // ── Getting Started steps ─────────────────────────────────────
 const STEPS = [
-  {
-    icon: Target,
-    color: 'bg-blue-100 text-blue-700',
-    title: 'Diagnóstico inicial',
-    desc: 'Preenche o questionário de maturidade para obter o teu score de conformidade e identificar lacunas.',
-    href: '/diagnostic',
-    cta: 'Fazer diagnóstico',
-  },
-  {
-    icon: AlertTriangle,
-    color: 'bg-orange-100 text-orange-700',
-    title: 'Regista os teus riscos',
-    desc: 'Cria um registo de riscos com probabilidade, impacto e planos de tratamento.',
-    href: '/risks',
-    cta: 'Ver riscos',
-  },
-  {
-    icon: FileText,
-    color: 'bg-green-100 text-green-700',
-    title: 'Políticas de segurança',
-    desc: 'Cria e aprova as políticas internas da tua organização.',
-    href: '/policies',
-    cta: 'Ver políticas',
-  },
-  {
-    icon: Shield,
-    color: 'bg-purple-100 text-purple-700',
-    title: 'Instala o iGuard',
-    desc: 'Monitoriza os dispositivos da equipa em tempo real.',
-    href: '/iguard/install',
-    cta: 'Instalar agente',
-  },
-  {
-    icon: Users,
-    color: 'bg-pink-100 text-pink-700',
-    title: 'Convida a tua equipa',
-    desc: 'Adiciona utilizadores e atribui permissões por função.',
-    href: '/settings',
-    cta: 'Gerir utilizadores',
-  },
-  {
-    icon: BarChart3,
-    color: 'bg-indigo-100 text-indigo-700',
-    title: 'Gera relatórios',
-    desc: 'Exporta relatórios para a administração e auditores.',
-    href: '/reports',
-    cta: 'Ver relatórios',
-  },
+  { key: 'diagnostic', icon: Target, color: 'bg-blue-100 text-blue-700', href: '/diagnostic' },
+  { key: 'risks', icon: AlertTriangle, color: 'bg-orange-100 text-orange-700', href: '/risks' },
+  { key: 'policies', icon: FileText, color: 'bg-green-100 text-green-700', href: '/policies' },
+  { key: 'iguard', icon: Shield, color: 'bg-purple-100 text-purple-700', href: '/iguard/install' },
+  { key: 'team', icon: Users, color: 'bg-pink-100 text-pink-700', href: '/settings' },
+  { key: 'reports', icon: BarChart3, color: 'bg-indigo-100 text-indigo-700', href: '/reports' },
 ];
 
 // ── Video guides ──────────────────────────────────────────────
 const VIDEOS = [
-  { title: 'Introdução ao iComply', duration: '3:42', thumb: null, id: 1 },
-  { title: 'Como fazer um diagnóstico de conformidade', duration: '5:15', thumb: null, id: 2 },
-  { title: 'Gestão de riscos — passo a passo', duration: '6:30', thumb: null, id: 3 },
-  { title: 'Instalar o iGuard em macOS', duration: '2:50', thumb: null, id: 4 },
-  { title: 'Instalar o iGuard em Windows', duration: '3:10', thumb: null, id: 5 },
-  { title: 'Board Reports — relatórios executivos', duration: '4:20', thumb: null, id: 6 },
+  { duration: '3:42', thumb: null, id: 1 },
+  { duration: '5:15', thumb: null, id: 2 },
+  { duration: '6:30', thumb: null, id: 3 },
+  { duration: '2:50', thumb: null, id: 4 },
+  { duration: '3:10', thumb: null, id: 5 },
+  { duration: '4:20', thumb: null, id: 6 },
 ];
 
 const RESOURCES = [
-  { label: 'Documentação técnica iGuard', href: '/docs/iguard', icon: FileText, external: false },
-  { label: 'Documentação da API REST', href: '/docs/api', icon: BookOpen, external: false },
-  { label: 'Academia iComply (20 vídeos)', href: '/academy', icon: BookOpen, external: false },
-  { label: 'Trust Center público', href: '/trust', icon: Shield, external: false },
+  { key: 'iguardDocs', href: '/docs/iguard', icon: FileText, external: false },
+  { key: 'apiDocs', href: '/docs/api', icon: BookOpen, external: false },
+  { key: 'academy', href: '/academy', icon: BookOpen, external: false },
+  { key: 'trust', href: '/trust', icon: Shield, external: false },
 ];
 
 // ── Support Tickets ───────────────────────────────────────────
 
-const TICKET_CAT_LABELS: Record<string, string> = {
-  ONBOARDING: 'Onboarding', TECHNICAL_ISSUE: 'Problema Técnico',
-  BILLING: 'Faturação', FEATURE_REQUEST: 'Sugestão de Funcionalidade',
-  BUG_REPORT: 'Reportar Bug', SECURITY: 'Segurança', OTHER: 'Outro',
-};
-const TICKET_PRI_LABELS: Record<string, string> = {
-  LOW: 'Baixa', MEDIUM: 'Média', HIGH: 'Alta', URGENT: 'Urgente',
-};
-const TICKET_STATUS_LABELS: Record<string, string> = {
-  OPEN: 'Aberto', IN_PROGRESS: 'Em Progresso',
-  WAITING_USER: 'Aguarda Resposta', RESOLVED: 'Resolvido', CLOSED: 'Fechado',
-};
+// Values sent to / received from the API; labels are `helpPage.ticket*.<value>`.
+const TICKET_CATEGORIES = [
+  'ONBOARDING', 'TECHNICAL_ISSUE', 'BILLING', 'FEATURE_REQUEST', 'BUG_REPORT', 'SECURITY', 'OTHER',
+];
+const TICKET_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 const TICKET_STATUS_COLORS: Record<string, string> = {
   OPEN: 'bg-blue-100 text-blue-700',
   IN_PROGRESS: 'bg-amber-100 text-amber-700',
@@ -106,6 +61,16 @@ const TICKET_STATUS_COLORS: Record<string, string> = {
   RESOLVED: 'bg-green-100 text-green-700',
   CLOSED: 'bg-gray-100 text-gray-600',
 };
+
+/** Label of a ticket code; an unknown code is shown as it is. */
+function useTicketLabels() {
+  const t = useTranslations('helpPage');
+  return {
+    category: (v: string) => (TICKET_CATEGORIES.includes(v) ? t(`ticketCategory.${v}`) : v),
+    priority: (v: string) => (TICKET_PRIORITIES.includes(v) ? t(`ticketPriority.${v}`) : v),
+    status: (v: string) => (v in TICKET_STATUS_COLORS ? t(`ticketStatus.${v}`) : v),
+  };
+}
 
 type TicketAttachment = {
   id: string;
@@ -136,17 +101,18 @@ type TicketDetail = {
   attachments?: TicketAttachment[];
 };
 
-function fmtDate(d: string) {
-  return new Intl.DateTimeFormat('pt-PT', {
+function fmtDate(d: string, locale: string) {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
     day: '2-digit', month: 'short',
     hour: '2-digit', minute: '2-digit',
   }).format(new Date(d));
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const labels = useTicketLabels();
   return (
     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TICKET_STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-600'}`}>
-      {TICKET_STATUS_LABELS[status] ?? status}
+      {labels.status(status)}
     </span>
   );
 }
@@ -156,6 +122,7 @@ function AttachmentZone({ attachments, onAdd, onRemove }: {
   onAdd: (files: File[]) => void;
   onRemove: (index: number) => void;
 }) {
+  const t = useTranslations('helpPage');
   const [isDragging, setIsDragging] = useState(false);
 
   const handleDrop = (e: React.DragEvent) => {
@@ -175,7 +142,7 @@ function AttachmentZone({ attachments, onAdd, onRemove }: {
         onClick={() => document.getElementById('attachment-input')?.click()}
       >
         <Paperclip className="w-4 h-4 mx-auto mb-1" />
-        Arrasta ficheiros aqui ou clica para selecionar · Imagens, PDFs, documentos
+        {t('dropzone')}
         <input
           id="attachment-input"
           type="file"
@@ -252,6 +219,9 @@ function TicketDetailView({
   ticket: TicketDetail;
   onBack: () => void;
 }) {
+  const t = useTranslations('helpPage');
+  const locale = useLocale();
+  const labels = useTicketLabels();
   const [replyBody, setReplyBody] = useState('');
   const [replyAttachments, setReplyAttachments] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
@@ -287,26 +257,26 @@ function TicketDetailView({
         className="flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        Voltar aos pedidos
+        {t('backToTickets')}
       </button>
 
       {/* Ticket header */}
       <div className="border border-gray-100 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-gray-400">Pedido {detail.ticketNumber}</span>
+            <span className="font-mono text-xs text-gray-400">{t('ticketNumber', { number: detail.ticketNumber })}</span>
             <StatusBadge status={detail.status} />
           </div>
-          <span className="text-xs text-gray-400">{fmtDate(detail.createdAt)}</span>
+          <span className="text-xs text-gray-400">{fmtDate(detail.createdAt, locale)}</span>
         </div>
 
         <div className="border-t border-gray-100 pt-3">
           <h3 className="text-sm font-semibold text-gray-900 mb-2">{detail.subject}</h3>
           <div className="flex items-center gap-4 text-xs text-gray-500 mb-3 flex-wrap">
-            <span>Categoria: <span className="font-medium text-gray-700">{TICKET_CAT_LABELS[detail.category] ?? detail.category}</span></span>
-            <span>Prioridade: <span className="font-medium text-gray-700">{TICKET_PRI_LABELS[detail.priority] ?? detail.priority}</span></span>
+            <span>{t('categoryInline')} <span className="font-medium text-gray-700">{labels.category(detail.category)}</span></span>
+            <span>{t('priorityInline')} <span className="font-medium text-gray-700">{labels.priority(detail.priority)}</span></span>
           </div>
-          <p className="text-xs font-medium text-gray-500 mb-1.5">Descrição</p>
+          <p className="text-xs font-medium text-gray-500 mb-1.5">{t('description')}</p>
           <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed bg-gray-50 rounded-lg p-3">
             {detail.description}
           </p>
@@ -319,7 +289,7 @@ function TicketDetailView({
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <div className="flex-1 h-px bg-gray-100" />
-            <span className="text-xs font-medium text-gray-400 px-2">Conversa</span>
+            <span className="text-xs font-medium text-gray-400 px-2">{t('conversation')}</span>
             <div className="flex-1 h-px bg-gray-100" />
           </div>
 
@@ -339,9 +309,9 @@ function TicketDetailView({
                     {r.author.firstName[0]}
                   </div>
                   <span className="text-xs font-semibold text-gray-800">
-                    {isSupport ? 'Suporte iComply' : `${r.author.firstName} ${r.author.lastName}`}
+                    {isSupport ? t('supportAuthor') : `${r.author.firstName} ${r.author.lastName}`}
                   </span>
-                  <span className="text-xs text-gray-400 ml-auto">{fmtDate(r.createdAt)}</span>
+                  <span className="text-xs text-gray-400 ml-auto">{fmtDate(r.createdAt, locale)}</span>
                 </div>
                 <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{r.body}</p>
                 <AttachmentList attachments={r.attachments} ticketId={detail.id} />
@@ -355,14 +325,14 @@ function TicketDetailView({
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <div className="flex-1 h-px bg-gray-100" />
-          <span className="text-xs font-medium text-gray-400 px-2">Responder</span>
+          <span className="text-xs font-medium text-gray-400 px-2">{t('reply')}</span>
           <div className="flex-1 h-px bg-gray-100" />
         </div>
         <textarea
           value={replyBody}
           onChange={e => setReplyBody(e.target.value)}
           onPaste={e => handlePaste(e, files => setReplyAttachments(prev => [...prev, ...files]))}
-          placeholder="A tua resposta..."
+          placeholder={t('replyPlaceholder')}
           rows={4}
           className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
         />
@@ -377,7 +347,7 @@ function TicketDetailView({
           className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           <Send className="w-4 h-4" />
-          {sending ? 'A enviar...' : 'Enviar Resposta'}
+          {sending ? t('sending') : t('sendReply')}
         </button>
       </div>
     </div>
@@ -385,6 +355,8 @@ function TicketDetailView({
 }
 
 function SupportSection() {
+  const t = useTranslations('helpPage');
+  const labels = useTicketLabels();
   const [tab, setTab] = useState<'form' | 'tickets'>('form');
   const [category, setCategory] = useState('OTHER');
   const [priority, setPriority] = useState('MEDIUM');
@@ -432,10 +404,10 @@ function SupportSection() {
     loadTickets();
   };
 
-  const openTicketDetail = async (t: any) => {
+  const openTicketDetail = async (ticket: any) => {
     setLoadingDetail(true);
     try {
-      const { data } = await api.get(`/support-tickets/${t.id}`);
+      const { data } = await api.get(`/support-tickets/${ticket.id}`);
       setSelectedTicket(data);
     } finally {
       setLoadingDetail(false);
@@ -459,8 +431,8 @@ function SupportSection() {
           <Headphones className="w-5 h-5 text-indigo-600" />
         </div>
         <div>
-          <h2 className="text-base font-semibold text-gray-900">Suporte Técnico</h2>
-          <p className="text-xs text-gray-500">Abre um ticket e respondemos em menos de 4 horas úteis.</p>
+          <h2 className="text-base font-semibold text-gray-900">{t('supportTitle')}</h2>
+          <p className="text-xs text-gray-500">{t('supportSubtitle')}</p>
         </div>
       </div>
 
@@ -471,13 +443,13 @@ function SupportSection() {
             onClick={() => setTab('form')}
             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${tab === 'form' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-800'}`}
           >
-            Abrir Ticket
+            {t('openTicketTab')}
           </button>
           <button
             onClick={switchToTickets}
             className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${tab === 'tickets' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600 hover:text-gray-800'}`}
           >
-            Os Meus Tickets
+            {t('myTicketsTab')}
           </button>
         </div>
       )}
@@ -499,19 +471,20 @@ function SupportSection() {
                 <CheckCircle2 className="w-6 h-6 text-green-600" />
               </div>
               <div>
-                <p className="font-semibold text-gray-900">Pedido enviado com sucesso!</p>
+                <p className="font-semibold text-gray-900">{t('sentTitle')}</p>
                 <p className="text-sm text-gray-500 mt-1">
-                  O teu ticket{' '}
-                  <span className="font-mono font-semibold text-indigo-600">{submitted.ticketNumber}</span>{' '}
-                  foi criado. Responderemos por email em breve.
+                  {t.rich('sentText', {
+                    number: submitted.ticketNumber,
+                    strong: chunks => <span className="font-mono font-semibold text-indigo-600">{chunks}</span>,
+                  })}
                 </p>
               </div>
               <div className="flex gap-4 mt-2">
                 <button onClick={() => setSubmitted(null)} className="text-sm text-indigo-600 hover:underline">
-                  Abrir outro ticket
+                  {t('openAnother')}
                 </button>
                 <button onClick={switchToTickets} className="text-sm text-gray-500 hover:underline">
-                  Ver os meus tickets
+                  {t('seeMyTickets')}
                 </button>
               </div>
             </div>
@@ -519,48 +492,48 @@ function SupportSection() {
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1.5">Categoria</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1.5">{t('category')}</label>
                   <select
                     value={category}
                     onChange={e => setCategory(e.target.value)}
                     className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    {Object.entries(TICKET_CAT_LABELS).map(([k, v]) => (
-                      <option key={k} value={k}>{v}</option>
+                    {TICKET_CATEGORIES.map(k => (
+                      <option key={k} value={k}>{labels.category(k)}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1.5">Prioridade</label>
+                  <label className="block text-xs font-medium text-gray-700 mb-1.5">{t('priority')}</label>
                   <select
                     value={priority}
                     onChange={e => setPriority(e.target.value)}
                     className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
-                    {Object.entries(TICKET_PRI_LABELS).map(([k, v]) => (
-                      <option key={k} value={k}>{v}</option>
+                    {TICKET_PRIORITIES.map(k => (
+                      <option key={k} value={k}>{labels.priority(k)}</option>
                     ))}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1.5">Assunto</label>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">{t('subject')}</label>
                 <input
                   type="text"
                   value={subject}
                   onChange={e => setSubject(e.target.value)}
-                  placeholder="Descreve o problema em poucas palavras..."
+                  placeholder={t('subjectPlaceholder')}
                   maxLength={200}
                   className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1.5">Descrição detalhada</label>
+                <label className="block text-xs font-medium text-gray-700 mb-1.5">{t('detailedDescription')}</label>
                 <textarea
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   onPaste={e => handlePaste(e, files => setTicketAttachments(prev => [...prev, ...files]))}
-                  placeholder="Explica o que aconteceu, passos para reproduzir, capturas de ecrã relevantes..."
+                  placeholder={t('detailedPlaceholder')}
                   rows={5}
                   maxLength={5000}
                   className="w-full text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
@@ -578,7 +551,7 @@ function SupportSection() {
                 className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <Send className="w-4 h-4" />
-                {submitting ? 'A enviar...' : 'Enviar Pedido'}
+                {submitting ? t('sending') : t('sendTicket')}
               </button>
             </>
           )}
@@ -591,32 +564,32 @@ function SupportSection() {
           <div className="flex justify-end mb-3">
             <button onClick={loadTickets} className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700">
               <RefreshCw className={`w-3.5 h-3.5 ${loadingTickets ? 'animate-spin' : ''}`} />
-              Atualizar
+              {t('refresh')}
             </button>
           </div>
           {loadingTickets ? (
-            <div className="py-8 text-center text-sm text-gray-400">A carregar tickets...</div>
+            <div className="py-8 text-center text-sm text-gray-400">{t('loadingTickets')}</div>
           ) : tickets.length === 0 ? (
             <div className="py-8 text-center">
-              <p className="text-sm text-gray-500">Ainda não tens tickets de suporte.</p>
+              <p className="text-sm text-gray-500">{t('noTickets')}</p>
               <button onClick={() => setTab('form')} className="mt-3 text-sm text-indigo-600 hover:underline">
-                Abrir o primeiro ticket
+                {t('openFirst')}
               </button>
             </div>
           ) : (
             <div className="space-y-2">
-              {tickets.map((t: any) => (
+              {tickets.map((ticket: any) => (
                 <button
-                  key={t.id}
-                  onClick={() => openTicketDetail(t)}
+                  key={ticket.id}
+                  onClick={() => openTicketDetail(ticket)}
                   disabled={loadingDetail}
                   className="w-full flex items-center gap-4 p-3 border border-gray-100 rounded-xl hover:bg-gray-50 hover:border-indigo-100 transition-colors text-left cursor-pointer disabled:opacity-60"
                 >
-                  <span className="font-mono text-xs text-gray-400 w-12 shrink-0">{t.ticketNumber}</span>
-                  <span className="text-sm text-gray-800 flex-1 truncate">{t.subject}</span>
-                  <span className="text-xs text-gray-500 shrink-0 hidden sm:block">{TICKET_CAT_LABELS[t.category] ?? t.category}</span>
-                  <StatusBadge status={t.status} />
-                  <span className="text-xs text-gray-400 shrink-0">{t._count?.replies ?? 0} resp.</span>
+                  <span className="font-mono text-xs text-gray-400 w-12 shrink-0">{ticket.ticketNumber}</span>
+                  <span className="text-sm text-gray-800 flex-1 truncate">{ticket.subject}</span>
+                  <span className="text-xs text-gray-500 shrink-0 hidden sm:block">{labels.category(ticket.category)}</span>
+                  <StatusBadge status={ticket.status} />
+                  <span className="text-xs text-gray-400 shrink-0">{t('repliesShort', { count: ticket._count?.replies ?? 0 })}</span>
                   <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
                 </button>
               ))}
@@ -656,13 +629,16 @@ function ArticleItem({ title, body }: { title: string; body: string }) {
 
 // ── Knowledge Base Section ─────────────────────────────────────
 function KnowledgeBase() {
+  const t = useTranslations('helpPage');
+  const locale = useLocale();
+  const categories = useMemo(() => getKbCategories(locale), [locale]);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    if (!q && !activeCategory) return KB_CATEGORIES;
-    return KB_CATEGORIES
+    if (!q && !activeCategory) return categories;
+    return categories
       .filter(cat => !activeCategory || cat.id === activeCategory)
       .map(cat => ({
         ...cat,
@@ -673,15 +649,15 @@ function KnowledgeBase() {
           : cat.articles,
       }))
       .filter(cat => cat.articles.length > 0);
-  }, [search, activeCategory]);
+  }, [search, activeCategory, categories]);
 
   const totalResults = filtered.reduce((n, c) => n + c.articles.length, 0);
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
       <div>
-        <h2 className="text-base font-semibold text-gray-900">Artigos de Ajuda</h2>
-        <p className="text-sm text-gray-500 mt-0.5">Guias detalhados para cada funcionalidade do iComply.</p>
+        <h2 className="text-base font-semibold text-gray-900">{t('articlesTitle')}</h2>
+        <p className="text-sm text-gray-500 mt-0.5">{t('articlesSubtitle')}</p>
       </div>
 
       {/* Search */}
@@ -689,7 +665,7 @@ function KnowledgeBase() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         <input
           type="text"
-          placeholder="Pesquisar artigos... (ex: exportar relatório, instalar iGuard, DPIA)"
+          placeholder={t('articlesSearchPlaceholder')}
           value={search}
           onChange={e => { setSearch(e.target.value); setActiveCategory(null); }}
           className="w-full pl-9 pr-9 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50"
@@ -710,9 +686,9 @@ function KnowledgeBase() {
               !activeCategory ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            Todas as categorias
+            {t('allCategories')}
           </button>
-          {KB_CATEGORIES.map(cat => {
+          {categories.map(cat => {
             const Icon = cat.icon;
             return (
               <button
@@ -735,7 +711,7 @@ function KnowledgeBase() {
       {/* Results */}
       {search && (
         <p className="text-xs text-gray-500">
-          {totalResults === 0 ? 'Nenhum artigo encontrado.' : `${totalResults} artigo${totalResults !== 1 ? 's' : ''} encontrado${totalResults !== 1 ? 's' : ''}`}
+          {totalResults === 0 ? t('noArticles') : t('articlesFound', { count: totalResults })}
         </p>
       )}
 
@@ -750,7 +726,7 @@ function KnowledgeBase() {
                   <Icon className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{cat.label}</span>
-                <span className="text-xs text-gray-400">· {cat.articles.length} artigo{cat.articles.length !== 1 ? 's' : ''}</span>
+                <span className="text-xs text-gray-400">· {t('articleCount', { count: cat.articles.length })}</span>
               </div>
               <div className="ml-8 border border-gray-100 rounded-xl px-4 divide-y divide-gray-100">
                 {cat.articles.map((a, i) => <ArticleItem key={i} title={a.title} body={a.body} />)}
@@ -782,12 +758,16 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 
 // ── Page ──────────────────────────────────────────────────────
 export default function HelpPage() {
+  const t = useTranslations('helpPage');
+  const locale = useLocale();
+  const faq = useMemo(() => getFaq(locale), [locale]);
+
   return (
     <div className="max-w-5xl mx-auto space-y-8 py-2">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">Centro de Ajuda</h1>
-        <p className="text-gray-500 mt-1">Guias, vídeos e suporte para tirar o máximo do iComply.</p>
+        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <p className="text-gray-500 mt-1">{t('subtitle')}</p>
       </div>
 
       {/* Contact cards */}
@@ -798,10 +778,10 @@ export default function HelpPage() {
             <Mail className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="font-semibold text-blue-900">Email de Suporte</p>
-            <p className="text-xs text-blue-700 mt-0.5">support@icomply.pt</p>
+            <p className="font-semibold text-blue-900">{t('supportEmail')}</p>
+            <p className="text-xs text-blue-700 mt-0.5">support@icomply.pt</p>{/* i18n-ignore */}
             <p className="text-xs text-blue-500 mt-1 flex items-center gap-1">
-              <Clock className="w-3 h-3" /> Resposta em até 4h úteis
+              <Clock className="w-3 h-3" /> {t('replyTime')}
             </p>
           </div>
         </a>
@@ -811,10 +791,10 @@ export default function HelpPage() {
             <MessageCircle className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="font-semibold text-green-900">WhatsApp / Chat</p>
+            <p className="font-semibold text-green-900">WhatsApp / Chat</p>{/* i18n-ignore */}
             <p className="text-xs text-green-700 mt-0.5">+351 917 599 852</p>
             <p className="text-xs text-green-500 mt-1 flex items-center gap-1">
-              <Clock className="w-3 h-3" /> Seg–Sex, 9h–18h
+              <Clock className="w-3 h-3" /> {t('officeHours')}
             </p>
           </div>
         </a>
@@ -824,10 +804,10 @@ export default function HelpPage() {
             <Phone className="w-5 h-5 text-white" />
           </div>
           <div>
-            <p className="font-semibold text-purple-900">Telefone</p>
+            <p className="font-semibold text-purple-900">{t('phone')}</p>
             <p className="text-xs text-purple-700 mt-0.5">+351 210 210 039</p>
             <p className="text-xs text-purple-500 mt-1 flex items-center gap-1">
-              <Clock className="w-3 h-3" /> Seg–Sex, 9h–18h
+              <Clock className="w-3 h-3" /> {t('officeHours')}
             </p>
           </div>
         </a>
@@ -835,8 +815,8 @@ export default function HelpPage() {
 
       {/* Getting started */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h2 className="text-base font-semibold text-gray-900 mb-1">Primeiros passos</h2>
-        <p className="text-sm text-gray-500 mb-5">Segue estes 6 passos para configurar o iComply na tua organização.</p>
+        <h2 className="text-base font-semibold text-gray-900 mb-1">{t('gettingStarted')}</h2>
+        <p className="text-sm text-gray-500 mb-5">{t('gettingStartedText', { count: STEPS.length })}</p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {STEPS.map((step, i) => {
             const Icon = step.icon;
@@ -847,14 +827,14 @@ export default function HelpPage() {
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${step.color}`}>
                     <Icon className="w-4 h-4" />
                   </div>
-                  <span className="text-[10px] font-medium text-gray-400">PASSO {i + 1}</span>
+                  <span className="text-[10px] font-medium text-gray-400">{t('step', { number: i + 1 })}</span>
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-700 transition-colors">{step.title}</p>
-                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">{step.desc}</p>
+                  <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-700 transition-colors">{t(`steps.${step.key}.title`)}</p>
+                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">{t(`steps.${step.key}.desc`)}</p>
                 </div>
                 <span className="text-xs text-blue-600 flex items-center gap-1 mt-auto font-medium">
-                  {step.cta} <ArrowRight className="w-3 h-3" />
+                  {t(`steps.${step.key}.cta`)} <ArrowRight className="w-3 h-3" />
                 </span>
               </Link>
             );
@@ -866,11 +846,11 @@ export default function HelpPage() {
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
         <div className="flex items-center justify-between mb-5">
           <div>
-            <h2 className="text-base font-semibold text-gray-900">Guias em vídeo</h2>
-            <p className="text-sm text-gray-500">Tutoriais passo a passo da Academia iComply.</p>
+            <h2 className="text-base font-semibold text-gray-900">{t('videoGuides')}</h2>
+            <p className="text-sm text-gray-500">{t('videoGuidesText')}</p>
           </div>
           <Link href="/academy" className="text-xs text-blue-600 hover:underline flex items-center gap-1">
-            Ver todos <ChevronRight className="w-3 h-3" />
+            {t('seeAll')} <ChevronRight className="w-3 h-3" />
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -884,7 +864,7 @@ export default function HelpPage() {
                 <span className="absolute bottom-2 right-2 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded font-mono">{v.duration}</span>
               </div>
               <div className="p-3">
-                <p className="text-xs font-medium text-gray-800 leading-snug group-hover:text-blue-700 transition-colors">{v.title}</p>
+                <p className="text-xs font-medium text-gray-800 leading-snug group-hover:text-blue-700 transition-colors">{t(`videos.v${v.id}`)}</p>
               </div>
             </Link>
           ))}
@@ -893,9 +873,9 @@ export default function HelpPage() {
 
       {/* FAQ */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h2 className="text-base font-semibold text-gray-900 mb-2">Perguntas Frequentes</h2>
+        <h2 className="text-base font-semibold text-gray-900 mb-2">{t('faqTitle')}</h2>
         <div>
-          {FAQ.map((item, i) => <FaqItem key={i} q={item.q} a={item.a} />)}
+          {faq.map((item, i) => <FaqItem key={i} q={item.q} a={item.a} />)}
         </div>
       </div>
 
@@ -908,8 +888,8 @@ export default function HelpPage() {
           <AlertCircle className="w-5 h-5 text-amber-600" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-amber-900">Não encontraste o que precisavas?</p>
-          <p className="text-xs text-amber-700 mt-0.5">Abre um pedido de assistência e a nossa equipa responde-te em menos de 4 horas úteis.</p>
+          <p className="text-sm font-semibold text-amber-900">{t('notFoundTitle')}</p>
+          <p className="text-xs text-amber-700 mt-0.5">{t('notFoundText')}</p>
         </div>
       </div>
 
@@ -918,7 +898,7 @@ export default function HelpPage() {
 
       {/* Resources */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
-        <h2 className="text-base font-semibold text-gray-900 mb-4">Recursos adicionais</h2>
+        <h2 className="text-base font-semibold text-gray-900 mb-4">{t('resourcesTitle')}</h2>
         <div className="space-y-2">
           {RESOURCES.map((r) => {
             const Icon = r.icon;
@@ -927,13 +907,13 @@ export default function HelpPage() {
                 <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center shrink-0">
                   <Icon className="w-4 h-4 text-gray-600" />
                 </div>
-                <span className="text-sm text-gray-700 flex-1">{r.label}</span>
+                <span className="text-sm text-gray-700 flex-1">{t(`resources.${r.key}`)}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-gray-400" />
               </div>
             );
             return r.external
-              ? <a key={r.label} href={r.href} target="_blank" rel="noopener noreferrer">{content}</a>
-              : <Link key={r.label} href={r.href}>{content}</Link>;
+              ? <a key={r.key} href={r.href} target="_blank" rel="noopener noreferrer">{content}</a>
+              : <Link key={r.key} href={r.href}>{content}</Link>;
           })}
         </div>
       </div>
@@ -941,12 +921,12 @@ export default function HelpPage() {
       {/* Checklist CTA */}
       <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="text-white">
-          <p className="font-semibold text-lg">Precisas de ajuda personalizada?</p>
-          <p className="text-blue-100 text-sm mt-1">A nossa equipa faz sessões de onboarding individuais — gratuitas no primeiro mês.</p>
+          <p className="font-semibold text-lg">{t('personalHelpTitle')}</p>
+          <p className="text-blue-100 text-sm mt-1">{t('personalHelpText')}</p>
         </div>
-        <a href="mailto:support@icomply.pt?subject=Pedido%20de%20Onboarding"
+        <a href={`mailto:support@icomply.pt?subject=${encodeURIComponent(t('onboardingSubject'))}`}
           className="shrink-0 inline-flex items-center gap-2 bg-white text-blue-700 font-semibold text-sm px-5 py-2.5 rounded-xl hover:bg-blue-50 transition-colors">
-          <CheckCircle2 className="w-4 h-4" /> Agendar onboarding
+          <CheckCircle2 className="w-4 h-4" /> {t('bookOnboarding')}
         </a>
       </div>
     </div>

@@ -2,6 +2,8 @@
 
 import { useMemo, useRef, useState, useLayoutEffect } from 'react';
 import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
+import { intlLocale } from '@/i18n/format';
 import { cn } from '@/lib/utils';
 
 export interface GanttItem {
@@ -41,7 +43,10 @@ const HEADER_H = 36;   // h-9
 const ROW_H    = 44;   // minHeight: 44 on each data row
 const NAME_COL = 224;  // w-56
 
-export function GanttChart({ items, dependencies = [], className, emptyMessage = 'Sem itens para mostrar' }: Props) {
+export function GanttChart({ items, dependencies = [], className, emptyMessage }: Props) {
+  const t = useTranslations('gantt');
+  const tc = useTranslations('common');
+  const locale = useLocale();
   const timelineRef = useRef<HTMLDivElement>(null);
   const [timelineWidth, setTimelineWidth] = useState(0);
 
@@ -84,7 +89,7 @@ export function GanttChart({ items, dependencies = [], className, emptyMessage =
         const left  = ((clampedStart - minDate.getTime()) / totalMs) * 100;
         const width = ((clampedEnd - clampedStart) / totalMs) * 100;
         result.push({
-          label: cursor.toLocaleDateString('pt-PT', { month: 'short', year: '2-digit' }),
+          label: cursor.toLocaleDateString(intlLocale(locale), { month: 'short', year: '2-digit' }),
           left,
           width,
         });
@@ -92,7 +97,7 @@ export function GanttChart({ items, dependencies = [], className, emptyMessage =
       cursor.setMonth(cursor.getMonth() + 1);
     }
     return result;
-  }, [minDate, maxDate, totalMs]);
+  }, [minDate, maxDate, totalMs, locale]);
 
   // Today line
   const todayLeft = useMemo(() => {
@@ -148,7 +153,7 @@ export function GanttChart({ items, dependencies = [], className, emptyMessage =
   if (items.length === 0) {
     return (
       <div className={cn('flex items-center justify-center py-16 text-gray-400 text-sm', className)}>
-        {emptyMessage}
+        {emptyMessage ?? t('empty')}
       </div>
     );
   }
@@ -163,7 +168,7 @@ export function GanttChart({ items, dependencies = [], className, emptyMessage =
         <div className="flex border-b border-gray-200 bg-gray-50 sticky top-0 z-10">
           {/* Name column */}
           <div className="w-56 flex-shrink-0 px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide border-r border-gray-200">
-            Nome
+            {tc('name')}
           </div>
           {/* Timeline header */}
           <div ref={timelineRef} className="flex-1 relative h-9">
@@ -221,7 +226,7 @@ export function GanttChart({ items, dependencies = [], className, emptyMessage =
                 <div
                   className={cn('absolute top-2 bottom-2 rounded-md overflow-hidden flex items-center', item.color)}
                   style={bs}
-                  title={`${item.start.toLocaleDateString('pt-PT')} → ${item.end.toLocaleDateString('pt-PT')} · ${item.progress}%`}
+                  title={`${item.start.toLocaleDateString(intlLocale(locale))} → ${item.end.toLocaleDateString(intlLocale(locale))} · ${item.progress}%`}
                 >
                   {/* Progress overlay */}
                   {item.progress > 0 && (
@@ -277,7 +282,7 @@ export function GanttChart({ items, dependencies = [], className, emptyMessage =
         {todayLeft !== null && (
           <div className="px-4 py-2 border-t border-gray-100 flex items-center gap-2 text-xs text-gray-400">
             <div className="w-3 h-px bg-red-400/60" />
-            Hoje
+            {t('today')}
           </div>
         )}
       </div>

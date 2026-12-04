@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { cookieLocale } from '@/i18n/format';
 import { AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -13,6 +15,7 @@ interface Notice { draft: boolean; providerLinks: string[]; pt: Text; en: Text }
 
 /** Public page, no account: what happens to the data of a person asked to verify their identity. */
 export default function NoticeClient() {
+  const tr = useTranslations('identityNotice');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [failed, setFailed] = useState(false);
   const [lang, setLang] = useState<Lang>('pt');
@@ -21,7 +24,9 @@ export default function NoticeClient() {
     if (!navigator.language?.toLowerCase().startsWith('pt')) setLang('en');
     // ?v=<verification> fills in who asks, why and on what legal basis
     const v = new URLSearchParams(window.location.search).get('v');
-    fetch(`${BASE_URL}/identity-verification/privacy-notice${v ? `?v=${encodeURIComponent(v)}` : ''}`)
+    fetch(`${BASE_URL}/identity-verification/privacy-notice${v ? `?v=${encodeURIComponent(v)}` : ''}`, {
+      headers: { 'Accept-Language': cookieLocale() },
+    })
       .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(setNotice)
       .catch(() => setFailed(true));
@@ -29,13 +34,14 @@ export default function NoticeClient() {
 
   if (failed) return (
     <p className="min-h-screen flex items-center justify-center p-6 text-center text-sm text-gray-600">
-      Esta página não está disponível. This page is not available. dpo@icomply.pt
+      {/* both languages of the notice on purpose */}
+      Esta página não está disponível. This page is not available. dpo@icomply.pt {/* i18n-ignore */}
     </p>
   );
 
   if (!notice) return (
     <div className="min-h-screen flex items-center justify-center">
-      <Loader2 className="w-8 h-8 animate-spin text-blue-600" aria-label="A carregar" />
+      <Loader2 className="w-8 h-8 animate-spin text-blue-600" aria-label={tr('loading')} />
     </div>
   );
 
@@ -72,7 +78,7 @@ export default function NoticeClient() {
         </section>
       ))}
       <section className="space-y-2 border-t pt-4">
-        <h2 className="text-base font-semibold text-gray-900">Didit</h2>
+        <h2 className="text-base font-semibold text-gray-900">Didit</h2>{/* i18n-ignore */}
         {notice.providerLinks.map(url => (
           <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block text-sm text-blue-700 hover:underline break-all">{url}</a>
         ))}
