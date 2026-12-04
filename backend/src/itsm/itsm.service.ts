@@ -1,6 +1,7 @@
 import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { DoraIncidentCategory, DoraIncidentSeverity } from '../generated/prisma/client';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
 
 export const CHANGE_TYPES = ['STANDARD', 'NORMAL', 'EMERGENCY', 'MAJOR'] as const;
@@ -15,6 +16,13 @@ export const PROBLEM_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const
 export const PROBLEM_STATUSES = ['NEW', 'UNDER_INVESTIGATION', 'ROOT_CAUSE_IDENTIFIED', 'KNOWN_ERROR', 'RESOLVED', 'CLOSED'] as const;
 export const PROBLEM_CATEGORIES = ['HARDWARE', 'SOFTWARE', 'NETWORK', 'PROCESS', 'OTHER'] as const;
 const MAX_LIST = 50;
+/** DORA has three severities for four priorities; P1 and P2 both count as major. The DORA screen lets them be changed. */
+const DORA_SEVERITY: Record<(typeof INCIDENT_PRIORITIES)[number], DoraIncidentSeverity> = {
+  P1: DoraIncidentSeverity.MAJOR,
+  P2: DoraIncidentSeverity.MAJOR,
+  P3: DoraIncidentSeverity.SIGNIFICANT,
+  P4: DoraIncidentSeverity.MINOR,
+};
 /** "Open" on the dashboard is every status that is not one of these. */
 const CHANGE_FINISHED: (typeof CHANGE_STATUSES)[number][] = ['COMPLETED', 'REJECTED', 'CANCELLED'];
 const INCIDENT_FINISHED: (typeof INCIDENT_STATUSES)[number][] = ['RESOLVED', 'CLOSED', 'CANCELLED'];
@@ -360,21 +368,20 @@ export class ItsmService {
     const incident = await (this.prisma as any).itsmIncident.findFirst({ where: { id: incidentId, organizationId } });
     if (!incident) throw new NotFoundException('ITSM Incident not found');
 
-    const doraRef = 'DORA-' + Date.now().toString().slice(-6);
     const doraIncident = await this.prisma.doraIncident.create({
       data: {
         organizationId,
-        referenceId: doraRef,
+        reportedById: userId,
         title: `[ITSM→DORA] ${incident.title}`,
         description: `Escalado de incidente ITSM ${incident.incidentId}:\n\n${incident.description || ''}`,
-        severity: incident.priority === 'P1' ? 'CRITICAL' : incident.priority === 'P2' ? 'MAJOR' : 'SIGNIFICANT',
-        status: 'OPEN',
-        incidentDate: incident.createdAt,
+        severity: DORA_SEVERITY[incident.priority as keyof typeof DORA_SEVERITY] ?? DoraIncidentSeverity.SIGNIFICANT,
+        // Required by the model and not recorded by ITSM: a first guess, to be confirmed in DORA.
+        category: incident.category === 'SECURITY' ? DoraIncidentCategory.CONFIDENTIALITY : DoraIncidentCategory.AVAILABILITY,
+        affectedSystems: incident.affectedSystem ? [incident.affectedSystem] : [],
         detectedAt: incident.createdAt,
-        reportedBy: userId,
-      } as any,
+      },
     });
 
-    return { doraIncident, doraRef };
+    return { doraIncident };
   }
 }

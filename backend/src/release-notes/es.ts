@@ -58,6 +58,17 @@ export const RELEASES_ES: ReleaseTexts = {
       ['Mayor protección en el acceso a los archivos guardados.'],
     ],
   },
+  '2026.12.37': {
+    title: "Escalar incidentes de TI a DORA",
+    items: [
+      [
+        "ITSM: cada incidente tiene el botón «Escalar a DORA», para quien puede escribir en los módulos ITSM y DORA.",
+        "El incidente DORA recibe la severidad según la prioridad (P1 y P2: Mayor; P3: Significativo; P4: Menor), una categoría inicial y el sistema afectado. Confírmelos en el módulo DORA.",
+        "La lista muestra los incidentes ya escalados y el mismo incidente no se escala dos veces.",
+      ],
+      ["API: el escalado de un incidente de TI al registro de incidentes DORA deja de fallar."],
+    ],
+  },
   '2026.12.34': {
     title: "Los textos se corrigen sin esperar a una nueva versión",
     items: [

@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CHANGE_STATUSES, INCIDENT_STATUSES, ItsmService, PROBLEM_STATUSES } from '../itsm.service';
+import { DoraIncidentCategory, DoraIncidentSeverity, Prisma } from '../../generated/prisma/client';
+import { CHANGE_STATUSES, INCIDENT_CATEGORIES, INCIDENT_STATUSES, ItsmService, PROBLEM_STATUSES } from '../itsm.service';
 
 const ORG = 'org-1';
 const USER = 'user-1';
@@ -203,5 +204,65 @@ describe('ItsmService input handling', () => {
       expect(data.closedAt.getFullYear()).toBeGreaterThan(2020);
       for (const k of ['organizationId', 'id', 'resolvedAt', 'createdAt']) expect(data).not.toHaveProperty(k);
     });
+  });
+});
+
+describe('ItsmService escalation to DORA', () => {
+  const createdAt = new Date('2026-12-01T09:30:00Z');
+  const incident = {
+    id: 'i1', organizationId: ORG, incidentId: 'INC-000001', title: 'Pagamentos em baixo',
+    description: 'Sem resposta do gateway', category: 'SOFTWARE', priority: 'P1',
+    affectedSystem: 'Gateway', createdAt,
+  };
+
+  async function escalate(over: Record<string, unknown> = {}) {
+    const { service, prisma } = make();
+    prisma.doraIncident = model();
+    prisma.itsmIncident.findFirst.mockResolvedValue({ ...incident, ...over });
+    const result = await service.escalateToDora('i1', ORG, USER);
+    return { result, prisma, data: prisma.doraIncident.create.mock.calls[0][0].data };
+  }
+
+  it('writes the incident with the columns of the DORA model', async () => {
+    const { data, result, prisma } = await escalate();
+    expect(prisma.itsmIncident.findFirst).toHaveBeenCalledWith({ where: { id: 'i1', organizationId: ORG } });
+    for (const key of Object.keys(data)) expect(Object.keys(Prisma.DoraIncidentScalarFieldEnum)).toContain(key);
+    expect(data).toEqual({
+      organizationId: ORG,
+      reportedById: USER,
+      title: '[ITSM→DORA] Pagamentos em baixo',
+      description: 'Escalado de incidente ITSM INC-000001:\n\nSem resposta do gateway',
+      severity: 'MAJOR',
+      category: 'AVAILABILITY',
+      affectedSystems: ['Gateway'],
+      detectedAt: createdAt,
+    });
+    expect(result.doraIncident).toMatchObject({ id: 'new', severity: 'MAJOR' });
+  });
+
+  it.each([['P1', 'MAJOR'], ['P2', 'MAJOR'], ['P3', 'SIGNIFICANT'], ['P4', 'MINOR']])(
+    'maps priority %s to severity %s', async (priority, severity) => {
+      const { data } = await escalate({ priority });
+      expect(data.severity).toBe(severity);
+      expect(Object.values(DoraIncidentSeverity)).toContain(data.severity);
+    });
+
+  it.each(INCIDENT_CATEGORIES.map(c => [c, c === 'SECURITY' ? 'CONFIDENTIALITY' : 'AVAILABILITY']))(
+    'maps ITSM category %s to DORA category %s', async (category, expected) => {
+      const { data } = await escalate({ category });
+      expect(data.category).toBe(expected);
+      expect(Object.values(DoraIncidentCategory)).toContain(data.category);
+    });
+
+  it('leaves the affected systems empty when the incident names none', async () => {
+    const { data } = await escalate({ affectedSystem: null });
+    expect(data.affectedSystems).toEqual([]);
+  });
+
+  it('does not escalate an incident of another organisation', async () => {
+    const { service, prisma } = make();
+    prisma.doraIncident = model();
+    await expect(service.escalateToDora('i1', ORG, USER)).rejects.toThrow(NotFoundException);
+    expect(prisma.doraIncident.create).not.toHaveBeenCalled();
   });
 });
