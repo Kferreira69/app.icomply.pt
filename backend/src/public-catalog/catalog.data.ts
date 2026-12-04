@@ -175,7 +175,10 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
     standards: [
       { name: 'Horizonte regulatório e calendário', status: 'available', appPath: '/regulatory-change' },
     ],
-    capabilities: ['Registo de alterações regulatórias e impacto', 'Calendário de obrigações', 'Feed regulatório'],
+    capabilities: [
+      'Registo de alterações regulatórias e impacto', 'Calendário de obrigações', 'Feed regulatório',
+      'Add-on Regulatory Monitoring: recolha das fontes oficiais, filtro por temas, alertas por email e passagem a alterações e tarefas',
+    ],
     modules: ['regulatoryChange'],
   },
   {

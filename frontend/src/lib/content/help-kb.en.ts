@@ -432,6 +432,23 @@ const text: HelpKbText = {
         },
       ],
     },
+    'monitorizacao-regulatoria': {
+      label: 'Regulatory updates',
+      articles: [
+        {
+          title: 'Where the publications come from (Regulatory Monitoring add-on)',
+          body: 'With the add-on, iComply reads official sources from Portugal and the European Union three times a day (Diário da República, CNPD, CNCS, EUR-Lex, EDPB, European authorities and others) and, if you choose them, from Spain, France, the United Kingdom, Italy and the OECD. Topics are assigned automatically from words in the title and summary. The text is not rewritten: “View source” opens the original. Coverage is not exhaustive and some authorities do not allow automated reading.',
+        },
+        {
+          title: 'Choosing topics, sources and alerts',
+          body: 'In Regulatory Updates, click “What to follow”, tick the topics and sources and, if you want, the daily alert to administrators (email and notification). Until a choice is saved, all topics are followed in Portuguese and European Union sources. Each source shows when it was read and whether the last reading failed.',
+        },
+        {
+          title: 'Turning a publication into a change or a task',
+          body: 'On each publication, “Register as a change” creates an entry in the regulatory change register; “Create task” asks for the project, assignee and due date. If the add-on ends, what you registered stays visible, as do the entries that already existed.',
+        },
+      ],
+    },
     api: {
       label: 'API & Integrations',
       articles: [

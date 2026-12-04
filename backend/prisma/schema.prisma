@@ -4329,11 +4329,52 @@ model RegulatoryFeedItem {
   isRead         Boolean  @default(false)
   aiSummary      String?  @db.Text // AI-generated plain language summary
   affectedControls Json?  // suggested control IDs to review
+  topics         String[] @default([]) // what the monitoring classified it under
+  dateUnknown    Boolean  @default(false) // the source gave no date: publishedAt is the day it was collected
   createdAt      DateTime @default(now())
 
   @@index([publishedAt])
   @@index([importance])
   @@map("regulatory_feed_items")
+}
+
+// What one organisation did with a shared publication
+model RegulatoryFeedState {
+  id             String    @id @default(uuid())
+  organizationId String
+  itemId         String
+  readAt         DateTime?
+  readById       String?
+  changeId       String?
+  taskId         String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([organizationId, itemId])
+  @@map("regulatory_feed_states")
+}
+
+// Topics, sources and alerts an organisation follows (Regulatory Monitoring add-on)
+model RegulatoryWatch {
+  organizationId String    @id
+  topics         String[]
+  sources        String[]
+  emailAlerts    Boolean   @default(false)
+  lastAlertAt    DateTime?
+  updatedById    String?
+  updatedAt      DateTime  @updatedAt
+
+  @@map("regulatory_watches")
+}
+
+model RegulatorySourceStatus {
+  sourceKey     String    @id
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?
+  lastNewItems  Int       @default(0)
+
+  @@map("regulatory_source_status")
 }
 
 // ── Client Hub (multi-client for consultants) ─────────────────

@@ -81,7 +81,7 @@ const text: PagesText = {
     '/standards/ISO_23894': ['ISO 23894 — Risque lié à l’IA', 'iso 31000 management du risque ia intelligence artificielle lignes directrices norme liste de contrôle'],
     '/environment': ['ISO 14001 · Management environnemental', 'esg durabilité environnement environnemental sme système de management environnemental aspects et impacts environnementaux objectifs cibles exigences légales déchets émissions énergie eau bruit autorisations préparation aux urgences évaluation de la conformité'],
     '/regulatory-change': ['Évolutions réglementaires · Calendrier', 'changement réglementaire calendrier échéances législation nouvelles lois impact'],
-    '/regulatory-feed': ['Flux réglementaire', 'actualités réglementaires nouveautés mises à jour législation veille'],
+    '/regulatory-feed': ['Flux réglementaire', 'actualités réglementaires nouveautés mises à jour législation veille sources officielles journal officiel eur-lex alertes'],
     '/compliance-monitor': ['Suivi de la conformité', 'compliance monitor surveillance continue alertes score tendance'],
     '/board-reports': ['Rapports pour le conseil', 'board reports rapports pour la direction organe de gouvernance exécutif'],
     '/management-body': ['Organe de direction', 'administration direction conseil réunions comptes rendus procès-verbaux décisions membres'],
