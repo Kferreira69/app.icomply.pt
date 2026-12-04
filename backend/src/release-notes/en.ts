@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.44': {
+    title: 'Evidence and auditor requests',
+    items: [
+      ['Auditor portal: access past its validity no longer accepts new requests.'],
+      ['Stronger checks when evidence is uploaded.'],
+    ],
+  },
   '2026.12.42': {
     title: "Critical incident count corrected",
     items: [[

@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.44': {
+    title: 'Preuves et demandes de l’auditeur',
+    items: [
+      ['Portail de l’auditeur : un accès dont la validité est dépassée n’accepte plus de nouvelles demandes.'],
+      ['Contrôles renforcés lors du téléversement des preuves.'],
+    ],
+  },
   '2026.12.42': {
     title: "Décompte des incidents critiques corrigé",
     items: [[

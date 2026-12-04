@@ -132,8 +132,7 @@ export class AuditorPortalService {
   }
 
   async createRequest(token: string, dto: any) {
-    const session = await (this.prisma as any).auditorSession.findUnique({ where: { token } });
-    if (!session || !session.isActive) throw new ForbiddenException('Invalid session');
+    const session = await this.openSession(token);
     return (this.prisma as any).auditorRequest.create({
       data: { sessionId: session.id, type: dto.type || 'CLARIFICATION', subject: dto.subject, message: dto.message, entityType: dto.entityType, entityId: dto.entityId, status: 'OPEN' },
     });
