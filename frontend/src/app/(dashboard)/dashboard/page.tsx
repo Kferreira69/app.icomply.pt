@@ -28,6 +28,11 @@ import {
 
 const DATE_LOCALES: Record<string, Locale> = { pt, en: enGB, es, fr };
 
+// /capa and /audits answer with a plain array, /risks with { data }
+const rows = (body: any): any[] => (Array.isArray(body) ? body : body?.data ?? []);
+const isOpenCapa = (c: any) => c.status !== 'CLOSED' && c.status !== 'CANCELLED';
+const isOpenAudit = (a: any) => a.status !== 'COMPLETED' && a.status !== 'CANCELLED';
+
 // ─────────────────────────────────────────────────────────────────
 // SECTION 1 — KPI Strip
 // ─────────────────────────────────────────────────────────────────
@@ -83,23 +88,27 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
   auditList: any[];
 }) {
   const t = useTranslations('dashboard');
-  const complianceScore = summary?.complianceScore ?? dashData?.complianceScore ?? 0;
+  // unknown (still loading, or no access to reports) is shown as such, never as 0 %
+  const complianceScore: number | undefined = summary?.complianceScore;
   const openRisks = dashData?.risks?.open ?? riskList.filter((r: any) => r.status !== 'CLOSED').length;
-  const criticalRisks = riskList.filter((r: any) => r.level === 'CRITICAL').length;
+  const criticalRisks = riskList.filter((r: any) => r.riskLevel === 'CRITICAL').length;
   const activeAudits = auditList.filter((a: any) => a.status === 'IN_PROGRESS').length;
-  const pendingCapas = capaList.filter((c: any) => c.status !== 'CLOSED' && c.status !== 'COMPLETED').length;
+  const pendingCapas = dashData?.capa?.open ?? capaList.filter(isOpenCapa).length;
 
   const now = new Date();
   const in30 = addDays(now, 30);
   const upcoming = [
     ...riskList.filter((r: any) => r.reviewDate && isValid(new Date(r.reviewDate)) && new Date(r.reviewDate) <= in30 && new Date(r.reviewDate) >= now),
-    ...capaList.filter((c: any) => c.dueDate && isValid(new Date(c.dueDate)) && new Date(c.dueDate) <= in30 && new Date(c.dueDate) >= now),
-    ...auditList.filter((a: any) => a.scheduledDate && isValid(new Date(a.scheduledDate)) && new Date(a.scheduledDate) <= in30 && new Date(a.scheduledDate) >= now),
+    ...capaList.filter((c: any) => isOpenCapa(c) && c.dueDate && isValid(new Date(c.dueDate)) && new Date(c.dueDate) <= in30 && new Date(c.dueDate) >= now),
+    ...auditList.filter((a: any) => isOpenAudit(a) && a.startDate && isValid(new Date(a.startDate)) && new Date(a.startDate) <= in30 && new Date(a.startDate) >= now),
   ];
   const upcomingDeadlines = upcoming.length;
-  const criticalIncidents = dashData?.incidents?.critical ?? 0;
+  const criticalIncidents: number | undefined = dashData?.incidents?.critical;
+  // open the first register that has one of the counted incidents
+  const incidentRegister = ['gdpr', 'nis2', 'dora', 'itsm'].find(k => dashData?.incidents?.bySource?.[k] > 0) ?? 'gdpr';
 
   const scoreColor =
+    complianceScore === undefined ? { bg: 'bg-gray-100', icon: 'text-gray-500' } :
     complianceScore >= 80 ? { bg: 'bg-green-100', icon: 'text-green-600' } :
     complianceScore >= 60 ? { bg: 'bg-yellow-100', icon: 'text-yellow-600' } :
     { bg: 'bg-red-100', icon: 'text-red-600' };
@@ -107,8 +116,8 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
   const kpis: KpiCardProps[] = [
     {
       title: t('exec.complianceScore'),
-      value: `${complianceScore}%`,
-      sub: complianceScore >= 80 ? t('exec.compliant') : complianceScore >= 60 ? t('exec.needsAttention') : t('exec.criticalLevel'),
+      value: complianceScore === undefined ? '—' : `${complianceScore}%`,
+      sub: complianceScore === undefined ? t('exec.noData') : complianceScore >= 80 ? t('exec.compliant') : complianceScore >= 60 ? t('exec.needsAttention') : t('exec.criticalLevel'),
       icon: ShieldCheck,
       iconBg: scoreColor.bg,
       iconColor: scoreColor.icon,
@@ -151,12 +160,12 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
     },
     {
       title: t('exec.criticalIncidents'),
-      value: criticalIncidents,
-      sub: criticalIncidents > 0 ? t('exec.immediateAction') : t('exec.noneActive'),
+      value: criticalIncidents ?? '—',
+      sub: criticalIncidents === undefined ? t('exec.noData') : criticalIncidents > 0 ? t('exec.immediateAction') : t('exec.noneActive'),
       icon: Zap,
-      iconBg: criticalIncidents > 0 ? 'bg-red-100' : 'bg-gray-100',
-      iconColor: criticalIncidents > 0 ? 'text-red-600' : 'text-gray-500',
-      href: '/gdpr',
+      iconBg: criticalIncidents ? 'bg-red-100' : 'bg-gray-100',
+      iconColor: criticalIncidents ? 'text-red-600' : 'text-gray-500',
+      href: `/${incidentRegister}`,
     },
   ];
 
@@ -201,10 +210,7 @@ function FrameworkChip({ score }: { score: number }) {
 function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
   const t = useTranslations('dashboard');
   const enriched = FRAMEWORKS.map(fw => {
-    const match = domainScores.find(d =>
-      d.domain?.toLowerCase().includes(fw.key.toLowerCase()) ||
-      fw.key.toLowerCase().includes(d.domain?.toLowerCase())
-    );
+    const match = domainScores.find(d => d.domain?.replace(/\s/g, '').toUpperCase().startsWith(fw.key));
     return { ...fw, score: match?.score ?? 0 };
   });
 
@@ -252,14 +258,7 @@ function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
 // SECTION 3 — Charts
 // ─────────────────────────────────────────────────────────────────
 
-// Sample series shown when the API sends no trend; month = 0-based month index.
-const TREND_SAMPLE_SCORES = [58, 63, 67, 72, 78, 84];
 type TrendPoint = { month: string; score: number };
-
-const sampleTrend = (locale: string): TrendPoint[] => TREND_SAMPLE_SCORES.map((score, i) => {
-  const month = new Date(2026, i, 1).toLocaleDateString(intlLocale(locale), { month: 'short' }).replace('.', '');
-  return { month: month.charAt(0).toUpperCase() + month.slice(1), score };
-});
 
 const RISK_SEVERITY = [
   { level: 'CRITICAL', fill: '#dc2626' },
@@ -275,6 +274,13 @@ function ComplianceTrendChart({ trendData }: { trendData: TrendPoint[] }) {
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
         <TrendingUp className="w-4 h-4 text-blue-600" /> {t('exec.trendTitle')}
       </h3>
+      {trendData.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center min-h-[220px] text-center">
+          <BarChart3 className="w-8 h-8 text-gray-300 mb-2" />
+          <p className="text-sm text-gray-500">{t('exec.noHistory')}</p>
+          <p className="text-xs text-gray-400 mt-1 max-w-sm">{t('exec.noHistoryHint')}</p>
+        </div>
+      ) : (
       <div className="flex-1 min-h-0">
         <ResponsiveContainer width="100%" height={220}>
           <LineChart data={trendData} margin={{ top: 5, right: 16, left: -20, bottom: 0 }}>
@@ -296,6 +302,7 @@ function ComplianceTrendChart({ trendData }: { trendData: TrendPoint[] }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      )}
     </div>
   );
 }
@@ -305,7 +312,7 @@ function RiskSeverityChart({ riskList }: { riskList: any[] }) {
   const counts = RISK_SEVERITY.map(item => ({
     ...item,
     label: t(`exec.level.${item.level}`),
-    count: riskList.filter((r: any) => r.level === item.level).length,
+    count: riskList.filter((r: any) => r.riskLevel === item.level).length,
   }));
 
   const total = counts.reduce((s, c) => s + c.count, 0);
@@ -512,7 +519,7 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
         daysLeft: differenceInDays(new Date(r.reviewDate), now),
       })),
     ...capaList
-      .filter((c: any) => c.dueDate && isValid(new Date(c.dueDate)) && new Date(c.dueDate) >= now && new Date(c.dueDate) <= in14)
+      .filter((c: any) => isOpenCapa(c) && c.dueDate && isValid(new Date(c.dueDate)) && new Date(c.dueDate) >= now && new Date(c.dueDate) <= in14)
       .map((c: any) => ({
         label: c.title ?? 'CAPA', // i18n-ignore
         type: 'capa',
@@ -521,13 +528,13 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
         daysLeft: differenceInDays(new Date(c.dueDate), now),
       })),
     ...auditList
-      .filter((a: any) => a.scheduledDate && isValid(new Date(a.scheduledDate)) && new Date(a.scheduledDate) >= now && new Date(a.scheduledDate) <= in14)
+      .filter((a: any) => isOpenAudit(a) && a.startDate && isValid(new Date(a.startDate)) && new Date(a.startDate) >= now && new Date(a.startDate) <= in14)
       .map((a: any) => ({
         label: a.name ?? a.title ?? t('entity.audit'),
         type: 'audit',
-        date: new Date(a.scheduledDate),
+        date: new Date(a.startDate),
         href: '/audits',
-        daysLeft: differenceInDays(new Date(a.scheduledDate), now),
+        daysLeft: differenceInDays(new Date(a.startDate), now),
       })),
   ] as DeadlineItem[]).sort((a, b) => a.daysLeft - b.daysLeft);
 
@@ -639,13 +646,13 @@ export default function DashboardPage() {
     queryFn: () => auditsApi.list({ limit: 100 }).then(r => r.data),
   });
 
-  const riskList: any[] = riskListData?.data ?? [];
-  const capaList: any[] = capaListData?.data ?? [];
-  const auditList: any[] = auditListData?.data ?? [];
+  const riskList = rows(riskListData);
+  const capaList = rows(capaListData);
+  const auditList = rows(auditListData);
   const domainScores: any[] = dashData?.domainScores ?? [];
 
-  // Build compliance trend from domainScores history or use fallback
-  const trendData: TrendPoint[] = dashData?.scoreTrend ?? sampleTrend(locale);
+  // No score history is recorded yet: without it the chart says so, it never draws example values
+  const trendData: TrendPoint[] = dashData?.scoreTrend ?? [];
 
   // Greeting
   const greeting = () => {

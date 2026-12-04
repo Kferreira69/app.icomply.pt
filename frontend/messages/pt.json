@@ -680,7 +680,9 @@
         "create": "criou",
         "update": "atualizou",
         "delete": "apagou"
-      }
+      },
+      "noHistory": "Ainda sem histórico",
+      "noHistoryHint": "A evolução da pontuação ao longo do tempo ainda não é registada. A pontuação atual está no topo do painel."
     },
     "noRisksRegisteredShort": "Nenhum risco registado"
   },
