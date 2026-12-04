@@ -175,17 +175,24 @@ export class DoraService {
       }),
     ]);
 
-    // Simple DORA compliance score: penalise open majors, reward completed tests
+    // Simple DORA compliance score: reward completed tests, penalise major incidents.
+    // Both indicators are null when the organisation has nothing to base them on:
+    // the page then says "no data" instead of showing a number that is not theirs.
     const completedTests = testsByStatus.find(s => s.status === 'COMPLETED')?._count ?? 0;
     const totalTests = testsByStatus.reduce((sum, s) => sum + s._count, 0);
-    const testScore = totalTests === 0 ? 70 : (completedTests / totalTests) * 100;
     const penaltyPerMajor = 10;
-    const complianceScore = Math.max(0, Math.min(100,
-      Math.round(testScore - (majorIncidents * penaltyPerMajor)),
+    const complianceScore = totalTests === 0 ? null : Math.max(0, Math.min(100,
+      Math.round((completedTests / totalTests) * 100 - (majorIncidents * penaltyPerMajor)),
     ));
+    // ICT risk index: higher is worse.
+    const ictRiskScore = totalIncidents === 0 && totalTests === 0 ? null : Math.min(100,
+      (majorIncidents * 20) + (openIncidents * 5) + (overdueTests * 10),
+    );
 
     return {
       complianceScore,
+      ictRiskScore,
+      totalTests,
       totalIncidents,
       openIncidents,
       majorIncidents,
