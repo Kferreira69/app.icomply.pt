@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { isPlatformAdminUser } from '@/lib/platform-admin';
 
 // Map URL path segments to nav translation keys
 const PATH_TO_KEY: Record<string, string> = {
@@ -66,6 +67,8 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const isPlatformAdmin = isPlatformAdminUser(user);
+
   const settingsLinks = [
     { href: '/settings/profile',      label: t('top.profile'),     icon: UserCircle },
     { href: '/settings/organization', label: t('organization'), icon: Settings },
@@ -78,7 +81,8 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
     { href: '/settings/ai-usage',      label: t('top.aiUsage'),   icon: Brain },
     { href: '/settings/users',         label: t('users'),         icon: Users },
     { href: '/settings/trust-center',  label: t('trustCenter'),   icon: Globe },
-    { href: '/settings/translations',  label: t('translations'),  icon: ScrollText },
+    // the texts are shared by every customer: only the platform's administrators edit them
+    ...(isPlatformAdmin ? [{ href: '/settings/translations', label: t('translations'), icon: ScrollText }] : []),
   ];
 
   return (
