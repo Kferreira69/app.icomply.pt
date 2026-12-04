@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.42',
+    date: '2026-12-04',
+    title: 'Contagem de incidentes críticos corrigida',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'O painel principal passa a contar os incidentes de TI em aberto com prioridade P1 (crítica).',
+          'Um incidente NIS2 com o relatório final enviado deixa de contar como em aberto.',
+          'O cartão «Incidentes Críticos» abre agora a lista de incidentes, também no RGPD e na NIS2.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.41',
     date: '2026-12-04',
     title: 'Ficheiros com acentos no nome',
