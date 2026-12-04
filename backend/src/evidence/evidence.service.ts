@@ -33,6 +33,8 @@ export class EvidenceService {
     organizationId: string,
   ) {
     if (!file) throw new BadRequestException('No file provided');
+    // before the file is stored: a refused upload leaves nothing behind
+    const links = await this.ownLinks(metadata, organizationId);
 
     const { key, size } = await this.storage.uploadFile(
       file.buffer,
@@ -50,10 +52,7 @@ export class EvidenceService {
         mimeType: file.mimetype,
         s3Key: key,
         uploadedById,
-        projectId: metadata.projectId || null,
-        taskId: metadata.taskId || null,
-        controlId: metadata.controlId || null,
-        riskId: metadata.riskId || null,
+        ...links,
         tags: metadata.tags || [],
         expiresAt: metadata.expiresAt ? new Date(metadata.expiresAt) : null,
         status: EvidenceStatus.PENDING,
@@ -63,6 +62,47 @@ export class EvidenceService {
       },
     });
     return withoutStorageUrl(created);
+  }
+
+  /**
+   * The records an evidence file is attached to come from the request: each must belong to the caller's organisation,
+   * because the auditor portal hands out evidence by the organisation of its project.
+   * Controls are the shared framework library (no organisation), so they only have to exist.
+   */
+  private async ownLinks(
+    metadata: { projectId?: string; taskId?: string; controlId?: string; riskId?: string },
+    organizationId: string,
+  ) {
+    // multipart fields can arrive as lists or objects, which Prisma would read as a filter
+    const link = async (value: unknown, exists: (id: string) => Promise<unknown>, refusal: () => Error) => {
+      if (!value) return null;
+      if (typeof value !== 'string' || !(await exists(value))) throw refusal();
+      return value;
+    };
+    const select = { id: true };
+
+    return {
+      projectId: await link(
+        metadata.projectId,
+        (id) => this.prisma.project.findFirst({ where: { id, organizationId }, select }),
+        () => new BadRequestException('Projeto inválido'),
+      ),
+      taskId: await link(
+        metadata.taskId,
+        (id) => this.prisma.task.findFirst({ where: { id, project: { organizationId } }, select }),
+        () => new BadRequestException('Tarefa inválida'),
+      ),
+      controlId: await link(
+        metadata.controlId,
+        (id) => this.prisma.control.findUnique({ where: { id }, select }),
+        () => new BadRequestException('Controlo inválido'),
+      ),
+      riskId: await link(
+        metadata.riskId,
+        (id) => this.prisma.risk.findFirst({ where: { id, organizationId }, select }),
+        () => new BadRequestException('Risco inválido'),
+      ),
+    };
   }
 
   async findAll(
