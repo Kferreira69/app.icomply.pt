@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.29': {
+    title: "Le tableau de bord principal n’affiche que les données de votre organisation",
+    items: [[
+      "Sans historique enregistré, l’évolution de la conformité l’indique au lieu de tracer une courbe d’exemple.",
+      "Audits, actions correctives, risques critiques, échéances et couverture par norme reflètent désormais ce qui est enregistré.",
+      "Les incidents critiques ouverts sont désormais comptés (RGPD, NIS2, DORA et ITSM).",
+    ]],
+  },
   '2026.12.27': {
     title: "Écrans de gouvernance lisibles",
     items: [[

@@ -680,7 +680,9 @@
         "create": "created",
         "update": "updated",
         "delete": "deleted"
-      }
+      },
+      "noHistory": "No history yet",
+      "noHistoryHint": "Changes to the score over time are not recorded yet. The current score is at the top of the dashboard."
     },
     "noRisksRegisteredShort": "No risks recorded"
   },

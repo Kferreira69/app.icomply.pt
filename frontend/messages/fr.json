@@ -680,7 +680,9 @@
         "create": "a créé",
         "update": "a modifié",
         "delete": "a supprimé"
-      }
+      },
+      "noHistory": "Pas encore d’historique",
+      "noHistoryHint": "L’évolution du score dans le temps n’est pas encore enregistrée. Le score actuel figure en haut du tableau de bord."
     },
     "noRisksRegisteredShort": "Aucun risque enregistré"
   },
