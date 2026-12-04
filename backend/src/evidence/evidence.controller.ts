@@ -1,7 +1,9 @@
 import {
   Controller, Get, Post, Patch, Body, Param, Query, UseGuards,
-  UploadedFile, UseInterceptors, ParseIntPipe, DefaultValuePipe,
+  UploadedFile, UseInterceptors, ParseIntPipe, DefaultValuePipe, Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { sendAttachment } from '../common/storage/attachment';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes, ApiQuery } from '@nestjs/swagger';
 import { EvidenceService } from './evidence.service';
@@ -56,6 +58,18 @@ export class EvidenceController {
     @Query('frameworkId') frameworkId: string,
   ) {
     return this.service.getGapAnalysis(orgId, frameworkId);
+  }
+
+  @Get(':id/download')
+  @RequireModule('evidence', 1)
+  @ApiOperation({ summary: 'Download the evidence file' })
+  async download(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.service.download(id, orgId);
+    return sendAttachment(res, file.buffer, file.fileName);
   }
 
   @Get(':id')

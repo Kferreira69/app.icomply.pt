@@ -228,6 +228,9 @@ export const risksApi = {
   history:         (id: string)               => api.get(`/risks/${id}/history`),
 };
 
+/** A file instead of JSON; files take longer than the default timeout allows. */
+const fileResponse = { responseType: 'blob' as const, timeout: 120000 };
+
 export const evidenceApi = {
   list: (params?: any) => api.get('/evidence', { params }),
   get: (id: string) => api.get(`/evidence/${id}`),
@@ -239,6 +242,11 @@ export const evidenceApi = {
     }),
   updateStatus:  (id: string, status: string)         => api.patch(`/evidence/${id}/status`, { status }),
   bulkStatus:    (ids: string[], status: string)       => api.patch('/evidence/bulk/status', { ids, status }),
+  download:      (id: string)                          => api.get<Blob>(`/evidence/${id}/download`, fileResponse),
+};
+
+export const supportAttachmentsApi = {
+  download: (id: string) => api.get<Blob>(`/support-tickets/attachments/${id}/download`, fileResponse),
 };
 
 export const auditsApi = {
@@ -589,8 +597,10 @@ export const translationsApi = {
     api.put(`/translations/${locale}/${encodeURIComponent(key)}`, { value }),
   deleteOverride: (locale: string, key: string) =>
     api.delete(`/translations/${locale}/${encodeURIComponent(key)}`),
-  translate: (key: string, text: string, targetLang: string, save = false) =>
-    api.post('/translations/translate', { key, text, targetLang, save }),
+  history: (locale: string, key: string) =>
+    api.get(`/translations/${locale}/${encodeURIComponent(key)}/history`),
+  translate: (text: string, targetLang: string) =>
+    api.post('/translations/translate', { text, targetLang }),
   translateBatch: (texts: string[], targetLang: string, sourceLang = 'PT') =>
     api.post('/translations/translate/batch', { texts, targetLang, sourceLang }),
 };
@@ -718,6 +728,8 @@ export const auditorPortalApi = {
   respond:        (id: string, response: string)  => api.put(`/auditor-portal/requests/${id}/respond`, { response }),
   getPortal:      (token: string)                 => fetch(`${BASE_URL}/auditor-portal/public/${token}`, { headers: languageHeader() }).then(r => r.json()),
   createRequest:  (token: string, data: any)      => fetch(`${BASE_URL}/auditor-portal/public/${token}/request`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...languageHeader() }, body: JSON.stringify(data) }).then(r => r.json()),
+  // plain axios: the auditor has no account, only the token in the link
+  downloadEvidence: (token: string, id: string)   => axios.get<Blob>(`${BASE_URL}/auditor-portal/public/${token}/evidence/${id}/download`, { responseType: 'blob', headers: languageHeader() }),
 };
 
 // ── Management Body Liability ─────────────────────────────────

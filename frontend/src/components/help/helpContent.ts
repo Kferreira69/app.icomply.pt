@@ -137,6 +137,10 @@ export const helpContent: Record<string, HelpContent> = {
         heading: 'Ações em Massa',
         text: 'Selecione múltiplas evidências para aprovar ou rejeitar em bloco. Esta funcionalidade é útil após auditorias quando é necessário processar um grande volume de documentos.',
       },
+      {
+        heading: 'Descarregar ficheiros',
+        text: 'Use o botão no fim de cada linha para descarregar o ficheiro, com o nome com que foi carregado. No portal do auditor a descarga está disponível quando a sessão inclui as evidências, para as que estão ligadas a um projeto.',
+      },
     ],
     tips: [
       'Aprove evidências regularmente para evitar acumulação de documentos pendentes.',

@@ -28,7 +28,7 @@ export const PAGES: PageEntry[] = [
   // ── Gerir ──────────────────────────────────────────────────
   { href: '/projects', title: 'Projetos', group: 'Projetos & Tarefas', keywords: 'projects programas de conformidade frameworks implementação' },
   { href: '/itsm', title: 'IT Service Management', group: 'Projetos & Tarefas', keywords: 'itsm incidentes pedidos de mudança change problemas service desk tecnologia' },
-  { href: '/evidence', title: 'Evidências', group: 'Risco & Evidências', keywords: 'evidence ficheiros upload comprovativos provas anexos documentos de suporte' },
+  { href: '/evidence', title: 'Evidências', group: 'Risco & Evidências', keywords: 'evidence ficheiros upload comprovativos provas anexos documentos de suporte descarregar download' },
   { href: '/audits', title: 'Auditorias', group: 'Auditoria & Garantia', keywords: 'audit auditoria interna externa constatações findings planeamento auditor' },
   { href: '/capa', title: 'CAPA — Ações corretivas e preventivas', group: 'Auditoria & Garantia', keywords: 'corretiva preventiva não conformidades causa raiz ações de melhoria corrective preventive' },
   { href: '/policies', title: 'Políticas', group: 'Políticas & Relatórios', keywords: 'policy procedimentos normas regulamentos documentos versões aprovação revisão anexos word manual' },

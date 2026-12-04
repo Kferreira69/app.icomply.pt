@@ -18,6 +18,83 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.38',
+    date: '2026-12-04',
+    title: 'Descarga de evidências e anexos',
+    changes: [
+      {
+        kind: 'novo',
+        items: ['No ecrã Evidências, cada ficheiro pode ser descarregado.'],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Portal do auditor: a descarga das evidências passa a funcionar.',
+          'Os anexos dos pedidos de suporte voltam a poder ser descarregados.',
+          'Os nomes de ficheiros com acentos ficam como foram carregados.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da proteção no acesso aos ficheiros guardados.'],
+      },
+    ],
+  },
+  {
+    version: '2026.12.34',
+    date: '2026-12-04',
+    title: 'Correção de textos sem esperar por uma nova versão',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'A equipa do iComply passa a poder corrigir um texto da aplicação, em qualquer idioma, sem publicar uma versão nova.',
+          'O ecrã «Traduções» deixa de aparecer no menu das organizações clientes, onde as alterações não tinham efeito.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforçado o controlo de quem pode alterar os textos da aplicação.'],
+      },
+    ],
+  },
+  {
+    version: '2026.12.30',
+    date: '2026-12-04',
+    title: 'Centro de Confiança público: só os dados da sua organização',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A página pública abre para quem não tem sessão iniciada e mostra os dados da sua organização, em vez de um exemplo ou de um aviso de indisponibilidade. Se o tem ativado, confirme nas definições o que está visível',
+          'Os controlos implementados passam a ser os que estão registados. Sem controlos registados, o número não é mostrado',
+          'Uma auditoria concluída deixa de ser apresentada como «aprovada»',
+          'As auditorias realizadas contam só as concluídas e os fornecedores avaliados só os que têm avaliação',
+          'Se os dados não puderem ser carregados, a página diz isso mesmo, em vez de mostrar uma organização de exemplo',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['O que a organização escolhe não mostrar deixa de ser enviado à página pública'],
+      },
+    ],
+  },
+  {
+    version: '2026.12.29',
+    date: '2026-12-04',
+    title: 'O painel principal mostra apenas dados da sua organização',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Sem histórico registado, a evolução da conformidade indica isso mesmo, em vez de desenhar uma curva de exemplo.',
+          'Auditorias, ações corretivas, riscos críticos, prazos e cobertura por norma passam a refletir o que está registado.',
+          'Os incidentes críticos em aberto passam a ser contados (RGPD, NIS2, DORA e ITSM).',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.28',
     date: '2026-12-04',
     title: 'Relatórios mais completos e descarga corrigida',
@@ -44,6 +121,17 @@ export const RELEASES: Release[] = [
           'Os agendamentos diários passam a correr todos os dias.',
           'Board Reports deixa de mostrar valores de exemplo; o separador de evolução da pontuação saiu, por não haver histórico real.',
         ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.27',
+    date: '2026-12-04',
+    title: 'Leitura dos ecrãs de Governação',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: ['Governação: a análise de lacunas, a matriz de cobertura e o horizonte regulatório voltam a ler-se bem'],
       },
     ],
   },

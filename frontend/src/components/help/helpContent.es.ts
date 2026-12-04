@@ -122,6 +122,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Acciones en bloque',
         text: 'Seleccione varias evidencias para aprobarlas o rechazarlas en bloque. Es útil después de las auditorías, cuando hay que procesar un gran volumen de documentos.',
       },
+      {
+        heading: 'Descargar archivos',
+        text: 'Use el botón al final de cada fila para descargar el archivo, con el nombre con el que se cargó. En el portal del auditor la descarga está disponible cuando la sesión incluye las evidencias, para las vinculadas a un proyecto.',
+      },
     ],
     tips: [
       'Apruebe las evidencias con regularidad para evitar que se acumulen documentos pendientes.',

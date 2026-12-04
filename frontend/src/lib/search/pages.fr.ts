@@ -34,7 +34,7 @@ const text: PagesText = {
     '/risks': ['Risques', 'registre des risques matrice 5x5 carte de chaleur cartographie traitement atténuation menaces vulnérabilités'],
     '/projects': ['Projets', 'programmes de conformité référentiels mise en œuvre'],
     '/itsm': ['IT Service Management', 'gestion des services informatiques incidents demandes de changement problèmes centre de services technologie'],
-    '/evidence': ['Preuves', 'fichiers téléverser justificatifs pièces jointes documents à l’appui éléments probants'],
+    '/evidence': ['Preuves', 'fichiers téléverser justificatifs pièces jointes documents à l’appui éléments probants télécharger download'],
     '/audits': ['Audits', 'audit interne externe constats planification auditeur'],
     '/capa': ['CAPA — Actions correctives et préventives', 'correctif préventif non-conformités cause racine actions d’amélioration'],
     '/policies': ['Politiques', 'politique procédures règles règlements documents versions approbation revue pièces jointes word manuel'],

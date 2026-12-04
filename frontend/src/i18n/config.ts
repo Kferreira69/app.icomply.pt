@@ -16,11 +16,3 @@ export const localeFlags: Record<Locale, string> = {
   fr: '🇫🇷',
   es: '🇪🇸',
 };
-
-// DeepL language codes (source is always EN)
-export const deeplTargetCode: Record<Locale, string> = {
-  pt: 'PT-PT',
-  en: 'EN-GB',
-  fr: 'FR',
-  es: 'ES',
-};

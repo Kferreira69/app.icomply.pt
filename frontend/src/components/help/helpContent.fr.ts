@@ -122,6 +122,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Actions groupées',
         text: 'Sélectionnez plusieurs preuves pour les approuver ou les rejeter en bloc. C’est utile après les audits, lorsqu’un grand volume de documents doit être traité.',
       },
+      {
+        heading: 'Télécharger des fichiers',
+        text: 'Utilisez le bouton à la fin de chaque ligne pour télécharger le fichier, sous le nom avec lequel il a été téléversé. Dans le portail de l’auditeur, le téléchargement est disponible quand la session comprend les preuves, pour celles liées à un projet.',
+      },
     ],
     tips: [
       'Approuvez les preuves régulièrement pour éviter l’accumulation de documents en attente.',

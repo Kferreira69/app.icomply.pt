@@ -2,6 +2,53 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.38': {
+    title: 'Téléchargement des preuves et des pièces jointes',
+    items: [
+      ['Sur l’écran Preuves, chaque fichier peut être téléchargé.'],
+      [
+        'Portail de l’auditeur : le téléchargement des preuves fonctionne désormais.',
+        'Les pièces jointes des demandes d’assistance peuvent de nouveau être téléchargées.',
+        'Les noms de fichiers accentués sont conservés tels qu’ils ont été envoyés.',
+      ],
+      ['Protection renforcée de l’accès aux fichiers enregistrés.'],
+    ],
+  },
+  '2026.12.34': {
+    title: "Corriger un texte sans attendre une nouvelle version",
+    items: [
+      [
+        "L'équipe iComply peut désormais corriger un texte de l'application, dans toutes les langues, sans publier de nouvelle version.",
+        "L'écran des traductions n'apparaît plus dans le menu des organisations clientes, où les modifications étaient sans effet.",
+      ],
+      [
+        "Contrôle renforcé sur les personnes autorisées à modifier les textes de l'application.",
+      ],
+    ],
+  },
+  '2026.12.30': {
+    title: "Trust Center public : uniquement les données de votre organisation",
+    items: [
+      [
+        "La page publique s’ouvre pour les visiteurs non connectés et affiche les données de votre organisation, au lieu d’un exemple ou d’un avis d’indisponibilité. Si vous l’avez activé, vérifiez dans ses paramètres ce qui est visible",
+        "Les contrôles mis en œuvre sont désormais ceux qui sont enregistrés. Sans contrôle enregistré, le chiffre n’est pas affiché",
+        "Un audit terminé n’est plus présenté comme « réussi »",
+        "Les audits réalisés ne comptent que les audits terminés, et les fournisseurs évalués que ceux qui ont une évaluation",
+        "Si les données ne peuvent pas être chargées, la page le dit au lieu d’afficher une organisation d’exemple",
+      ],
+      [
+        "Ce que l’organisation choisit de ne pas afficher n’est plus envoyé à la page publique",
+      ],
+    ],
+  },
+  '2026.12.29': {
+    title: "Le tableau de bord principal n’affiche que les données de votre organisation",
+    items: [[
+      "Sans historique enregistré, l’évolution de la conformité l’indique au lieu de tracer une courbe d’exemple.",
+      "Audits, actions correctives, risques critiques, échéances et couverture par norme reflètent désormais ce qui est enregistré.",
+      "Les incidents critiques ouverts sont désormais comptés (RGPD, NIS2, DORA et ITSM).",
+    ]],
+  },
   '2026.12.28': {
     title: 'Des rapports plus complets et le téléchargement corrigé',
     items: [
@@ -20,6 +67,12 @@ export const RELEASES_FR: ReleaseTexts = {
         'Board Reports n’affiche plus de chiffres d’exemple ; l’onglet d’évolution du score a été retiré, faute d’historique réel.',
       ],
     ],
+  },
+  '2026.12.27': {
+    title: "Écrans de gouvernance lisibles",
+    items: [[
+      "Gouvernance : l’analyse des écarts, la matrice de couverture et l’horizon réglementaire sont de nouveau lisibles.",
+    ]],
   },
   '2026.12.26': {
     title: "Écrans en portugais, anglais, espagnol et français",

@@ -2,6 +2,53 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.38': {
+    title: 'Descarga de evidencias y adjuntos',
+    items: [
+      ['En la pantalla Evidencias, se puede descargar cada archivo.'],
+      [
+        'Portal del auditor: la descarga de las evidencias ya funciona.',
+        'Los adjuntos de las solicitudes de soporte vuelven a poder descargarse.',
+        'Los nombres de archivo con acentos se conservan tal como se cargaron.',
+      ],
+      ['Mayor protección en el acceso a los archivos guardados.'],
+    ],
+  },
+  '2026.12.34': {
+    title: "Los textos se corrigen sin esperar a una nueva versión",
+    items: [
+      [
+        "El equipo de iComply ya puede corregir un texto de la aplicación, en cualquier idioma, sin publicar una versión nueva.",
+        "La pantalla de traducciones deja de aparecer en el menú de las organizaciones cliente, donde los cambios no tenían efecto.",
+      ],
+      [
+        "Más control sobre quién puede cambiar los textos de la aplicación.",
+      ],
+    ],
+  },
+  '2026.12.30': {
+    title: "Trust Center público: solo los datos de su organización",
+    items: [
+      [
+        "La página pública se abre para quien no ha iniciado sesión y muestra los datos de su organización, en lugar de un ejemplo o de un aviso de no disponibilidad. Si lo tiene activado, compruebe en su configuración qué está visible",
+        "Los controles implementados pasan a ser los registrados. Sin controles registrados, la cifra no se muestra",
+        "Una auditoría completada deja de presentarse como «aprobada»",
+        "Las auditorías realizadas cuentan solo las completadas y los proveedores evaluados solo los que tienen evaluación",
+        "Si los datos no se pueden cargar, la página lo dice, en lugar de mostrar una organización de ejemplo",
+      ],
+      [
+        "Lo que la organización decide no mostrar deja de enviarse a la página pública",
+      ],
+    ],
+  },
+  '2026.12.29': {
+    title: "El panel principal muestra solo los datos de su organización",
+    items: [[
+      "Sin historial registrado, la evolución del cumplimiento lo indica en lugar de dibujar una curva de ejemplo.",
+      "Auditorías, acciones correctivas, riesgos críticos, plazos y cobertura por norma reflejan ahora lo registrado.",
+      "Ahora se cuentan los incidentes críticos abiertos (RGPD, NIS2, DORA e ITSM).",
+    ]],
+  },
   '2026.12.28': {
     title: 'Informes más completos y descarga corregida',
     items: [
@@ -20,6 +67,12 @@ export const RELEASES_ES: ReleaseTexts = {
         'Board Reports deja de mostrar cifras de ejemplo; se ha retirado la pestaña de evolución de la puntuación porque no hay un historial real.',
       ],
     ],
+  },
+  '2026.12.27': {
+    title: "Pantallas de Gobernanza legibles",
+    items: [[
+      "Gobernanza: el análisis de brechas, la matriz de cobertura y el horizonte regulatorio vuelven a leerse bien.",
+    ]],
   },
   '2026.12.26': {
     title: "Pantallas en portugués, inglés, español y francés",

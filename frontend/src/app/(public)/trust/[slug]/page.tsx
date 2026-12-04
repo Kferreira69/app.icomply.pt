@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { trustCenterApi } from '@/lib/api';
-import { CheckCircle2, Shield, FileText, Users, ClipboardCheck, Globe, Mail, AlertCircle } from 'lucide-react';
+import { Calendar, CheckCircle2, Shield, FileText, Users, ClipboardCheck, Globe, Mail, AlertCircle } from 'lucide-react';
 
 function ScoreRing({ score, size = 80, color = '#2563eb' }: { score: number; size?: number; color?: string }) {
   const r = (size - 8) / 2;
@@ -230,8 +230,8 @@ export default function TrustCenterPage() {
               {t('lastAudit')}
             </h2>
             <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex items-center gap-6">
-              <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                <CheckCircle2 className="w-6 h-6 text-green-600" />
+              <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                <Calendar className="w-6 h-6 text-gray-500" />
               </div>
               <div>
                 <p className="font-semibold text-gray-900">{stats.lastAudit.title}</p>
@@ -240,11 +240,6 @@ export default function TrustCenterPage() {
                     day: 'numeric', month: 'long', year: 'numeric',
                   }) })}
                 </p>
-              </div>
-              <div className="ml-auto">
-                <span className="bg-green-100 text-green-700 text-xs px-3 py-1.5 rounded-full font-medium">
-                  ✓ {t('auditPassed')}
-                </span>
               </div>
             </div>
           </section>
