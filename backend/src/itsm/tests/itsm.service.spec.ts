@@ -1,5 +1,6 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { DoraIncidentCategory, DoraIncidentSeverity, Prisma } from '../../generated/prisma/client';
+import { ItsmController } from '../itsm.controller';
 import { CHANGE_STATUSES, INCIDENT_CATEGORIES, INCIDENT_STATUSES, ItsmService, PROBLEM_STATUSES } from '../itsm.service';
 
 const ORG = 'org-1';
@@ -25,7 +26,7 @@ function make() {
 
 const extra = {
   organizationId: 'extra-org', id: 'extra-id', requesterId: 'extra', reporterId: 'extra',
-  approverId: 'extra', changeId: 'X', incidentId: 'X', problemId: 'X', slaBreached: true,
+  approverId: 'extra', doraIncidentId: 'extra', changeId: 'X', incidentId: 'X', problemId: 'X', slaBreached: true,
   approvedAt: '2000-01-01', implementedAt: '2000-01-01', resolvedAt: '2000-01-01', closedAt: '2000-01-01',
   createdAt: '2000-01-01', updatedAt: '2000-01-01',
 };
@@ -215,10 +216,17 @@ describe('ItsmService escalation to DORA', () => {
     affectedSystem: 'Gateway', createdAt,
   };
 
-  async function escalate(over: Record<string, unknown> = {}) {
+  function setup(over: Record<string, unknown> = {}, linked = 1) {
     const { service, prisma } = make();
     prisma.doraIncident = model();
+    prisma.itsmIncident.updateMany = jest.fn().mockResolvedValue({ count: linked });
+    prisma.$transaction = jest.fn().mockImplementation(async (run: any) => run(prisma));
     prisma.itsmIncident.findFirst.mockResolvedValue({ ...incident, ...over });
+    return { service, prisma };
+  }
+
+  async function escalate(over: Record<string, unknown> = {}) {
+    const { service, prisma } = setup(over);
     const result = await service.escalateToDora('i1', ORG, USER);
     return { result, prisma, data: prisma.doraIncident.create.mock.calls[0][0].data };
   }
@@ -257,6 +265,35 @@ describe('ItsmService escalation to DORA', () => {
   it('leaves the affected systems empty when the incident names none', async () => {
     const { data } = await escalate({ affectedSystem: null });
     expect(data.affectedSystems).toEqual([]);
+  });
+
+  it('marks the ITSM incident with the DORA incident it became', async () => {
+    const { prisma } = await escalate();
+    expect(prisma.itsmIncident.updateMany).toHaveBeenCalledWith({
+      where: { id: 'i1', organizationId: ORG, doraIncidentId: null },
+      data: { doraIncidentId: 'new' },
+    });
+  });
+
+  it('does not escalate the same incident twice', async () => {
+    const { service, prisma } = setup({ doraIncidentId: 'dora-1' });
+    await expect(service.escalateToDora('i1', ORG, USER)).rejects.toThrow(ConflictException);
+    expect(prisma.doraIncident.create).not.toHaveBeenCalled();
+  });
+
+  it('fails inside the transaction when another request escalated it first', async () => {
+    const { service, prisma } = setup({}, 0);
+    await expect(service.escalateToDora('i1', ORG, USER)).rejects.toThrow(ConflictException);
+    expect(prisma.$transaction).toHaveBeenCalled();
+  });
+
+  it('also takes permission to write in DORA', async () => {
+    const service = { escalateToDora: jest.fn() };
+    const permissions = { checkPermission: jest.fn().mockRejectedValue(new Error('denied')) };
+    const controller = new ItsmController(service as any, permissions as any);
+    await expect(controller.escalateToDora('i1', { id: USER, organizationId: ORG })).rejects.toThrow('denied');
+    expect(permissions.checkPermission).toHaveBeenCalledWith(USER, 'dora', 2);
+    expect(service.escalateToDora).not.toHaveBeenCalled();
   });
 
   it('does not escalate an incident of another organisation', async () => {

@@ -978,6 +978,7 @@ export const itsmApi = {
     api.get('/itsm/incidents', { params }),
   createIncident:  (data: any)                    => api.post('/itsm/incidents', data),
   updateIncident:  (id: string, data: any)        => api.patch(`/itsm/incidents/${id}`, data),
+  escalateToDora:  (id: string)                   => api.post(`/itsm/incidents/${id}/escalate-dora`),
   // Problem Management
   listProblems:    (params?: { status?: string }) => api.get('/itsm/problems', { params }),
   createProblem:   (data: any)                    => api.post('/itsm/problems', data),

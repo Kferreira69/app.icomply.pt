@@ -1,5 +1,5 @@
 import { emitDomainEvent } from '../common/events/domain-events';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { DoraIncidentCategory, DoraIncidentSeverity } from '../generated/prisma/client';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
@@ -367,19 +367,30 @@ export class ItsmService {
   async escalateToDora(incidentId: string, organizationId: string, userId: string) {
     const incident = await (this.prisma as any).itsmIncident.findFirst({ where: { id: incidentId, organizationId } });
     if (!incident) throw new NotFoundException('ITSM Incident not found');
+    const alreadyEscalated = () => new ConflictException('Este incidente já foi escalado para o DORA');
+    if (incident.doraIncidentId) throw alreadyEscalated();
 
-    const doraIncident = await this.prisma.doraIncident.create({
-      data: {
-        organizationId,
-        reportedById: userId,
-        title: `[ITSM→DORA] ${incident.title}`,
-        description: `Escalado de incidente ITSM ${incident.incidentId}:\n\n${incident.description || ''}`,
-        severity: DORA_SEVERITY[incident.priority as keyof typeof DORA_SEVERITY] ?? DoraIncidentSeverity.SIGNIFICANT,
-        // Required by the model and not recorded by ITSM: a first guess, to be confirmed in DORA.
-        category: incident.category === 'SECURITY' ? DoraIncidentCategory.CONFIDENTIALITY : DoraIncidentCategory.AVAILABILITY,
-        affectedSystems: incident.affectedSystem ? [incident.affectedSystem] : [],
-        detectedAt: incident.createdAt,
-      },
+    const doraIncident = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.doraIncident.create({
+        data: {
+          organizationId,
+          reportedById: userId,
+          title: `[ITSM→DORA] ${incident.title}`,
+          description: `Escalado de incidente ITSM ${incident.incidentId}:\n\n${incident.description || ''}`,
+          severity: DORA_SEVERITY[incident.priority as keyof typeof DORA_SEVERITY] ?? DoraIncidentSeverity.SIGNIFICANT,
+          // Required by the model and not recorded by ITSM: a first guess, to be confirmed in DORA.
+          category: incident.category === 'SECURITY' ? DoraIncidentCategory.CONFIDENTIALITY : DoraIncidentCategory.AVAILABILITY,
+          affectedSystems: incident.affectedSystem ? [incident.affectedSystem] : [],
+          detectedAt: incident.createdAt,
+        },
+      });
+      // Only if still not escalated: two simultaneous requests wait on the row and the second one is rolled back.
+      const { count } = await tx.itsmIncident.updateMany({
+        where: { id: incidentId, organizationId, doraIncidentId: null },
+        data: { doraIncidentId: created.id },
+      });
+      if (!count) throw alreadyEscalated();
+      return created;
     });
 
     return { doraIncident };
