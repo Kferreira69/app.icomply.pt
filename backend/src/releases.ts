@@ -169,6 +169,22 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.36',
+    date: '2026-12-04',
+    title: 'As auditorias voltam a aparecer',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A página de Auditorias mostrava zero registos: voltam a aparecer a lista, os contadores e o filtro por estado.',
+          'O separador Findings volta a listar as constatações registadas.',
+          'As próximas auditorias mostram apenas as planeadas ou em curso nos 90 dias seguintes, começando pela mais próxima.',
+          'Já é possível registar uma constatação sem preencher a descrição.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.34',
     date: '2026-12-04',
     title: 'Correção de textos sem esperar por uma nova versão',

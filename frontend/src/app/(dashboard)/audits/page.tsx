@@ -7,6 +7,7 @@ import { auditsApi, projectsApi } from '@/lib/api';
 import { Plus, Search, ClipboardList, Loader2, Calendar, ChevronRight, Pencil, Download } from 'lucide-react';
 import { usePdfExport } from '@/hooks/usePdfExport';
 import { cn, formatDate, getStatusColor, cleanFormData } from '@/lib/utils';
+import { addDays, format } from 'date-fns';
 import { useForm } from 'react-hook-form';
 import Link from 'next/link';
 import { ModuleGuard } from '@/components/module-guard';
@@ -291,6 +292,20 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
   );
 }
 
+// Planned or running audits whose period touches the next 90 days, nearest first.
+// Compared as calendar days, so an audit that ends today is still listed.
+function upcomingAudits(audits: any[]) {
+  const day = (d: Date) => format(d, 'yyyy-MM-dd');
+  const today = day(new Date());
+  const limit = day(addDays(new Date(), 90));
+  const from = (a: any): string => (a.startDate ?? a.endDate).slice(0, 10);
+  return audits
+    .filter((a: any) => a.status !== 'COMPLETED' && a.status !== 'CANCELLED' && (a.startDate || a.endDate))
+    .filter((a: any) => from(a) <= limit && (a.endDate ?? a.startDate).slice(0, 10) >= today)
+    .sort((a: any, b: any) => from(a).localeCompare(from(b)))
+    .slice(0, 5);
+}
+
 export default function AuditsPage() {
   const t = useTranslations('audits');
   const tCommon = useTranslations('common');
@@ -328,7 +343,9 @@ export default function AuditsPage() {
     queryFn: () => auditsApi.listFindings().then(r => r.data),
   });
 
-  const audits = (data?.data || []).filter((a: any) =>
+  // GET /audits answers with the whole list (no { data, total } envelope).
+  const allAudits: any[] = Array.isArray(data) ? data : [];
+  const audits = allAudits.filter((a: any) =>
     !search || a.title.toLowerCase().includes(search.toLowerCase()),
   );
 
@@ -346,8 +363,6 @@ export default function AuditsPage() {
     majorOpen: findings.filter((f: any) => f.severity === 'MAJOR' && f.status === 'OPEN').length,
     resolved: findings.filter((f: any) => f.status === 'RESOLVED').length,
   };
-
-  const allAudits: any[] = data?.data ?? [];
 
   return (
     <ModuleGuard moduleKey="audits">
@@ -463,13 +478,7 @@ export default function AuditsPage() {
         <>
           {/* Audit Timeline — upcoming 90 days */}
           {(() => {
-            const upcoming = audits.filter((a: any) => {
-              const end = a.endDate ? new Date(a.endDate) : a.startDate ? new Date(a.startDate) : null;
-              const start = a.startDate ? new Date(a.startDate) : null;
-              const now = new Date();
-              const in90 = new Date(now.getTime() + 90 * 86400000);
-              return (start && start <= in90) || (end && end >= now && end <= in90);
-            }).slice(0, 5);
+            const upcoming = upcomingAudits(audits);
             if (!upcoming.length) return null;
             return (
               <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
@@ -579,7 +588,7 @@ export default function AuditsPage() {
                 </tbody>
               </table>
               <div className="px-4 py-3 border-t border-gray-100 text-xs text-gray-500">
-                {audits.length === 1 ? t('auditCount', { n: audits.length, total: data?.total ?? 0 }) : t('auditCountPlural', { n: audits.length, total: data?.total ?? 0 })}
+                {audits.length === 1 ? t('auditCount', { n: audits.length, total: allAudits.length }) : t('auditCountPlural', { n: audits.length, total: allAudits.length })}
               </div>
             </div>
           )}

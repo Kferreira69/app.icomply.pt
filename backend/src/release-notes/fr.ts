@@ -83,6 +83,15 @@ export const RELEASES_FR: ReleaseTexts = {
       ["API : l’escalade d’un incident informatique vers le registre des incidents DORA n’échoue plus."],
     ],
   },
+  '2026.12.36': {
+    title: 'Les audits réapparaissent',
+    items: [[
+      'La page Audits affichait zéro enregistrement : la liste, les compteurs et le filtre par statut sont de retour.',
+      'L’onglet des constats affiche à nouveau les constats enregistrés.',
+      'Les prochains audits ne montrent que ceux planifiés ou en cours dans les 90 jours à venir, le plus proche en premier.',
+      'Il est désormais possible d’enregistrer un constat sans remplir la description.',
+    ]],
+  },
   '2026.12.34': {
     title: "Corriger un texte sans attendre une nouvelle version",
     items: [
