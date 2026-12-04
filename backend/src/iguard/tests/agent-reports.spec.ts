@@ -4,9 +4,10 @@
  * application (see main.ts, app.module.ts and auth.module.ts).
  */
 import 'reflect-metadata';
-import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import { PassportModule, PassportStrategy } from '@nestjs/passport';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -55,6 +56,7 @@ const prisma: any = {
     findUnique: jest.fn(async ({ where }: any) => PROBES[where.probeToken] ?? null),
     update: jest.fn(async () => ({})),
     create: jest.fn(async ({ data }: any) => ({ id: 'p1', ...data })),
+    findMany: jest.fn(async () => [{ id: 'p-working', name: 'Office', probeToken: 'probe-working' }]),
   },
   discoveredDevice: { upsert: jest.fn(async () => ({})) },
   deviceAgent: {
@@ -64,6 +66,15 @@ const prisma: any = {
   },
   deviceReport: { create: jest.fn(async () => ({})) },
   auditLog: { create: jest.fn(async () => ({})) },
+};
+
+/** iGuard level of each signed-in user: none, read, write. */
+const LEVELS: Record<string, number> = { 'u-none': 0, 'u-read': 1, 'u-write': 2 };
+const permissions = {
+  getUserPermissions: jest.fn(async (userId: string) => ({ iguard: LEVELS[userId] })),
+  checkPermission: jest.fn(async (userId: string, _module: string, level: number) => {
+    if (LEVELS[userId] < level) throw new ForbiddenException();
+  }),
 };
 
 /** Every route of a controller, with `:params` filled in. */
@@ -98,7 +109,7 @@ async function startApp() {
       ...providers,
       TestJwtStrategy,
       { provide: PrismaService, useValue: prisma },
-      { provide: PermissionsService, useValue: { checkPermission: jest.fn() } },
+      { provide: PermissionsService, useValue: permissions },
       { provide: APP_GUARD, useClass: ThrottlerGuard },
       { provide: APP_GUARD, useClass: JwtAuthGuard },
       { provide: APP_GUARD, useClass: RolesGuard },
@@ -498,6 +509,41 @@ describe('the other iGuard routes', () => {
     expect((await send(url, method, path)).status).toBe(401);
     expect((await send(url, method, path, { Authorization: 'Bearer probe-working' })).status).toBe(401);
     expect((await send(url, method, path, { Authorization: 'Bearer device-laptop' })).status).toBe(401);
+  });
+});
+
+describe('the probe token', () => {
+  let app: NestExpressApplication;
+  let url: string;
+
+  const as = (userId: string, method: string, body?: unknown) => {
+    const token = new JwtService({ secret: 'test-only' }).sign({ id: userId, organizationId: 'org-1' });
+    return send(url, method, 'iguard/probes', { Authorization: `Bearer ${token}` }, body);
+  };
+
+  beforeAll(async () => {
+    ({ app, url } = await startApp());
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('is listed for who can manage iGuard', async () => {
+    const res = await as('u-write', 'GET');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([{ id: 'p-working', name: 'Office', probeToken: 'probe-working' }]);
+  });
+
+  it('is not sent to who can only read: with it, reports could be sent in the name of the probe', async () => {
+    const res = await as('u-read', 'GET');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([{ id: 'p-working', name: 'Office' }]);
+  });
+
+  it('cannot be had by who can only read, by creating a probe', async () => {
+    expect((await as('u-read', 'POST', { name: 'x', subnetCIDR: '10.0.0.0/24' })).status).toBe(403);
+    expect((await as('u-none', 'GET')).status).toBe(403);
   });
 });
 

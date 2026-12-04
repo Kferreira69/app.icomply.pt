@@ -29,12 +29,16 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { DeviceTokenGuard } from './guards/device-token.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
+import { PermissionsService } from '../permissions/permissions.service';
 import { RequireModule } from '../permissions/require-module.decorator';
 
 @ApiTags('iGuard')
 @Controller('iguard')
 export class IGuardController {
-  constructor(private readonly service: IGuardService) {}
+  constructor(
+    private readonly service: IGuardService,
+    private readonly permissions: PermissionsService,
+  ) {}
 
   // ─── Stats ───────────────────────────────────────────────────
 
@@ -148,9 +152,13 @@ export class IGuardController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('iguard', 1)
   @ApiBearerAuth('JWT')
-  @ApiOperation({ summary: 'List network probes for the organisation' })
-  listProbes(@CurrentUser('organizationId') orgId: string) {
-    return this.service.listProbes(orgId);
+  @ApiOperation({ summary: 'List network probes for the organisation (the token only with write access)' })
+  async listProbes(
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    const levels = await this.permissions.getUserPermissions(userId);
+    return this.service.listProbes(orgId, (levels.iguard ?? 0) >= 2);
   }
 
   @Post('probes')

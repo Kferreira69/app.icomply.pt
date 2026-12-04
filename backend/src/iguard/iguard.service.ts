@@ -236,12 +236,17 @@ export class IGuardService {
 
   // ─── Network Probe methods ────────────────────────────────────
 
-  async listProbes(orgId: string): Promise<(NetworkProbe & { _count: { discoveredDevices: number } })[]> {
-    return this.prisma.networkProbe.findMany({
+  /** The token signs the reports of a probe: sent only to who can manage iGuard (`withToken`). */
+  async listProbes(
+    orgId: string,
+    withToken: boolean,
+  ): Promise<(Omit<NetworkProbe, 'probeToken'> & { probeToken?: string; _count: { discoveredDevices: number } })[]> {
+    const probes = await this.prisma.networkProbe.findMany({
       where: { organizationId: orgId },
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { discoveredDevices: true } } },
     });
+    return withToken ? probes : probes.map(({ probeToken: _token, ...rest }) => rest);
   }
 
   async createProbe(orgId: string, name: string, subnetCIDR: string): Promise<NetworkProbe> {

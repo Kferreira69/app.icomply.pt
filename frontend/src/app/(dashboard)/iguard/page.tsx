@@ -56,7 +56,7 @@ interface NetworkProbe {
   id: string;
   name: string;
   subnetCIDR: string;
-  probeToken: string;
+  probeToken?: string; // only sent to who can manage iGuard
   status: 'ACTIVE' | 'INACTIVE' | 'ERROR';
   lastScannedAt?: string;
   createdAt: string;
@@ -648,12 +648,14 @@ function ProbesTab() {
                 </div>
 
                 {/* Probe install token */}
-                <div className="px-4 pb-3">
-                  <p className="text-xs text-gray-500 mb-1">{t('probeToken')}</p>
-                  <code className="text-xs font-mono bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 break-all">
-                    {probe.probeToken}
-                  </code>
-                </div>
+                {probe.probeToken && (
+                  <div className="px-4 pb-3">
+                    <p className="text-xs text-gray-500 mb-1">{t('probeToken')}</p>
+                    <code className="text-xs font-mono bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 break-all">
+                      {probe.probeToken}
+                    </code>
+                  </div>
+                )}
 
                 {/* Expanded devices */}
                 {isExpanded && (

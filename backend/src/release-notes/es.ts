@@ -81,6 +81,13 @@ export const RELEASES_ES: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.33': {
+    title: "Recepción de datos en iGuard",
+    items: [
+      ["Los datos enviados a iGuard con el token de una sonda de red o de un dispositivo ya se admiten; antes siempre se rechazaban."],
+      ["El token de una sonda de red ya solo se muestra a quien puede gestionar iGuard, y los datos recibidos se comprueban con más rigor."],
+    ],
+  },
   '2026.12.31': {
     title: "Canal de denuncias y formularios abiertos a quien no tiene cuenta",
     items: [

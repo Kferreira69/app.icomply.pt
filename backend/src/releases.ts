@@ -159,6 +159,23 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.33',
+    date: '2026-12-04',
+    title: 'Receção de dados no iGuard',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Os dados enviados ao iGuard com o token de uma sonda de rede ou de um dispositivo passam a ser aceites; antes eram sempre recusados.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['O token de uma sonda de rede passa a ser mostrado só a quem pode gerir o iGuard, e os dados recebidos são verificados com mais rigor.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.31',
     date: '2026-12-04',
     title: 'Canal de denúncias e formulários abertos a quem não tem conta',
