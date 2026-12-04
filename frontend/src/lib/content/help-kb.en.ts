@@ -17,7 +17,7 @@ const text: HelpKbText = {
     },
     {
       q: 'How do I export reports for management?',
-      a: 'In Reports → Board Reports you can generate executive PDFs with the compliance score, risks and progress by framework.',
+      a: 'In Reports choose the type, the filters (project, standard, period) and the format: PDF, Excel or JSON. In Board Reports you prepare the board pack for the management body to approve; to keep it as PDF use “Print”.',
     },
     {
       q: 'Is my data safe?',
@@ -164,6 +164,10 @@ const text: HelpKbText = {
           body: 'In Evidence → New Evidence, choose the type (Document, Screenshot, Log, Report, Certificate, Contract), link it to one or more ISO 27001 controls and upload the file. Supported formats: PDF, DOCX, XLSX, PNG, JPG (max 50 MB per file).',
         },
         {
+          title: 'How to download files: evidence, auditor portal and support attachments',
+          body: 'Evidence: each row with a file has a download button at the end. The file keeps the name it was uploaded with.\n\nAuditor portal: whoever receives the link downloads the evidence linked to projects, without an account, if the session includes the Evidence permission. The link stops working when the session expires or is deactivated.\n\nSupport: in Help → Support, open the request and click the attachment name. The support team downloads it the same way.\n\nFiles have no public address: you need to be signed in or to have a valid auditor link.',
+        },
+        {
           title: 'How to link evidence to ISO 27001 controls',
           body: 'Each piece of evidence can be linked to several Annex A controls. When creating the evidence, use the "Related controls" field and search by code (e.g. A.8.5) or description. This feeds the Gap Analysis — in Controls you can see which ones have enough evidence and which need more documentation.',
         },
@@ -282,15 +286,15 @@ const text: HelpKbText = {
       articles: [
         {
           title: 'How to generate a Board Report for management',
-          body: 'In Reports → Board Reports, select the period and click "Generate Pack". The report includes: compliance score, historical trend, top HIGH/CRITICAL risks, progress by framework, pending action items and regulatory references (NIS2 Art.20, DORA Art.5). Export it as PDF for printing or digital presentation.',
+          body: 'In Reports → Board Reports click “New Report”, enter the title and the period and save. In the “Board Packs” tab, open the pack, add the signatories (name, email and role) and click “Request approval”. No email is sent: each signatory signs in, opens the pack and clicks “Sign”. The figures are the current ones of the organisation (compliance, risks, CAPA, evidence and audits). To keep it as PDF use “Print”.',
         },
         {
           title: 'How to schedule automatic reports',
-          body: 'In Reports → Schedules → New Schedule, set: report type, frequency (daily/weekly/monthly), format (PDF or Excel) and email recipients. Reports are generated automatically and sent at the configured time with no manual action needed.',
+          body: 'In Reports → Scheduled Reports click “New schedule” and set the name, type, format (PDF, Excel or JSON), frequency (daily, weekly, monthly or quarterly), recipients and, if you wish, the project and the standard. Each run reports the situation on the day it is generated. “Generate now” lets you try it without waiting. If email is not configured in the environment, the screen says so and the report is only kept in the history.',
         },
         {
           title: 'Where do I see the history of generated reports?',
-          body: 'In Reports → History you find all generated reports with date, type and format. Click any report to download it. Reports are kept for 12 months.',
+          body: 'In Reports → Report History you see the generated reports with type, format, date and the filters used. You can filter by type, download and delete. File names start with the date (YYYYMMDD) and the documents are written in Portuguese.',
         },
         {
           title: 'How to use the GET /reports/kpis endpoint',

@@ -58,7 +58,7 @@ export class StorageService implements OnModuleInit {
     originalName: string,
     mimeType: string,
     folder = 'evidence',
-  ): Promise<{ key: string; url: string; size: number }> {
+  ): Promise<{ key: string; url: string | null; size: number }> {
     const ext = (originalName.split('.').pop() || 'bin').toLowerCase();
     const key = `${folder}/${uuid()}.${ext}`;
 
@@ -77,11 +77,11 @@ export class StorageService implements OnModuleInit {
     const localPath = path.join(this.localUploadDir, key);
     fs.mkdirSync(path.dirname(localPath), { recursive: true });
     fs.writeFileSync(localPath, buffer);
-    const appUrl = this.config.get<string>('APP_URL', 'http://localhost:3001');
-    return { key, url: `${appUrl}/api/v1/uploads/${key}`, size: buffer.length };
+    return { key, url: null, size: buffer.length };
   }
 
-  async getPresignedUrl(key: string, expiresIn = 3600): Promise<string> {
+  /** A link straight to the storage server. Null with local storage: those files are only served by the API. */
+  async getPresignedUrl(key: string, expiresIn = 3600): Promise<string | null> {
     if (this.useS3 && this.s3) {
       return getSignedUrl(
         this.s3,
@@ -89,8 +89,7 @@ export class StorageService implements OnModuleInit {
         { expiresIn },
       );
     }
-    const appUrl = this.config.get<string>('APP_URL', 'http://localhost:3001');
-    return `${appUrl}/api/v1/uploads/${key}`;
+    return null;
   }
 
   async deleteFile(key: string): Promise<void> {
@@ -109,6 +108,11 @@ export class StorageService implements OnModuleInit {
     } catch {
       await this.s3.send(new CreateBucketCommand({ Bucket: this.bucket }));
     }
+  }
+
+  /** The file's content, wherever it is stored. Null when it is no longer there. */
+  async readFile(key: string): Promise<Buffer | null> {
+    return this.readLocalFile(key) ?? (await this.readS3Buffer(key));
   }
 
   readLocalFile(key: string): Buffer | null {

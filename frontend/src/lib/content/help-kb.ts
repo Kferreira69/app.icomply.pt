@@ -24,7 +24,7 @@ export const FAQ = [
   },
   {
     q: 'Como exporto relatórios para a administração?',
-    a: 'Em Relatórios → Board Reports podes gerar PDFs executivos com o score de conformidade, riscos e progresso por framework.',
+    a: 'Em Relatórios escolhe o tipo, os filtros (projeto, norma, período) e o formato PDF, Excel ou JSON. Em Board Reports preparas o board pack para aprovação do órgão de gestão; para o guardar em PDF usa «Imprimir».',
   },
   {
     q: 'Os meus dados estão seguros?',
@@ -185,6 +185,10 @@ export const KB_CATEGORIES = [
         body: 'Em Evidências → Nova Evidência, escolhe o tipo (Documento, Screenshot, Log, Relatório, Certificado, Contrato), associa a um ou mais controlos ISO 27001 e faz upload do ficheiro. Formatos suportados: PDF, DOCX, XLSX, PNG, JPG (máx 50 MB por ficheiro).',
       },
       {
+        title: 'Como descarregar ficheiros: evidências, portal do auditor e anexos de suporte',
+        body: 'Evidências: cada linha com ficheiro tem o botão de descarregar no fim. O ficheiro sai com o nome com que foi carregado.\n\nPortal do auditor: quem recebe a ligação descarrega as evidências ligadas a projetos, sem conta, se a sessão incluir a permissão Evidências. A ligação deixa de servir quando a sessão expira ou é desativada.\n\nSuporte: em Ajuda → Suporte, abre o pedido e clica no nome do anexo. A equipa de suporte descarrega-o da mesma forma.\n\nOs ficheiros não têm endereço público: é preciso ter sessão iniciada ou uma ligação de auditor válida.',
+      },
+      {
         title: 'Como ligar evidências a controlos ISO 27001',
         body: 'Cada evidência pode ser associada a múltiplos controlos Annex A. Na criação da evidência, usa o campo "Controlos relacionados" e pesquisa pelo código (ex: A.8.5) ou descrição. Isto alimenta o Gap Analysis — em Controlos podes ver quais têm evidência suficiente e quais precisam de mais documentação.',
       },
@@ -318,15 +322,15 @@ export const KB_CATEGORIES = [
     articles: [
       {
         title: 'Como gerar um Board Report para a administração',
-        body: 'Em Relatórios → Board Reports, seleciona o período e clica "Gerar Pack". O relatório inclui: score de conformidade, evolução histórica, top riscos HIGH/CRITICAL, progresso por framework, itens de ação pendentes e referências normativas (NIS2 Art.20, DORA Art.5). Exporta em PDF para impressão ou apresentação digital.',
+        body: 'Em Relatórios → Board Reports clica em «Novo Relatório», indica o título e o período e guarda. No separador «Board Packs», abre o pack, junta os signatários (nome, email e cargo) e clica em «Pedir aprovação». Não é enviado email: cada signatário entra na aplicação, abre o pack e clica em «Assinar». Os números são os atuais da organização (conformidade, riscos, CAPA, evidências e auditorias). Para guardar em PDF usa «Imprimir».',
       },
       {
         title: 'Como agendar relatórios automáticos',
-        body: 'Em Relatórios → Agendamentos → Novo Agendamento, define: tipo de relatório, frequência (diário/semanal/mensal), formato (PDF ou Excel) e destinatários por email. Os relatórios são gerados automaticamente e enviados no horário configurado sem necessitar de acção manual.',
+        body: 'Em Relatórios → Relatórios Automáticos clica em «Novo agendamento» e define o nome, o tipo, o formato (PDF, Excel ou JSON), a frequência (diária, semanal, mensal ou trimestral), os destinatários e, se quiseres, o projeto e a norma. Cada envio retrata o dia em que é gerado. Com «Gerar agora» experimentas sem esperar. Se o ambiente não tiver o envio de email configurado, o ecrã avisa e o relatório fica só no histórico.',
       },
       {
         title: 'Onde vejo o histórico de relatórios gerados?',
-        body: 'Em Relatórios → Histórico encontras todos os relatórios gerados com data, tipo e formato. Clica em qualquer relatório para fazer o download. Os relatórios são mantidos por 12 meses.',
+        body: 'Em Relatórios → Histórico de Relatórios vês os relatórios gerados, com o tipo, o formato, a data e os filtros usados. Podes filtrar por tipo, descarregar e apagar. Os ficheiros começam pela data (AAAAMMDD) e o conteúdo é escrito em português.',
       },
       {
         title: 'Como usar o endpoint GET /reports/kpis',

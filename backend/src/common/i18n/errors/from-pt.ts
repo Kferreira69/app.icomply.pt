@@ -234,6 +234,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Anexo não encontrado': ['Attachment not found', 'Anexo no encontrado', 'Pièce jointe introuvable'],
   'Este ficheiro foi enviado ao titular e fica como comprovativo': ['This file was sent to the data subject and is kept as proof', 'Este archivo se envió al interesado y se conserva como justificante', 'Ce fichier a été envoyé à la personne concernée et est conservé comme justificatif'],
   'Ficheiro não encontrado no armazenamento': ['File not found in storage', 'Archivo no encontrado en el almacenamiento', 'Fichier introuvable dans le stockage'],
+  'O ficheiro desta evidência já não está disponível.': ['The file of this evidence is no longer available.', 'El archivo de esta evidencia ya no está disponible.', 'Le fichier de cette preuve n’est plus disponible.'],
   'Há anexos que não pertencem a este pedido': ['Some attachments do not belong to this request', 'Hay anexos que no pertenecen a esta solicitud', 'Certaines pièces jointes n’appartiennent pas à cette demande'],
   'Os anexos do email não podem passar 10 MB no total': ['Email attachments cannot exceed 10 MB in total', 'Los anexos del correo no pueden superar 10 MB en total', 'Les pièces jointes de l’e-mail ne peuvent pas dépasser 10 Mo au total'],
   'Indique a data de envio': ['Provide the date sent', 'Indique la fecha de envío', 'Indiquez la date d’envoi'],
@@ -442,4 +443,14 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'attendeeIds deve ser uma lista': ['attendeeIds must be a list', 'attendeeIds debe ser una lista', 'attendeeIds doit être une liste'],
   'Participante inválido': ['Invalid participant', 'Participante no válido', 'Participant non valide'],
   'Formação não encontrada.': ['Training not found.', 'Formación no encontrada.', 'Formation introuvable.'],
+  // ── Reports ────────────────────────────────────────────────
+  'Auditoria não encontrada': ['Audit not found', 'Auditoría no encontrada', 'Audit introuvable'],
+  'Relatório não encontrado': ['Report not found', 'Informe no encontrado', 'Rapport introuvable'],
+  'O relatório ainda não está pronto': ['The report is not ready yet', 'El informe todavía no está listo', 'Le rapport n’est pas encore prêt'],
+  'O ficheiro deste relatório já não está disponível. Gere-o de novo.': ['The file of this report is no longer available. Generate it again.', 'El archivo de este informe ya no está disponible. Vuelva a generarlo.', 'Le fichier de ce rapport n’est plus disponible. Générez-le à nouveau.'],
+  'Norma inválida': ['Invalid standard', 'Norma no válida', 'Norme non valide'],
+  'Auditoria inválida': ['Invalid audit', 'Auditoría no válida', 'Audit non valide'],
+  'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
+  'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
+  'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
 };

@@ -18,6 +18,29 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.38',
+    date: '2026-12-04',
+    title: 'Descarga de evidências e anexos',
+    changes: [
+      {
+        kind: 'novo',
+        items: ['No ecrã Evidências, cada ficheiro pode ser descarregado.'],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Portal do auditor: a descarga das evidências passa a funcionar.',
+          'Os anexos dos pedidos de suporte voltam a poder ser descarregados.',
+          'Os nomes de ficheiros com acentos ficam como foram carregados.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da proteção no acesso aos ficheiros guardados.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.34',
     date: '2026-12-04',
     title: 'Correção de textos sem esperar por uma nova versão',
@@ -67,6 +90,36 @@ export const RELEASES: Release[] = [
           'Sem histórico registado, a evolução da conformidade indica isso mesmo, em vez de desenhar uma curva de exemplo.',
           'Auditorias, ações corretivas, riscos críticos, prazos e cobertura por norma passam a refletir o que está registado.',
           'Os incidentes críticos em aberto passam a ser contados (RGPD, NIS2, DORA e ITSM).',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.28',
+    date: '2026-12-04',
+    title: 'Relatórios mais completos e descarga corrigida',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Em Relatórios, filtre por projeto, norma e período: vale para os indicadores no ecrã e para os ficheiros que gerar.',
+          'Mapa de calor dos riscos em aberto, gráficos de riscos, tarefas e evidências e progresso dos projetos.',
+          'Nos relatórios agendados pode gerar na hora e escolher projeto e norma; no histórico pode filtrar por tipo e apagar.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Os ficheiros trazem resumo executivo, pontos que pedem atenção e detalhe, com o nome a começar pela data. Os documentos são escritos em português.',
+          'Em Board Reports, cada signatário assina o board pack na própria aplicação.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Descarregar um relatório deixa de dar erro de rede, também a partir da página de uma auditoria.',
+          'Os agendamentos diários passam a correr todos os dias.',
+          'Board Reports deixa de mostrar valores de exemplo; o separador de evolução da pontuação saiu, por não haver histórico real.',
         ],
       },
     ],
