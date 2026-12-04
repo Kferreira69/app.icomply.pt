@@ -265,13 +265,18 @@ export const capaApi = {
 
 export const reportsApi = {
   list:            ()                           => api.get('/reports'),
-  summary:         (projectId?: string)         => api.get('/reports/summary', { params: { projectId } }),
+  get:             (id: string)                 => api.get(`/reports/${id}`),
+  summary:         (filters?: { projectId?: string; frameworkId?: string; from?: string; to?: string }) =>
+    api.get('/reports/summary', { params: filters }),
+  options:         ()                           => api.get('/reports/options'),
   generate:        (data: any)                  => api.post('/reports/generate', data),
   download:        (id: string)                 => api.get(`/reports/${id}/download`, { responseType: 'blob' }),
+  remove:          (id: string)                 => api.delete(`/reports/${id}`),
   listSchedules:   ()                           => api.get('/reports/schedules/list'),
   createSchedule:  (data: any)                  => api.post('/reports/schedules', data),
   updateSchedule:  (id: string, data: any)      => api.put(`/reports/schedules/${id}`, data),
   removeSchedule:  (id: string)                 => api.delete(`/reports/schedules/${id}`),
+  runSchedule:     (id: string)                 => api.post(`/reports/schedules/${id}/run`),
 };
 
 export const excelImportApi = {
@@ -726,6 +731,7 @@ export const boardReportsApi = {
   create:         (data: any)                     => api.post('/board-reports', data),
   update:         (id: string, data: any)         => api.put(`/board-reports/${id}`, data),
   requestSignoff: (id: string, signers: any[])    => api.post(`/board-reports/${id}/request-signoff`, { signers }),
+  sign:           (id: string)                    => api.post(`/board-reports/${id}/sign`),
 };
 
 // ── Regulatory Intelligence Feed ──────────────────────────────

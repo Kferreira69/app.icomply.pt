@@ -100,7 +100,7 @@ export class BoardReportsService {
     const [riskCounts, complianceScore, openCapas, evidenceExpiring, completedAudits] = await Promise.all([
       this.complianceMetrics.getRiskCounts(organizationId),
       this.complianceMetrics.getComplianceScore(organizationId),
-      this.prisma.capa.count({ where: { createdBy: { organizationId }, status: { notIn: ['CLOSED'] } } }),
+      this.prisma.capa.count({ where: { createdBy: { organizationId }, status: { notIn: ['CLOSED', 'CANCELLED'] } } }),
       this.prisma.evidence.count({
         where: {
           uploadedBy: { organizationId },
@@ -108,7 +108,7 @@ export class BoardReportsService {
           status: { notIn: ['EXPIRED'] },
         },
       }),
-      this.prisma.audit.count({ where: { project: { organizationId }, status: 'COMPLETED' } }),
+      this.prisma.audit.count({ where: { OR: [{ organizationId }, { project: { organizationId } }], status: 'COMPLETED' } }),
     ]);
 
     // Fetch the actual high/critical risks for board narrative

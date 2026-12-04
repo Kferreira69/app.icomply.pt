@@ -436,18 +436,144 @@
   "reports": {
     "complianceIndex": "Índice de Conformidade",
     "tasksStatus": "Estado das Tarefas",
-    "risksStatus": "Estado dos Riscos",
-    "kpiProjects": "Projetos Total",
+    "evidenceStatus": "Estado das Evidências",
+    "risksByLevel": "Riscos em aberto por nível",
+    "heatMap": "Mapa de calor dos riscos em aberto",
+    "heatAxis": "Probabilidade / Impacto",
+    "projectsProgress": "Progresso dos projetos ({count})",
+    "scoreOfOrg": "Organização",
+    "scoreOfProjects": "Média dos projetos filtrados",
+    "kpiHighRisks": "Riscos críticos e altos",
+    "kpiOpenRisks": "{count} em aberto no total",
+    "kpiOverdueTasks": "Tarefas atrasadas",
+    "kpiTasksTotal": "{count} tarefas no total",
+    "kpiValidEvidence": "Evidências válidas",
+    "kpiExpiredEvidence": "{count} expiradas",
     "kpiAudits": "Auditorias Concluídas",
     "kpiCapa": "CAPA em Aberto",
+    "kpiOverdueCapas": "{count} fora do prazo",
+    "emptyRisks": "Sem riscos em aberto para estes filtros.",
+    "emptyTasks": "Sem tarefas para estes filtros.",
+    "emptyEvidence": "Sem evidências para estes filtros.",
+    "emptyProjects": "Sem projetos para estes filtros.",
+    "filters": "Filtros",
+    "filtersHint": "Aplicam-se aos indicadores desta página e aos relatórios que gerar.",
+    "clearFilters": "Limpar filtros",
+    "project": "Projeto",
+    "standard": "Norma",
+    "from": "De",
+    "to": "Até",
+    "allProjects": "Todos os projetos",
+    "allStandards": "Todas as normas",
+    "invalidPeriod": "O início do período é posterior ao fim.",
     "exportPdf": "Exportar PDF",
     "generate": "Gerar Relatório",
+    "generateHint": "Escolha o formato. O ficheiro é descarregado assim que ficar pronto e fica no histórico.",
+    "readOnly": "Tem acesso de leitura: pode descarregar os relatórios do histórico.",
+    "preparing": "A preparar o relatório…",
+    "downloaded": "Relatório «{name}» descarregado.",
+    "auditReportHint": "O relatório de uma auditoria é gerado na página dessa auditoria.",
+    "generationFailed": "Não foi possível gerar o relatório.",
+    "downloadFailed": "Não foi possível descarregar o relatório.",
+    "tryAgain": "Verifique a ligação e tente de novo.",
+    "actionFailed": "Não foi possível concluir a operação.",
+    "loadFailed": "Não foi possível carregar os dados. Atualize a página.",
     "history": "Histórico de Relatórios",
     "noReports": "Nenhum relatório gerado ainda",
-    "typeComplianceSummary": "Resumo de Conformidade",
-    "typeRiskRegister": "Registo de Riscos",
-    "typeTaskStatus": "Estado das Tarefas",
-    "typeEvidenceGap": "Lacunas de Evidência",
+    "noReportsOfType": "Sem relatórios deste tipo.",
+    "allTypes": "Todos os tipos",
+    "showMore": "Mostrar mais ({count})",
+    "download": "Descarregar",
+    "delete": "Apagar",
+    "confirmDelete": "Confirmar",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "edit": "Editar",
+    "saving": "A guardar…",
+    "saveChanges": "Guardar alterações",
+    "schedules": "Relatórios Automáticos",
+    "newSchedule": "Novo agendamento",
+    "createSchedule": "Criar agendamento",
+    "noSchedules": "Sem agendamentos configurados",
+    "scheduleName": "Nome do agendamento",
+    "scheduleNameExample": "Ex.: Relatório mensal RGPD",
+    "reportType": "Tipo de relatório",
+    "format": "Formato",
+    "frequency": "Frequência",
+    "recipients": "Destinatários",
+    "recipientsExample": "Emails separados por vírgula",
+    "schedulePeriodNote": "Cada envio retrata a situação no dia em que é gerado.",
+    "emailNotConfigured": "O envio de email não está configurado neste ambiente. Os relatórios agendados são gerados e ficam no histórico, mas os destinatários não são avisados.",
+    "runNow": "Gerar agora",
+    "runFailed": "Não foi possível gerar o relatório deste agendamento.",
+    "runNoRecipients": "Relatório gerado. Está no histórico (o agendamento não tem destinatários).",
+    "runNoEmail": "Relatório gerado e no histórico. Nenhum email foi enviado: o envio não está configurado.",
+    "runSent": "Relatório gerado. Aviso enviado a {sent} de {total} destinatários.",
+    "active": "Ativo",
+    "paused": "Em pausa",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "nextRun": "Próximo: {date}",
+    "lastRun": "Último: {date}",
+    "neverRun": "Ainda não correu",
+    "recipientCount": "{count, plural, =0 {sem destinatários} one {# destinatário} other {# destinatários}}",
+    "type": {
+      "COMPLIANCE_SUMMARY": "Resumo de Conformidade",
+      "RISK_REGISTER": "Registo de Riscos",
+      "TASK_STATUS": "Estado das Tarefas",
+      "EVIDENCE_GAP": "Lacunas de Evidência",
+      "AUDIT_REPORT": "Relatório de Auditoria"
+    },
+    "typeDescription": {
+      "COMPLIANCE_SUMMARY": "Visão de gestão: índice, resumo executivo, pontos que pedem atenção, projetos, riscos, tarefas, evidências, auditorias e CAPA.",
+      "RISK_REGISTER": "Mapa de calor, distribuição por nível, categoria e estado, plano de tratamento dos riscos altos e registo completo.",
+      "TASK_STATUS": "Cumprimento, tarefas atrasadas, carga por responsável e por projeto e lista completa.",
+      "EVIDENCE_GAP": "Tarefas sem evidência, evidências expiradas, a expirar, pendentes e rejeitadas."
+    },
+    "freq": {
+      "DAILY": "Diário",
+      "WEEKLY": "Semanal",
+      "MONTHLY": "Mensal",
+      "QUARTERLY": "Trimestral"
+    },
+    "status": {
+      "PENDING": "Em preparação",
+      "READY": "Pronto",
+      "FAILED": "Falhou"
+    },
+    "level": {
+      "CRITICAL": "Crítico",
+      "HIGH": "Alto",
+      "MEDIUM": "Médio",
+      "LOW": "Baixo"
+    },
+    "likelihood": {
+      "RARE": "Rara",
+      "UNLIKELY": "Improvável",
+      "POSSIBLE": "Possível",
+      "LIKELY": "Provável",
+      "ALMOST_CERTAIN": "Quase certa"
+    },
+    "impact": {
+      "NEGLIGIBLE": "Negligenciável",
+      "MINOR": "Menor",
+      "MODERATE": "Moderado",
+      "MAJOR": "Elevado",
+      "CATASTROPHIC": "Catastrófico"
+    },
+    "taskState": {
+      "TODO": "Por fazer",
+      "IN_PROGRESS": "Em curso",
+      "IN_REVIEW": "Em revisão",
+      "DONE": "Concluídas",
+      "CANCELLED": "Canceladas"
+    },
+    "evidenceState": {
+      "APPROVED": "Válidas",
+      "PENDING": "Pendentes",
+      "REJECTED": "Rejeitadas",
+      "EXPIRED": "Expiradas"
+    },
     "pdf": {
       "generatedOn": "Gerado em: {date}",
       "auditsTitle": "Relatório de Auditorias",
@@ -472,46 +598,6 @@
         "due": "Prazo"
       }
     },
-    "scheduled": {
-      "title": "Relatórios Automáticos",
-      "new": "Novo agendamento",
-      "namePlaceholderExample": "Nome do agendamento (ex: Relatório Mensal GDPR)",
-      "types": {
-        "COMPLIANCE_SUMMARY": "Resumo Conformidade",
-        "RISK_REGISTER": "Registo de Riscos",
-        "TASK_STATUS": "Estado de Tarefas",
-        "EVIDENCE_GAP": "Gap de Evidências"
-      },
-      "recipientsPlaceholder": "Emails dos destinatários (separados por vírgula)",
-      "creating": "A criar...",
-      "create": "Criar agendamento",
-      "editTitle": "Editar Agendamento",
-      "namePlaceholder": "Nome do agendamento",
-      "saveChanges": "Guardar alterações",
-      "empty": "Sem agendamentos configurados",
-      "paused": "Pausado",
-      "freq": {
-        "DAILY": "Diário",
-        "WEEKLY": "Semanal",
-        "MONTHLY": "Mensal",
-        "QUARTERLY": "Trimestral"
-      }
-    },
-    "downloadError": "Erro ao descarregar relatório: {message}",
-    "unknownError": "Erro desconhecido",
-    "riskLevels": {
-      "CRITICAL": "Crítico",
-      "HIGH": "Alto",
-      "MEDIUM": "Médio",
-      "LOW": "Baixo",
-      "IDENTIFIED": "Identificado",
-      "ASSESSED": "Avaliado",
-      "MITIGATED": "Mitigado",
-      "ACCEPTED": "Aceite",
-      "CLOSED": "Fechado",
-      "UNKNOWN": "Desconhecido"
-    },
-    "score": "Score",
     "timeReport": {
       "noProject": "Sem projeto",
       "customPeriod": "Período personalizado",
@@ -1858,7 +1944,7 @@
     "csvStatus": "Estado",
     "csvEvidence": "Evidência",
     "reportPending": "Relatório em preparação. Verifique a secção de relatórios em breve.",
-    "reportFileName": "relatorio-auditoria",
+    "reportFailed": "Não foi possível gerar o relatório de auditoria.",
     "auditorActions": "Ações do Auditor",
     "genericControls": {
       "infoSec": "Políticas de Segurança da Informação",
@@ -4730,7 +4816,6 @@
     "title": "Relatórios para o Conselho",
     "tabs": {
       "summary": "Sumário Executivo",
-      "trend": "Evolução do Score",
       "risks": "Top Riscos",
       "frameworks": "Por Framework",
       "actions": "Itens de Ação",
@@ -4765,12 +4850,11 @@
     "topRisksTitle": "Top 5 Riscos para o Conselho",
     "noRisks": "Sem riscos críticos ou elevados registados",
     "conformFramework": "Conformidade por Framework",
-    "compliantSub": "em conformidade",
     "stats": {
-      "highRisks": "Riscos Alto",
-      "openCapas": "CAPAs Abertos",
-      "expiringEvidence": "Evidências Expirando",
-      "completedAudits": "Auditorias Concluídas"
+      "highRisks": "Riscos críticos e altos",
+      "openCapas": "CAPA em aberto",
+      "expiringEvidence": "Evidências expiradas ou a expirar em 30 dias",
+      "completedAudits": "Auditorias concluídas"
     },
     "policyStatus": "Estado das Políticas",
     "policies": {
@@ -4779,16 +4863,12 @@
       "draft": "Rascunho",
       "archived": "Arquivadas"
     },
-    "trendTitle": "Evolução do Score de Conformidade",
-    "trendSubtitle": "Últimos 6 meses · por framework",
-    "threshold": "Limite 80%",
-    "currentByFramework": "Score Atual por Framework",
     "viewAll": "Ver todos",
     "noOwner": "Sem responsável",
     "decisionItems": "Itens de Ação para Decisão do Conselho",
     "noDecisionItems": "Sem itens de ação pendentes para o Conselho",
-    "delegate": "Delegar",
-    "packCta": "Crie um board pack PDF com todos os dados acima, aprovação digital e rastreio de assinaturas.",
+    "delegate": "Abrir",
+    "packCta": "Crie um board pack para aprovação digital e registo de assinaturas. Para guardar em PDF, use «Imprimir».",
     "signatures": "Assinaturas",
     "pending": "Pendente",
     "requestSignoffTitle": "Solicitar aprovação do Órgão de Gestão",
@@ -4796,10 +4876,9 @@
     "signerEmail": "Email",
     "signerRole": "Cargo",
     "addSigner": "+ Adicionar signatário",
-    "sendForApproval": "Enviar para aprovação",
+    "sendForApproval": "Pedir aprovação",
     "noCriticalRisks": "Sem riscos críticos ou elevados.",
     "framework": "Framework",
-    "score": "Score",
     "noActions": "Sem itens de ação pendentes.",
     "col": {
       "priority": "Prioridade",
@@ -4833,21 +4912,10 @@
       "management_actions": "Ações do Órgão de Gestão"
     },
     "generatedOn": "Gerado em {date}",
-    "vsLastMonth": "{value}% vs mês anterior",
     "highCount": "+ {count} elevados",
     "totalCount": "de {count} totais",
     "completedCount": "{count} concluídas",
-    "conformity": {
-      "yes": "Conforme",
-      "partial": "Parcial",
-      "no": "Não conforme"
-    },
     "topRisksSubtitle": "{count} riscos críticos/elevados requerem atenção da gestão de topo",
-    "treatment": {
-      "MITIGATED": "Mitigado",
-      "IN_PROGRESS": "Em curso",
-      "PENDING": "Pendente"
-    },
     "itemsRequire": "{count, plural, one {# item requer} other {# itens requerem}} atenção ou decisão executiva",
     "overdueMark": "⚠ Vencido",
     "signaturesCount": "{signed}/{total} assinaturas",
@@ -4860,13 +4928,35 @@
     "action": {
       "overdueCapa": "CAPA em atraso: {title}",
       "unownedRisk": "Risco crítico sem responsável: {title}",
-      "pendingAudit": "Auditoria pendente: {title}"
+      "pendingAudit": "Auditoria pendente: {title}",
+      "unplannedCritical": "Risco crítico sem plano de tratamento: {title}",
+      "unplannedHigh": "Risco elevado sem plano de tratamento: {title}"
     },
     "level": {
       "CRITICAL": "Crítico",
       "HIGH": "Alto",
       "MEDIUM": "Médio",
       "LOW": "Baixo"
+    },
+    "advancedCount": "{count} com 80% ou mais de progresso",
+    "progress": "Progresso",
+    "phase": "Fase",
+    "progressHint": "Progresso médio dos projetos de cada norma.",
+    "noStandards": "Sem projetos associados a uma norma.",
+    "noPlan": "sem plano",
+    "sign": "Assinar",
+    "noSignerEmail": "Não é enviado email aos signatários: cada um entra na aplicação, abre este board pack e assina com o seu utilizador.",
+    "stage": {
+      "advanced": "Avançado",
+      "ongoing": "Em curso",
+      "initial": "Inicial"
+    },
+    "riskStatus": {
+      "IDENTIFIED": "Identificado",
+      "ASSESSED": "Avaliado",
+      "MITIGATED": "Mitigado",
+      "ACCEPTED": "Aceite",
+      "CLOSED": "Fechado"
     }
   },
   "managementBody": {

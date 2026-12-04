@@ -38,12 +38,22 @@ export class ReportsController {
 
   @Get('summary')
   @RequireModule('reports', 1)
-  @ApiOperation({ summary: 'Get live compliance summary (no export)' })
+  @ApiOperation({ summary: 'Get live compliance summary (no export), with the same filters as the reports' })
   getSummary(
     @CurrentUser('organizationId') orgId: string,
     @Query('projectId') projectId?: string,
+    @Query('frameworkId') frameworkId?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
-    return this.service.getComplianceSummary(orgId, projectId);
+    return this.service.getComplianceSummary(orgId, { projectId, frameworkId, from, to });
+  }
+
+  @Get('options')
+  @RequireModule('reports', 1)
+  @ApiOperation({ summary: 'Projects and standards to filter by, and whether email is configured' })
+  getOptions(@CurrentUser('organizationId') orgId: string) {
+    return this.service.getOptions(orgId);
   }
 
   @Get('kpis')
@@ -55,21 +65,20 @@ export class ReportsController {
 
   @Get(':id/download')
   @RequireModule('reports', 1)
-  @ApiOperation({ summary: 'Download a generated report file (proxied — no raw S3 URLs exposed)' })
-  async download(
+  @ApiOperation({ summary: 'Download a generated report file (streamed by the backend — no storage URLs exposed)' })
+  download(
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<StreamableFile | void> {
-    // Try presigned URL redirect first (S3/MinIO path)
-    const presignedUrl = await this.service.getPresignedDownloadUrl(id, orgId);
-    if (presignedUrl) {
-      res.redirect(302, presignedUrl);
-      return;
-    }
-
-    // Fallback: stream through the backend (local storage or S3 buffer read)
+  ): Promise<StreamableFile> {
     return this.service.downloadReport(id, orgId, res);
+  }
+
+  @Delete(':id')
+  @RequireModule('reports', 2)
+  @ApiOperation({ summary: 'Delete a generated report and its file' })
+  remove(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
+    return this.service.remove(id, orgId);
   }
 
   @Get(':id')
@@ -117,5 +126,15 @@ export class ReportsController {
     @CurrentUser('organizationId') orgId: string,
   ) {
     return this.service.removeSchedule(id, orgId);
+  }
+
+  @Post('schedules/:id/run')
+  @RequireModule('reports', 2)
+  @ApiOperation({ summary: 'Run a report schedule now' })
+  runSchedule(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.service.runScheduleNow(id, orgId);
   }
 }
