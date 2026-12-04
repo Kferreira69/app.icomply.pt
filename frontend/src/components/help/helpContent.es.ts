@@ -138,26 +138,30 @@ const content: Record<string, HelpContent> = {
   reports: {
     title: 'Informes',
     description:
-      'Informes de cumplimiento en PDF, Excel o JSON, con los indicadores en pantalla, filtros, historial y envío programado.',
+      'Informes de cumplimiento en PDF, Excel o JSON, en cuatro idiomas, con indicadores en pantalla, filtros, historial y envío programado.',
     sections: [
       {
         heading: 'Filtros e indicadores',
-        text: 'Elija el proyecto, la norma y el periodo: se aplican a los indicadores, a los gráficos y a los archivos que genere.',
+        text: 'Elija el proyecto, la norma y el periodo: se aplican a los indicadores, a los gráficos y a los archivos que genere. Un filtro que no se aplica a un informe se ignora y el archivo lo indica.',
       },
       {
         heading: 'Generar y descargar',
-        text: 'Resumen de cumplimiento, Registro de riesgos, Estado de las tareas y Brechas de evidencias. El archivo se descarga cuando está listo y queda en el historial. El informe de una auditoría se genera en la página de la auditoría.',
+        text: 'Elija el idioma del documento y el formato. Hay informes de cumplimiento, riesgos, tareas, evidencias, normas y SoA, proveedores, políticas, RGPD e incidentes. El informe de una auditoría se genera en la página de la auditoría.',
       },
       {
         heading: 'Informes programados',
         text: 'Frecuencia diaria, semanal, mensual o trimestral, con destinatarios de correo. «Generar ahora» permite probar una programación sin esperar.',
+      },
+      {
+        heading: 'Advanced Reporting (complemento)',
+        text: 'Panel ejecutivo, auditorías consolidadas, informes a medida, evolución frente al periodo anterior y archivo adjunto en los envíos.',
       },
     ],
     tips: [
       'Programe un Resumen de cumplimiento mensual para la alta dirección.',
       'El informe de Brechas de evidencias muestra las tareas sin evidencia y las evidencias caducadas o a punto de caducar.',
       'Use Excel para trabajar los datos y PDF para presentarlos.',
-      'Los documentos se redactan en portugués.',
+      'Cada persona solo ve los informes de los módulos a los que tiene acceso.',
     ],
   },
 

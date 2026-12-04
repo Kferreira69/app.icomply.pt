@@ -17,7 +17,7 @@ const text: HelpKbText = {
     },
     {
       q: '¿Cómo exporto informes para la dirección?',
-      a: 'En Informes elija el tipo, los filtros (proyecto, norma, periodo) y el formato: PDF, Excel o JSON. En Board Reports se prepara el board pack para la aprobación del órgano de dirección; para guardarlo en PDF use «Imprimir».',
+      a: 'En Informes elija el tipo, los filtros, el idioma del documento y el formato: PDF, Excel o JSON. En Board Reports se prepara el board pack, se pide la aprobación del órgano de dirección y se descarga el PDF del propio pack.',
     },
     {
       q: '¿Están seguros mis datos?',
@@ -286,15 +286,23 @@ const text: HelpKbText = {
       articles: [
         {
           title: 'Cómo generar un Board Report para la dirección',
-          body: 'En Informes → Board Reports haga clic en «Nuevo informe», indique el título y el periodo y guarde. En la pestaña «Board Packs», abra el pack, añada los firmantes (nombre, correo y cargo) y haga clic en «Pedir aprobación». No se envía correo: cada firmante entra en la aplicación, abre el pack y hace clic en «Firmar». Las cifras son las actuales de la organización (cumplimiento, riesgos, CAPA, evidencias y auditorías). Para guardarlo en PDF use «Imprimir».',
+          body: 'En Informes → Board Reports haga clic en «Nuevo informe», indique el título, el periodo y las secciones y guarde. En la pestaña «Board Packs», abra el pack, añada los firmantes (nombre, correo y cargo) y haga clic en «Pedir aprobación»: el contenido queda fijado en ese momento. Los firmantes con cuenta reciben un correo cuando el envío está configurado; puede reenviarlo a quienes faltan o retirar la solicitud (el pack vuelve a borrador y se retiran las firmas). Cada firmante entra en la aplicación con su correo, abre el pack y hace clic en «Firmar». Es una aprobación registrada en la aplicación (quién y cuándo), no una firma electrónica cualificada. «Descargar PDF» genera el documento en el idioma elegido.',
         },
         {
           title: 'Cómo programar informes automáticos',
-          body: 'En Informes → Informes programados haga clic en «Nueva programación» y defina el nombre, el tipo, el formato (PDF, Excel o JSON), la frecuencia (diaria, semanal, mensual o trimestral), los destinatarios y, si quiere, el proyecto y la norma. Cada envío refleja la situación del día en que se genera. Con «Generar ahora» lo prueba sin esperar. Si el entorno no tiene el correo configurado, la pantalla lo avisa y el informe queda solo en el historial.',
+          body: 'En Informes → Informes programados haga clic en «Nueva programación» y defina el nombre, el tipo, el formato (PDF, Excel o JSON), el idioma, la frecuencia (diaria, semanal, mensual o trimestral), los destinatarios y, cuando se apliquen, el proyecto y la norma. Cada envío refleja la situación del día en que se genera. Con «Generar ahora» lo prueba sin esperar. Si el entorno no tiene el correo configurado, la pantalla lo avisa y el informe queda solo en el historial. Con el complemento Advanced Reporting el archivo puede ir adjunto.',
         },
         {
           title: '¿Dónde veo el historial de informes generados?',
-          body: 'En Informes → Historial de informes verá los informes generados con el tipo, el formato, la fecha y los filtros usados. Puede filtrar por tipo, descargar y borrar. Los nombres de archivo empiezan por la fecha (AAAAMMDD) y los documentos se redactan en portugués.',
+          body: 'En Informes → Historial de informes verá los informes generados con el tipo, el formato, la fecha y los filtros usados. Puede filtrar por tipo, descargar y borrar. Solo ve los informes de los módulos a los que tiene acceso. Los nombres de archivo empiezan por la fecha (AAAAMMDD).',
+        },
+        {
+          title: '¿Qué informes hay y quién puede generarlos?',
+          body: 'Resumen de cumplimiento, Registro de riesgos, Estado de las tareas, Brechas de evidencias, Estado por norma y SoA, Proveedores y riesgo de terceros, Políticas y aceptaciones, Protección de datos (RGPD) e Incidentes; el informe de una auditoría se genera en la página de la auditoría. Para generar se necesita acceso de escritura a Informes y acceso al módulo del que trata el informe. El informe de Incidentes muestra los registros (NIS2, DORA, operación de TI) a los que tiene acceso e indica lo que ha quedado fuera. Los documentos se generan en portugués, inglés, español o francés.',
+        },
+        {
+          title: '¿Qué incluye el complemento Advanced Reporting?',
+          body: 'Panel ejecutivo, informe consolidado de auditorías, hallazgos y CAPA, la pestaña «A medida» para montar y guardar informes, la pestaña «Evolución» con la variación frente al periodo anterior y el archivo adjunto en los informes programados. Cuesta 59 €/mes (sin IVA). Sin el complemento, los informes guardados siguen siendo legibles y el panel ejecutivo y las auditorías consolidadas generan el resumen de cumplimiento.',
         },
         {
           title: 'Cómo usar el endpoint GET /reports/kpis',

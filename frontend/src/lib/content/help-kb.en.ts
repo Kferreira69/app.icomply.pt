@@ -17,7 +17,7 @@ const text: HelpKbText = {
     },
     {
       q: 'How do I export reports for management?',
-      a: 'In Reports choose the type, the filters (project, standard, period) and the format: PDF, Excel or JSON. In Board Reports you prepare the board pack for the management body to approve; to keep it as PDF use “Print”.',
+      a: 'In Reports choose the type, the filters, the language of the document and the format: PDF, Excel or JSON. In Board Reports you prepare the board pack, request the approval of the management body and download the PDF of the pack.',
     },
     {
       q: 'Is my data safe?',
@@ -286,15 +286,23 @@ const text: HelpKbText = {
       articles: [
         {
           title: 'How to generate a Board Report for management',
-          body: 'In Reports → Board Reports click “New Report”, enter the title and the period and save. In the “Board Packs” tab, open the pack, add the signatories (name, email and role) and click “Request approval”. No email is sent: each signatory signs in, opens the pack and clicks “Sign”. The figures are the current ones of the organisation (compliance, risks, CAPA, evidence and audits). To keep it as PDF use “Print”.',
+          body: 'In Reports → Board Reports click “New Report”, enter the title, the period and the sections and save. In the “Board Packs” tab, open the pack, add the signatories (name, email and role) and click “Request approval”: the content is frozen at that moment. Signatories with an account receive an email where sending is configured; you can send again to those still missing or withdraw the request (the pack goes back to draft and the signatures are removed). Each signatory signs in with their own email, opens the pack and clicks “Sign”. It is an approval recorded in the application (who and when), not a qualified electronic signature. “Download PDF” produces the document in the chosen language.',
         },
         {
           title: 'How to schedule automatic reports',
-          body: 'In Reports → Scheduled Reports click “New schedule” and set the name, type, format (PDF, Excel or JSON), frequency (daily, weekly, monthly or quarterly), recipients and, if you wish, the project and the standard. Each run reports the situation on the day it is generated. “Generate now” lets you try it without waiting. If email is not configured in the environment, the screen says so and the report is only kept in the history.',
+          body: 'In Reports → Scheduled Reports click “New schedule” and set the name, type, format (PDF, Excel or JSON), language, frequency (daily, weekly, monthly or quarterly), recipients and, where they apply, the project and the standard. Each run reports the situation on the day it is generated. “Generate now” lets you try it without waiting. If email is not configured in the environment, the screen says so and the report is only kept in the history. With the Advanced Reporting add-on the file can go attached.',
         },
         {
           title: 'Where do I see the history of generated reports?',
-          body: 'In Reports → Report History you see the generated reports with type, format, date and the filters used. You can filter by type, download and delete. File names start with the date (YYYYMMDD) and the documents are written in Portuguese.',
+          body: 'In Reports → Report History you see the generated reports with type, format, date and the filters used. You can filter by type, download and delete. You only see the reports of the modules you have access to. File names start with the date (YYYYMMDD).',
+        },
+        {
+          title: 'Which reports are there and who can generate them?',
+          body: 'Compliance Summary, Risk Register, Task Status, Evidence Gaps, Status by Standard and SoA, Vendors and Third-Party Risk, Policies and Acknowledgements, Data Protection (GDPR) and Incidents; the report of an audit is generated on the audit’s page. Generating needs write access to Reports and access to the module the report is about. The Incidents report shows the registers (NIS2, DORA, IT operations) you have access to and says what was left out. Documents come out in Portuguese, English, Spanish or French.',
+        },
+        {
+          title: 'What does the Advanced Reporting add-on bring?',
+          body: 'Executive dashboard, consolidated report of audits, findings and CAPA, the “Custom” tab to build and save reports, the “Trend” tab with the change against the previous period and the file attached to scheduled reports. It costs €59/month (excluding VAT). Without the add-on, saved reports remain readable and the executive dashboard and consolidated audits produce the compliance summary.',
         },
         {
           title: 'How to use the GET /reports/kpis endpoint',
