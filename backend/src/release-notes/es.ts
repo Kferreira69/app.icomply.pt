@@ -9,6 +9,20 @@ export const RELEASES_ES: ReleaseTexts = {
       "Los informes «Lagunas de Evidencia» e «Informe de Auditoría» vuelven a generarse.",
     ]],
   },
+  '2026.12.40': {
+    title: 'Actualidad regulatoria de las fuentes oficiales',
+    items: [
+      [
+        'Con el add-on Regulatory Monitoring, iComply recoge tres veces al día las publicaciones de fuentes oficiales de Portugal y de la Unión Europea y, si las elige, de España, Francia, Reino Unido, Italia y la OCDE.',
+        'Elija los temas y las fuentes que sigue la organización y reciba, si lo desea, una alerta diaria por correo y en la aplicación.',
+        'Convierta una publicación en un cambio registrado o en una tarea con responsable y fecha límite.',
+      ],
+      [
+        'La marca de leído pasa a ser de cada organización.',
+        'Se ha retirado el botón que cargaba ejemplos. Los ejemplos ya cargados siguen visibles para quien no tiene el add-on, identificados como «Ejemplo».',
+      ],
+    ],
+  },
   '2026.12.38': {
     title: 'Descarga de evidencias y adjuntos',
     items: [

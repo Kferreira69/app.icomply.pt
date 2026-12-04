@@ -9,6 +9,20 @@ export const RELEASES_EN: ReleaseTexts = {
       "The “Evidence Gaps” and “Audit Report” reports are generated again.",
     ]],
   },
+  '2026.12.40': {
+    title: 'Regulatory updates from official sources',
+    items: [
+      [
+        'With the Regulatory Monitoring add-on, iComply collects publications from official sources in Portugal and the European Union three times a day and, if you choose them, from Spain, France, the United Kingdom, Italy and the OECD.',
+        'Choose the topics and sources your organisation follows and, if you wish, get a daily alert by email and in the application.',
+        'Turn a publication into a registered change or into a task with an assignee and a due date.',
+      ],
+      [
+        'Marking as read now belongs to each organisation.',
+        'The button that loaded examples was removed. Examples already loaded remain visible to organisations without the add-on, labelled “Example”.',
+      ],
+    ],
+  },
   '2026.12.38': {
     title: 'Downloading evidence and attachments',
     items: [

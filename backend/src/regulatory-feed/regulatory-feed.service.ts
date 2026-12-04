@@ -1,70 +1,270 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
-import { PrismaService } from '../common/prisma/prisma.service';
+// ── The regulatory feed as one organisation sees it ───────────
+// Without the add-on: what was already in the table, plus what the organisation had acted on.
+// With it: the publications collected from the sources and topics it follows.
+// "Read" and the links to changes and tasks belong to the organisation, never to the shared publication.
 
-// EU Regulatory RSS feeds
-const FEEDS = [
-  { source: 'EU_OJ',  url: 'https://eur-lex.europa.eu/oj/rss.xml',                frameworks: ['EU_OJ'],     jurisdiction: 'EU',   importance: 'HIGH' },
-  { source: 'ENISA',  url: 'https://www.enisa.europa.eu/news/rss',                 frameworks: ['NIS2','DORA'], jurisdiction: 'EU',  importance: 'HIGH' },
-  { source: 'CNCS',   url: 'https://www.cncs.gov.pt/pt/feed',                      frameworks: ['NIS2'],      jurisdiction: 'PT',   importance: 'HIGH' },
-  { source: 'CNPD',   url: 'https://www.cnpd.pt/bin/versaoprint/rss.rss',          frameworks: ['GDPR'],      jurisdiction: 'PT',   importance: 'HIGH' },
-  { source: 'EBA',    url: 'https://www.eba.europa.eu/rss',                         frameworks: ['DORA','EBA'], jurisdiction: 'EU',  importance: 'MEDIUM' },
-];
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../common/prisma/prisma.service';
+import { LicensingService } from '../licensing/licensing.service';
+import { PermissionsService } from '../permissions/permissions.service';
+import { RegulatoryChangeService } from '../regulatory-change/regulatory-change.service';
+import { TasksService } from '../tasks/tasks.service';
+import { boolStrict, text, textList } from '../common/utils/input';
+import { MIN_MINUTES_BETWEEN_RUNS, RegulatoryMonitorService } from './regulatory-monitor.service';
+import { MONITORED_PREFIX, REGULATORY_ADDON_KEY, SAMPLE_PREFIX, SOURCE_KEYS, SOURCES, sourceLabel, TOPICS } from './sources';
+import { itemsFor, Watch, watchOf } from './watch';
+
+const LIMIT = 200;
+
+type Actor = { id: string; organizationId: string };
 
 @Injectable()
 export class RegulatoryFeedService {
-  private readonly logger = new Logger(RegulatoryFeedService.name);
+  constructor(
+    private prisma: PrismaService,
+    private licensing: LicensingService,
+    private permissions: PermissionsService,
+    private changes: RegulatoryChangeService,
+    private tasks: TasksService,
+    private monitor: RegulatoryMonitorService,
+  ) {}
 
-  constructor(private prisma: PrismaService) {}
+  private get db() {
+    return this.prisma as any;
+  }
 
-  async list(params?: any) {
-    const where: any = {};
-    if (params?.isRead !== undefined) where.isRead = params.isRead === 'true';
-    if (params?.importance) where.importance = params.importance;
-    if (params?.framework) where.frameworks = { has: params.framework };
-    return (this.prisma as any).regulatoryFeedItem.findMany({
-      where,
-      orderBy: { publishedAt: 'desc' },
-      take: 100,
+  hasAddon(organizationId: string) {
+    return this.licensing.hasActiveAddon(organizationId, REGULATORY_ADDON_KEY);
+  }
+
+  async assertAddon(organizationId: string) {
+    if (!(await this.hasAddon(organizationId))) throw new ForbiddenException('Disponível com o add-on Regulatory Monitoring.');
+  }
+
+  private async watch(organizationId: string): Promise<Watch> {
+    return watchOf(await this.db.regulatoryWatch.findUnique({ where: { organizationId } }));
+  }
+
+  async features(organizationId: string) {
+    const [addon, watch, statuses] = await Promise.all([
+      this.hasAddon(organizationId),
+      this.watch(organizationId),
+      this.db.regulatorySourceStatus.findMany(),
+    ]);
+    const status = new Map<string, any>((statuses as any[]).map((s) => [s.sourceKey, s]));
+    return {
+      addon,
+      watch,
+      topics: [...TOPICS],
+      sources: SOURCES.map((s) => ({
+        key: s.key,
+        label: s.label,
+        jurisdiction: s.jurisdiction,
+        lastSuccessAt: status.get(s.key)?.lastSuccessAt ?? null,
+        // the technical message stays in the logs
+        failing: !!status.get(s.key)?.lastError,
+      })),
+      minMinutesBetweenRuns: MIN_MINUTES_BETWEEN_RUNS,
+    };
+  }
+
+  /** The filter that decides which publications an organisation can see. */
+  private async visible(organizationId: string) {
+    const [addon, watch, acted] = await Promise.all([
+      this.hasAddon(organizationId),
+      this.watch(organizationId),
+      this.db.regulatoryFeedState.findMany({
+        where: { organizationId, OR: [{ changeId: { not: null } }, { taskId: { not: null } }] },
+        select: { itemId: true },
+      }),
+    ]);
+    const actedIds = (acted as any[]).map((a) => a.itemId);
+    const earlier = { NOT: { id: { startsWith: MONITORED_PREFIX } } };
+    const where = addon
+      // real publications are not mixed with the old examples
+      ? { OR: [itemsFor(watch), { id: { in: actedIds } }, { AND: [earlier, { NOT: { id: { startsWith: SAMPLE_PREFIX } } }] }] }
+      : { OR: [earlier, { id: { in: actedIds } }] };
+    return { addon, where };
+  }
+
+  private async statesFor(organizationId: string, itemIds: string[]) {
+    const rows: any[] = await this.db.regulatoryFeedState.findMany({ where: { organizationId, itemId: { in: itemIds } } });
+    return new Map(rows.map((r) => [r.itemId, r]));
+  }
+
+  async list(organizationId: string) {
+    const { where } = await this.visible(organizationId);
+    const items: any[] = await this.db.regulatoryFeedItem.findMany({ where, orderBy: { publishedAt: 'desc' }, take: LIMIT });
+    const states = await this.statesFor(organizationId, items.map((i) => i.id));
+    return items.map((i) => {
+      const state = states.get(i.id);
+      return {
+        id: i.id,
+        source: i.source,
+        sourceLabel: sourceLabel(i.source),
+        sourceUrl: i.sourceUrl,
+        title: i.title,
+        summary: i.summary,
+        publishedAt: i.publishedAt,
+        dateUnknown: !!i.dateUnknown,
+        topics: i.topics ?? [],
+        frameworks: i.frameworks ?? [],
+        jurisdiction: i.jurisdiction,
+        importance: i.importance,
+        isSample: i.id.startsWith(SAMPLE_PREFIX),
+        isRead: i.isRead || !!state?.readAt,
+        changeId: state?.changeId ?? null,
+        taskId: state?.taskId ?? null,
+      };
     });
   }
 
-  async markRead(id: string) {
-    return (this.prisma as any).regulatoryFeedItem.update({ where: { id }, data: { isRead: true } });
+  private async unreadIds(organizationId: string): Promise<string[]> {
+    const { where } = await this.visible(organizationId);
+    const items: any[] = await this.db.regulatoryFeedItem.findMany({
+      where: { AND: [where, { isRead: false }] },
+      select: { id: true },
+      orderBy: { publishedAt: 'desc' },
+      take: LIMIT,
+    });
+    const states = await this.statesFor(organizationId, items.map((i) => i.id));
+    return items.map((i) => i.id).filter((id) => !states.get(id)?.readAt);
   }
 
-  async markAllRead() {
-    return (this.prisma as any).regulatoryFeedItem.updateMany({ where: { isRead: false }, data: { isRead: true } });
+  async unreadCount(organizationId: string) {
+    return { count: (await this.unreadIds(organizationId)).length };
   }
 
-  async getUnreadCount() {
-    return (this.prisma as any).regulatoryFeedItem.count({ where: { isRead: false } });
+  private async find(organizationId: string, id: string) {
+    const { where } = await this.visible(organizationId);
+    const item = await this.db.regulatoryFeedItem.findFirst({ where: { AND: [where, { id }] } });
+    if (!item) throw new NotFoundException('Publicação não encontrada');
+    return item;
   }
 
-  // Seed some sample items for demo/onboarding
-  async seedSampleItems(organizationId: string) {
-    const samples = [
-      { source: 'ENISA', title: 'ENISA publishes NIS2 Implementation Guidance for Essential Entities', summary: 'ENISA released comprehensive guidance on implementing NIS2 Article 21 security measures, covering risk management, incident handling, supply chain security, and cryptography requirements.', frameworks: ['NIS2'], importance: 'HIGH', publishedAt: new Date(Date.now() - 2 * 86400000), jurisdiction: 'EU', sourceUrl: 'https://www.enisa.europa.eu' },
-      { source: 'EBA', title: 'EBA publishes final DORA RTS on ICT third-party risk management', summary: 'The European Banking Authority published the final Regulatory Technical Standards on ICT third-party risk management under DORA, including requirements for the Register of Information.', frameworks: ['DORA'], importance: 'CRITICAL', publishedAt: new Date(Date.now() - 5 * 86400000), jurisdiction: 'EU', sourceUrl: 'https://www.eba.europa.eu' },
-      { source: 'CNPD', title: 'CNPD emite orientação sobre transferências de dados para os EUA', summary: 'A Comissão Nacional de Proteção de Dados emitiu nova orientação sobre transferências de dados pessoais para os Estados Unidos ao abrigo do EU-US Data Privacy Framework.', frameworks: ['GDPR'], importance: 'HIGH', publishedAt: new Date(Date.now() - 7 * 86400000), jurisdiction: 'PT', sourceUrl: 'https://www.cnpd.pt' },
-      { source: 'EU_OJ', title: 'EU AI Act enters into force — High-risk AI provisions timeline confirmed', summary: 'The EU Artificial Intelligence Act has entered into force. Provisions for high-risk AI systems apply from August 2026. Organizations using high-risk AI must register in the EU database.', frameworks: ['EU_AI_ACT'], importance: 'CRITICAL', publishedAt: new Date(Date.now() - 10 * 86400000), jurisdiction: 'EU', sourceUrl: 'https://eur-lex.europa.eu' },
-      { source: 'CNCS', title: 'CNCS lança plataforma de reporte de incidentes NIS2 para entidades essenciais', summary: 'O Centro Nacional de Cibersegurança lançou a nova plataforma nacional de reporte de incidentes NIS2, obrigatória para todas as entidades essenciais e importantes em Portugal.', frameworks: ['NIS2'], importance: 'HIGH', publishedAt: new Date(Date.now() - 14 * 86400000), jurisdiction: 'PT', sourceUrl: 'https://www.cncs.gov.pt' },
-    ];
-    for (const item of samples) {
-      await (this.prisma as any).regulatoryFeedItem.upsert({
-        where: { id: `seed-${item.source}-${item.title.slice(0, 30)}`.replace(/\s/g, '-').toLowerCase().slice(0, 60) },
-        create: { id: `seed-${item.source}-${item.title.slice(0, 30)}`.replace(/\s/g, '-').toLowerCase().slice(0, 60), ...item },
-        update: {},
-      });
+  private setState(organizationId: string, itemId: string, data: Record<string, unknown>) {
+    return this.db.regulatoryFeedState.upsert({
+      where: { organizationId_itemId: { organizationId, itemId } },
+      create: { organizationId, itemId, ...data },
+      update: data,
+    });
+  }
+
+  async markRead(actor: Actor, id: string) {
+    await this.find(actor.organizationId, id);
+    await this.setState(actor.organizationId, id, { readAt: new Date(), readById: actor.id });
+    return { read: true };
+  }
+
+  async markAllRead(actor: Actor) {
+    const ids = await this.unreadIds(actor.organizationId);
+    const readAt = new Date();
+    for (const itemId of ids) await this.setState(actor.organizationId, itemId, { readAt, readById: actor.id });
+    return { read: ids.length };
+  }
+
+  // ── Add-on: what is followed ────────────────────────────────
+
+  private pick(value: unknown, allowed: readonly string[], label: string): string[] {
+    const chosen = textList(value, label, allowed.length * 2, 40);
+    if (chosen.some((c) => !allowed.includes(c))) throw new BadRequestException(`${label} inválido`);
+    if (!chosen.length) throw new BadRequestException(`${label} é obrigatório`);
+    return allowed.filter((a) => chosen.includes(a));
+  }
+
+  async saveWatch(actor: Actor, dto: any) {
+    await this.assertAddon(actor.organizationId);
+    const topics = this.pick(dto?.topics, TOPICS, 'Tema');
+    const sources = this.pick(dto?.sources, SOURCE_KEYS, 'Fonte');
+    const emailAlerts = boolStrict(dto?.emailAlerts, 'Alertas');
+    const before = await this.db.regulatoryWatch.findUnique({ where: { organizationId: actor.organizationId } });
+    const data = {
+      topics,
+      sources,
+      emailAlerts,
+      updatedById: actor.id,
+      // switching alerts on does not send what is already there
+      ...(emailAlerts && !before?.emailAlerts ? { lastAlertAt: new Date() } : {}),
+    };
+    await this.db.regulatoryWatch.upsert({
+      where: { organizationId: actor.organizationId },
+      create: { organizationId: actor.organizationId, ...data },
+      update: data,
+    });
+    return this.watch(actor.organizationId);
+  }
+
+  async refresh(organizationId: string) {
+    await this.assertAddon(organizationId);
+    return this.monitor.collectIfDue();
+  }
+
+  // ── Add-on: from a publication to work ──────────────────────
+
+  private describe(item: any) {
+    return [item.summary, `${sourceLabel(item.source)}: ${item.sourceUrl ?? ''}`.trim()].filter(Boolean).join('\n\n');
+  }
+
+  async registerChange(actor: Actor, id: string) {
+    await this.assertAddon(actor.organizationId);
+    const item = await this.find(actor.organizationId, id);
+    const state = (await this.statesFor(actor.organizationId, [id])).get(id);
+    if (state?.changeId) {
+      const still = await this.db.regulatoryChange.findFirst({ where: { id: state.changeId, organizationId: actor.organizationId }, select: { id: true } });
+      if (still) throw new ConflictException('Esta publicação já está registada como alteração');
     }
-    return { seeded: samples.length };
+    const change = await this.changes.createChange(actor.organizationId, actor.id, {
+      title: item.title.slice(0, 300),
+      description: this.describe(item),
+      source: sourceLabel(item.source),
+      jurisdiction: item.jurisdiction,
+      frameworks: item.frameworks ?? [],
+    });
+    await this.setState(actor.organizationId, id, { changeId: change.id, readAt: state?.readAt ?? new Date(), readById: actor.id });
+    return { changeId: change.id, referenceId: change.referenceId };
   }
 
-  @Cron('0 6 * * *') // Daily at 6am
-  async fetchFeeds() {
-    this.logger.log('Fetching regulatory feeds...');
-    // In production: fetch RSS feeds, parse, deduplicate, create items
-    // For now, we use seed data and the model is ready for real feed parsing
-    this.logger.log('Regulatory feed fetch complete');
+  async createTask(actor: Actor, id: string, dto: any) {
+    await this.assertAddon(actor.organizationId);
+    await this.permissions.checkPermission(actor.id, 'regulatoryChange', 1);
+    const item = await this.find(actor.organizationId, id);
+    const state = (await this.statesFor(actor.organizationId, [id])).get(id);
+    if (state?.taskId) {
+      const still = await this.db.task.findFirst({ where: { id: state.taskId, project: { organizationId: actor.organizationId } }, select: { id: true } });
+      if (still) throw new ConflictException('Já existe uma tarefa para esta publicação');
+    }
+    const projectId = text(dto?.projectId, 100);
+    if (!projectId) throw new BadRequestException('Projeto é obrigatório');
+    const task: any = await this.tasks.create(
+      {
+        projectId,
+        title: (text(dto?.title, 300) ?? item.title).slice(0, 300),
+        description: this.describe(item),
+        assigneeId: text(dto?.assigneeId, 100) ?? undefined,
+        dueDate: text(dto?.dueDate, 40) ?? undefined,
+        priority: item.importance === 'HIGH' ? 'HIGH' : 'MEDIUM',
+      } as any,
+      actor.id,
+      actor.organizationId,
+    );
+    await this.setState(actor.organizationId, id, { taskId: task.id, readAt: state?.readAt ?? new Date(), readById: actor.id });
+    return { taskId: task.id };
+  }
+
+  /** Projects and people for the "create task" form. */
+  async taskOptions(organizationId: string) {
+    await this.assertAddon(organizationId);
+    const [projects, people] = await Promise.all([
+      this.db.project.findMany({ where: { organizationId }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+      this.db.user.findMany({
+        where: { organizationId, status: 'ACTIVE' },
+        select: { id: true, firstName: true, lastName: true },
+        orderBy: { firstName: 'asc' },
+      }),
+    ]);
+    return {
+      projects,
+      people: (people as any[]).map((p) => ({ id: p.id, name: `${p.firstName ?? ''} ${p.lastName ?? ''}`.trim() })),
+    };
   }
 }

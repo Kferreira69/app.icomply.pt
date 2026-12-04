@@ -81,7 +81,7 @@ const text: PagesText = {
     '/standards/ISO_23894': ['ISO 23894 — AI Risk', 'iso 31000 risk management ai artificial intelligence guidance standard checklist'],
     '/environment': ['ISO 14001 · Environmental Management', 'esg sustainability environment environmental ems environmental management system aspects and impacts objectives targets legal requirements waste emissions energy water noise permits emergency preparedness compliance evaluation'],
     '/regulatory-change': ['Regulatory Change · Calendar', 'regulatory change calendar deadlines legislation new laws impact'],
-    '/regulatory-feed': ['Regulatory Feed', 'regulatory news updates legislation feed'],
+    '/regulatory-feed': ['Regulatory Feed', 'regulatory news updates legislation feed monitoring official sources eur-lex official gazette alerts'],
     '/compliance-monitor': ['Compliance Monitor', 'continuous monitoring alerts score trend'],
     '/board-reports': ['Board Reports', 'reports for management board executive'],
     '/management-body': ['Management Body', 'administration board directors meetings minutes decisions members'],

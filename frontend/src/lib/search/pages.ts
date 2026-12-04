@@ -77,7 +77,7 @@ export const PAGES: PageEntry[] = [
   { href: '/environment', title: 'ISO 14001 · Gestão Ambiental', group: 'ESG & Sustentabilidade', keywords: 'esg sustentabilidade ambiente ambiental sga sistema de gestão ambiental aspetos e impactos ambientais objetivos metas requisitos legais resíduos emissões energia água ruído licenças preparação emergências avaliação do cumprimento environment ems' },
   { href: '/regulatory-change', title: 'Alterações Regulatórias · Calendário', group: 'Alterações Regulatórias', keywords: 'regulatory change calendário prazos legislação novas leis impacto' },
   // ── Intelligence ───────────────────────────────────────────
-  { href: '/regulatory-feed', title: 'Regulatory Feed', group: 'Intelligence & Insights', keywords: 'notícias regulatórias novidades atualizações legislação feed' },
+  { href: '/regulatory-feed', title: 'Regulatory Feed', group: 'Intelligence & Insights', keywords: 'notícias regulatórias novidades atualizações legislação feed monitorização fontes oficiais diário da república eur-lex cnpd cncs alertas' },
   { href: '/compliance-monitor', title: 'Compliance Monitor', group: 'Intelligence & Insights', keywords: 'monitorização contínua alertas score tendência' },
   { href: '/board-reports', title: 'Board Reports', group: 'Intelligence & Insights', keywords: 'relatórios para administração conselho órgão de gestão executivo' },
   { href: '/management-body', title: 'Órgão de Gestão', group: 'Intelligence & Insights', keywords: 'administração direção reuniões atas decisões membros' },

@@ -1,23 +1,23 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { regulatoryFeedApi } from '@/lib/api';
 import {
   Rss, CheckCheck, ExternalLink, AlertTriangle, Info, Zap,
   Loader2, Search, ChevronDown, ChevronUp, Archive, BookOpen,
-  Shield, Calendar, Bell, BellOff, TrendingUp,
+  Shield, Calendar, Bell, TrendingUp, RefreshCw, SlidersHorizontal, ListPlus, FileText, CheckCircle2,
 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
+import { usePermissions } from '@/hooks/use-permissions';
+import { Features, RegulatoryAddonNotice, errorText, input, useSourceName } from '@/components/regulatory/shared';
+import { FollowPanel } from '@/components/regulatory/FollowPanel';
+import { TaskDialog } from '@/components/regulatory/TaskDialog';
+import { HelpButton } from '@/components/help/HelpButton';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-
-const SOURCE_LABELS: Record<string, string> = {
-  EU_OJ: 'EUR-Lex', ENISA: 'ENISA', EBA: 'EBA', EIOPA: 'EIOPA',
-  ESMA: 'ESMA', CNCS: 'CNCS (PT)', CNPD: 'CNPD (PT)',
-  BSI: 'BSI (DE)', ANSSI: 'ANSSI (FR)', // OTHER is in the messages (regulatoryFeed.sourceOther)
-};
 
 const SOURCE_COLORS: Record<string, string> = {
   EU_OJ:  'bg-blue-100 text-blue-700 border border-blue-200',
@@ -83,7 +83,7 @@ function StatCard({ icon: Icon, label, value, color }: {
   );
 }
 
-function EmptyState({ hasFilters }: { hasFilters: boolean }) {
+function EmptyState({ hasFilters, addon }: { hasFilters: boolean; addon: boolean }) {
   const t = useTranslations('regulatoryFeed');
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm py-16 flex flex-col items-center gap-4">
@@ -98,7 +98,7 @@ function EmptyState({ hasFilters }: { hasFilters: boolean }) {
       <div className="text-center">
         <p className="text-gray-700 font-semibold text-base">{t('emptyTitle')}</p>
         <p className="text-gray-400 text-sm mt-1">
-          {hasFilters ? t('emptyFiltered') : t('emptyNoData')}
+          {hasFilters ? t('emptyFiltered') : addon ? t('emptyNoData') : t('emptyNoAddon')}
         </p>
       </div>
     </div>
@@ -111,13 +111,24 @@ function FeedCard({
   onMarkRead,
   onArchive,
   isMarkingRead,
+  canRegister,
+  canTask,
+  onRegister,
+  onTask,
+  isRegistering,
 }: {
   item: any;
   isArchived: boolean;
   onMarkRead: () => void;
   onArchive: () => void;
   isMarkingRead: boolean;
+  canRegister: boolean;
+  canTask: boolean;
+  onRegister: () => void;
+  onTask: () => void;
+  isRegistering: boolean;
 }) {
+  const sourceName = useSourceName();
   const [expanded, setExpanded] = useState(false);
   const t = useTranslations('regulatoryFeed');
   const priorityCode = PRIORITY_CONFIG[item.importance] ? item.importance : 'LOW';
@@ -142,8 +153,18 @@ function FeedCard({
           </span>
           {/* Source badge */}
           <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium', SOURCE_COLORS[item.source] ?? SOURCE_COLORS.OTHER)}>
-            {item.source === 'OTHER' ? t('sourceOther') : SOURCE_LABELS[item.source] ?? item.source}
+            {sourceName(item.source, item.sourceLabel ?? item.source)}
           </span>
+          {item.isSample && (
+            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-medium" title={t('sampleHint')}>
+              {t('sampleBadge')}
+            </span>
+          )}
+          {item.topics?.map((topic: string) => (
+            <span key={topic} className="text-xs px-2 py-0.5 rounded-full bg-gray-50 text-gray-600 border border-gray-200">
+              {t(`topic_${topic}`)}
+            </span>
+          ))}
           {/* Framework chips */}
           {item.frameworks?.map((f: string) => (
             <span key={f} className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
@@ -193,10 +214,10 @@ function FeedCard({
         <div className="flex items-center gap-3 mt-3">
           <span className="text-xs text-gray-400 flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            {formatDate(item.publishedAt)}
+            {item.dateUnknown ? t('collectedOn', { date: formatDate(item.publishedAt) }) : formatDate(item.publishedAt)}
           </span>
           <span className="text-xs text-gray-300">·</span>
-          <span className="text-xs text-gray-400">{item.jurisdiction}</span>
+          <span className="text-xs text-gray-400">{t.has(`jurisdiction_${item.jurisdiction}`) ? t(`jurisdiction_${item.jurisdiction}`) : item.jurisdiction}</span>
           {!expanded && item.sourceUrl && (
             <a
               href={item.sourceUrl}
@@ -211,7 +232,7 @@ function FeedCard({
         </div>
 
         {/* Action bar */}
-        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-gray-50">
+        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-gray-50 flex-wrap whitespace-nowrap">
           {/* Expand / collapse */}
           <button
             onClick={() => setExpanded(v => !v)}
@@ -220,7 +241,26 @@ function FeedCard({
             {expanded ? <><ChevronUp className="w-3.5 h-3.5" /> {t('collapse')}</> : <><ChevronDown className="w-3.5 h-3.5" /> {t('viewDetails')}</>}
           </button>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
+            {item.changeId ? (
+              <Link href="/regulatory-change" className="flex items-center gap-1 text-xs font-medium text-green-700 px-2 py-1.5 hover:underline">
+                <CheckCircle2 className="w-3.5 h-3.5" /> {t('changeRegistered')}
+              </Link>
+            ) : canRegister && (
+              <button type="button" onClick={onRegister} disabled={isRegistering} className="flex items-center gap-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-50">
+                {isRegistering ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileText className="w-3 h-3" />}
+                {t('registerChange')}
+              </button>
+            )}
+            {item.taskId ? (
+              <Link href="/tasks" className="flex items-center gap-1 text-xs font-medium text-green-700 px-2 py-1.5 hover:underline">
+                <CheckCircle2 className="w-3.5 h-3.5" /> {t('taskCreated')}
+              </Link>
+            ) : canTask && (
+              <button type="button" onClick={onTask} className="flex items-center gap-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200">
+                <ListPlus className="w-3 h-3" /> {t('createTask')}
+              </button>
+            )}
             {/* Mark as read */}
             {!item.isRead && !isArchived && (
               <button
@@ -260,6 +300,8 @@ const PAGE_SIZE = 10;
 export default function RegulatoryFeedPage() {
   const qc = useQueryClient();
   const t = useTranslations('regulatoryFeed');
+  const sourceName = useSourceName();
+  const { can } = usePermissions();
 
   // Filters
   const [search, setSearch]           = useState('');
@@ -268,18 +310,32 @@ export default function RegulatoryFeedPage() {
   const [status, setStatus]           = useState<StatusFilter>('ALL');
   const [dateRange, setDateRange]     = useState<DateRange>('all');
   const [page, setPage]               = useState(1);
+  const [topic, setTopic]             = useState('ALL');
+  const [source, setSource]           = useState('ALL');
+  const [following, setFollowing]     = useState(false);
+  const [taskFor, setTaskFor]         = useState<any>(null);
+  const [notice, setNotice]           = useState<{ text: string; error: boolean } | null>(null);
   const { archived, toggle: toggleArchive } = useArchivedSet();
 
   // Data
-  const { data: items = [], isLoading } = useQuery({
+  const { data: items = [], isLoading, isError } = useQuery({
     queryKey: ['regulatory-feed'],
     queryFn: () => regulatoryFeedApi.list({}).then(r => r.data),
   });
 
-  const { data: countData } = useQuery({
-    queryKey: ['regulatory-feed-count'],
-    queryFn: () => regulatoryFeedApi.unreadCount().then(r => r.data),
+  const { data: features } = useQuery({
+    queryKey: ['regulatory-features'],
+    queryFn: () => regulatoryFeedApi.features().then(r => r.data as Features),
   });
+  const addon = !!features?.addon;
+  const canFollow = addon && can('regulatoryChange', 2);
+  const canTask = addon && can('tasks', 2);
+
+  const reload = () => {
+    qc.invalidateQueries({ queryKey: ['regulatory-feed'] });
+    qc.invalidateQueries({ queryKey: ['regulatory-feed-count'] });
+    qc.invalidateQueries({ queryKey: ['regulatory-features'] });
+  };
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => regulatoryFeedApi.markRead(id),
@@ -297,9 +353,24 @@ export default function RegulatoryFeedPage() {
     },
   });
 
-  const seedMutation = useMutation({
-    mutationFn: () => regulatoryFeedApi.seed(),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['regulatory-feed'] }),
+  const failed = (e: any) => setNotice({ text: errorText(e, t('actionError')), error: true });
+
+  const registerMutation = useMutation({
+    mutationFn: (id: string) => regulatoryFeedApi.registerChange(id),
+    onSuccess: (r) => { setNotice({ text: t('changeRegisteredAs', { ref: r.data.referenceId }), error: false }); reload(); },
+    onError: failed,
+  });
+
+  const refreshMutation = useMutation({
+    mutationFn: () => regulatoryFeedApi.refresh(),
+    onSuccess: (r) => {
+      const started = r.data.started;
+      setNotice({ text: started ? t('refreshStarted') : t('refreshRecent', { minutes: features?.minMinutesBetweenRuns ?? 30 }), error: false });
+      // the sources are read in the background
+      if (started) [15_000, 45_000].forEach((wait) => setTimeout(reload, wait));
+      else reload();
+    },
+    onError: failed,
   });
 
   // Stats (computed from full list)
@@ -333,16 +404,21 @@ export default function RegulatoryFeedPage() {
     if (status === 'ARCHIVED')  list = list.filter(i => archived.has(i.id));
     if (status === 'ALL')       list = list.filter(i => !archived.has(i.id));
 
+    if (topic !== 'ALL') list = list.filter(i => i.topics?.includes(topic));
+    if (source !== 'ALL') list = list.filter(i => i.source === source);
+
     if (dateRange !== 'all') {
       list = list.filter(i => isWithinRange(i.publishedAt, dateRange));
     }
 
     return list;
-  }, [allItems, search, framework, priority, status, dateRange, archived]);
+  }, [allItems, search, framework, priority, status, dateRange, archived, topic, source]);
 
   const paginated  = filtered.slice(0, page * PAGE_SIZE);
   const hasMore    = filtered.length > paginated.length;
-  const hasFilters = search.trim() !== '' || framework !== 'ALL' || priority !== 'ALL' || status !== 'ALL' || dateRange !== 'all';
+  const hasFilters = search.trim() !== '' || framework !== 'ALL' || priority !== 'ALL' || status !== 'ALL' || dateRange !== 'all' || topic !== 'ALL' || source !== 'ALL';
+  const presentTopics = [...new Set<string>(allItems.flatMap(i => i.topics ?? []))];
+  const presentSources = [...new Map<string, string>(allItems.map(i => [i.source, i.sourceLabel ?? i.source]))];
 
   // Reset page whenever filters change
   const resetPage = () => setPage(1);
@@ -379,17 +455,25 @@ export default function RegulatoryFeedPage() {
                 {t('markAllRead')}
               </button>
             )}
-            {allItems.length === 0 && (
-              <button
-                onClick={() => seedMutation.mutate()}
-                disabled={seedMutation.isPending}
-                className="flex items-center gap-2 bg-white text-emerald-700 px-4 py-2 rounded-xl text-sm font-bold transition-colors disabled:opacity-60"
-              >
-                {seedMutation.isPending
-                  ? <Loader2 className="w-4 h-4 animate-spin" />
-                  : <Rss className="w-4 h-4" />}
-                {t('loadFeed')}
-              </button>
+            {canFollow && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setFollowing(v => !v)}
+                  aria-expanded={following}
+                  className="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+                >
+                  <SlidersHorizontal className="w-4 h-4" /> {t('followTitle')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => refreshMutation.mutate()}
+                  disabled={refreshMutation.isPending}
+                  className="flex items-center gap-2 bg-white text-emerald-700 px-4 py-2 rounded-xl text-sm font-bold transition-colors disabled:opacity-60"
+                >
+                  <RefreshCw className={cn('w-4 h-4', refreshMutation.isPending && 'animate-spin')} /> {t('refreshNow')}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -402,6 +486,26 @@ export default function RegulatoryFeedPage() {
           </div>
         )}
       </div>
+
+      {features && !features.addon && <RegulatoryAddonNotice />}
+
+      {canFollow && !features!.watch.configured && !following && (
+        <p className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">{t('notConfigured')}</p>
+      )}
+
+      {canFollow && following && (
+        <FollowPanel
+          features={features!}
+          onClose={() => setFollowing(false)}
+          onSaved={() => { setFollowing(false); setNotice({ text: t('followSaved'), error: false }); reload(); }}
+        />
+      )}
+
+      {notice && (
+        <p role={notice.error ? 'alert' : 'status'} className={cn('rounded-lg border px-4 py-3 text-sm', notice.error ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800')}>
+          {notice.text}
+        </p>
+      )}
 
       {/* ── Stats row ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -425,6 +529,19 @@ export default function RegulatoryFeedPage() {
             className="w-full pl-9 pr-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 transition-colors"
           />
         </div>
+
+        {(presentTopics.length > 0 || presentSources.length > 1) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <select aria-label={t('topicsLabel')} className={input} value={topic} onChange={e => { setTopic(e.target.value); resetPage(); }}>
+              <option value="ALL">{t('allTopics')}</option>
+              {presentTopics.map(k => <option key={k} value={k}>{t(`topic_${k}`)}</option>)}
+            </select>
+            <select aria-label={t('sourcesLabel')} className={input} value={source} onChange={e => { setSource(e.target.value); resetPage(); }}>
+              <option value="ALL">{t('allSources')}</option>
+              {presentSources.map(([key, name]) => <option key={key} value={key}>{sourceName(key, name)}</option>)}
+            </select>
+          </div>
+        )}
 
         {/* Filter chips row */}
         <div className="flex flex-wrap gap-3">
@@ -519,7 +636,7 @@ export default function RegulatoryFeedPage() {
               {t('results', { count: filtered.length })}
             </span>
             <button
-              onClick={() => { setSearch(''); setFramework('ALL'); setPriority('ALL'); setStatus('ALL'); setDateRange('all'); resetPage(); }}
+              onClick={() => { setSearch(''); setFramework('ALL'); setPriority('ALL'); setStatus('ALL'); setDateRange('all'); setTopic('ALL'); setSource('ALL'); resetPage(); }}
               className="text-xs text-emerald-600 hover:underline font-medium"
             >
               {t('clearFilters')}
@@ -533,8 +650,10 @@ export default function RegulatoryFeedPage() {
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
         </div>
+      ) : isError ? (
+        <p role="alert" className="text-sm text-red-600">{t('actionError')}</p>
       ) : paginated.length === 0 ? (
-        <EmptyState hasFilters={hasFilters} />
+        <EmptyState hasFilters={hasFilters} addon={addon} />
       ) : (
         <>
           <div className="space-y-3">
@@ -546,6 +665,11 @@ export default function RegulatoryFeedPage() {
                 onMarkRead={() => markReadMutation.mutate(item.id)}
                 onArchive={() => toggleArchive(item.id)}
                 isMarkingRead={markReadMutation.isPending && (markReadMutation.variables as string) === item.id}
+                canRegister={canFollow && !item.isSample}
+                canTask={canTask && !item.isSample}
+                onRegister={() => { setNotice(null); registerMutation.mutate(item.id); }}
+                onTask={() => { setNotice(null); setTaskFor(item); }}
+                isRegistering={registerMutation.isPending && (registerMutation.variables as string) === item.id}
               />
             ))}
           </div>
@@ -564,6 +688,15 @@ export default function RegulatoryFeedPage() {
           )}
         </>
       )}
+
+      {taskFor && (
+        <TaskDialog
+          item={taskFor}
+          onClose={() => setTaskFor(null)}
+          onCreated={() => { setTaskFor(null); setNotice({ text: t('taskCreatedNotice'), error: false }); reload(); }}
+        />
+      )}
+      <HelpButton page="regulatory-feed" />
     </div>
   );
 }

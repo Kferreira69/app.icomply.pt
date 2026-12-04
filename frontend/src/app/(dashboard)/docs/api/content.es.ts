@@ -161,6 +161,22 @@ export const apiDocsEs: ApiDocsContent = {
         'GET /fria/:id/report.pdf': 'PDF de una versión: ?version=n',
       },
     },
+    regulatoryMonitoring: {
+      tag: 'Actualidad regulatoria',
+      desc: 'Publicaciones de las fuentes oficiales; seguir, alertar y crear trabajo requiere el add-on Regulatory Monitoring',
+      endpoints: {
+        'GET /regulatory-feed': 'Publicaciones visibles para la organización',
+        'GET /regulatory-feed/features': 'Estado del add-on, opciones y fuentes',
+        'GET /regulatory-feed/unread-count': 'Número de no leídas',
+        'PUT /regulatory-feed/:id/read': 'Marcar una como leída',
+        'PUT /regulatory-feed/read-all': 'Marcar todas como leídas',
+        'PUT /regulatory-feed/watch': 'Temas, fuentes y alerta: topics, sources, emailAlerts (add-on)',
+        'POST /regulatory-feed/refresh': 'Leer las fuentes ahora (add-on)',
+        'GET /regulatory-feed/task-options': 'Proyectos y personas para crear tareas (add-on)',
+        'POST /regulatory-feed/:id/change': 'Registrar como cambio (add-on)',
+        'POST /regulatory-feed/:id/task': 'Crear tarea: projectId, title, assigneeId, dueDate (add-on)',
+      },
+    },
     auth: {
       tag: 'Autenticación',
       desc: 'Autenticación, tokens y 2FA',
