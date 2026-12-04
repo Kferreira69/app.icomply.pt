@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.45': {
+    title: "Reglamento de IA sin entradas repetidas",
+    items: [[
+      "El análisis de brechas deja de mostrar dos veces el Reglamento de IA: todos los controles quedan bajo la misma denominación, también los ya importados del catálogo.",
+      "La matriz de cobertura incluye ahora en el Reglamento de IA el control de evaluación de impacto relativa a la protección de datos.",
+      "En la biblioteca de controles, la etiqueta del Reglamento de IA vuelve a tener su color.",
+    ]],
+  },
   '2026.12.44': {
     title: 'Evidencias y solicitudes del auditor',
     items: [

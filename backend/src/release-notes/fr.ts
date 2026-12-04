@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.45': {
+    title: "Règlement sur l’IA sans doublons",
+    items: [[
+      "L’analyse des écarts n’affiche plus deux fois le règlement sur l’IA : tous les contrôles sont regroupés sous la même désignation, y compris ceux déjà importés du catalogue.",
+      "La matrice de couverture compte désormais, pour le règlement sur l’IA, le contrôle d’analyse d’impact relative à la protection des données.",
+      "Dans la bibliothèque de contrôles, l’étiquette du règlement sur l’IA retrouve sa couleur.",
+    ]],
+  },
   '2026.12.44': {
     title: 'Preuves et demandes de l’auditeur',
     items: [

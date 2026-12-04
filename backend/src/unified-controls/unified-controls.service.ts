@@ -16,6 +16,10 @@ export const OBLIGATION_STATUSES = [
   'ACTIVE', 'PENDING', 'EXPIRED', 'ARCHIVED', // offered by the obligations page
 ] as const;
 export const OBLIGATION_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+// The catalogue once had a second code for the AI Act; controls already imported still carry it.
+const canonicalMapping = (mapping: string) => mapping.replace(/^EUAI_Act(?=:|$)/, 'AI_Act');
+const withCanonicalMappings = <T extends { frameworkMappings: string[] }>(control: T): T =>
+  ({ ...control, frameworkMappings: [...new Set(control.frameworkMappings.map(canonicalMapping))] });
 const MAX_BULK = 200;
 const MAX_SEED_DOMAINS = 20;
 
@@ -157,7 +161,7 @@ export const FRAMEWORK_CATALOGUE: Record<string, {
       title: 'Data Protection Impact Assessment',
       description: 'Risk assessment for high-risk processing activities',
       objective: 'Identify and mitigate privacy risks before high-risk processing begins',
-      mappings: ['GDPR:Art35', 'ISO27701:7.4.5', 'EUAI_Act:Art9'],
+      mappings: ['GDPR:Art35', 'ISO27701:7.4.5', 'AI_Act:Art9'],
     },
   ],
 
@@ -267,7 +271,7 @@ export class UnifiedControlsService {
     const frameworkCoverage: Record<string, { total: number; implemented: number }> = {};
     for (const ctrl of controls) {
       for (const mapping of ctrl.frameworkMappings) {
-        const framework = mapping.split(':')[0];
+        const framework = canonicalMapping(mapping).split(':')[0];
         if (!frameworkCoverage[framework]) frameworkCoverage[framework] = { total: 0, implemented: 0 };
         frameworkCoverage[framework].total++;
         if (IMPLEMENTED_STATUSES.includes(ctrl.status)) frameworkCoverage[framework].implemented++;
@@ -289,7 +293,7 @@ export class UnifiedControlsService {
     const search = qs(query.search);
     const page = qint(query.page, 1, 100000);
     const limit = qint(query.limit, 50, 500);
-    return this.prisma.unifiedControl.findMany({
+    const rows = await this.prisma.unifiedControl.findMany({
       where: {
         organizationId: orgId,
         ...(domain ? { domain: domain as any } : {}),
@@ -306,6 +310,7 @@ export class UnifiedControlsService {
       skip: (page - 1) * limit,
       take: limit,
     });
+    return rows.map(withCanonicalMappings);
   }
 
   /** Only these fields can be written; organisation, id and timestamps cannot. */
@@ -497,7 +502,7 @@ export class UnifiedControlsService {
   // ── Impact analysis: what frameworks does a control gap affect? ─
 
   async getGapImpact(orgId: string) {
-    const gaps = await this.prisma.unifiedControl.findMany({
+    const stored = await this.prisma.unifiedControl.findMany({
       where: {
         organizationId: orgId,
         status: { in: ['GAP', 'NOT_STARTED', 'PLANNED'] },
@@ -506,6 +511,8 @@ export class UnifiedControlsService {
       // `id`, `owner` and `targetDate` feed the "assign" action of the gaps list.
       select: { id: true, controlId: true, title: true, domain: true, frameworkMappings: true, status: true, owner: true, targetDate: true },
     });
+
+    const gaps = stored.map(withCanonicalMappings);
 
     const frameworkImpact: Record<string, number> = {};
     for (const gap of gaps) {

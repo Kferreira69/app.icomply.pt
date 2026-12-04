@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.45',
+    date: '2026-12-04',
+    title: 'Regulamento de IA sem entradas repetidas',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A análise de lacunas deixa de mostrar o Regulamento de IA duas vezes: os controlos ficam todos sob a mesma designação, também os que já tinham sido importados do catálogo.',
+          'A matriz de cobertura passa a incluir o controlo de avaliação de impacto sobre a proteção de dados no Regulamento de IA.',
+          'Na biblioteca de controlos, a etiqueta do Regulamento de IA volta a ter a sua cor.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.44',
     date: '2026-12-04',
     title: 'Evidências e pedidos do auditor',

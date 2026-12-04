@@ -40,7 +40,7 @@ const FW_COLORS: Record<string, string> = {
   GDPR:     'bg-purple-50 text-purple-700 border-purple-200',
   SOC2:     'bg-sky-50 text-sky-700 border-sky-200',
   CIS:      'bg-gray-100 text-gray-700 border-gray-200',
-  EUAIACT:  'bg-violet-50 text-violet-700 border-violet-200',
+  AI_Act:   'bg-violet-50 text-violet-700 border-violet-200',
   ISO42001: 'bg-rose-50 text-rose-700 border-rose-200',
   NIST:     'bg-yellow-50 text-yellow-700 border-yellow-200',
   ISO22301: 'bg-green-50 text-green-700 border-green-200',

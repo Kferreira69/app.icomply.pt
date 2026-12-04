@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.45': {
+    title: "AI Act without repeated entries",
+    items: [[
+      "The gap analysis no longer shows the AI Act twice: all controls now sit under the same name, including those already imported from the catalogue.",
+      "The coverage matrix now counts the data protection impact assessment control under the AI Act.",
+      "In the control library, the AI Act label has its colour again.",
+    ]],
+  },
   '2026.12.44': {
     title: 'Evidence and auditor requests',
     items: [
