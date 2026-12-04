@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.41': {
+    title: "Archivos con acentos en el nombre",
+    items: [[
+      "Cargar un archivo con acentos en el nombre ya no da error: evidencias, adjuntos de soporte y adjuntos de políticas.",
+      "Los informes «Lagunas de Evidencia» e «Informe de Auditoría» vuelven a generarse.",
+    ]],
+  },
   '2026.12.40': {
     title: 'Actualidad regulatoria de las fuentes oficiales',
     items: [

@@ -35,6 +35,38 @@ describe('StorageService without S3', () => {
   });
 });
 
+describe('StorageService with S3', () => {
+  const upload = async (name: string) => {
+    const storage = new StorageService({ get: (k: string, d?: any) => (({ S3_ACCESS_KEY: 'k', S3_SECRET_KEY: 's' }) as any)[k] ?? d ?? '' } as any);
+    const sent: any[] = [];
+    (storage as any).s3 = { send: async (command: any) => { sent.push(command.input); return {}; } };
+    jest.spyOn(storage, 'getPresignedUrl').mockResolvedValue(null);
+    const { key } = await storage.uploadFile(Buffer.from('x'), name, 'application/pdf', 'evidence/org1');
+    return { key, input: sent[0] };
+  };
+
+  // A real storage server refuses the request when a header is not ASCII.
+  it.each([
+    'Política de acessos (versão 2) ção.pdf',
+    "L'évaluation d'impact 100%.pdf",
+    '評価レポート — résumé ✓.pdf',
+    `${'ç'.repeat(400)}.pdf`,
+  ])('sends only ASCII in the headers for "%s"', async name => {
+    const { key, input } = await upload(name);
+    const values = Object.entries(input.Metadata as Record<string, string>).flat();
+    for (const value of values) expect(value).toMatch(/^[ -~]*$/);
+    expect(values.join('').length).toBeLessThan(2000);
+    expect(name.startsWith(decodeURIComponent(input.Metadata.originalname))).toBe(true);
+    expect(key).toMatch(/^evidence\/org1\/[0-9a-f-]+\.pdf$/);
+  });
+
+  it('takes only a plain extension into the key', async () => {
+    expect((await upload('LEIAME')).key).toMatch(/\.leiame$/);
+    expect((await upload('Declaração de aplicabilidade')).key).toMatch(/\.bin$/);
+    expect((await upload('relatorio.versão final')).key).toMatch(/\.bin$/);
+  });
+});
+
 describe('sendAttachment', () => {
   const disposition = (name: string) => {
     let headers: Record<string, string> = {};
