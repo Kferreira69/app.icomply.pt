@@ -10,17 +10,17 @@ import { PermissionsService } from '../permissions/permissions.service';
 import { LANGS, Lang, requestedLanguage } from '../common/i18n/language';
 import { ReportFormat, ReportType } from '../generated/prisma/client';
 import { boolStrict, oneOf, required, text } from '../common/utils/input';
-import { ADDON_KINDS, ALL_KINDS, KIND_MODULE, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
+import { ADDON_KINDS, ALL_KINDS, IGNORED_FILTERS, KIND_MODULE, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
 import { loadDataset, ReportFilters } from './report-data';
 import { register, translator } from './report-i18n';
 import { context } from './report-context';
 import { buildReport, isBasicKind, overview } from './report-builders';
 import { buildAuditReport, consolidatedAudits, History, loadAudit } from './report-audit';
 import { frameworkStatus, policyStatus, vendorRisk } from './report-governance';
-import { gdprStatus, incidentReport } from './report-privacy-incidents';
+import { gdprStatus, INCIDENT_PARTS, incidentReport } from './report-privacy-incidents';
 import { scheduledReportEmail } from './report-email';
 import { AdvancedReportingService } from './advanced/advanced.service';
-import { INDICATOR_KEYS, ReportConfig, SECTION_MODULE } from './advanced/advanced-rules';
+import { ANY_CONFIG_MODULE, configModules, INDICATOR_KEYS, ReportConfig } from './advanced/advanced-rules';
 import { comparisonText, customDocument, evolution, executiveDashboard } from './advanced/advanced-docs';
 import { reportPdf } from './report-pdf';
 import { reportWorkbook } from './report-excel';
@@ -33,6 +33,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** A report still "in preparation" after this long was lost (the server restarted while writing it). */
 const STALE_MS = 10 * 60 * 1000;
 const HISTORY_LIMIT = 100;
+/** Read before leaving out what the person cannot see, so that their history is not cut short by the others'. */
+const HISTORY_READ = HISTORY_LIMIT * 5;
 /** Above this the email carries only the link. */
 const MAX_ATTACHMENT = 10 * 1024 * 1024;
 
@@ -98,12 +100,15 @@ export class ReportsService {
 
   /** The modules a stored report or schedule shows, besides Reports. */
   private modulesOfType(type: string): string[] {
+    if (type === 'INCIDENT_REPORT') return [...INCIDENT_PARTS];
     const own = KIND_MODULE[type as ReportKind];
     return own ? [own] : [];
   }
 
-  private modulesOfConfig(config: ReportConfig): string[] {
-    return [...new Set(config.sections.map((s) => SECTION_MODULE[s.key]))];
+  /** Whether a person may ask for this kind: the incident report only needs one of its registers. */
+  private mayAsk(levels: Record<string, number> | null, type: string) {
+    if (type === 'INCIDENT_REPORT') return INCIDENT_PARTS.some((m) => this.allowed(levels, [m]));
+    return this.allowed(levels, this.modulesOfType(type));
   }
 
   // ── Generation ────────────────────────────────────────────────
@@ -119,7 +124,7 @@ export class ReportsService {
   }
 
   /** Content, modules needed and name of a report of this type, before anything is written. */
-  private async plan(organizationId: string, type: ReportKind, params: ReportParameters) {
+  private async plan(organizationId: string, type: ReportKind, params: ReportParameters, userId?: string) {
     const tr = translator(params.language);
     const content = await this.contentOf(organizationId, type, params);
     let modules = this.modulesOfType(content);
@@ -133,8 +138,14 @@ export class ReportsService {
       if (!params.definitionId) throw new BadRequestException('Escolha o relatório guardado');
       await this.advanced.assertAddon(organizationId);
       const definition = await this.advanced.find(organizationId, params.definitionId);
-      modules = this.modulesOfConfig(definition.config as unknown as ReportConfig);
+      modules = configModules(definition.config as unknown as ReportConfig);
       title = definition.name;
+    }
+    if (content === 'INCIDENT_REPORT') {
+      const levels = await this.levels(userId);
+      const readable = modules.filter((m) => this.allowed(levels, [m]));
+      // with none, all stay and the check below refuses
+      if (readable.length) modules = readable;
     }
     return { content, modules, title };
   }
@@ -165,8 +176,14 @@ export class ReportsService {
     const params: ReportParameters = (await this.cleanParameters(organizationId, parameters)) ?? {};
     params.language ??= requestedLanguage(acceptLanguage) ?? 'pt';
 
-    const { content, modules, title } = await this.plan(organizationId, kind, params);
+    const { content, modules, title } = await this.plan(organizationId, kind, params, userId);
     await this.assertModules(userId, modules);
+
+    const ignored = content === 'AUDIT_REPORT' && params.auditId
+      ? (['projectId', 'frameworkId', 'from', 'to'] as const)
+      : IGNORED_FILTERS[content] ?? [];
+    const dropped = ignored.filter((key) => params[key]);
+    for (const key of dropped) delete params[key];
 
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     const report = await this.prisma.report.create({
@@ -180,10 +197,10 @@ export class ReportsService {
         projectId: params.projectId || null,
       },
     });
-    return { report, organization: org?.name ?? translator(params.language)('Organização'), params, content, modules };
+    return { report, organization: org?.name ?? translator(params.language)('Organização'), params, content, modules, dropped: dropped.length > 0 };
   }
 
-  private async buildDocument(organizationId: string, organization: string, content: ReportKind, params: ReportParameters): Promise<ReportDoc> {
+  private async buildDocument(organizationId: string, organization: string, content: ReportKind, params: ReportParameters, modules: string[]): Promise<ReportDoc> {
     const lang = params.language ?? 'pt';
     const tr = translator(lang);
     const ctx = () => context(this.prisma, organizationId, params, tr);
@@ -194,7 +211,7 @@ export class ReportsService {
       case 'VENDOR_RISK': return vendorRisk(await ctx());
       case 'POLICY_STATUS': return policyStatus(await ctx());
       case 'GDPR_STATUS': return gdprStatus(await ctx());
-      case 'INCIDENT_REPORT': return incidentReport(await ctx());
+      case 'INCIDENT_REPORT': return incidentReport(await ctx(), modules);
       case 'AUDIT_REPORT': {
         if (params.auditId) {
           const audit = await loadAudit(this.prisma, organizationId, params.auditId);
@@ -241,10 +258,11 @@ export class ReportsService {
   }
 
   private async processReport(created: Awaited<ReturnType<ReportsService['createReport']>>) {
-    const { report, organization, params, content, modules } = created;
+    const { report, organization, params, content, modules, dropped } = created;
     const stored: StoredParameters = { ...params, content, modules };
     try {
-      const doc = await this.buildDocument(report.organizationId, organization, content, params);
+      const doc = await this.buildDocument(report.organizationId, organization, content, params, modules);
+      if (dropped) doc.notes.push(translator(params.language)('Os filtros que não se aplicam a este relatório foram ignorados.'));
       const buffer = report.format === 'JSON'
         ? Buffer.from(JSON.stringify(doc, null, 2))
         : report.format === 'EXCEL' ? await reportWorkbook(doc) : await reportPdf(doc);
@@ -303,10 +321,10 @@ export class ReportsService {
     const reports = await this.prisma.report.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
-      take: HISTORY_LIMIT,
+      take: HISTORY_READ,
     });
     const levels = await this.levels(userId);
-    return reports.filter((r) => this.allowed(levels, this.reportModules(r))).map((r) => this.publicReport(r));
+    return reports.filter((r) => this.allowed(levels, this.reportModules(r))).slice(0, HISTORY_LIMIT).map((r) => this.publicReport(r));
   }
 
   async findOne(id: string, organizationId: string, userId?: string) {
@@ -371,7 +389,7 @@ export class ReportsService {
       this.advanced.hasAddon(organizationId),
     ]);
     // The kinds of report this person may ask for.
-    const kinds = ALL_KINDS.filter((k) => k !== 'CUSTOM_REPORT' && this.allowed(levels, this.modulesOfType(k)));
+    const kinds = ALL_KINDS.filter((k) => k !== 'CUSTOM_REPORT' && this.mayAsk(levels, k));
     const consolidated = addon && this.allowed(levels, ['audits']);
     return { projects, frameworks, emailConfigured: this.mail.getMode() !== 'stub', addon, kinds, consolidated };
   }
@@ -442,7 +460,7 @@ export class ReportsService {
   private async scheduleModules(organizationId: string, schedule: { type: string; definitionId?: string | null }): Promise<string[]> {
     if (!schedule.definitionId) return this.modulesOfType(schedule.type);
     const definition = await this.prisma.reportDefinition.findFirst({ where: { id: schedule.definitionId, organizationId } });
-    return definition ? this.modulesOfConfig(definition.config as unknown as ReportConfig) : [];
+    return definition ? configModules(definition.config as unknown as ReportConfig) : ANY_CONFIG_MODULE;
   }
 
   async listSchedules(organizationId: string, userId?: string) {
@@ -535,6 +553,8 @@ export class ReportsService {
     const next = { type: data.type ?? schedule.type, definitionId: data.definitionId === undefined ? schedule.definitionId : data.definitionId };
     if (next.type === 'CUSTOM_REPORT' && !next.definitionId) throw new BadRequestException('Escolha o relatório guardado');
     await this.assertModules(userId, await this.scheduleModules(organizationId, next));
+    // A schedule whose saved report was deleted cannot be switched on again: it would have nothing to send.
+    if (data.isActive === true && next.definitionId) await this.advanced.find(organizationId, next.definitionId);
     // A change of filters keeps the language, and the other way round.
     if (data.parameters) {
       const language = data.parameters.language ?? (schedule.parameters as StoredParameters | null)?.language;
@@ -651,6 +671,7 @@ export class ReportsService {
 }
 
 register({
+  'Os filtros que não se aplicam a este relatório foram ignorados.': ['The filters that do not apply to this report were ignored.', 'Los filtros que no se aplican a este informe se han ignorado.', 'Les filtres qui ne s’appliquent pas à ce rapport ont été ignorés.'],
   'O painel executivo refere-se sempre a toda a organização.': ['The executive dashboard always covers the whole organisation.', 'El panel ejecutivo se refiere siempre a toda la organización.', 'Le tableau de bord exécutif porte toujours sur toute l’organisation.'],
   'A evolução refere-se a toda a organização.': ['The trend covers the whole organisation.', 'La evolución se refiere a toda la organización.', 'L’évolution porte sur toute l’organisation.'],
   'Não foi possível criar o ficheiro. Tente de novo; se voltar a falhar, contacte o suporte.': ['The file could not be created. Try again; if it fails again, contact support.', 'No se pudo crear el archivo. Inténtelo de nuevo; si vuelve a fallar, contacte con soporte.', 'Le fichier n’a pas pu être créé. Réessayez ; si l’échec persiste, contactez l’assistance.'],

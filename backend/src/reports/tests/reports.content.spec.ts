@@ -5,6 +5,12 @@ import { loadDataset, ReportDataset } from '../report-data';
 import { reportPdf } from '../report-pdf';
 import { reportWorkbook } from '../report-excel';
 import { REPORT_KINDS } from '../report-model';
+import { context } from '../report-context';
+import { translator } from '../report-i18n';
+import { gdprStatus, incidentReport } from '../report-privacy-incidents';
+import { finalReportDue } from '../../nis2-incidents/nis2-deadlines';
+import { buildAuditReport } from '../report-audit';
+import { printable } from '../report-pdf';
 import { isBasicKind } from '../report-builders';
 
 const ORG = 'org-1';
@@ -177,5 +183,71 @@ describe('download and requests', () => {
     expect(next('DAILY', '2026-12-04T06:00:03Z')).toBe('2026-12-05T00:00:00.000Z');
     expect(next('MONTHLY', '2027-01-31T06:00:00Z')).toBe('2027-02-28T00:00:00.000Z');
     expect(next('QUARTERLY', '2026-12-04T06:00:00Z')).toBe('2027-03-04T00:00:00.000Z');
+  });
+});
+
+describe('what the reports count', () => {
+  const day = (iso: string) => new Date(iso);
+  const finding = (over: any = {}) => ({ title: 'F', severity: 'MAJOR', status: 'OPEN', createdAt: NOW, capas: [], ...over });
+
+  it('counts a cancelled action as no action, and says when an open one is late', () => {
+    const doc = buildAuditReport({
+      title: 'A', type: 'INTERNAL', status: 'IN_PROGRESS', completedAt: day('2026-01-02'),
+      findings: [finding({ capas: [{ title: 'K', status: 'CANCELLED', dueDate: day('2026-01-01') }] }), finding({ title: 'G', capas: [{ title: 'L', status: 'OVERDUE', dueDate: null }] })],
+    }, 'Org', NOW);
+    const value = (label: string) => doc.kpis.find((k) => k.label === label)!.value;
+    expect(value('Ações corretivas')).toBe(1);
+    expect(value('Sem ação corretiva')).toBe(1);
+    // an audit in progress has no completion date, whatever is left in the record
+    expect(JSON.stringify(doc.sections[0])).toContain('["Concluída em","—"]');
+    expect(JSON.stringify(doc.sections[2])).toContain('— (em atraso)');
+    expect(overview(dataset({ capas: [{ status: 'OVERDUE', dueDate: null }, { status: 'CANCELLED', dueDate: day('2026-01-01') }] })).overdueCapas).toBe(1);
+  });
+
+  it('gives one month from the notification for the NIS2 final report', () => {
+    expect(finalReportDue(day('2026-01-28T10:00:00Z'), day('2026-01-31T09:00:00Z'))).toEqual(day('2026-02-28T09:00:00Z'));
+    expect(finalReportDue(day('2026-03-10T10:00:00Z'))).toEqual(day('2026-04-13T10:00:00Z'));
+  });
+
+  const prismaOf = (data: Record<string, any[]>) => new Proxy({}, {
+    get: (_t, model: string) => ({ findMany: async () => data[model] ?? [], findUnique: async () => ({ name: 'Org' }) }),
+  }) as any;
+  const request = (over: any) => ({ id: 'abcdefgh1', requestType: 'ACCESS', status: 'IN_PROGRESS', receivedAt: day('2026-11-04'), dueAt: day('2026-12-04T00:00:00Z'), respondedAt: null, extendedAt: null, ...over });
+
+  it('gives the whole last day to answer a data subject, and only counts answers of closed requests', async () => {
+    const c = await context(prismaOf({
+      dataSubjectRequest: [
+        request({}),
+        request({ status: 'COMPLETED', respondedAt: day('2026-12-04T18:00:00Z') }),
+        request({ status: 'IN_PROGRESS', dueAt: day('2027-01-04'), respondedAt: day('2026-11-10') }),
+      ],
+    }), ORG, {}, translator('pt'), NOW);
+    const doc = await gdprStatus(c);
+    const value = (label: string) => doc.kpis.find((k) => k.label === label)!.value;
+    expect(value('Pedidos em atraso')).toBe(0);
+    expect(value('Respondidos no prazo')).toBe('100%');
+  });
+
+  it('leaves out of the incident report the registers the person cannot read, and says so', async () => {
+    const prisma = prismaOf({ itsmIncident: [{ status: 'NEW', createdAt: NOW, priority: 'P1', slaBreached: false, incidentId: 'INC-1', title: 'segredo' }] });
+    const doc = await incidentReport(await context(prisma, ORG, {}, translator('pt'), NOW), ['nis2']);
+    expect(doc.sections.map((s) => s.title)).toEqual(['Evolução', 'NIS2']);
+    expect(JSON.stringify(doc)).not.toContain('segredo');
+    expect(doc.notes.join(' ')).toContain('DORA, Operação de TI');
+    const all = await incidentReport(await context(prisma, ORG, {}, translator('pt'), NOW));
+    // no incident carries the service level mark: the report does not claim any was met
+    expect(JSON.stringify(all)).not.toContain('SLA');
+  });
+
+  it('keeps an incident still open out of a period that ended before it happened', async () => {
+    const prisma = prismaOf({ doraIncident: [{ status: 'OPEN', detectedAt: day('2026-11-01'), severity: 'MAJOR', title: 'depois' }] });
+    const doc = await incidentReport(await context(prisma, ORG, { from: '2026-01-01', to: '2026-03-31' }, translator('pt'), NOW));
+    expect(JSON.stringify(doc)).not.toContain('depois');
+  });
+});
+
+describe('text written in the PDF', () => {
+  it('has no character the font cannot draw', () => {
+    expect(printable({ a: ['Perte : 125\u202F500 \u{1F600}'], n: 3 })).toEqual({ a: ['Perte : 125\u00A0500 '], n: 3 });
   });
 });

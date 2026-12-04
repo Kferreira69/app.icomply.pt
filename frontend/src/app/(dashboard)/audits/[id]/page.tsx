@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { auditsApi, evidenceApi, reportsApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { errorMessage, saveBlobResponse } from '@/lib/download';
 import {
   ArrowLeft, Plus, AlertTriangle, CheckCircle, Loader2, ClipboardList,
@@ -253,6 +254,8 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  // Writing a report asks for write access to Reports: without it the button would only fail.
+  const { can } = usePermissions();
 
   const handleGenerateReport = async () => {
     setIsGenerating(true);
@@ -286,15 +289,17 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
       <h3 className="text-sm font-semibold text-gray-700 mb-4">{t('auditorActions')}</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <button
-          onClick={handleGenerateReport}
-          disabled={isGenerating}
-          className="flex items-center gap-3 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-sm font-medium transition-colors text-left disabled:opacity-60"
-        >
-          {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4 flex-shrink-0" />}
-          <span>{t('generateReport')}</span>
-          <span className="ml-auto text-xs text-blue-400">PDF</span>
-        </button>
+        {can('reports', 2) && (
+          <button
+            onClick={handleGenerateReport}
+            disabled={isGenerating}
+            className="flex items-center gap-3 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-sm font-medium transition-colors text-left disabled:opacity-60"
+          >
+            {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4 flex-shrink-0" />}
+            <span>{t('generateReport')}</span>
+            <span className="ml-auto text-xs text-blue-400">PDF</span>
+          </button>
+        )}
 
         <button
           onClick={handleExportChecklist}

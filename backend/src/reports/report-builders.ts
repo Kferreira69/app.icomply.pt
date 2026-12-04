@@ -12,6 +12,20 @@ const DAY_MS = 86_400_000;
 export const LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 export const CLOSED_FINDING = ['CLOSED', 'RESOLVED', 'ACCEPTED'];
 
+export const isOpenCapa = (c: { status: string }) => !['CLOSED', 'CANCELLED'].includes(c.status);
+
+/** One rule for every report: marked as overdue, or open past its date. */
+export const isLateCapa = (c: { status: string; dueDate?: Date | string | null }, today: Date) =>
+  isOpenCapa(c) && (c.status === 'OVERDUE' || (!!c.dueDate && new Date(c.dueDate) < today));
+
+/** An open finding that asks for action and has none; a cancelled action does not count. */
+export const lacksAction = (f: { status: string; severity: string; capas?: { status?: string }[] }) =>
+  !CLOSED_FINDING.includes(f.status) && f.severity !== 'OBSERVATION' && !(f.capas ?? []).some((c) => c.status !== 'CANCELLED');
+
+/** The date an audit was completed, only while it is completed. */
+export const completedOn = (a: { status: string; completedAt?: Date | string | null }) =>
+  a.status === 'COMPLETED' ? a.completedAt : null;
+
 /** Everything the reports and the page count, worked out once so that no two places disagree. */
 export function analyse(d: ReportDataset) {
   const today = new Date(d.now);
@@ -42,15 +56,16 @@ export function analyse(d: ReportDataset) {
   const openFindings = d.audits.flatMap((a) =>
     (a.findings ?? []).filter((f: any) => !CLOSED_FINDING.includes(f.status)),
   );
-  const openCapas = d.capas.filter((c) => !['CLOSED', 'CANCELLED'].includes(c.status));
-  const overdueCapas = openCapas.filter((c) => c.dueDate && new Date(c.dueDate) < today);
+  const findingsWithoutCapa = d.audits.flatMap((a) => (a.findings ?? []).filter(lacksAction));
+  const openCapas = d.capas.filter(isOpenCapa);
+  const overdueCapas = openCapas.filter((c) => isLateCapa(c, today));
 
   return {
     today, isExpired,
     openRisks, highRisks, highWithoutPlan,
     activeTasks, doneTasks, openTasks, overdueTasks,
     expiredEvidence, validEvidence, expiringEvidence, pendingEvidence, rejectedEvidence, tasksWithoutEvidence,
-    completedAudits, openFindings, openCapas, overdueCapas,
+    completedAudits, openFindings, findingsWithoutCapa, openCapas, overdueCapas,
   };
 }
 
@@ -93,13 +108,14 @@ export function activity(d: { from?: Date; to?: Date }, counts: [string, any[], 
 const periodActivity = (d: ReportDataset, tr: Tr) =>
   activity(d, [
     ['Riscos registados', d.risks, 'createdAt'],
-    ['Riscos fechados', d.risks, 'closedAt'],
+    ['Riscos fechados', d.risks.filter((r) => r.status === 'CLOSED'), 'closedAt'],
     ['Tarefas criadas', d.tasks, 'createdAt'],
-    ['Tarefas concluídas', d.tasks, 'completedAt'],
+    ['Tarefas concluídas', d.tasks.filter((t) => t.status === 'DONE'), 'completedAt'],
     ['Evidências submetidas', d.evidence, 'createdAt'],
-    ['Auditorias concluídas', d.audits, 'completedAt'],
+    // by the date of the audit, not of the day it was marked as completed in the application
+    ['Auditorias concluídas', d.audits.filter((a) => a.status === 'COMPLETED').map((a) => ({ ended: a.endDate ?? a.completedAt })), 'ended'],
     ['CAPA abertas no período', d.capas, 'createdAt'],
-    ['CAPA fechadas', d.capas, 'closedAt'],
+    ['CAPA fechadas', d.capas.filter((c) => c.status === 'CLOSED'), 'closedAt'],
   ], tr);
 
 export const riskRows = (risks: any[], tr: Tr) =>
@@ -189,7 +205,8 @@ function complianceSummary(d: ReportDataset, f: Facts, tr: Tr): Content {
         ['Evidências a expirar em 30 dias', f.expiringEvidence.length, 'Preparar a renovação'],
         ['Evidências por rever', f.pendingEvidence.length, 'Aprovar ou rejeitar'],
         ['CAPA em atraso', f.overdueCapas.length, 'Fechar ou justificar o novo prazo'],
-        ['Constatações de auditoria por resolver', f.openFindings.length, 'Associar ação corretiva'],
+        ['Constatações de auditoria por resolver', f.openFindings.length, 'Tratar e fechar'],
+        ['Constatações sem ação corretiva', f.findingsWithoutCapa.length, 'Associar ação corretiva'],
       ], tr, 'Nada a assinalar: sem atrasos, expirações ou riscos altos sem plano.')],
     },
   ];
@@ -238,7 +255,7 @@ function complianceSummary(d: ReportDataset, f: Facts, tr: Tr): Content {
           title: tr('Auditorias'),
           columns: [col(tr('Auditoria'), 3), col(tr('Tipo'), 1.2), col(tr('Estado'), 1.1), col(tr('Concluída em'), 1.2), col(tr('Constatações'), 1), col(tr('Por resolver'), 1)],
           rows: d.audits.map((a) => [
-            a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), tr.day(a.completedAt),
+            a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), tr.day(completedOn(a)),
             (a.findings ?? []).length,
             (a.findings ?? []).filter((x: any) => !CLOSED_FINDING.includes(x.status)).length,
           ]),
@@ -515,6 +532,8 @@ export function overview(d: ReportDataset) {
 }
 
 register({
+  'Tratar e fechar': ['Address and close', 'Tratar y cerrar', 'Traiter et clore'],
+  'Constatações sem ação corretiva': ['Findings with no corrective action', 'Hallazgos sin acción correctiva', 'Constats sans action corrective'],
   'Atividade no período': ['Activity in the period', 'Actividad en el periodo', 'Activité sur la période'],
   'Indicador': ['Indicator', 'Indicador', 'Indicateur'],
   'Número': ['Number', 'Número', 'Nombre'],

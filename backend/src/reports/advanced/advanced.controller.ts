@@ -66,8 +66,8 @@ export class AdvancedReportingController {
 
   @Delete('definitions/:id')
   @RequireModule('reports', 2)
-  remove(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
-    return this.advanced.remove(orgId, id);
+  remove(@Param('id') id: string, @CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.advanced.remove(orgId, id, userId);
   }
 
   @Post('preview')

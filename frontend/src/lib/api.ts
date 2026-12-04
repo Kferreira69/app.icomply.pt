@@ -755,6 +755,7 @@ export const boardReportsApi = {
   requestSignoff: (id: string, signers: any[])    => api.post(`/board-reports/${id}/request-signoff`, { signers }),
   sign:           (id: string)                    => api.post(`/board-reports/${id}/sign`),
   resend:         (id: string)                    => api.post(`/board-reports/${id}/resend`),
+  withdraw:       (id: string)                    => api.post(`/board-reports/${id}/withdraw`),
   pdf:            (id: string)                    => api.get(`/board-reports/${id}/pdf`, { responseType: 'blob' }),
 };
 

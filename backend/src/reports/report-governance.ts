@@ -33,10 +33,11 @@ export async function frameworkStatus(c: Ctx): Promise<ReportDoc> {
   const ids = projects.map((p) => p.id);
   const standards = [...new Set([...(frameworkId ? [frameworkId] : []), ...projects.map((p) => p.frameworkId)])];
 
-  const [controls, tasks, evidence, soa] = await Promise.all([
+  const [frameworks, controls, tasks, evidence, soa] = await Promise.all([
+    prisma.framework.findMany({ where: { id: { in: standards } }, select: { id: true, name: true } }),
     prisma.control.findMany({
       where: { frameworkId: { in: standards } },
-      select: { id: true, code: true, title: true, frameworkId: true, framework: { select: { name: true } } },
+      select: { id: true, code: true, title: true, sortOrder: true, frameworkId: true, framework: { select: { name: true } } },
       orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
     }),
     prisma.task.findMany({ where: { projectId: { in: ids }, controlId: { not: null } }, select: { controlId: true, status: true } }),
@@ -56,12 +57,17 @@ export async function frameworkStatus(c: Ctx): Promise<ReportDoc> {
     prisma.soaControl.findMany({ where: { organizationId }, orderBy: { controlCode: 'asc' } }),
   ]);
 
+  // A.5.2 comes before A.5.10
+  const byCode = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+  controls.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || byCode(a.code, b.code));
+  soa.sort((a, b) => byCode(a.controlCode, b.controlCode));
+
   const proven = new Set(evidence.map((e) => e.controlId));
   const worked = new Set(tasks.filter((t) => t.status !== 'CANCELLED').map((t) => t.controlId));
   const byStandard = standards
     .map((id) => {
       const own = controls.filter((x) => x.frameworkId === id);
-      const name = own[0]?.framework?.name ?? projects.find((p) => p.frameworkId === id)?.framework?.name ?? '—';
+      const name = frameworks.find((f) => f.id === id)?.name ?? own[0]?.framework?.name ?? projects.find((p) => p.frameworkId === id)?.framework?.name ?? '—';
       const withEvidence = own.filter((x) => proven.has(x.id)).length;
       const gaps = own.filter((x) => !proven.has(x.id) && !worked.has(x.id));
       return { name, total: own.length, withEvidence, inProgress: own.length - withEvidence - gaps.length, gaps, projects: projects.filter((p) => p.frameworkId === id) };
@@ -135,7 +141,7 @@ export async function frameworkStatus(c: Ctx): Promise<ReportDoc> {
             title: `${x.name} · ${tr('sem tarefa nem evidência')}`,
             columns: [col(tr('Código'), 1), col(tr('Controlo'), 5)],
             rows: x.gaps.map((g) => [g.code, g.title]),
-            empty: tr('Todos os controlos têm tarefa ou evidência.'),
+            empty: tr(x.total ? 'Todos os controlos têm tarefa ou evidência.' : 'Esta norma não tem controlos registados.'),
           }))
         : [{ kind: 'text' as const, text: tr('Sem normas no âmbito.') }],
     },
@@ -166,7 +172,7 @@ export async function frameworkStatus(c: Ctx): Promise<ReportDoc> {
     },
   ];
 
-  const framework = frameworkId ? byStandard[0]?.name : undefined;
+  const framework = frameworkId ? frameworks.find((f) => f.id === frameworkId)?.name ?? byStandard[0]?.name : undefined;
   return document(c, 'FRAMEWORK_STATUS', { summary, kpis, sections }, [
     { label: tr('Projeto'), value: projectId ? projects[0]?.name ?? '—' : tr('Todos') },
     { label: tr('Norma'), value: framework ?? tr('Todas') },
@@ -185,7 +191,7 @@ export const VENDOR_STATUS_PT: Record<string, string> = {
 export async function vendorRisk(c: Ctx): Promise<ReportDoc> {
   const { prisma, organizationId, tr, today } = c;
   const vendors = await prisma.vendor.findMany({
-    where: { organizationId, ...(c.to && { createdAt: { lte: c.to } }) },
+    where: { organizationId },
     include: {
       assessments: { orderBy: { createdAt: 'desc' }, take: 1 },
       questionnaires: { select: { title: true, status: true, score: true, expiresAt: true, completedAt: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
@@ -201,7 +207,10 @@ export async function vendorRisk(c: Ctx): Promise<ReportDoc> {
   const never = live.filter((v) => !v.lastAssessedAt && !v.assessments.length);
   const highNever = high.filter((v) => never.includes(v));
   const questionnaires = live.flatMap((v) => v.questionnaires.map((q) => ({ ...q, vendor: v.name })));
-  const unanswered = questionnaires.filter((q) => !q.completedAt);
+  const lapsed = (q: { status: string; expiresAt: Date | null; completedAt: Date | null }) =>
+    !q.completedAt && (q.status === 'EXPIRED' || (!!q.expiresAt && q.expiresAt < today));
+  const unanswered = questionnaires.filter((q) => !q.completedAt && !lapsed(q));
+  const expired = questionnaires.filter(lapsed);
   const processors = live.filter((v) => v.dataProcessor);
 
   const order = (v: { riskLevel: string }) => LEVELS.indexOf(v.riskLevel as any);
@@ -238,6 +247,7 @@ export async function vendorRisk(c: Ctx): Promise<ReportDoc> {
         ['Contratos ativos com a data de fim ultrapassada', ended.length, 'Renovar ou terminar'],
         ['Contratos a terminar em 90 dias', ending.length, 'Decidir a renovação'],
         ['Questionários por responder', unanswered.length, 'Insistir com o fornecedor'],
+        ['Questionários expirados sem resposta', expired.length, 'Enviar um novo'],
       ], tr, 'Nada a assinalar.')],
     },
     {
@@ -254,7 +264,7 @@ export async function vendorRisk(c: Ctx): Promise<ReportDoc> {
       blocks: [{
         kind: 'table',
         columns: [col(tr('Fornecedor'), 2), col(tr('Questionário'), 2.6), col(tr('Respondido em'), 1.2), col(tr('Validade'), 1.2), col(tr('Pontuação'), 1)],
-        rows: questionnaires.map((q) => [q.vendor, q.title, q.completedAt ? tr.day(q.completedAt) : tr('Por responder'), tr.day(q.expiresAt), q.score ?? '—']),
+        rows: questionnaires.map((q) => [q.vendor, q.title, q.completedAt ? tr.day(q.completedAt) : tr(lapsed(q) ? 'Expirado sem resposta' : 'Por responder'), tr.day(q.expiresAt), q.score ?? '—']),
         empty: tr('Nenhum questionário enviado.'),
       }],
     },
@@ -293,7 +303,7 @@ export async function policyStatus(c: Ctx): Promise<ReportDoc> {
   const { prisma, organizationId, tr, today } = c;
   const [policies, people] = await Promise.all([
     prisma.policy.findMany({
-      where: { organizationId, ...(c.to && { createdAt: { lte: c.to } }) },
+      where: { organizationId },
       select: {
         id: true, title: true, status: true, category: true, version: true, approvedAt: true, reviewDate: true, expiresAt: true,
         owner: { select: { firstName: true, lastName: true } },
@@ -345,7 +355,7 @@ export async function policyStatus(c: Ctx): Promise<ReportDoc> {
     { label: tr('Aceitação'), value: expected ? `${rate}%` : '—', tone: expected ? scoreTone(rate) : 'neutral' },
     { label: tr('Revisões em atraso'), value: lateReview.length, tone: goodWhenZero(lateReview.length, 'critical') },
     { label: tr('A rever (30 dias)'), value: soonReview.length, tone: goodWhenZero(soonReview.length) },
-    { label: tr('Pessoas com aceitações em falta'), value: pendingByPerson.length, tone: goodWhenZero(pendingByPerson.length) },
+    { label: tr('Pessoas em falta'), value: pendingByPerson.length, tone: goodWhenZero(pendingByPerson.length) },
   ];
 
   const sections: Section[] = [
@@ -399,6 +409,11 @@ export async function policyStatus(c: Ctx): Promise<ReportDoc> {
 }
 
 register({
+  'Esta norma não tem controlos registados.': ['This standard has no controls recorded.', 'Esta norma no tiene controles registrados.', 'Aucun contrôle n’est enregistré pour cette norme.'],
+  'Questionários expirados sem resposta': ['Questionnaires expired without an answer', 'Cuestionarios caducados sin respuesta', 'Questionnaires expirés sans réponse'],
+  'Enviar um novo': ['Send a new one', 'Enviar uno nuevo', 'En envoyer un nouveau'],
+  'Expirado sem resposta': ['Expired, unanswered', 'Caducado sin respuesta', 'Expiré sans réponse'],
+  'Pessoas em falta': ['People missing', 'Personas pendientes', 'Personnes en attente'],
   'Implementado': ['Implemented', 'Implantado', 'Mis en œuvre'],
   'Parcialmente implementado': ['Partially implemented', 'Parcialmente implantado', 'Partiellement mis en œuvre'],
   'Planeado': ['Planned', 'Planificado', 'Planifié'],

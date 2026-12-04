@@ -7,11 +7,11 @@ import {
   AUDIT_STATUS_PT, AUDIT_TYPE_PT, Bar, CAPA_STATUS_PT, col, FINDING_STATUS_PT, goodWhenZero, Kpi, percent, person,
   REPORT_TITLE, ReportDoc, SEVERITY_PT, Section, Tone,
 } from './report-model';
-import { attentionBlock, CLOSED_FINDING, countBars } from './report-builders';
+import { attentionBlock, CLOSED_FINDING, completedOn, countBars, isLateCapa, isOpenCapa, lacksAction } from './report-builders';
+import { auditPeriod } from './report-data';
 
 const SEVERITY_TONE: Record<string, Tone> = { CRITICAL: 'critical', MAJOR: 'serious', MINOR: 'warning', OBSERVATION: 'neutral' };
 const SEVERITY_ORDER = Object.keys(SEVERITY_PT);
-const CAPA_CLOSED = ['CLOSED', 'CANCELLED'];
 const NAME = { select: { firstName: true, lastName: true } } as const;
 
 export function loadAudit(prisma: PrismaService, organizationId: string, auditId: string) {
@@ -41,14 +41,19 @@ export function buildAuditReport(audit: any, organization: string, now = new Dat
   );
   const open = findings.filter((f) => !CLOSED_FINDING.includes(f.status));
   const capas = findings.flatMap((f) => (f.capas ?? []).map((c: any) => ({ ...c, finding: f.title })));
-  const withoutCapa = open.filter((f) => !f.capas?.length && f.severity !== 'OBSERVATION');
+  // A cancelled action stays in the list, with its state, and counts for nothing.
+  const actions = capas.filter((c) => c.status !== 'CANCELLED');
+  const withoutCapa = open.filter(lacksAction);
+  const today = new Date(now);
+  today.setUTCHours(0, 0, 0, 0);
+  const due = (value: Date | string | null | undefined, late: boolean) => (late ? `${tr.day(value)} (${tr('em atraso')})` : tr.day(value));
 
   const summary = [
     tr('Auditoria «{title}». Tipo: {type}. Estado: {status}.', {
       title: audit.title, type: tr.label(AUDIT_TYPE_PT, audit.type), status: tr.label(AUDIT_STATUS_PT, audit.status),
     }),
     findings.length
-      ? tr('Constatações registadas: {total}; por resolver: {open}; ações corretivas: {capas}.', { total: findings.length, open: open.length, capas: capas.length })
+      ? tr('Constatações registadas: {total}; por resolver: {open}; ações corretivas: {capas}.', { total: findings.length, open: open.length, capas: actions.length })
       : tr('Não há constatações registadas nesta auditoria.'),
   ];
   if (withoutCapa.length) summary.push(tr('Constatações por resolver sem ação corretiva associada: {n}.', { n: withoutCapa.length }));
@@ -58,7 +63,7 @@ export function buildAuditReport(audit: any, organization: string, now = new Dat
     { label: tr('Constatações'), value: findings.length },
     { label: tr('Por resolver'), value: open.length, tone: goodWhenZero(open.length) },
     { label: tr('Críticas e maiores'), value: findings.filter((f) => ['CRITICAL', 'MAJOR'].includes(f.severity)).length },
-    { label: tr('Ações corretivas'), value: capas.length },
+    { label: tr('Ações corretivas'), value: actions.length },
     { label: tr('Sem ação corretiva'), value: withoutCapa.length, tone: goodWhenZero(withoutCapa.length, 'serious') },
     { label: tr('Pontuação'), value: audit.score === null || audit.score === undefined ? '—' : `${Math.round(audit.score)}%` },
   ];
@@ -77,7 +82,7 @@ export function buildAuditReport(audit: any, organization: string, now = new Dat
           [tr('Participantes'), (audit.participants ?? []).map((p: any) => person(p.user)).join(', ') || '—'],
           [tr('Início'), tr.day(audit.startDate)],
           [tr('Fim previsto'), tr.day(audit.endDate)],
-          [tr('Concluída em'), tr.day(audit.completedAt)],
+          [tr('Concluída em'), tr.day(completedOn(audit))],
         ],
         empty: '—',
       }],
@@ -88,10 +93,11 @@ export function buildAuditReport(audit: any, organization: string, now = new Dat
         { kind: 'bars', title: tr('Por gravidade'), bars: severityBars(findings, tr), empty: tr('Sem constatações.') },
         {
           kind: 'table',
-          columns: [col(tr('Constatação'), 2.2), col(tr('Descrição'), 3.2), col(tr('Controlo / requisito'), 1.4), col(tr('Gravidade'), 1), col(tr('Estado'), 1), col(tr('Prazo'), 1)],
+          columns: [col(tr('Constatação'), 2), col(tr('Descrição'), 2.6), col(tr('Evidência'), 2), col(tr('Controlo / requisito'), 1.4), col(tr('Gravidade'), 1), col(tr('Estado'), 1), col(tr('Prazo'), 1.1)],
           rows: findings.map((f) => [
-            f.title, f.description ?? '—', f.control ? `${f.control.code} ${f.control.title}` : f.requirement ?? '—',
-            tr.label(SEVERITY_PT, f.severity), tr.label(FINDING_STATUS_PT, f.status), tr.day(f.dueDate),
+            f.title, f.description ?? '—', f.evidence || '—', f.control ? `${f.control.code} ${f.control.title}` : f.requirement ?? '—',
+            tr.label(SEVERITY_PT, f.severity), tr.label(FINDING_STATUS_PT, f.status),
+            due(f.dueDate, !!f.dueDate && !CLOSED_FINDING.includes(f.status) && new Date(f.dueDate) < today),
           ]),
           empty: tr('Sem constatações registadas.'),
         },
@@ -101,10 +107,16 @@ export function buildAuditReport(audit: any, organization: string, now = new Dat
       title: tr('Ações corretivas (CAPA)'),
       blocks: [{
         kind: 'table',
-        columns: [col(tr('Ação'), 2.4), col(tr('Constatação'), 2), col(tr('Causa de origem'), 2), col(tr('Responsável'), 1.3), col(tr('Estado'), 1.2), col(tr('Prazo'), 1)],
-        rows: capas.map((c) => [c.title, c.finding, c.rootCause ?? '—', person(c.assignee), tr.label(CAPA_STATUS_PT, c.status), tr.day(c.dueDate)]),
+        columns: [col(tr('Ação'), 2.4), col(tr('Constatação'), 2), col(tr('Causa de origem'), 2), col(tr('Responsável'), 1.3), col(tr('Estado'), 1.2), col(tr('Prazo'), 1.1)],
+        rows: capas.map((c) => [c.title, c.finding, c.rootCause ?? '—', person(c.assignee), tr.label(CAPA_STATUS_PT, c.status), due(c.dueDate, isLateCapa(c, today))]),
         empty: tr('Sem ações corretivas associadas.'),
-      }],
+      }, ...(capas.length ? [{
+        kind: 'table' as const,
+        title: tr('O que foi feito em cada ação'),
+        columns: [col(tr('Ação'), 2), col(tr('Ação corretiva'), 2.6), col(tr('Ação preventiva'), 2.6), col(tr('Evidência'), 2)],
+        rows: capas.map((c) => [c.title, c.correctiveAction || '—', c.preventiveAction || '—', c.evidence || '—']),
+        empty: tr('Sem ações corretivas associadas.'),
+      }] : [])],
     },
   ];
 
@@ -141,13 +153,12 @@ export async function consolidatedAudits(c: Ctx, history?: History): Promise<Rep
         { OR: [{ organizationId }, { project: { organizationId } }] },
         projectId ? { projectId } : {},
         frameworkId ? { project: { frameworkId } } : {},
-        c.to ? { createdAt: { lte: c.to } } : {},
-        c.from ? { OR: [{ completedAt: null }, { completedAt: { gte: c.from } }] } : {},
+        ...auditPeriod(c.from, c.to),
       ],
     },
     include: {
       project: { select: { name: true } },
-      findings: { include: { capas: { select: { id: true } } }, orderBy: { createdAt: 'asc' } },
+      findings: { include: { capas: { select: { status: true } } }, orderBy: { createdAt: 'asc' } },
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -156,7 +167,7 @@ export async function consolidatedAudits(c: Ctx, history?: History): Promise<Rep
       createdBy: { organizationId },
       ...(scoped && { finding: { audit: { id: { in: audits.map((a) => a.id) } } } }),
       ...(c.to && { createdAt: { lte: c.to } }),
-      ...(c.from && { OR: [{ closedAt: null }, { closedAt: { gte: c.from } }] }),
+      ...(c.from && { OR: [{ status: { not: 'CLOSED' } }, { closedAt: null }, { closedAt: { gte: c.from } }] }),
     },
     include: { assignee: NAME, finding: { select: { title: true, severity: true, audit: { select: { title: true } } } } },
     orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
@@ -165,10 +176,10 @@ export async function consolidatedAudits(c: Ctx, history?: History): Promise<Rep
   const findings = audits.flatMap((a) => a.findings.map((f) => ({ ...f, audit: a.title })));
   const open = findings.filter((f) => !CLOSED_FINDING.includes(f.status));
   const serious = open.filter((f) => ['CRITICAL', 'MAJOR'].includes(f.severity));
-  const withoutCapa = open.filter((f) => !f.capas.length && f.severity !== 'OBSERVATION');
+  const withoutCapa = open.filter(lacksAction);
   const lateFindings = open.filter((f) => f.dueDate && f.dueDate < today);
-  const openCapas = capas.filter((x) => !CAPA_CLOSED.includes(x.status));
-  const lateCapas = openCapas.filter((x) => x.status === 'OVERDUE' || (x.dueDate && x.dueDate < today));
+  const openCapas = capas.filter(isOpenCapa);
+  const lateCapas = openCapas.filter((x) => isLateCapa(x, today));
   const closedCapas = capas.filter((x) => x.status === 'CLOSED');
   const closing = closedCapas.filter((x) => x.closedAt);
   const closingDays = closing.length
@@ -222,7 +233,7 @@ export async function consolidatedAudits(c: Ctx, history?: History): Promise<Rep
           kind: 'table',
           columns: [col(tr('Auditoria'), 2.6), col(tr('Tipo'), 1.1), col(tr('Estado'), 1.1), col(tr('Projeto'), 1.7), col(tr('Início'), 1), col(tr('Fim'), 1), col(tr('Constatações (por resolver)'), 1.2), col(tr('Pontuação'), 0.9)],
           rows: audits.map((a) => [
-            a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), a.project?.name ?? '—', tr.day(a.startDate), tr.day(a.completedAt ?? a.endDate),
+            a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), a.project?.name ?? '—', tr.day(a.startDate), tr.day(completedOn(a) ?? a.endDate),
             `${a.findings.length} (${a.findings.filter((f) => !CLOSED_FINDING.includes(f.status)).length})`,
             a.score === null || a.score === undefined ? '—' : `${Math.round(a.score)}%`,
           ]),
@@ -251,7 +262,7 @@ export async function consolidatedAudits(c: Ctx, history?: History): Promise<Rep
           columns: [col(tr('Constatação'), 2.6), col(tr('Auditoria'), 2), col(tr('Gravidade'), 1), col(tr('Estado'), 1), col(tr('Prazo'), 1), col(tr('Ações corretivas'), 1)],
           rows: [...open]
             .sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
-            .map((f) => [f.title, f.audit, tr.label(SEVERITY_PT, f.severity), tr.label(FINDING_STATUS_PT, f.status), tr.day(f.dueDate), f.capas.length]),
+            .map((f) => [f.title, f.audit, tr.label(SEVERITY_PT, f.severity), tr.label(FINDING_STATUS_PT, f.status), tr.day(f.dueDate), f.capas.filter((x) => x.status !== 'CANCELLED').length]),
           empty: tr('Sem constatações por resolver.'),
         },
       ],
@@ -282,10 +293,25 @@ export async function consolidatedAudits(c: Ctx, history?: History): Promise<Rep
     ...(history?.sections ?? []),
   ];
 
-  return document(c, 'AUDIT_REPORT', { summary, kpis, sections }, [periodFilter(c)], history?.notes ?? [], tr('Relatório Consolidado de Auditorias'));
+  const [project, framework] = await Promise.all([
+    projectId ? prisma.project.findFirst({ where: { id: projectId, organizationId }, select: { name: true } }) : null,
+    frameworkId ? prisma.framework.findUnique({ where: { id: frameworkId }, select: { name: true } }) : null,
+  ]);
+  const header = [
+    periodFilter(c),
+    { label: tr('Projeto'), value: project?.name ?? tr('Todos') },
+    { label: tr('Norma'), value: framework?.name ?? tr('Todas') },
+  ];
+  const notes = [...(history?.notes ?? []), ...(c.from || c.to ? [tr('O período aplica-se às datas de cada auditoria.')] : [])];
+  return document(c, 'AUDIT_REPORT', { summary, kpis, sections }, header, notes, tr('Relatório Consolidado de Auditorias'));
 }
 
 register({
+  'em atraso': ['overdue', 'atrasada', 'en retard'],
+  'O que foi feito em cada ação': ['What was done in each action', 'Qué se hizo en cada acción', 'Ce qui a été fait pour chaque action'],
+  'Ação corretiva': ['Corrective action', 'Acción correctiva', 'Action corrective'],
+  'Ação preventiva': ['Preventive action', 'Acción preventiva', 'Action préventive'],
+  'O período aplica-se às datas de cada auditoria.': ['The period applies to the dates of each audit.', 'El periodo se aplica a las fechas de cada auditoría.', 'La période s’applique aux dates de chaque audit.'],
   'Auditoria «{title}». Tipo: {type}. Estado: {status}.': ['Audit “{title}”. Type: {type}. Status: {status}.', 'Auditoría «{title}». Tipo: {type}. Estado: {status}.', 'Audit « {title} ». Type : {type}. État : {status}.'],
   'Constatações registadas: {total}; por resolver: {open}; ações corretivas: {capas}.': ['Findings recorded: {total}; open: {open}; corrective actions: {capas}.', 'Hallazgos registrados: {total}; sin resolver: {open}; acciones correctivas: {capas}.', 'Constats enregistrés : {total} ; à résoudre : {open} ; actions correctives : {capas}.'],
   'Não há constatações registadas nesta auditoria.': ['No findings are recorded for this audit.', 'No hay hallazgos registrados en esta auditoría.', 'Aucun constat n’est enregistré pour cet audit.'],

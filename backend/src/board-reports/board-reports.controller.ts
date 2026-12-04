@@ -16,13 +16,21 @@ const language = (header?: string, asked?: string): Lang =>
 export class BoardReportsController {
   constructor(private svc: BoardReportsService) {}
 
-  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequireModule('reports', 1)
-  @Get() list(@CurrentUser('organizationId') o: string) { return this.svc.list(o); }
+  /** No module guard: without access to Reports a person sees only what they are asked to sign. */
+  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard)
+  @Get()
+  list(@CurrentUser('organizationId') o: string, @CurrentUser('id') uid: string, @CurrentUser('email') email: string) {
+    return this.svc.list(o, { id: uid, email });
+  }
 
-  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequireModule('reports', 1)
-  @Get(':id') get(@Param('id') id: string, @CurrentUser('organizationId') o: string) { return this.svc.get(id, o); }
+  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard)
+  @Get(':id')
+  get(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') o: string,
+    @CurrentUser('id') uid: string,
+    @CurrentUser('email') email: string,
+  ) { return this.svc.get(id, o, { id: uid, email }); }
 
   /** No module guard: a signatory can always read what they are asked to sign; the service checks everyone else. */
   @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard)
@@ -44,9 +52,14 @@ export class BoardReportsController {
     return new StreamableFile(buffer);
   }
 
-  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequireModule('reports', 1)
-  @Get(':id/pack-data') packData(@Param('id') id: string, @CurrentUser('organizationId') o: string) { return this.svc.generatePackData(id, o); }
+  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard)
+  @Get(':id/pack-data')
+  packData(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') o: string,
+    @CurrentUser('id') uid: string,
+    @CurrentUser('email') email: string,
+  ) { return this.svc.generatePackData(id, o, { id: uid, email }); }
 
   @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('reports', 2)
@@ -65,7 +78,12 @@ export class BoardReportsController {
     @CurrentUser('id') uid: string,
     @Body() body: { signers: any[] },
     @Headers('accept-language') header?: string,
-  ) { return this.svc.requestSignoff(id, o, uid, body.signers, language(header)); }
+  ) { return this.svc.requestSignoff(id, o, uid, body?.signers as any[], language(header)); }
+
+  @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('reports', 2)
+  @Post(':id/withdraw')
+  withdraw(@Param('id') id: string, @CurrentUser('organizationId') o: string) { return this.svc.withdraw(id, o); }
 
   @ApiBearerAuth('JWT') @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('reports', 2)

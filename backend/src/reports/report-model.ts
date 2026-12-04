@@ -68,6 +68,20 @@ export const ADDON_KINDS = ['EXECUTIVE_DASHBOARD', 'AUDIT_REPORT'] as const;
 export const ALL_KINDS = [...REPORT_KINDS, ...ADDON_KINDS, 'CUSTOM_REPORT'] as const;
 export type ReportKind = (typeof ALL_KINDS)[number];
 
+type Filter = 'projectId' | 'frameworkId' | 'from' | 'to';
+const EVERY_FILTER: Filter[] = ['projectId', 'frameworkId', 'from', 'to'];
+
+/** The filters a report cannot apply: they are dropped and said, never written at the top as if they had counted. */
+export const IGNORED_FILTERS: Partial<Record<ReportKind, Filter[]>> = {
+  FRAMEWORK_STATUS: ['from', 'to'],
+  VENDOR_RISK: EVERY_FILTER,
+  POLICY_STATUS: EVERY_FILTER,
+  GDPR_STATUS: ['projectId', 'frameworkId'],
+  INCIDENT_REPORT: ['projectId', 'frameworkId'],
+  EXECUTIVE_DASHBOARD: EVERY_FILTER,
+  CUSTOM_REPORT: EVERY_FILTER,
+};
+
 /** Which other module of the account a person needs, besides Reports, to ask for or read a report. */
 export const KIND_MODULE: Partial<Record<ReportKind, string>> = {
   FRAMEWORK_STATUS: 'soa',
@@ -202,7 +216,7 @@ register({
   'Externa': ['External', 'Externa', 'Externe'],
   'Certificação': ['Certification', 'Certificación', 'Certification'],
   'Acompanhamento': ['Surveillance', 'Seguimiento', 'Surveillance'],
-  'Maior': ['Major', 'Mayor', 'Majeure'],
+  'Maior': ['Major', 'Mayor', 'Majeur'],
   'Observação': ['Observation', 'Observación', 'Observation'],
   'Aberta': ['Open', 'Abierta', 'Ouverte'],
   'Resolvida': ['Resolved', 'Resuelta', 'Résolue'],

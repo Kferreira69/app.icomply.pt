@@ -51,6 +51,9 @@ export const inPeriod = (c: Pick<Ctx, 'from' | 'to'>, value: Date | string | nul
   return (!c.from || t >= c.from) && (!c.to || t <= c.to);
 };
 
+/** Not after the end of the period: what is still open appears in a report of an earlier period only if it existed. */
+export const notAfter = (c: Pick<Ctx, 'to'>, value: Date | string) => !c.to || new Date(value) <= c.to;
+
 export const periodFilter = (c: Ctx) => ({ label: c.tr('Período'), value: periodText(c, c.tr) });
 
 export function document(

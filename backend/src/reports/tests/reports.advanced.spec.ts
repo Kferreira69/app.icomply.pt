@@ -123,7 +123,7 @@ describe('Advanced reporting – saved reports', () => {
   });
 
   it('saves for the caller organisation only the cleaned configuration', async () => {
-    const { advanced, prisma } = setup();
+    const { advanced, prisma } = setup({ levels: { risks: 1 } });
     await advanced.create(ORG, 'u1', { ...dto, organizationId: 'other' });
     expect(prisma.reportDefinition.create.mock.calls[0][0].data).toEqual({
       organizationId: ORG, createdById: 'u1', name: 'Direção',
@@ -137,6 +137,25 @@ describe('Advanced reporting – saved reports', () => {
     await expect(partial.advanced.create(ORG, 'u', lists)).rejects.toThrow(ForbiddenException);
     const both = setup({ levels: { risks: 1, audits: 1 } });
     await expect(both.advanced.create(ORG, 'u', lists)).resolves.toMatchObject({ name: 'n' });
+  });
+
+  it('asks for the module of an indicator too, to save and to delete', async () => {
+    const without = setup({ definition: { id: 'd1', organizationId: ORG, config: dto.config } });
+    await expect(without.advanced.create(ORG, 'u', dto)).rejects.toThrow(ForbiddenException);
+    await expect(without.advanced.remove(ORG, 'd1', 'u')).rejects.toThrow(ForbiddenException);
+    expect(without.prisma.reportDefinition.deleteMany).not.toHaveBeenCalled();
+    const score = setup();
+    await expect(score.advanced.create(ORG, 'u', { name: 'n', config: { indicators: ['compliance_score'] } })).resolves.toMatchObject({ name: 'n' });
+  });
+
+  it('does not switch on again the schedule of a deleted saved report', async () => {
+    const levels = { reports: 2, risks: 1, tasks: 1, evidence: 1, audits: 1, capa: 1, nis2: 1 };
+    const { reports, prisma } = setup({ levels });
+    prisma.reportSchedule.findFirst = jest.fn().mockResolvedValue({ id: 's1', organizationId: ORG, type: 'CUSTOM_REPORT', definitionId: 'gone' });
+    await expect(reports.updateSchedule('s1', ORG, { isActive: true }, 'u')).rejects.toThrow('Relatório não encontrado');
+    expect(prisma.reportSchedule.update).not.toHaveBeenCalled();
+    await reports.updateSchedule('s1', ORG, { isActive: false }, 'u');
+    expect(prisma.reportSchedule.update).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a project filter from another organisation', async () => {

@@ -88,6 +88,27 @@ export const SECTION_MODULE: Record<SectionKey, string> = {
   risks: 'risks', tasks: 'tasks', evidence: 'evidence', audits: 'audits', findings: 'audits', capas: 'capa',
 };
 
+/** The same for the indicators; the compliance score belongs to no single module. */
+export const INDICATOR_MODULE: Partial<Record<IndicatorKey, string>> = {
+  risks_open: 'risks', risks_critical: 'risks', risks_high: 'risks',
+  tasks_open: 'tasks', tasks_overdue: 'tasks',
+  evidence_coverage: 'evidence', evidence_expiring: 'evidence',
+  audits_completed: 'audits', findings_open: 'audits',
+  capas_open: 'capa', capas_overdue: 'capa',
+  incidents_open: 'nis2',
+};
+
+/** Every module a saved report shows something of. */
+export const configModules = (config: Partial<Pick<ReportConfig, 'indicators' | 'sections'>>): string[] => [
+  ...new Set([
+    ...(config.sections ?? []).map((s) => SECTION_MODULE[s.key]),
+    ...(config.indicators ?? []).flatMap((k) => INDICATOR_MODULE[k] ?? []),
+  ]),
+];
+
+/** What is asked for a saved report that no longer exists: nothing says what it showed. */
+export const ANY_CONFIG_MODULE: string[] = [...new Set([...Object.values(SECTION_MODULE), ...Object.values(INDICATOR_MODULE)])];
+
 export const COMPARISONS = ['none', 'month', 'quarter', 'year'] as const;
 export type Comparison = (typeof COMPARISONS)[number];
 

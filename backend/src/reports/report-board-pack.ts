@@ -3,7 +3,7 @@
 import type { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import type { Lang } from '../common/i18n/language';
 import type { PrismaService } from '../common/prisma/prisma.service';
-import { analyse, attentionBlock, countBars, levelBars, riskColumns, riskMatrixBlock, riskRows } from './report-builders';
+import { analyse, attentionBlock, completedOn, countBars, levelBars, riskColumns, riskMatrixBlock, riskRows } from './report-builders';
 import { context, Ctx, document } from './report-context';
 import './report-audit'; // some of its sentences are used here
 import { loadDataset, ReportDataset } from './report-data';
@@ -19,12 +19,12 @@ import { gdprStatus, incidentReport } from './report-privacy-incidents';
 export const BOARD_SECTIONS = {
   compliance_overview: [],
   risk_summary: [],
-  incident_overview: ['nis2'],
+  incident_overview: ['nis2', 'dora', 'itsm'],
   audit_results: [],
   vendor_risk: ['vendors'],
   policy_status: ['policies'],
   nis2_compliance: ['nis2'],
-  dora_compliance: ['nis2'],
+  dora_compliance: ['dora'],
   gdpr_summary: ['gdpr'],
   management_actions: ['governance'],
 } as const satisfies Record<string, readonly string[]>;
@@ -53,6 +53,10 @@ export interface BoardPackSource {
   period: string;
   sections: unknown;
 }
+
+/** Said under a table that does not carry every row, so nobody approves a list thinking it is complete. */
+const leftOut = (c: Ctx, shown: number, total: number) =>
+  total > shown ? [{ kind: 'text' as const, text: c.tr('A tabela mostra {shown} de {total}.', { shown, total }) }] : [];
 
 /** The pack in each language asked for, from one reading of the data. */
 export async function boardDocuments<L extends Lang>(source: BoardPackSource, languages: readonly L[], now = new Date()) {
@@ -106,9 +110,9 @@ async function write(c: Ctx, source: BoardPackSource, d: ReportDataset): Promise
   });
   let incidents: Promise<ReportDoc> | undefined;
   const incidentDoc = () => (incidents ??= incidentReport(c));
-  const partOfIncidents = async (title: string, name: string): Promise<Section> => ({
+  const partOfIncidents = async (title: string, part: 'nis2' | 'dora', name: string): Promise<Section> => ({
     title,
-    blocks: (await incidentDoc()).sections.find((s) => s.title === tr(name))?.blocks ?? [],
+    blocks: (await incidentReport(c, [part])).sections.find((s) => s.title === tr(name))?.blocks ?? [],
   });
 
   const writers: Record<BoardSection, () => Promise<Section>> = {
@@ -126,7 +130,8 @@ async function write(c: Ctx, source: BoardPackSource, d: ReportDataset): Promise
           ['Tarefas atrasadas', f.overdueTasks.length, 'Reagendar ou concluir'],
           ['Evidências expiradas', f.expiredEvidence.length, 'Renovar a evidência'],
           ['CAPA em atraso', f.overdueCapas.length, 'Fechar ou justificar o novo prazo'],
-          ['Constatações de auditoria por resolver', openFindings, 'Associar ação corretiva'],
+          ['Constatações de auditoria por resolver', openFindings, 'Tratar e fechar'],
+          ['Constatações sem ação corretiva', f.findingsWithoutCapa.length, 'Associar ação corretiva'],
         ], tr, 'Nada a assinalar: sem atrasos, expirações ou riscos altos sem plano.'),
       ],
     }),
@@ -150,6 +155,7 @@ async function write(c: Ctx, source: BoardPackSource, d: ReportDataset): Promise
             rows: f.openCapas.slice(0, 20).map((k) => [k.title, person(k.assignee), tr.day(k.dueDate), tr.label(CAPA_STATUS_PT, k.status)]),
             empty: tr('Sem CAPA em aberto.'),
           },
+          ...leftOut(c, 20, f.openCapas.length),
         ],
       };
     },
@@ -159,24 +165,29 @@ async function write(c: Ctx, source: BoardPackSource, d: ReportDataset): Promise
         {
           kind: 'table', title: tr('Auditorias'),
           columns: [col(tr('Auditoria'), 3), col(tr('Tipo'), 1.4), col(tr('Estado'), 1.2), col(tr('Concluída em'), 1.1), col(tr('Constatações'), 1)],
-          rows: d.audits.slice(0, 15).map((a) => [a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), tr.day(a.completedAt), a.findings?.length ?? 0]),
+          rows: d.audits.slice(0, 15).map((a) => [a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), tr.day(completedOn(a)), a.findings?.length ?? 0]),
           empty: tr('Sem auditorias registadas.'),
         },
+        ...leftOut(c, 15, d.audits.length),
         { kind: 'bars', title: tr('Constatações por resolver, por gravidade'), bars: countBars(f.openFindings, 'severity', SEVERITY_PT, tr), empty: tr('Sem constatações por resolver.') },
       ],
     }),
     vendor_risk: async () => digest(tr('Risco de fornecedores'), await vendorRisk(c)),
     policy_status: async () => digest(tr('Estado das políticas'), await policyStatus(c)),
-    nis2_compliance: () => partOfIncidents(tr('Notificações NIS2'), 'NIS2'),
-    dora_compliance: () => partOfIncidents(tr('Incidentes DORA'), 'DORA'),
+    nis2_compliance: () => partOfIncidents(tr('Notificações NIS2'), 'nis2', 'NIS2'),
+    dora_compliance: () => partOfIncidents(tr('Incidentes DORA'), 'dora', 'DORA'),
     gdpr_summary: async () => digest(tr('Resumo RGPD'), await gdprStatus(c)),
     management_actions: async () => {
-      const actions = await c.prisma.managementBodyAction.findMany({
-        where: { member: { organizationId: c.organizationId } },
-        include: { member: { select: { name: true } } },
-        orderBy: { createdAt: 'desc' },
-        take: 30,
-      });
+      const where = { member: { organizationId: c.organizationId } };
+      const [actions, total] = await Promise.all([
+        c.prisma.managementBodyAction.findMany({
+          where,
+          include: { member: { select: { name: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 30,
+        }),
+        c.prisma.managementBodyAction.count({ where }),
+      ]);
       return {
         title: tr('Ações do órgão de gestão'),
         blocks: [{
@@ -184,7 +195,7 @@ async function write(c: Ctx, source: BoardPackSource, d: ReportDataset): Promise
           columns: [col(tr('Ação'), 3), col(tr('Tipo'), 1.2), col(tr('Pessoa'), 1.6), col(tr('Norma'), 1), col(tr('Tomada de conhecimento'), 1.3)],
           rows: actions.map((a) => [a.title, tr.label(ACTION_PT, a.type), a.member.name, a.framework ?? '—', tr.day(a.acknowledgedAt)]),
           empty: tr('Sem ações registadas.'),
-        }],
+        }, ...leftOut(c, actions.length, total)],
       };
     },
   };
@@ -231,6 +242,7 @@ export function withApprovals(doc: ReportDoc, approvals: Approval[], fixed?: { a
 }
 
 register({
+  'A tabela mostra {shown} de {total}.': ['The table shows {shown} of {total}.', 'La tabla muestra {shown} de {total}.', 'Le tableau présente {shown} sur {total}.'],
   'Constatações de auditoria por resolver: {findings}. CAPA em aberto: {capas}, das quais em atraso: {late}.': ['Unresolved audit findings: {findings}. Open CAPA: {capas}, of which overdue: {late}.', 'Hallazgos de auditoría sin resolver: {findings}. CAPA abiertas: {capas}, de ellas atrasadas: {late}.', 'Constats d’audit non résolus : {findings}. CAPA ouvertes : {capas}, dont en retard : {late}.'],
   'Constatações em aberto': ['Open findings', 'Hallazgos abiertos', 'Constats ouverts'],
   'Visão geral de conformidade': ['Compliance overview', 'Visión general de cumplimiento', 'Vue d’ensemble de la conformité'],

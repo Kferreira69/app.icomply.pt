@@ -22,7 +22,23 @@ const FOOTER = 52;
 // Without ligatures "fi" stays two letters when the text of the PDF is searched or copied
 const PLAIN: any = { features: { liga: false, clig: false } };
 
-export async function reportPdf(report: ReportDoc): Promise<Buffer> {
+const NOT_IN_FONT = /(?![©®™])[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
+
+// French writes thousands with a narrow space the font does not have either.
+const THIN_SPACE = /[\u2007\u2009\u202F]/g;
+
+/** The font has no emojis: they would be drawn as empty boxes. The other formats keep them. */
+export const printable = <T>(value: T): T => {
+  if (typeof value === 'string') return value.replace(NOT_IN_FONT, '').replace(THIN_SPACE, '\u00A0') as T;
+  if (Array.isArray(value)) return value.map(printable) as T;
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, printable(v)])) as T;
+  }
+  return value;
+};
+
+export async function reportPdf(source: ReportDoc): Promise<Buffer> {
+  const report = printable(source);
   const tr = translator(report.lang);
   const pdfkit = await import('pdfkit');
   const PDFDocument = (pdfkit as any).default ?? pdfkit;
@@ -65,16 +81,21 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
     doc.text(fit(value, w), x, y, { width: w, align, lineBreak: false, ...PLAIN });
 
   // ── Cover band ──
-  doc.rect(0, 0, doc.page.width, 104).fill(BRAND);
+  // The title is written whole: a long one gets smaller letters and as many lines as it needs.
+  doc.font(B).fontSize(20);
+  const titleSize = doc.widthOfString(report.title, PLAIN) > width ? 15 : 20;
+  doc.fontSize(titleSize);
+  const more = Math.max(0, Math.ceil(doc.heightOfString(report.title, { width, ...PLAIN }) - doc.currentLineHeight()));
+  doc.rect(0, 0, doc.page.width, 104 + more).fill(BRAND);
   doc.font(B).fontSize(9).fillColor('#BFDBFE');
   oneLine('iComply', MARGIN, 22, width);
-  doc.font(B).fontSize(20).fillColor('#FFFFFF');
-  oneLine(report.title, MARGIN, 40, width);
+  doc.font(B).fontSize(titleSize).fillColor('#FFFFFF');
+  doc.text(report.title, MARGIN, 40, { width, ...PLAIN });
   doc.font(R).fontSize(9).fillColor('#DBEAFE');
-  oneLine(report.organization, MARGIN, 70, width);
-  oneLine(tr('Emitido em {when} (hora de Lisboa)', { when: tr.moment(report.generatedAt) }), MARGIN, 84, width);
+  oneLine(report.organization, MARGIN, 70 + more, width);
+  oneLine(tr('Emitido em {when} (hora de Lisboa)', { when: tr.moment(report.generatedAt) }), MARGIN, 84 + more, width);
   doc.x = MARGIN;
-  doc.y = 118;
+  doc.y = 118 + more;
   text(report.filters.map((f) => `${f.label}: ${f.value}`).join('   ·   '), 8.5, R, MUTED);
 
   const heading = (value: string, space = 70) => {
@@ -206,7 +227,7 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
       text(empty, 9, R, MUTED);
       return;
     }
-    const cut = (v: string) => (v.length > 420 ? `${v.slice(0, 419)}…` : v);
+    const cut = (v: string) => (v.length > 420 ? `${v.slice(0, 380)}… (${tr('texto completo no ficheiro Excel')})` : v);
     const all = rows.map((r) => r.map((c) => cut(String(c === '' || c === null || c === undefined ? '—' : c))));
     const widths = columnWidths(columns, all);
     const height = (cells: string[], font: string) => {
@@ -317,6 +338,7 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
 
 register({
   'Emitido em {when} (hora de Lisboa)': ['Issued on {when} (Lisbon time)', 'Emitido el {when} (hora de Lisboa)', 'Émis le {when} (heure de Lisbonne)'],
+  'texto completo no ficheiro Excel': ['full text in the Excel file', 'texto completo en el archivo Excel', 'texte complet dans le fichier Excel'],
   'Resumo executivo': ['Executive summary', 'Resumen ejecutivo', 'Synthèse'],
   'Como ler este relatório': ['How to read this report', 'Cómo leer este informe', 'Comment lire ce rapport'],
   'Confidencial': ['Confidential', 'Confidencial', 'Confidentiel'],

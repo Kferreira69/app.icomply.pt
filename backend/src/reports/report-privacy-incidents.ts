@@ -1,7 +1,8 @@
 // Data protection (GDPR) and incidents. The data protection report never carries the name or contact of a data
 // subject: a request is told apart by the start of its identifier.
 import { CLOSED_STATUSES } from '../gdpr/dsar-common';
-import { Ctx, document, inPeriod, periodFilter } from './report-context';
+import { finalReportDue } from '../nis2-incidents/nis2-deadlines';
+import { Ctx, document, inPeriod, notAfter, periodFilter } from './report-context';
 import { register, Tr } from './report-i18n';
 import { Bar, col, goodWhenZero, Kpi, percent, ReportDoc, Section, Tone } from './report-model';
 import { attentionBlock, countBars, groupBars } from './report-builders';
@@ -32,10 +33,10 @@ export const DSAR_STATUS_PT: Record<string, string> = {
 
 export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
   const { prisma, organizationId, tr, today, now } = c;
-  const until = c.to && { createdAt: { lte: c.to } };
+  // The record of processing and the impact assessments are the ones in force: the period is about what happened.
   const [activities, dpias, breaches, requests] = await Promise.all([
-    prisma.dataProcessingActivity.findMany({ where: { organizationId, ...until }, orderBy: { name: 'asc' } }),
-    prisma.dpia.findMany({ where: { organizationId, ...until }, include: { activity: { select: { name: true } } }, orderBy: { title: 'asc' } }),
+    prisma.dataProcessingActivity.findMany({ where: { organizationId }, orderBy: { name: 'asc' } }),
+    prisma.dpia.findMany({ where: { organizationId }, include: { activity: { select: { name: true } } }, orderBy: { title: 'asc' } }),
     prisma.breachNotification.findMany({ where: { organizationId }, orderBy: { discoveredAt: 'desc' } }),
     prisma.dataSubjectRequest.findMany({
       where: { organizationId },
@@ -44,17 +45,20 @@ export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
     }),
   ]);
 
-  const periodBreaches = breaches.filter((b) => inPeriod(c, b.discoveredAt) || b.status !== 'CLOSED');
-  const periodRequests = requests.filter((r) => inPeriod(c, r.receivedAt) || !CLOSED_STATUSES.includes(r.status));
+  const periodBreaches = breaches.filter((b) => inPeriod(c, b.discoveredAt) || (b.status !== 'CLOSED' && notAfter(c, b.discoveredAt)));
+  const periodRequests = requests.filter((r) => inPeriod(c, r.receivedAt) || (!CLOSED_STATUSES.includes(r.status) && notAfter(c, r.receivedAt)));
   const openBreaches = periodBreaches.filter((b) => b.status !== 'CLOSED');
   const late72 = periodBreaches.filter((b) => {
     const limit = b.discoveredAt.getTime() + 72 * HOUR;
     return b.supervisoryAuthorityNotifiedAt ? b.supervisoryAuthorityNotifiedAt.getTime() > limit : b.status !== 'CLOSED' && now.getTime() > limit;
   });
   const openRequests = periodRequests.filter((r) => !CLOSED_STATUSES.includes(r.status));
-  const overdueRequests = openRequests.filter((r) => r.dueAt < now);
-  const answered = periodRequests.filter((r) => r.respondedAt);
-  const onTime = answered.filter((r) => r.respondedAt! <= r.dueAt);
+  // The day of the deadline still counts in full, whatever the time stored in it.
+  const endOfDay = (d: Date) => new Date(new Date(d).setUTCHours(23, 59, 59, 999));
+  const overdueRequests = openRequests.filter((r) => r.dueAt < today);
+  // A request is answered once it is closed: one reopened keeps the date of the earlier answer.
+  const answered = periodRequests.filter((r) => r.respondedAt && CLOSED_STATUSES.includes(r.status));
+  const onTime = answered.filter((r) => r.respondedAt! <= endOfDay(r.dueAt));
   const days = answered.length
     ? Math.round(answered.reduce((s, r) => s + (r.respondedAt!.getTime() - r.receivedAt.getTime()), 0) / answered.length / (24 * HOUR))
     : null;
@@ -144,7 +148,7 @@ export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
           rows: periodRequests.map((r) => [
             r.id.slice(0, 8), tr.label(DSAR_TYPE_PT, r.requestType), tr.day(r.receivedAt), `${tr.day(r.dueAt)}${r.extendedAt ? ` (${tr('prorrogado')})` : ''}`, tr.day(r.respondedAt),
             tr.label(DSAR_STATUS_PT, r.status),
-            r.respondedAt ? tr(r.respondedAt <= r.dueAt ? 'Sim' : 'Não') : !CLOSED_STATUSES.includes(r.status) && r.dueAt < now ? tr('Não') : '—',
+            answered.includes(r) ? tr(r.respondedAt! <= endOfDay(r.dueAt) ? 'Sim' : 'Não') : !CLOSED_STATUSES.includes(r.status) && r.dueAt < today ? tr('Não') : '—',
           ]),
           empty: tr('Sem pedidos.'),
         },
@@ -153,7 +157,7 @@ export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
   ];
 
   return document(c, 'GDPR_STATUS', { summary, kpis, sections }, [periodFilter(c)], [
-    tr('O período aplica-se a violações e pedidos; os que continuam em aberto aparecem sempre.'),
+    tr('O período aplica-se a violações e pedidos, incluindo os anteriores ainda em aberto. O registo de tratamentos e as avaliações de impacto são os atuais.'),
     tr('O relatório não inclui o nome nem o contacto dos titulares dos dados.'),
   ]);
 }
@@ -198,18 +202,24 @@ function monthly(dates: Date[], tr: Tr): Bar[] {
   return [...counts].sort(([a], [b]) => a.localeCompare(b)).slice(-12).map(([key, value]) => ({ label: month.format(new Date(`${key}-01T00:00:00Z`)), value }));
 }
 
-export async function incidentReport(c: Ctx): Promise<ReportDoc> {
+/** The three registers of incidents; each one is also the module needed to read it. */
+export const INCIDENT_PARTS = ['nis2', 'dora', 'itsm'] as const;
+export type IncidentPart = (typeof INCIDENT_PARTS)[number];
+const PART_PT: Record<IncidentPart, string> = { nis2: 'NIS2', dora: 'DORA', itsm: 'Operação de TI' };
+
+export async function incidentReport(c: Ctx, parts: readonly string[] = INCIDENT_PARTS): Promise<ReportDoc> {
   const { prisma, organizationId, tr, now } = c;
+  const has = (part: IncidentPart) => parts.includes(part);
   const [allNis2, allDora, allItsm] = await Promise.all([
-    prisma.nis2IncidentNotification.findMany({ where: { organizationId }, orderBy: { detectionDate: 'desc' } }),
-    prisma.doraIncident.findMany({ where: { organizationId }, orderBy: { detectedAt: 'desc' } }),
-    prisma.itsmIncident.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } }),
+    has('nis2') ? prisma.nis2IncidentNotification.findMany({ where: { organizationId }, orderBy: { detectionDate: 'desc' } }) : [],
+    has('dora') ? prisma.doraIncident.findMany({ where: { organizationId }, orderBy: { detectedAt: 'desc' } }) : [],
+    has('itsm') ? prisma.itsmIncident.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } }) : [],
   ]);
   const itsmOpen = (i: { status: string }) => !['RESOLVED', 'CLOSED', 'CANCELLED'].includes(i.status);
   const doraOpen = (i: { status: string }) => !['RESOLVED', 'CLOSED'].includes(i.status);
-  const nis2 = allNis2.filter((i) => inPeriod(c, i.detectionDate) || !['FINAL_REPORT_SENT', 'CLOSED'].includes(i.status));
-  const dora = allDora.filter((i) => inPeriod(c, i.detectedAt) || doraOpen(i));
-  const itsm = allItsm.filter((i) => inPeriod(c, i.createdAt) || itsmOpen(i));
+  const nis2 = allNis2.filter((i) => inPeriod(c, i.detectionDate) || (!['FINAL_REPORT_SENT', 'CLOSED'].includes(i.status) && notAfter(c, i.detectionDate)));
+  const dora = allDora.filter((i) => inPeriod(c, i.detectedAt) || (doraOpen(i) && notAfter(c, i.detectedAt)));
+  const itsm = allItsm.filter((i) => inPeriod(c, i.createdAt) || (itsmOpen(i) && notAfter(c, i.createdAt)));
 
   const deadlines = nis2.map((i) => {
     const at = i.detectionDate.getTime();
@@ -217,34 +227,42 @@ export async function incidentReport(c: Ctx): Promise<ReportDoc> {
       incident: i,
       early: noticeState(i.earlyWarningAt, new Date(at + 24 * HOUR), now),
       initial: noticeState(i.initialReportAt, new Date(at + 72 * HOUR), now),
-      final: noticeState(i.finalReportAt, new Date(at + 30 * 24 * HOUR), now),
+      final: noticeState(i.finalReportAt, finalReportDue(i.detectionDate, i.initialReportAt), now),
     };
   });
   // A closed incident with no notice may not have needed one: only open ones count as missing.
   const missed = deadlines.filter((d) => [d.early, d.initial, d.final].some((s) => s === 'LATE' || (s === 'MISSING' && d.incident.status !== 'CLOSED')));
   const breached = itsm.filter((i) => i.slaBreached);
+  // Service levels are only said when some incident carries the mark: a "no" nobody recorded would mislead.
+  const marked = breached.length > 0;
   const mttr = hours(itsm.map((i) => ({ start: i.createdAt, end: i.resolvedAt ?? i.closedAt })));
   const doraHours = hours(dora.map((i) => ({ start: i.detectedAt, end: i.resolvedAt })));
   const loss = dora.reduce((s, i) => s + (i.estimatedLoss ?? 0), 0);
   const total = nis2.length + dora.length + itsm.length;
   const open = nis2.filter((i) => !['FINAL_REPORT_SENT', 'CLOSED'].includes(i.status)).length + dora.filter(doraOpen).length + itsm.filter(itsmOpen).length;
 
+  const counted = { nis2: nis2.length, dora: dora.length, itsm: itsm.length };
+  const perPart = INCIDENT_PARTS.filter(has).map((p) => `${tr(PART_PT[p])}: ${counted[p]}`).join('; ');
   const summary = total
     ? [
-        tr('Incidentes no âmbito: {total} (NIS2: {nis2}; DORA: {dora}; operação de TI: {itsm}). Em aberto: {open}.', { total, nis2: nis2.length, dora: dora.length, itsm: itsm.length, open }),
-        tr('Incidentes NIS2 com alguma notificação fora do prazo ou em falta: {n}.', { n: missed.length }),
-        tr('Incidentes de TI com o nível de serviço ultrapassado: {n}.', { n: breached.length }),
+        tr('Incidentes no âmbito: {total} ({parts}). Em aberto: {open}.', { total, parts: perPart, open }),
+        ...(has('nis2') ? [tr('Incidentes NIS2 com alguma notificação fora do prazo ou em falta: {n}.', { n: missed.length })] : []),
+        ...(marked ? [tr('Incidentes de TI com o nível de serviço ultrapassado: {n}.', { n: breached.length })] : []),
       ]
     : [tr('Não há incidentes registados no âmbito escolhido.')];
 
   const kpis: Kpi[] = [
     { label: tr('Incidentes'), value: total },
     { label: tr('Em aberto'), value: open, tone: goodWhenZero(open) },
-    { label: tr('Prazos NIS2 falhados'), value: missed.length, tone: goodWhenZero(missed.length, 'critical') },
-    { label: tr('SLA ultrapassado'), value: breached.length, tone: goodWhenZero(breached.length, 'serious') },
-    { label: tr('Resolução média (TI)'), value: mttr === null ? '—' : tr('{n} h', { n: mttr }) },
-    { label: tr('Resolução média (DORA)'), value: doraHours === null ? '—' : tr('{n} h', { n: doraHours }) },
+    ...(has('nis2') ? [{ label: tr('Prazos NIS2 falhados'), value: missed.length, tone: goodWhenZero(missed.length, 'critical') }] : []),
+    ...(marked ? [{ label: tr('SLA ultrapassado'), value: breached.length, tone: goodWhenZero(breached.length, 'serious') }] : []),
+    ...(has('itsm') ? [{ label: tr('Resolução média (TI)'), value: mttr === null ? '—' : tr('{n} h', { n: mttr }) }] : []),
+    ...(has('dora') ? [{ label: tr('Resolução média (DORA)'), value: doraHours === null ? '—' : tr('{n} h', { n: doraHours }) }] : []),
   ];
+
+  // A closed incident with a notice never sent may not have needed one: it is neither "missing" nor a bar.
+  const notice = (state: keyof typeof NOTICE_PT, status: string) => (state === 'MISSING' && status === 'CLOSED' ? '—' : tr(NOTICE_PT[state]));
+  const money = new Intl.NumberFormat(tr.lang === 'pt' ? 'pt-PT' : tr.lang, { maximumFractionDigits: 2 });
 
   const stateTone: Record<string, Tone> = { ON_TIME: 'good', LATE: 'serious', MISSING: 'critical', RUNNING: 'neutral' };
   const sections: Section[] = [
@@ -261,15 +279,15 @@ export async function incidentReport(c: Ctx): Promise<ReportDoc> {
       blocks: !deadlines.length ? [{ kind: 'text', text: tr('Sem incidentes NIS2.') }] : [
         {
           kind: 'bars', title: tr('Alerta precoce (24 horas)'),
-          bars: Object.entries(NOTICE_PT).map(([k, name]) => ({ label: tr(name), value: deadlines.filter((d) => d.early === k).length, tone: stateTone[k] })).filter((b) => b.value > 0),
+          bars: Object.entries(NOTICE_PT).map(([k, name]) => ({ label: tr(name), value: deadlines.filter((d) => d.early === k && !(k === 'MISSING' && d.incident.status === 'CLOSED')).length, tone: stateTone[k] })).filter((b) => b.value > 0),
           empty: tr('Sem incidentes NIS2.'),
         },
         {
           kind: 'table',
-          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.4), col(tr('Detetado em'), 1.1), col(tr('Gravidade'), 1.1), col(tr('Alerta precoce (24 h)'), 1.1), col(tr('Notificação (72 h)'), 1.1), col(tr('Relatório final (30 dias)'), 1.1), col(tr('Estado'), 1.4)],
+          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.4), col(tr('Detetado em'), 1.1), col(tr('Gravidade'), 1.1), col(tr('Alerta precoce (24 h)'), 1.1), col(tr('Notificação (72 h)'), 1.1), col(tr('Relatório final (1 mês)'), 1.1), col(tr('Estado'), 1.4)],
           rows: deadlines.map((d) => [
             d.incident.incidentRef, d.incident.title, tr.day(d.incident.detectionDate), tr.label(NIS2_SEVERITY_PT, d.incident.severity),
-            tr(NOTICE_PT[d.early]), tr(NOTICE_PT[d.initial]), tr(NOTICE_PT[d.final]), tr.label(NIS2_STATUS_PT, d.incident.status),
+            notice(d.early, d.incident.status), notice(d.initial, d.incident.status), notice(d.final, d.incident.status), tr.label(NIS2_STATUS_PT, d.incident.status),
           ]),
           empty: tr('Sem incidentes NIS2.'),
         },
@@ -285,7 +303,7 @@ export async function incidentReport(c: Ctx): Promise<ReportDoc> {
           rows: dora.map((i) => [i.title, tr.day(i.detectedAt), tr.label(DORA_SEVERITY_PT, i.severity), tr.label(DORA_STATUS_PT, i.status), tr(i.reportedToRegulator ? 'Sim' : 'Não'), tr.day(i.resolvedAt), i.estimatedLoss ?? '—']),
           empty: tr('Sem incidentes DORA.'),
         },
-        ...(loss ? [{ kind: 'text' as const, text: tr('Perda estimada total: {value} €.', { value: Math.round(loss) }) }] : []),
+        ...(loss ? [{ kind: 'text' as const, text: tr('Perda estimada total: {value} €.', { value: money.format(loss) }) }] : []),
       ],
     },
     {
@@ -295,17 +313,25 @@ export async function incidentReport(c: Ctx): Promise<ReportDoc> {
         { kind: 'bars', title: tr('Por categoria'), bars: groupBars(itsm, (i) => tr.label(ITSM_CATEGORY_PT, i.category)), empty: tr('Sem incidentes de TI.') },
         {
           kind: 'table',
-          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.8), col(tr('Aberto em'), 1.1), col(tr('Prioridade'), 0.8), col(tr('Estado'), 1.1), col(tr('Resolvido em'), 1.1), col(tr('SLA ultrapassado'), 1)],
-          rows: itsm.map((i) => [i.incidentId, i.title, tr.day(i.createdAt), i.priority, tr.label(ITSM_STATUS_PT, i.status), tr.day(i.resolvedAt ?? i.closedAt), tr(i.slaBreached ? 'Sim' : 'Não')]),
+          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.8), col(tr('Aberto em'), 1.1), col(tr('Prioridade'), 0.8), col(tr('Estado'), 1.1), col(tr('Resolvido em'), 1.1), ...(marked ? [col(tr('SLA ultrapassado'), 1)] : [])],
+          rows: itsm.map((i) => [i.incidentId, i.title, tr.day(i.createdAt), i.priority, tr.label(ITSM_STATUS_PT, i.status), tr.day(i.resolvedAt ?? i.closedAt), ...(marked ? [tr(i.slaBreached ? 'Sim' : 'Não')] : [])]),
           empty: tr('Sem incidentes de TI.'),
         },
       ],
     },
   ];
 
-  return document(c, 'INCIDENT_REPORT', { summary, kpis, sections }, [periodFilter(c)], [
-    tr('O período aplica-se à data de deteção; os incidentes em aberto aparecem sempre.'),
-    tr('Prazos NIS2 contados desde a deteção: alerta precoce 24 horas, notificação 72 horas, relatório final 30 dias.'),
+  const kept = INCIDENT_PARTS.filter(has).map((p) => tr(PART_PT[p]));
+  const left = INCIDENT_PARTS.filter((p) => !has(p)).map((p) => tr(PART_PT[p]));
+  const titles = new Set(kept);
+  return document(c, 'INCIDENT_REPORT', {
+    summary,
+    kpis,
+    sections: sections.filter((s) => s.title === tr('Evolução') || titles.has(s.title)),
+  }, [periodFilter(c)], [
+    tr('O período aplica-se à data de deteção; os incidentes anteriores ainda em aberto também aparecem.'),
+    ...(has('nis2') ? [tr('Prazos NIS2: alerta precoce 24 horas e notificação 72 horas após a deteção; relatório final um mês após a notificação.')] : []),
+    ...(left.length ? [tr('Ficam de fora, por falta de acesso ao módulo: {parts}.', { parts: left.join(', ') })] : []),
   ]);
 }
 
@@ -384,7 +410,7 @@ register({
   'Recebido em': ['Received on', 'Recibida el', 'Reçue le'],
   'Prazo cumprido': ['On time', 'En plazo', 'Dans les délais'],
   'prorrogado': ['extended', 'prorrogado', 'prolongé'],
-  'O período aplica-se a violações e pedidos; os que continuam em aberto aparecem sempre.': ['The period applies to breaches and requests; the ones still open always appear.', 'El periodo se aplica a brechas y solicitudes; las que siguen abiertas aparecen siempre.', 'La période s’applique aux violations et aux demandes ; celles encore ouvertes apparaissent toujours.'],
+  'O período aplica-se a violações e pedidos, incluindo os anteriores ainda em aberto. O registo de tratamentos e as avaliações de impacto são os atuais.': ['The period applies to breaches and requests, including earlier ones still open. The record of processing and the impact assessments are the current ones.', 'El periodo se aplica a brechas y solicitudes, incluidas las anteriores aún abiertas. El registro de tratamientos y las evaluaciones de impacto son los actuales.', 'La période s’applique aux violations et aux demandes, y compris les plus anciennes encore ouvertes. Le registre des traitements et les analyses d’impact sont les actuels.'],
   'O relatório não inclui o nome nem o contacto dos titulares dos dados.': ['The report includes neither the name nor the contact of the data subjects.', 'El informe no incluye el nombre ni el contacto de los interesados.', 'Le rapport n’inclut ni le nom ni les coordonnées des personnes concernées.'],
   'Significativa': ['Significant', 'Significativa', 'Significatif'],
   'Alerta precoce enviado': ['Early warning sent', 'Alerta temprana enviada', 'Alerte précoce envoyée'],
@@ -411,7 +437,8 @@ register({
   'No prazo': ['On time', 'En plazo', 'Dans les délais'],
   'Fora do prazo': ['Late', 'Fuera de plazo', 'Hors délai'],
   'A decorrer': ['Running', 'En plazo abierto', 'Délai en cours'],
-  'Incidentes no âmbito: {total} (NIS2: {nis2}; DORA: {dora}; operação de TI: {itsm}). Em aberto: {open}.': ['Incidents in scope: {total} (NIS2: {nis2}; DORA: {dora}; IT operations: {itsm}). Open: {open}.', 'Incidentes en el alcance: {total} (NIS2: {nis2}; DORA: {dora}; operación de TI: {itsm}). Abiertos: {open}.', 'Incidents dans le périmètre : {total} (NIS2 : {nis2} ; DORA : {dora} ; exploitation informatique : {itsm}). Ouverts : {open}.'],
+  'Incidentes no âmbito: {total} ({parts}). Em aberto: {open}.': ['Incidents in scope: {total} ({parts}). Open: {open}.', 'Incidentes en el alcance: {total} ({parts}). Abiertos: {open}.', 'Incidents dans le périmètre : {total} ({parts}). Ouverts : {open}.'],
+  'Ficam de fora, por falta de acesso ao módulo: {parts}.': ['Left out, for lack of access to the module: {parts}.', 'Quedan fuera, por falta de acceso al módulo: {parts}.', 'Exclus, faute d’accès au module : {parts}.'],
   'Incidentes NIS2 com alguma notificação fora do prazo ou em falta: {n}.': ['NIS2 incidents with a late or missing notice: {n}.', 'Incidentes NIS2 con alguna notificación fuera de plazo o pendiente: {n}.', 'Incidents NIS2 avec une notification tardive ou manquante : {n}.'],
   'Incidentes de TI com o nível de serviço ultrapassado: {n}.': ['IT incidents that breached the service level: {n}.', 'Incidentes de TI con el nivel de servicio superado: {n}.', 'Incidents informatiques ayant dépassé le niveau de service : {n}.'],
   'Não há incidentes registados no âmbito escolhido.': ['No incidents recorded in the chosen scope.', 'No hay incidentes registrados en el alcance elegido.', 'Aucun incident enregistré dans le périmètre choisi.'],
@@ -431,7 +458,7 @@ register({
   'Detetado em': ['Detected on', 'Detectado el', 'Détecté le'],
   'Alerta precoce (24 h)': ['Early warning (24 h)', 'Alerta temprana (24 h)', 'Alerte précoce (24 h)'],
   'Notificação (72 h)': ['Notification (72 h)', 'Notificación (72 h)', 'Notification (72 h)'],
-  'Relatório final (30 dias)': ['Final report (30 days)', 'Informe final (30 días)', 'Rapport final (30 jours)'],
+  'Relatório final (1 mês)': ['Final report (1 month)', 'Informe final (1 mes)', 'Rapport final (1 mois)'],
   'Sem incidentes DORA.': ['No DORA incidents.', 'Sin incidentes DORA.', 'Aucun incident DORA.'],
   'Reportado ao regulador': ['Reported to the regulator', 'Comunicado al regulador', 'Signalé au régulateur'],
   'Resolvido em': ['Resolved on', 'Resuelto el', 'Résolu le'],
@@ -442,6 +469,6 @@ register({
   'Sem incidentes de TI.': ['No IT incidents.', 'Sin incidentes de TI.', 'Aucun incident informatique.'],
   'Por categoria': ['By category', 'Por categoría', 'Par catégorie'],
   'Aberto em': ['Opened on', 'Abierto el', 'Ouvert le'],
-  'O período aplica-se à data de deteção; os incidentes em aberto aparecem sempre.': ['The period applies to the detection date; open incidents always appear.', 'El periodo se aplica a la fecha de detección; los incidentes abiertos aparecen siempre.', 'La période s’applique à la date de détection ; les incidents ouverts apparaissent toujours.'],
-  'Prazos NIS2 contados desde a deteção: alerta precoce 24 horas, notificação 72 horas, relatório final 30 dias.': ['NIS2 deadlines counted from detection: early warning 24 hours, notification 72 hours, final report 30 days.', 'Plazos NIS2 contados desde la detección: alerta temprana 24 horas, notificación 72 horas, informe final 30 días.', 'Délais NIS2 comptés à partir de la détection : alerte précoce 24 heures, notification 72 heures, rapport final 30 jours.'],
+  'O período aplica-se à data de deteção; os incidentes anteriores ainda em aberto também aparecem.': ['The period applies to the detection date; earlier incidents still open also appear.', 'El periodo se aplica a la fecha de detección; los incidentes anteriores aún abiertos también aparecen.', 'La période s’applique à la date de détection ; les incidents antérieurs encore ouverts apparaissent aussi.'],
+  'Prazos NIS2: alerta precoce 24 horas e notificação 72 horas após a deteção; relatório final um mês após a notificação.': ['NIS2 deadlines: early warning 24 hours and notification 72 hours after detection; final report one month after the notification.', 'Plazos NIS2: alerta temprana 24 horas y notificación 72 horas tras la detección; informe final un mes después de la notificación.', 'Délais NIS2 : alerte précoce 24 heures et notification 72 heures après la détection ; rapport final un mois après la notification.'],
 });

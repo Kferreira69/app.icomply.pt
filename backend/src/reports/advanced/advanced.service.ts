@@ -5,7 +5,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { ComplianceMetricsService } from '../../common/services/compliance-metrics.service';
 import { LicensingService } from '../../licensing/licensing.service';
 import { PermissionsService } from '../../permissions/permissions.service';
-import { analyse } from '../report-builders';
+import { analyse, completedOn } from '../report-builders';
 import { loadDataset } from '../report-data';
 import { Tr, translator } from '../report-i18n';
 import {
@@ -14,7 +14,7 @@ import {
 } from '../report-model';
 import {
   change, compareDate, dayOf, parseConfig, parseName, pickBaseline, COMPARISONS, INDICATORS, INDICATOR_KEYS, MAX_ROWS,
-  REPORTING_ADDON_KEY, SECTION_MODULE, SECTIONS, Comparison, IndicatorKey, ReportConfig, SectionConfig, Values,
+  REPORTING_ADDON_KEY, configModules, SECTIONS, Comparison, IndicatorKey, ReportConfig, SectionConfig, Values,
 } from './advanced-rules';
 
 export interface IndicatorResult {
@@ -71,10 +71,10 @@ export class AdvancedReportingService {
     if (!(await this.hasAddon(organizationId))) throw new ForbiddenException('Disponível com o add-on Advanced Reporting.');
   }
 
-  /** The lists a person may put in a report: the ones of the modules they can read. */
+  /** What a person may put in a report: the lists and indicators of the modules they can read. */
   async assertSections(userId: string, config: ReportConfig) {
     const levels = await this.permissions.getUserPermissions(userId);
-    if (config.sections.some((s) => !(levels[SECTION_MODULE[s.key]] >= 1))) {
+    if (configModules(config).some((m) => !(levels[m] >= 1))) {
       throw new ForbiddenException('Não tem acesso a um dos módulos deste relatório.');
     }
   }
@@ -143,8 +143,10 @@ export class AdvancedReportingService {
   }
 
   // Schedules that sent this report keep existing, switched off.
-  async remove(organizationId: string, id: string) {
+  async remove(organizationId: string, id: string, userId?: string) {
     const found = await this.find(organizationId, id);
+    // Only who could have made it may take it away.
+    if (userId) await this.assertSections(userId, found.config as unknown as ReportConfig);
     await this.prisma.reportSchedule.updateMany({ where: { organizationId, definitionId: id }, data: { isActive: false } });
     await this.prisma.reportDefinition.deleteMany({ where: { id, organizationId } });
     return found;
@@ -294,7 +296,7 @@ export class AdvancedReportingService {
         return {
           total,
           rows: list.map((a) => [
-            a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), tr.day(a.startDate), tr.day(a.completedAt ?? a.endDate),
+            a.title, tr.label(AUDIT_TYPE_PT, a.type), tr.label(AUDIT_STATUS_PT, a.status), tr.day(a.startDate), tr.day(completedOn(a) ?? a.endDate),
             a.leadAuditor || '—', String(a._count.findings),
           ]),
         };
