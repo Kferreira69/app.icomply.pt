@@ -2309,7 +2309,10 @@
       "noActive": "No active incidents with running deadlines.",
       "archive": "Archive — {count, plural, one {# closed incident} other {# closed incidents}}",
       "closed": "Closed",
-      "finalSent": "Final report sent"
+      "finalSent": "Final report sent",
+      "confirmRegister": "Record “{stage}” as sent? This record cannot be undone.",
+      "confirmFinal": "Record “{stage}” as sent? The incident moves to the archive and this record cannot be undone.",
+      "previousFirst": "Record the previous stage first."
     },
     "tabCompliance": "Compliance",
     "tabDeadlines": "Deadlines / Notifications"

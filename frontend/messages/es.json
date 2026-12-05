@@ -2309,7 +2309,10 @@
       "noActive": "No hay incidentes activos con plazos en curso.",
       "archive": "Archivo — {count, plural, one {# incidente cerrado} other {# incidentes cerrados}}",
       "closed": "Cerrado",
-      "finalSent": "Informe final enviado"
+      "finalSent": "Informe final enviado",
+      "confirmRegister": "¿Registrar «{stage}» como enviado? Este registro no se puede deshacer.",
+      "confirmFinal": "¿Registrar «{stage}» como enviado? El incidente pasa al archivo y este registro no se puede deshacer.",
+      "previousFirst": "Registre primero la etapa anterior."
     },
     "tabCompliance": "Cumplimiento",
     "tabDeadlines": "Plazos / Notificaciones"

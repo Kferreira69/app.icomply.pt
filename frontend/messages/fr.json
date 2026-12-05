@@ -2309,7 +2309,10 @@
       "noActive": "Aucun incident actif avec des délais en cours.",
       "archive": "Archives — {count, plural, one {# incident clos} other {# incidents clos}}",
       "closed": "Clos",
-      "finalSent": "Rapport final envoyé"
+      "finalSent": "Rapport final envoyé",
+      "confirmRegister": "Enregistrer « {stage} » comme envoyé ? Cet enregistrement ne peut pas être annulé.",
+      "confirmFinal": "Enregistrer « {stage} » comme envoyé ? L’incident passe aux archives et cet enregistrement ne peut pas être annulé.",
+      "previousFirst": "Enregistrez d’abord l’étape précédente."
     },
     "tabCompliance": "Conformité",
     "tabDeadlines": "Délais / Notifications"

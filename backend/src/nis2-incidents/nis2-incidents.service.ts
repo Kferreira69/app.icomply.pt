@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { date, oneOf, required, text, textList } from '../common/utils/input';
@@ -6,6 +6,12 @@ import { finalReportDue } from './nis2-deadlines';
 
 export const NIS2_INCIDENT_SEVERITIES = ['SIGNIFICANT', 'MAJOR', 'CRITICAL'] as const;
 const NIS2_SUBMISSION_TYPES = ['EARLY_WARNING', 'INITIAL_REPORT', 'FINAL_REPORT'] as const;
+// Article 23 notifications are recorded in this order, each of them once.
+const NIS2_STAGES = {
+  EARLY_WARNING:  { field: 'earlyWarningAt',  status: 'EARLY_WARNING_SENT' },
+  INITIAL_REPORT: { field: 'initialReportAt', status: 'INITIAL_REPORT_SENT' },
+  FINAL_REPORT:   { field: 'finalReportAt',   status: 'FINAL_REPORT_SENT' },
+} as const;
 // The submission workflow moves DRAFT → *_SENT by itself (submitNotification); the only status
 // a user may set by hand is closing the incident.
 const NIS2_MANUAL_STATUSES = ['CLOSED'] as const;
@@ -134,17 +140,22 @@ export class Nis2IncidentsService {
 
   async submitNotification(id: string, organizationId: string, rawType: 'EARLY_WARNING' | 'INITIAL_REPORT' | 'FINAL_REPORT') {
     const type = oneOf(rawType, NIS2_SUBMISSION_TYPES, 'Tipo de notificação');
-    await this.get(id, organizationId);
+    const incident = await this.get(id, organizationId);
+    const { field } = NIS2_STAGES[type];
+    if (incident[field]) throw new ConflictException('Esta notificação já está registada neste incidente');
+    if (type !== 'EARLY_WARNING' && !incident.earlyWarningAt) throw new ConflictException('Registe primeiro o alerta precoce');
+    if (type === 'FINAL_REPORT' && !incident.initialReportAt) throw new ConflictException('Registe primeiro o relatório inicial');
+
+    // The status is the furthest stage on record, so filling a gap never moves it back.
+    const reached = NIS2_SUBMISSION_TYPES.filter(t => t === type || incident[NIS2_STAGES[t].field]);
     const now = new Date();
-    const statusMap = {
-      EARLY_WARNING:  { field: 'earlyWarningAt',   status: 'EARLY_WARNING_SENT' },
-      INITIAL_REPORT: { field: 'initialReportAt',  status: 'INITIAL_REPORT_SENT' },
-      FINAL_REPORT:   { field: 'finalReportAt',    status: 'FINAL_REPORT_SENT' },
-    };
-    const { field, status } = statusMap[type];
     return (this.prisma as any).nis2IncidentNotification.update({
       where: { id },
-      data: { [field]: now, status, submittedAt: type === 'FINAL_REPORT' ? now : undefined },
+      data: {
+        [field]: now,
+        status: NIS2_STAGES[reached[reached.length - 1]].status,
+        submittedAt: type === 'FINAL_REPORT' ? now : undefined,
+      },
     });
   }
 

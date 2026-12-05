@@ -2309,7 +2309,10 @@
       "noActive": "Sem incidentes ativos com prazos a decorrer.",
       "archive": "Arquivo — {count, plural, one {# incidente encerrado} other {# incidentes encerrados}}",
       "closed": "Encerrado",
-      "finalSent": "Relatório Final Enviado"
+      "finalSent": "Relatório Final Enviado",
+      "confirmRegister": "Registar «{stage}» como enviado? Este registo não pode ser anulado.",
+      "confirmFinal": "Registar «{stage}» como enviado? O incidente passa para o arquivo e este registo não pode ser anulado.",
+      "previousFirst": "Registe primeiro a etapa anterior."
     },
     "tabCompliance": "Conformidade",
     "tabDeadlines": "Prazos / Notificações"
