@@ -29,13 +29,16 @@ concurrency:
   group: set-didit-env-${{ inputs.target }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   set:
     name: Set Didit env (${{ inputs.target }})
     runs-on: ubuntu-latest
     env:
-      DIDIT_API_KEY: ${{ secrets[format('DIDIT_API_KEY_{0}', inputs.target)] }}
-      DIDIT_WEBHOOK_SECRET: ${{ secrets[format('DIDIT_WEBHOOK_SECRET_{0}', inputs.target)] }}
+      DIDIT_API_KEY: ${{ inputs.target == 'DEV' && secrets.DIDIT_API_KEY_DEV || inputs.target == 'STAGING' && secrets.DIDIT_API_KEY_STAGING || inputs.target == 'PROD' && secrets.DIDIT_API_KEY_PROD || '' }}
+      DIDIT_WEBHOOK_SECRET: ${{ inputs.target == 'DEV' && secrets.DIDIT_WEBHOOK_SECRET_DEV || inputs.target == 'STAGING' && secrets.DIDIT_WEBHOOK_SECRET_STAGING || inputs.target == 'PROD' && secrets.DIDIT_WEBHOOK_SECRET_PROD || '' }}
       DIDIT_WORKFLOW_KYC: ${{ inputs.workflow_kyc }}
       DIDIT_WORKFLOW_KYB: ${{ inputs.workflow_kyb }}
       TARGET: ${{ inputs.target }}

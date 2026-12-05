@@ -93,7 +93,7 @@ export class SumsubProviderService implements KycProvider {
   }
 
   async verifyIndividual(input: IndividualVerificationInput): Promise<VerificationResult> {
-    const externalUserId = `icomply-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const externalUserId = `icomply-${crypto.randomUUID()}`;
     const data = await this.request('POST', `/resources/applicants?levelName=${this.levelIndividual}`, {
       externalUserId,
       info: { country: input.country },
@@ -114,7 +114,7 @@ export class SumsubProviderService implements KycProvider {
   }
 
   async verifyBusiness(input: BusinessVerificationInput): Promise<VerificationResult> {
-    const externalUserId = `icomply-kyb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const externalUserId = `icomply-kyb-${crypto.randomUUID()}`;
     const data = await this.request('POST', `/resources/applicants?levelName=${this.levelBusiness}`, {
       externalUserId,
       type: 'company',
