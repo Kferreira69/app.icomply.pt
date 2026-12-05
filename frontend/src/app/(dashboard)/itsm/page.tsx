@@ -380,10 +380,12 @@ export default function ItsmPage() {
           <div className="w-10 h-10 bg-sky-600 rounded-xl flex items-center justify-center"><Settings className="w-5 h-5 text-white" /></div>
           <div><h1 className="text-2xl font-bold text-gray-900">{tr('title')}</h1><p className="text-sm text-gray-500">{tr('headerSubtitle')}</p></div>
         </div>
-        <Button onClick={() => setShowModal(tab)}>
-          <Plus className="w-4 h-4 mr-1.5" />
-          {tab === 'changes' ? tr('buttonNewChange') : tab === 'incidents' ? tr('buttonNewIncident') : tr('buttonNewProblem')}
-        </Button>
+        {can('itsm', 2) && (
+          <Button onClick={() => setShowModal(tab)}>
+            <Plus className="w-4 h-4 mr-1.5" />
+            {tab === 'changes' ? tr('buttonNewChange') : tab === 'incidents' ? tr('buttonNewIncident') : tr('buttonNewProblem')}
+          </Button>
+        )}
       </div>
 
       {/* Stats */}

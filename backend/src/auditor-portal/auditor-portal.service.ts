@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { StorageService } from '../common/storage/storage.service';
 import { EVIDENCE_FILE_GONE } from '../evidence/evidence.service';
+import { required } from '../common/utils/input';
 
 @Injectable()
 export class AuditorPortalService {
@@ -136,7 +137,7 @@ export class AuditorPortalService {
   async createRequest(token: string, dto: any) {
     const session = await this.openSession(token);
     return (this.prisma as any).auditorRequest.create({
-      data: { sessionId: session.id, type: dto.type || 'CLARIFICATION', subject: dto.subject, message: dto.message, entityType: dto.entityType, entityId: dto.entityId, status: 'OPEN' },
+      data: { sessionId: session.id, type: dto.type || 'CLARIFICATION', subject: required(dto?.subject, 'Assunto', 300), message: dto.message, entityType: dto.entityType, entityId: dto.entityId, status: 'OPEN' },
     });
   }
 

@@ -192,8 +192,8 @@ function IncidentModal({ incident, onClose, onSave }: {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('detectedAt')} *</label>
-              <input type="datetime-local" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                value={form.detectedAt} onChange={e => set('detectedAt', e.target.value)} />
+              <input type="datetime-local" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-500"
+                disabled={!!incident} value={form.detectedAt} onChange={e => set('detectedAt', e.target.value)} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('resolvedAt')}</label>

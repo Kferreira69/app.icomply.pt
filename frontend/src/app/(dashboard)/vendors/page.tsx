@@ -16,6 +16,7 @@ import { TemplatesTab } from '@/components/vendors/TemplatesTab';
 import { useVendorAddon } from '@/components/vendors/VendorAddon';
 import { HelpButton } from '@/components/help/HelpButton';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -474,6 +475,7 @@ function VendorAssessmentModal({
 // ── Assessments Tab ───────────────────────────────────────────────
 
 function AssessmentsTab({ vendors }: { vendors: any[] }) {
+  const canWrite = usePermissions().can('vendors', 2);
   const t = useTranslations('vendors');
   const locale = intlLocale(useLocale());
   const tCommon = useTranslations('common');
@@ -528,12 +530,14 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
             <option value="LOW">{t('riskLevels.LOW')}</option>
           </select>
         </div>
-        <button
-          onClick={() => { setEditAssessment(null); setShowModal(true); }}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
-        >
-          <Plus className="w-4 h-4" /> {t('newAssessment')}
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => { setEditAssessment(null); setShowModal(true); }}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+          >
+            <Plus className="w-4 h-4" /> {t('newAssessment')}
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -815,6 +819,7 @@ function exportCsv(
 type Tab = 'vendors' | 'assessments' | 'templates';
 
 export default function VendorsPage() {
+  const canWrite = usePermissions().can('vendors', 2);
   const t = useTranslations('vendors');
   const categoryLabel = useCategoryLabel();
   const locale = intlLocale(useLocale());
@@ -892,10 +897,12 @@ export default function VendorsPage() {
                 <Download className="w-4 h-4" />
                 {t('exportCsv')}
               </button>
-              <button onClick={() => { setEditVendor(null); setShowModal(true); }}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
-                <Plus className="w-4 h-4" /> {t('addVendor')}
-              </button>
+              {canWrite && (
+                <button onClick={() => { setEditVendor(null); setShowModal(true); }}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
+                  <Plus className="w-4 h-4" /> {t('addVendor')}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -998,7 +1005,7 @@ export default function VendorsPage() {
               title={t('noneRegistered')}
               description={t('noneRegisteredHint')}
               actionLabel={t('addVendorAction')}
-              onAction={() => { setEditVendor(null); setShowModal(true); }}
+              onAction={canWrite ? () => { setEditVendor(null); setShowModal(true); } : undefined}
             />
           ) : (
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
