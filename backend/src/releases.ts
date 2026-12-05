@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.58',
+    date: '2026-12-05',
+    title: 'Horas dos incidentes e nomes na matriz RACI',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Em DORA, NIS2 e nas formações do Canal de Denúncias, a hora escrita no formulário é a que fica registada, também no horário de verão.',
+          'Na matriz RACI e em O meu papel, cada registo aparece pelo nome em vez de um código.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.57',
     date: '2026-12-05',
     title: 'Aprovações, matriz RACI, perfis e denúncias',

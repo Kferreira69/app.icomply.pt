@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.58': {
+    title: "Horas de los incidentes y nombres en la matriz RACI",
+    items: [[
+      "En DORA, NIS2 y en las formaciones del Canal de Denuncias, la hora escrita en el formulario es la que queda registrada, también en horario de verano.",
+      "En la matriz RACI y en Mi papel, cada registro aparece por su nombre en lugar de un código.",
+    ]],
+  },
   '2026.12.57': {
     title: "Aprobaciones, matriz RACI, perfiles y denuncias",
     items: [[
