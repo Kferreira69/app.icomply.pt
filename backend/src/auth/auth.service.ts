@@ -14,6 +14,9 @@ import * as bcrypt from 'bcryptjs'; // kept for migrating legacy bcrypt hashes
 import { v4 as uuid } from 'uuid';
 import { authenticator } from 'otplib';
 import type { StringValue } from 'ms';
+
+// One 30-second step of tolerance each way (RFC 6238), so that a phone clock slightly out does not lock its owner out.
+authenticator.options = { window: 1 };
  
 const QRCode = require('qrcode') as { toDataURL: (text: string) => Promise<string> };
 import { LoginDto } from './dto/login.dto';

@@ -7,12 +7,13 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { AuditorPortalService } from './auditor-portal.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
+import { PermissionsService } from '../permissions/permissions.service';
 import { RequireModule } from '../permissions/require-module.decorator';
 
 @ApiTags('Auditor Portal')
 @Controller('auditor-portal')
 export class AuditorPortalController {
-  constructor(private svc: AuditorPortalService) {}
+  constructor(private svc: AuditorPortalService, private permissions: PermissionsService) {}
 
   // ── Authenticated (org management) ───────────────────────────
 
@@ -20,8 +21,9 @@ export class AuditorPortalController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('audits', 1)
   @Get('sessions')
-  listSessions(@CurrentUser('organizationId') orgId: string) {
-    return this.svc.listSessions(orgId);
+  async listSessions(@CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    const levels = await this.permissions.getUserPermissions(userId);
+    return this.svc.listSessions(orgId, (levels.audits ?? 0) >= 2);
   }
 
   @ApiBearerAuth('JWT')

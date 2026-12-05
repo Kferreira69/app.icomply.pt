@@ -9,6 +9,7 @@ import {
   ChevronDown, ExternalLink, AlertTriangle, FileText, BarChart2,
 } from 'lucide-react';
 import { cn, formatDate, formatRelative } from '@/lib/utils';
+import { usePermissions } from '@/hooks/use-permissions';
 
 const PERMISSIONS = ['EVIDENCE', 'CONTROLS', 'FINDINGS', 'POLICIES', 'RISKS'];
 
@@ -598,6 +599,8 @@ export default function AuditorSessionsPage() {
   const frameworkLabel = (fw: string) => (fw === 'GDPR' ? t('gdpr') : fw);
   const permissionLabel = (p: string) => (t.has(`permissions.${p}`) ? t(`permissions.${p}`) : p.toLowerCase());
   const qc = useQueryClient();
+  // Creating, sending and revoking accesses needs write access to audits.
+  const canManage = usePermissions().can('audits', 2);
   const [showNew, setShowNew] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [selectedSession, setSelectedSession] = useState<any | null>(null);
@@ -661,12 +664,14 @@ export default function AuditorSessionsPage() {
             <h1 className="text-2xl font-bold">{t('title')}</h1>
             <p className="text-gray-300 text-sm mt-1">{t('subtitle')}</p>
           </div>
-          <button
-            onClick={() => setShowNew(true)}
-            className="flex items-center gap-2 bg-white text-gray-900 px-4 py-2 rounded-xl text-sm font-bold hover:bg-gray-100"
-          >
-            <Plus className="w-4 h-4" /> {t('createAccess')}
-          </button>
+          {canManage && (
+            <button
+              onClick={() => setShowNew(true)}
+              className="flex items-center gap-2 bg-white text-gray-900 px-4 py-2 rounded-xl text-sm font-bold hover:bg-gray-100"
+            >
+              <Plus className="w-4 h-4" /> {t('createAccess')}
+            </button>
+          )}
         </div>
 
         {/* Stats row */}
@@ -690,12 +695,14 @@ export default function AuditorSessionsPage() {
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center justify-center py-16">
           <Shield className="w-12 h-12 text-gray-200 mb-4" />
           <p className="text-gray-400 font-medium">{t('noSessions')}</p>
-          <button
-            onClick={() => setShowNew(true)}
-            className="mt-4 flex items-center gap-2 bg-gray-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-900"
-          >
-            <Plus className="w-4 h-4" /> {t('createFirst')}
-          </button>
+          {canManage && (
+            <button
+              onClick={() => setShowNew(true)}
+              className="mt-4 flex items-center gap-2 bg-gray-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-900"
+            >
+              <Plus className="w-4 h-4" /> {t('createFirst')}
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -744,7 +751,7 @@ export default function AuditorSessionsPage() {
                     <ChevronDown className="w-3.5 h-3.5" /> {t('details')}
                   </button>
 
-                  <button
+                  {s.token && <button
                     onClick={() => copyLink(s.token)}
                     className={cn(
                       'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors',
@@ -756,9 +763,9 @@ export default function AuditorSessionsPage() {
                     ) : (
                       <><Copy className="w-3.5 h-3.5" /> {t('copyLink')}</>
                     )}
-                  </button>
+                  </button>}
 
-                  {s.isActive && (
+                  {s.isActive && canManage && (
                     <>
                       <button
                         onClick={() => resendMutation.mutate(s.id)}

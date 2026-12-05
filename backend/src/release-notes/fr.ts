@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.53': {
+    title: "Accès des auditeurs, clés des intégrations et code à deux facteurs",
+    items: [[
+      "Dans le Portail d’audit, les liens d’accès des auditeurs ne sont désormais disponibles que pour les personnes qui peuvent gérer les Audits.",
+      "Protection renforcée des clés des intégrations de preuves.",
+      "Le code à deux facteurs accepte désormais un petit écart d’horloge entre le téléphone et le serveur.",
+    ]],
+  },
   '2026.12.52': {
     title: "Réinitialiser et modifier le mot de passe",
     items: [[
