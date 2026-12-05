@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.50': {
+    title: "Código de dos factores al iniciar sesión",
+    items: [[
+      "Con la autenticación de dos factores activada, al iniciar sesión se pide ahora el código de la aplicación de autenticación.",
+      "Si pierde la aplicación de autenticación, pida al Administrador que restablezca la autenticación de dos factores en Usuarios.",
+    ]],
+  },
   '2026.12.49': {
     title: "Accesos más seguros",
     items: [[

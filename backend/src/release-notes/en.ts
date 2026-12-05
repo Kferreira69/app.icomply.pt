@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.50': {
+    title: "Two-factor code at sign-in",
+    items: [[
+      "With two-factor authentication turned on, signing in now asks for the code from your authenticator app.",
+      "If you lose your authenticator app, ask your Administrator to reset two-factor authentication under Users.",
+    ]],
+  },
   '2026.12.49': {
     title: "Stronger access security",
     items: [[

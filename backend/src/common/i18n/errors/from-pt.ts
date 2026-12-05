@@ -461,4 +461,5 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
   'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
   'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
+  'Para o seu próprio 2FA use a página de Segurança': ['For your own 2FA use the Security page', 'Para su propio 2FA use la página de Seguridad', 'Pour votre propre 2FA, utilisez la page Sécurité'],
 };

@@ -330,11 +330,16 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
     mutationFn: () => usersApi.resendInvite(user.id),
     onSuccess: () => setOpen(false),
   });
+  const isSelf = useAuthStore((s) => s.user?.id) === user.id;
+  const reset2FAMutation = useMutation({
+    mutationFn: () => usersApi.reset2FA(user.id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setOpen(false); },
+  });
 
   const handleOpen = () => {
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      const menuHeight = 220;
+      const menuHeight = user.totpEnabled ? 256 : 220;
       const spaceBelow = window.innerHeight - rect.bottom;
       const top = spaceBelow < menuHeight ? rect.top - menuHeight - 4 : rect.bottom + 4;
       setMenuPos({ top, right: window.innerWidth - rect.right });
@@ -392,6 +397,17 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
               >
                 <Mail className="w-4 h-4 text-gray-400" />
                 {t('resendInvite')}
+              </button>
+            )}
+
+            {user.totpEnabled && !isSelf && (
+              <button
+                onClick={() => { if (window.confirm(t('reset2faConfirm'))) reset2FAMutation.mutate(); }}
+                disabled={reset2FAMutation.isPending}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                <KeyRound className="w-4 h-4 text-gray-400" />
+                {t('reset2fa')}
               </button>
             )}
 
