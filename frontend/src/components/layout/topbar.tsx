@@ -25,6 +25,7 @@ const PATH_TO_KEY: Record<string, string> = {
   '/audits': 'audits',
   '/capa': 'capa',
   '/reports': 'reports',
+  '/board-reports': 'item.boardReports',
   '/excel-import': 'import',
   '/policies': 'policies',
   '/gdpr': 'gdpr',

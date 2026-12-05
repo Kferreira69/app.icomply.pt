@@ -29,38 +29,14 @@ const DAYS_OF_WEEK = ['mon', 'tue', 'wed', 'thu', 'fri'];
 
 const TIME_OPTIONS = ['08:00', '09:00', '10:00', '12:00', '17:00'];
 
-const LS_CHANNEL_KEY = 'notif_channel_prefs';
-const LS_DIGEST_KEY  = 'notif_digest_prefs';
-
-interface ChannelPrefs {
+interface Settings {
   emailEnabled: boolean;
   frequency: 'immediately' | 'daily' | 'weekly';
-}
-
-interface DigestPrefs {
   days: string[];
   time: string;
 }
 
-function loadChannelPrefs(): ChannelPrefs {
-  if (typeof window === 'undefined') return { emailEnabled: true, frequency: 'immediately' };
-  try {
-    const raw = localStorage.getItem(LS_CHANNEL_KEY);
-    return raw ? JSON.parse(raw) : { emailEnabled: true, frequency: 'immediately' };
-  } catch {
-    return { emailEnabled: true, frequency: 'immediately' };
-  }
-}
-
-function loadDigestPrefs(): DigestPrefs {
-  if (typeof window === 'undefined') return { days: ['mon'], time: '09:00' };
-  try {
-    const raw = localStorage.getItem(LS_DIGEST_KEY);
-    return raw ? JSON.parse(raw) : { days: ['mon'], time: '09:00' };
-  } catch {
-    return { days: ['mon'], time: '09:00' };
-  }
-}
+const INITIAL_SETTINGS: Settings = { emailEnabled: true, frequency: 'immediately', days: ['mon'], time: '09:00' };
 
 // ── Toggle component ──────────────────────────────────────────
 function Toggle({ checked, onChange, disabled, label }: { checked: boolean; onChange: () => void; disabled?: boolean; label: string }) {
@@ -91,41 +67,39 @@ export default function NotificationPreferencesPage() {
   const tr = useTranslations('notificationsPage');
   const qc = useQueryClient();
 
-  // Per-type prefs (from API)
+  // Per-type prefs and channel/digest settings, both kept on the server
   const [typedPrefs, setTypedPrefs] = useState<Record<string, { inApp: boolean; email: boolean }>>({});
-  // Channel & frequency prefs (localStorage)
-  const [channelPrefs, setChannelPrefs] = useState<ChannelPrefs>({ emailEnabled: true, frequency: 'immediately' });
-  // Digest schedule (localStorage)
-  const [digestPrefs, setDigestPrefs] = useState<DigestPrefs>({ days: ['mon'], time: '09:00' });
+  const [settings, setSettings] = useState<Settings>(INITIAL_SETTINGS);
 
   const [saved, setSaved] = useState(false);
 
-  // Load localStorage prefs on mount
-  useEffect(() => {
-    setChannelPrefs(loadChannelPrefs());
-    setDigestPrefs(loadDigestPrefs());
-  }, []);
-
-  // Load per-type prefs from API
-  const { isLoading } = useQuery({
+  const prefsQuery = useQuery({
     queryKey: ['notification-prefs'],
     queryFn: () => notificationsApi.getPreferences().then(r => r.data),
-    onSuccess: (data: any) => {
-      if (Array.isArray(data)) {
-        const map: Record<string, { inApp: boolean; email: boolean }> = {};
-        for (const p of data) map[p.type] = { inApp: p.inApp, email: p.email };
-        setTypedPrefs(map);
-      }
-    },
-  } as any);
+  });
+  const settingsQuery = useQuery({
+    queryKey: ['notification-settings'],
+    queryFn: () => notificationsApi.getSettings().then(r => r.data as Settings),
+  });
+  const isLoading = prefsQuery.isLoading || settingsQuery.isLoading;
+  // Saving over values that never arrived would replace the person's choices with the defaults.
+  const loadFailed = !isLoading && (!prefsQuery.data || !settingsQuery.data);
+
+  useEffect(() => {
+    if (!Array.isArray(prefsQuery.data)) return;
+    const map: Record<string, { inApp: boolean; email: boolean }> = {};
+    for (const p of prefsQuery.data) map[p.type] = { inApp: p.inApp, email: p.email };
+    setTypedPrefs(map);
+  }, [prefsQuery.data]);
+
+  useEffect(() => {
+    if (settingsQuery.data) setSettings(settingsQuery.data);
+  }, [settingsQuery.data]);
 
   const saveMutation = useMutation({
-    mutationFn: () => {
-      // Save channel/digest to localStorage
-      localStorage.setItem(LS_CHANNEL_KEY, JSON.stringify(channelPrefs));
-      localStorage.setItem(LS_DIGEST_KEY, JSON.stringify(digestPrefs));
-      // Save per-type prefs to API
-      return notificationsApi.updatePreferences(
+    mutationFn: async () => {
+      await notificationsApi.updateSettings(settings);
+      await notificationsApi.updatePreferences(
         NOTIFICATION_TYPES.map(t => ({
           type: t.type,
           ...(typedPrefs[t.type] || { inApp: t.defaultInApp, email: t.defaultEmail }),
@@ -134,6 +108,7 @@ export default function NotificationPreferencesPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['notification-prefs'] });
+      qc.invalidateQueries({ queryKey: ['notification-settings'] });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     },
@@ -146,7 +121,7 @@ export default function NotificationPreferencesPage() {
   };
 
   const toggleDay = (day: string) => {
-    setDigestPrefs(p => ({
+    setSettings(p => ({
       ...p,
       days: p.days.includes(day) ? p.days.filter(d => d !== day) : [...p.days, day],
     }));
@@ -187,8 +162,8 @@ export default function NotificationPreferencesPage() {
             </div>
             <Toggle
               label={tr('emailNotifications')}
-              checked={channelPrefs.emailEnabled}
-              onChange={() => setChannelPrefs(p => ({ ...p, emailEnabled: !p.emailEnabled }))}
+              checked={settings.emailEnabled}
+              onChange={() => setSettings(p => ({ ...p, emailEnabled: !p.emailEnabled }))}
             />
           </div>
 
@@ -217,7 +192,7 @@ export default function NotificationPreferencesPage() {
                   key={opt.value}
                   className={cn(
                     'flex items-start gap-2 flex-1 rounded-lg border p-3 cursor-pointer transition-colors',
-                    channelPrefs.frequency === opt.value
+                    settings.frequency === opt.value
                       ? 'border-primary bg-primary/5'
                       : 'border-gray-200 hover:border-gray-300',
                   )}
@@ -226,8 +201,8 @@ export default function NotificationPreferencesPage() {
                     type="radio"
                     name="frequency"
                     value={opt.value}
-                    checked={channelPrefs.frequency === opt.value}
-                    onChange={() => setChannelPrefs(p => ({ ...p, frequency: opt.value as ChannelPrefs['frequency'] }))}
+                    checked={settings.frequency === opt.value}
+                    onChange={() => setSettings(p => ({ ...p, frequency: opt.value as Settings['frequency'] }))}
                     className="mt-0.5 accent-primary"
                   />
                   <div>
@@ -300,7 +275,7 @@ export default function NotificationPreferencesPage() {
           </div>
         </div>
 
-        {channelPrefs.frequency !== 'weekly' && (
+        {settings.frequency !== 'weekly' && (
           <div className="mb-4 rounded-lg bg-amber-50 border border-amber-100 px-4 py-2.5 text-xs text-amber-700">
             {tr.rich('digestWarning', { strong: c => <strong>{c}</strong> })}
           </div>
@@ -317,7 +292,7 @@ export default function NotificationPreferencesPage() {
                 onClick={() => toggleDay(d)}
                 className={cn(
                   'w-10 h-10 rounded-lg text-sm font-medium transition-colors border',
-                  digestPrefs.days.includes(d)
+                  settings.days.includes(d)
                     ? 'bg-primary text-white border-primary'
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300',
                 )}
@@ -336,10 +311,10 @@ export default function NotificationPreferencesPage() {
               <button
                 key={t}
                 type="button"
-                onClick={() => setDigestPrefs(p => ({ ...p, time: t }))}
+                onClick={() => setSettings(p => ({ ...p, time: t }))}
                 className={cn(
                   'px-4 py-2 rounded-lg text-sm font-medium border transition-colors',
-                  digestPrefs.time === t
+                  settings.time === t
                     ? 'bg-primary text-white border-primary'
                     : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300',
                 )}
@@ -352,11 +327,14 @@ export default function NotificationPreferencesPage() {
       </div>
 
       {/* ── Save button ── */}
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {(loadFailed || saveMutation.isError) && (
+          <p role="alert" className="text-xs text-red-600">{loadFailed ? tr('loadError') : tr('saveError')}</p>
+        )}
         <button
           type="button"
           onClick={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending}
+          disabled={loadFailed || saveMutation.isPending}
           className="flex items-center gap-2 bg-primary text-white px-6 py-2.5 rounded-xl text-sm font-medium hover:bg-primary/90 disabled:opacity-50 shadow-sm transition-colors"
         >
           {saveMutation.isPending ? (

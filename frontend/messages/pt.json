@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Nota de alteração (o que mudou?)",
     "uploadVersion": "Carregar versão",
     "downloadVersion": "Descarregar esta versão",
-    "revertWarning": "Esta política está em revisão/aprovada. Alterar os anexos volta a colocá-la em rascunho e terá de ser aprovada de novo. Continuar?"
+    "revertWarning": "Esta política está em revisão/aprovada. Alterar os anexos volta a colocá-la em rascunho e terá de ser aprovada de novo. Continuar?",
+    "revertWarningContent": "Alterar o texto volta a colocar a política em rascunho e terá de ser aprovada de novo. Continuar?"
   },
   "projects": {
     "title": "Projetos",
@@ -1810,6 +1811,9 @@
     "newBreach": "Registar Violação de Dados",
     "breachTitlePlaceholder": "Ex: Exposição indevida de dados de clientes",
     "discoveredAt": "Data de Descoberta",
+    "authorityNotifiedAt": "Notificação à autoridade de controlo",
+    "authorityReference": "Referência dada pela autoridade",
+    "subjectsNotifiedAt": "Comunicação aos titulares",
     "severityLabel": "Severidade",
     "affectedSubjectsLabel": "Nº de Titulares Afetados",
     "affectedCategoriesLabel": "Categorias Afetadas (vírgula)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Medidas de Contenção",
     "rootCause": "Causa Raiz",
     "registerBreach": "Registar Violação",
+    "breachSaveError": "Não foi possível guardar a violação de dados.",
     "deleteBreachConfirm": "Eliminar este registo?",
     "colName": "Nome",
     "colLegalBasis": "Base Legal",
@@ -2309,7 +2314,10 @@
       "noActive": "Sem incidentes ativos com prazos a decorrer.",
       "archive": "Arquivo — {count, plural, one {# incidente encerrado} other {# incidentes encerrados}}",
       "closed": "Encerrado",
-      "finalSent": "Relatório Final Enviado"
+      "finalSent": "Relatório Final Enviado",
+      "confirmRegister": "Registar «{stage}» como enviado? Este registo não pode ser anulado.",
+      "confirmFinal": "Registar «{stage}» como enviado? O incidente passa para o arquivo e este registo não pode ser anulado.",
+      "previousFirst": "Registe primeiro a etapa anterior."
     },
     "tabCompliance": "Conformidade",
     "tabDeadlines": "Prazos / Notificações"
@@ -3617,6 +3625,7 @@
     "subjectName": "Nome do Titular",
     "subjectEmail": "Email do Titular",
     "receivedAt": "Recebido",
+    "receivedDate": "Data de receção",
     "dueAt": "Prazo",
     "status": "Estado",
     "description": "Descrição",
@@ -3731,6 +3740,7 @@
     "historyTitle": "Histórico",
     "historyEmpty": "Sem registos.",
     "event_CREATED": "Pedido registado",
+    "event_RECEIVED_CHANGED": "Data de receção alterada",
     "event_STATUS_CHANGED": "Estado alterado",
     "event_DUE_CHANGED": "Prazo alterado",
     "event_HANDLER_CHANGED": "Responsável alterado",
@@ -6531,7 +6541,8 @@
     "saved": "Guardado!",
     "save": "Guardar",
     "baseNote": "<strong>Nota:</strong> Os roles personalizados complementam os roles base (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Utilize-os para criar permissões granulares por domínio de governance.",
-    "cycleNote": "<strong>Ciclo de permissão:</strong> Sem Acesso (—) → Leitura (R) → Leitura+Escrita (RW) → Sem Acesso"
+    "cycleNote": "<strong>Ciclo de permissão:</strong> Sem Acesso (—) → Leitura (R) → Leitura+Escrita (RW) → Sem Acesso",
+    "saveError": "Não foi possível guardar. Tente novamente."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6655,9 @@
     "sendTime": "Hora de envio",
     "saved": "Guardado!",
     "save": "Guardar preferências",
-    "smtpNote": "<strong>Nota:</strong> As notificações por email requerem que o SMTP esteja configurado no servidor. As notificações in-app são sempre entregues independentemente das preferências de email."
+    "smtpNote": "<strong>Nota:</strong> As notificações por email requerem que o SMTP esteja configurado no servidor. As notificações in-app são sempre entregues independentemente das preferências de email.",
+    "saveError": "Não foi possível guardar. Tente novamente.",
+    "loadError": "Não foi possível carregar as suas preferências. Recarregue a página."
   },
   "userPermissions": {
     "group": {

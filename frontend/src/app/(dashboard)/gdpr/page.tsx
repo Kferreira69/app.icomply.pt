@@ -170,7 +170,13 @@ function ActivityModal({ onClose, onSave, initial }: { onClose: () => void; onSa
 }
 
 // ── Modal: Breach Notification ────────────────────────────────
-function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave: (d: any) => void; initial?: any }) {
+/** The value of a datetime-local field is the local time of the browser, not UTC. */
+function localDateTime(value?: string | null): string {
+  const d = value ? new Date(value) : new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function BreachModal({ onClose, onSave, initial, error }: { onClose: () => void; onSave: (d: any) => void; initial?: any; error?: string | null }) {
   const t = useTranslations('gdpr');
   const tCommon = useTranslations('common');
 
@@ -191,7 +197,10 @@ function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave
   const [form, setForm] = useState({
     title: initial?.title ?? '',
     description: initial?.description ?? '',
-    discoveredAt: initial?.discoveredAt ? initial.discoveredAt.slice(0, 16) : new Date().toISOString().slice(0, 16),
+    discoveredAt: localDateTime(initial?.discoveredAt),
+    supervisoryAuthorityNotifiedAt: initial?.supervisoryAuthorityNotifiedAt ? localDateTime(initial.supervisoryAuthorityNotifiedAt) : '',
+    supervisoryAuthorityReference: initial?.supervisoryAuthorityReference ?? '',
+    dataSubjectsNotifiedAt: initial?.dataSubjectsNotifiedAt ? localDateTime(initial.dataSubjectsNotifiedAt) : '',
     severity: initial?.severity ?? 'MEDIUM',
     affectedDataSubjects: initial?.affectedDataSubjects ?? '',
     affectedDataCategories: (initial?.affectedDataCategories ?? []).join(', '),
@@ -202,12 +211,17 @@ function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave
   const set = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
 
   function handleSave() {
-    if (!form.title || !form.description) return;
+    if (!form.title || !form.description || !form.discoveredAt) return;
+    // '' clears a date that was recorded by mistake
+    const instant = (v: string) => (v ? new Date(v).toISOString() : '');
     const splitCsv = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
     onSave({
       title: form.title,
       description: form.description,
       discoveredAt: new Date(form.discoveredAt).toISOString(),
+      supervisoryAuthorityNotifiedAt: instant(form.supervisoryAuthorityNotifiedAt),
+      supervisoryAuthorityReference: form.supervisoryAuthorityReference,
+      dataSubjectsNotifiedAt: instant(form.dataSubjectsNotifiedAt),
       severity: form.severity,
       affectedDataSubjects: form.affectedDataSubjects ? Number(form.affectedDataSubjects) : undefined,
       affectedDataCategories: splitCsv(form.affectedDataCategories),
@@ -253,6 +267,20 @@ function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave
               <input className="w-full border rounded-lg px-3 py-2 text-sm" value={form.affectedDataCategories} onChange={e => set('affectedDataCategories', e.target.value)} placeholder={t('affectedCategoriesPlaceholder') as string} />
             </div>
           </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="breach-authority-at">{t('authorityNotifiedAt')}</label>
+              <input id="breach-authority-at" type="datetime-local" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.supervisoryAuthorityNotifiedAt} onChange={e => set('supervisoryAuthorityNotifiedAt', e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="breach-authority-ref">{t('authorityReference')}</label>
+              <input id="breach-authority-ref" className="w-full border rounded-lg px-3 py-2 text-sm" maxLength={300} value={form.supervisoryAuthorityReference} onChange={e => set('supervisoryAuthorityReference', e.target.value)} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="breach-subjects-at">{t('subjectsNotifiedAt')}</label>
+              <input id="breach-subjects-at" type="datetime-local" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.dataSubjectsNotifiedAt} onChange={e => set('dataSubjectsNotifiedAt', e.target.value)} />
+            </div>
+          </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('containmentMeasures')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={2} value={form.containmentMeasures} onChange={e => set('containmentMeasures', e.target.value)} />
@@ -270,6 +298,7 @@ function BreachModal({ onClose, onSave, initial }: { onClose: () => void; onSave
             </div>
           )}
         </div>
+        {error && <p role="alert" className="px-6 pb-2 text-sm text-red-600">{error}</p>}
         <div className="p-6 border-t flex justify-end gap-3">
           <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button onClick={handleSave}>{initial ? tCommon('save') : t('registerBreach')}</Button>
@@ -429,14 +458,22 @@ function BreachesTab() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr', 'breaches'] });
 
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const failed = (e: any) => setSaveError(e?.response?.data?.message?.toString() ?? t('breachSaveError'));
+  const closeModal = () => { setShowCreate(false); setEditing(null); setSaveError(null); };
+
   const createMutation = useMutation({
     mutationFn: (data: any) => gdprApi.breaches.create(data),
-    onSuccess: () => { invalidate(); setShowCreate(false); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: any) => gdprApi.breaches.update(id, data),
-    onSuccess: () => { invalidate(); setEditing(null); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const removeMutation = useMutation({
@@ -482,7 +519,7 @@ function BreachesTab() {
                 const discovered = new Date(b.discoveredAt);
                 const notified = b.supervisoryAuthorityNotifiedAt ? new Date(b.supervisoryAuthorityNotifiedAt) : null;
                 const hoursElapsed = Math.round((Date.now() - discovered.getTime()) / 3_600_000);
-                const over72h = hoursElapsed > 72 && !notified && b.status !== 'NOTIFYING' && b.status !== 'CLOSED';
+                const over72h = hoursElapsed > 72 && !notified && b.status !== 'CLOSED';
                 return (
                   <tr key={b.id} className={`hover:bg-gray-50 transition-colors ${over72h ? 'bg-red-50/30' : ''}`}>
                     <td className="px-4 py-3">
@@ -530,8 +567,8 @@ function BreachesTab() {
         </div>
       )}
 
-      {showCreate && <BreachModal onClose={() => setShowCreate(false)} onSave={(data) => createMutation.mutate(data)} />}
-      {editing && <BreachModal initial={editing} onClose={() => setEditing(null)} onSave={(data) => updateMutation.mutate({ id: editing.id, data })} />}
+      {showCreate && <BreachModal error={saveError} onClose={closeModal} onSave={(data) => createMutation.mutate(data)} />}
+      {editing && <BreachModal error={saveError} initial={editing} onClose={closeModal} onSave={(data) => updateMutation.mutate({ id: editing.id, data })} />}
     </div>
   );
 }
@@ -568,7 +605,7 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
     purpose:       initial?.purpose       ?? '',
     legalBasis:    initial?.legalBasis    ?? 'CONSENT',
     consentMethod: initial?.consentMethod ?? 'web-form',
-    consentedAt:   initial?.consentedAt   ? initial.consentedAt.slice(0, 16) : new Date().toISOString().slice(0, 16),
+    consentedAt:   localDateTime(initial?.consentedAt),
     expiresAt:     initial?.expiresAt     ? initial.expiresAt.slice(0, 10) : '',
     notes:         initial?.notes         ?? '',
   });

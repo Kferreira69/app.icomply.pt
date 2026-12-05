@@ -455,6 +455,7 @@ model User {
   status           UserStatus @default(INVITED)
   avatarUrl        String?
   phone            String?
+  notificationSettings Json?  // email channel, frequency and digest schedule chosen on the notifications screen
   inviteToken      String?    @unique
   inviteExpiresAt  DateTime?
   passwordResetToken String?  @unique

@@ -110,8 +110,9 @@ export class PoliciesController {
     return this.service.revertToDraft(id, user.organizationId);
   }
 
+  // Level 1: it records the caller's own reading and changes nothing in the policy.
   @Post(':id/acknowledge')
-  @RequireModule('policies', 2)
+  @RequireModule('policies', 1)
   @ApiOperation({ summary: 'Acknowledge that you have read this policy' })
   @HttpCode(200)
   acknowledge(@Param('id') id: string, @CurrentUser() user: any, @Req() req: any) {

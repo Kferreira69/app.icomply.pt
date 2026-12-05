@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Nis2IncidentsService } from '../nis2-incidents.service';
 
 const ORG = 'org-1';
@@ -115,6 +115,47 @@ describe('Nis2IncidentsService — input handling', () => {
       const { data } = model.update.mock.calls[0][0];
       expect(data.status).toBe('EARLY_WARNING_SENT');
       expect(data.earlyWarningAt).toBeInstanceOf(Date);
+    });
+
+    const on = (done: Record<string, Date> = {}) => {
+      const { service, model } = make();
+      model.findFirst.mockResolvedValue({ id: 'n1', detectionDate: new Date(), authorityCountry: 'PT', ...done });
+      return { service, model };
+    };
+    const when = new Date('2026-12-01T00:00:00Z');
+
+    it('refuses a stage while an earlier one is missing', async () => {
+      const nothing = on();
+      await expect(nothing.service.submitNotification('n1', ORG, 'INITIAL_REPORT')).rejects.toBeInstanceOf(ConflictException);
+      await expect(nothing.service.submitNotification('n1', ORG, 'FINAL_REPORT')).rejects.toBeInstanceOf(ConflictException);
+      expect(nothing.model.update).not.toHaveBeenCalled();
+
+      const onlyEarly = on({ earlyWarningAt: when });
+      await expect(onlyEarly.service.submitNotification('n1', ORG, 'FINAL_REPORT')).rejects.toThrow('relatório inicial');
+      expect(onlyEarly.model.update).not.toHaveBeenCalled();
+    });
+
+    it('records each stage once, so the date of a sent notification is never overwritten', async () => {
+      const { service, model } = on({ earlyWarningAt: when });
+      await expect(service.submitNotification('n1', ORG, 'EARLY_WARNING')).rejects.toBeInstanceOf(ConflictException);
+      expect(model.update).not.toHaveBeenCalled();
+    });
+
+    it('closes the workflow with the final report once the other two are on record', async () => {
+      const { service, model } = on({ earlyWarningAt: when, initialReportAt: when });
+      await service.submitNotification('n1', ORG, 'FINAL_REPORT');
+      const { data } = model.update.mock.calls[0][0];
+      expect(data.status).toBe('FINAL_REPORT_SENT');
+      expect(data.finalReportAt).toBeInstanceOf(Date);
+      expect(data.submittedAt).toBe(data.finalReportAt);
+    });
+
+    it('lets an old record with a gap be completed without moving its status back', async () => {
+      const { service, model } = on({ finalReportAt: when });
+      await service.submitNotification('n1', ORG, 'EARLY_WARNING');
+      const { data } = model.update.mock.calls[0][0];
+      expect(data.status).toBe('FINAL_REPORT_SENT');
+      expect(data.submittedAt).toBeUndefined();
     });
   });
 });

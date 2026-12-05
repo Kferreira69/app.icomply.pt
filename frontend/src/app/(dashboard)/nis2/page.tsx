@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
+import { canRegister, isOverdue, nextDeadline, type Nis2Notified } from '@/lib/nis2-deadlines';
 import { ModuleGuard } from '@/components/module-guard';
 
 // ── Edit Measure Modal ────────────────────────────────────────
@@ -260,10 +261,11 @@ function useNow(intervalMs = 60000) {
   return now;
 }
 
-function DeadlineBadge({ detectionDate, now }: { detectionDate: string; now: number }) {
+function DeadlineBadge({ incident, now }: { incident: Nis2Notified; now: number }) {
   const t = useTranslations('nis2.deadlines');
-  const deadline72h = new Date(detectionDate).getTime() + 72 * 3600000;
-  const msLeft = deadline72h - now;
+  const deadline = nextDeadline(incident);
+  if (deadline === null) return null;
+  const msLeft = deadline - now;
   const hLeft = Math.floor(msLeft / 3600000);
   const mLeft = Math.floor((msLeft % 3600000) / 60000);
 
@@ -309,6 +311,7 @@ function PipelineStage({
   onRegister,
   isLast,
   loading,
+  locked,
 }: {
   label: string;
   doneAt: string | null;
@@ -317,6 +320,7 @@ function PipelineStage({
   onRegister: (id: string, key: string) => void;
   isLast: boolean;
   loading: boolean;
+  locked: boolean;
 }) {
   const t = useTranslations('nis2.deadlines');
   const locale = intlLocale(useLocale());
@@ -340,8 +344,9 @@ function PipelineStage({
         ) : (
           <button
             onClick={() => onRegister(incidentId, stageKey)}
-            disabled={loading}
-            className="mt-0.5 text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors disabled:opacity-50"
+            disabled={loading || locked}
+            title={locked ? t('previousFirst') : undefined}
+            className="mt-0.5 text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? t('registering') : t('register')}
           </button>
@@ -387,7 +392,7 @@ function IncidentCard({
             {t('deadlines.detectedAt', { date: new Date(incident.detectionDate).toLocaleString(locale) })}
           </p>
         </div>
-        <DeadlineBadge detectionDate={incident.detectionDate} now={now} />
+        <DeadlineBadge incident={incident} now={now} />
       </div>
 
       {/* Three-stage pipeline */}
@@ -402,6 +407,7 @@ function IncidentCard({
             onRegister={onRegister}
             isLast={i === stages.length - 1}
             loading={submittingKey === `${incident.id}:${s.key}`}
+            locked={!canRegister(incident, s.key)}
           />
         ))}
       </div>
@@ -412,6 +418,7 @@ function IncidentCard({
 // ── Prazos Tab ────────────────────────────────────────────────
 function PrazosTab() {
   const t = useTranslations('nis2');
+  const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const now = useNow(30000);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -429,10 +436,17 @@ function PrazosTab() {
       qc.invalidateQueries({ queryKey: ['nis2-incidents'] });
       setSubmittingKey(null);
     },
-    onError: () => setSubmittingKey(null),
+    onError: (e: any) => {
+      alert(e?.response?.data?.message || tCommon('error'));
+      qc.invalidateQueries({ queryKey: ['nis2-incidents'] });
+      setSubmittingKey(null);
+    },
   });
 
   const handleRegister = (id: string, type: string) => {
+    // A recorded notification cannot be undone.
+    const question = type === 'FINAL_REPORT' ? 'deadlines.confirmFinal' : 'deadlines.confirmRegister';
+    if (!confirm(t(question, { stage: t(`deadlines.stage.${type}`) }))) return;
     setSubmittingKey(`${id}:${type}`);
     submitMutation.mutate({ id, type });
   };
@@ -445,10 +459,7 @@ function PrazosTab() {
   );
 
   // Extra KPI calculations
-  const overdueCount = openIncidents.filter(i => {
-    const deadline = new Date(i.detectionDate).getTime() + 72 * 3600000;
-    return now > deadline;
-  }).length;
+  const overdueCount = openIncidents.filter(i => isOverdue(i, now)).length;
 
   const earlyWarningPendingCount = openIncidents.filter(i => {
     if (i.earlyWarningAt) return false;

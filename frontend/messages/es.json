@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Nota de cambio (¿qué ha cambiado?)",
     "uploadVersion": "Subir versión",
     "downloadVersion": "Descargar esta versión",
-    "revertWarning": "Esta política está en revisión o aprobada. Al cambiar los anexos vuelve a borrador y tendrá que aprobarse de nuevo. ¿Continuar?"
+    "revertWarning": "Esta política está en revisión o aprobada. Al cambiar los anexos vuelve a borrador y tendrá que aprobarse de nuevo. ¿Continuar?",
+    "revertWarningContent": "Al cambiar el texto, la política vuelve a borrador y tendrá que aprobarse de nuevo. ¿Continuar?"
   },
   "projects": {
     "title": "Proyectos",
@@ -1810,6 +1811,9 @@
     "newBreach": "Registrar violación de datos",
     "breachTitlePlaceholder": "Ej: Exposición indebida de datos de clientes",
     "discoveredAt": "Fecha de descubrimiento",
+    "authorityNotifiedAt": "Notificación a la autoridad de control",
+    "authorityReference": "Referencia dada por la autoridad",
+    "subjectsNotifiedAt": "Comunicación a los interesados",
     "severityLabel": "Gravedad",
     "affectedSubjectsLabel": "Nº de interesados afectados",
     "affectedCategoriesLabel": "Categorías afectadas (coma)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Medidas de contención",
     "rootCause": "Causa raíz",
     "registerBreach": "Registrar violación",
+    "breachSaveError": "No se ha podido guardar la violación de datos.",
     "deleteBreachConfirm": "¿Eliminar este registro?",
     "colName": "Nombre",
     "colLegalBasis": "Base legal",
@@ -2309,7 +2314,10 @@
       "noActive": "No hay incidentes activos con plazos en curso.",
       "archive": "Archivo — {count, plural, one {# incidente cerrado} other {# incidentes cerrados}}",
       "closed": "Cerrado",
-      "finalSent": "Informe final enviado"
+      "finalSent": "Informe final enviado",
+      "confirmRegister": "¿Registrar «{stage}» como enviado? Este registro no se puede deshacer.",
+      "confirmFinal": "¿Registrar «{stage}» como enviado? El incidente pasa al archivo y este registro no se puede deshacer.",
+      "previousFirst": "Registre primero la etapa anterior."
     },
     "tabCompliance": "Cumplimiento",
     "tabDeadlines": "Plazos / Notificaciones"
@@ -3617,6 +3625,7 @@
     "subjectName": "Nombre del Titular",
     "subjectEmail": "Email del Titular",
     "receivedAt": "Recibido",
+    "receivedDate": "Fecha de recepción",
     "dueAt": "Fecha Límite",
     "status": "Estado",
     "description": "Descripción",
@@ -3731,6 +3740,7 @@
     "historyTitle": "Historial",
     "historyEmpty": "Sin registros.",
     "event_CREATED": "Solicitud registrada",
+    "event_RECEIVED_CHANGED": "Fecha de recepción modificada",
     "event_STATUS_CHANGED": "Estado cambiado",
     "event_DUE_CHANGED": "Plazo cambiado",
     "event_HANDLER_CHANGED": "Responsable cambiado",
@@ -6531,7 +6541,8 @@
     "saved": "¡Guardado!",
     "save": "Guardar",
     "baseNote": "<strong>Nota:</strong> Los roles personalizados complementan los roles base (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Utilícelos para crear permisos detallados por ámbito de gobernanza.",
-    "cycleNote": "<strong>Ciclo de permisos:</strong> Sin acceso (—) → Lectura (R) → Lectura+Escritura (RW) → Sin acceso"
+    "cycleNote": "<strong>Ciclo de permisos:</strong> Sin acceso (—) → Lectura (R) → Lectura+Escritura (RW) → Sin acceso",
+    "saveError": "No se ha podido guardar. Inténtelo de nuevo."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6655,9 @@
     "sendTime": "Hora de envío",
     "saved": "¡Guardado!",
     "save": "Guardar preferencias",
-    "smtpNote": "<strong>Nota:</strong> Las notificaciones por correo requieren que el SMTP esté configurado en el servidor. Las notificaciones en la aplicación se entregan siempre, con independencia de las preferencias de correo."
+    "smtpNote": "<strong>Nota:</strong> Las notificaciones por correo requieren que el SMTP esté configurado en el servidor. Las notificaciones en la aplicación se entregan siempre, con independencia de las preferencias de correo.",
+    "saveError": "No se ha podido guardar. Inténtelo de nuevo.",
+    "loadError": "No se han podido cargar sus preferencias. Vuelva a cargar la página."
   },
   "userPermissions": {
     "group": {
