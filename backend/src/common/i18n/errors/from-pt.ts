@@ -179,6 +179,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'A data de fim não pode ser anterior à data de início': ['The end date cannot be before the start date', 'La fecha de fin no puede ser anterior a la de inicio', 'La date de fin ne peut pas précéder la date de début'],
   'Controlo inválido': ['Invalid control', 'Control no válido', 'Mesure non valide'],
   'Código 2FA inválido': ['Invalid 2FA code', 'Código 2FA no válido', 'Code 2FA non valide'],
+  'Código 2FA já utilizado. Aguarde pelo código seguinte.': ['This 2FA code has already been used. Wait for the next one.', 'Este código 2FA ya se ha utilizado. Espere al siguiente.', 'Ce code 2FA a déjà été utilisé. Attendez le suivant.'],
   '2FA não está activo': ['2FA is not enabled', 'La 2FA no está activada', 'La 2FA n’est pas activée'],
   'Este nome de organização está reservado.': ['This organisation name is reserved.', 'Este nombre de organización está reservado.', 'Ce nom d’organisation est réservé.'],
   'O 2FA já está activo. Desactive-o antes de o configurar de novo.': ['2FA is already enabled. Disable it before setting it up again.', 'La 2FA ya está activada. Desactívela antes de configurarla de nuevo.', 'La 2FA est déjà activée. Désactivez-la avant de la configurer à nouveau.'],

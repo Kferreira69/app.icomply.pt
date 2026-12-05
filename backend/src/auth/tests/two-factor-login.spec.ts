@@ -16,7 +16,8 @@ const setup = (totpEnabled: boolean) => {
   };
   const jwt = { sign: jest.fn().mockReturnValue('t') };
   const config = { get: jest.fn((_: string, def?: unknown) => def) };
-  const service = new AuthService(prisma as any, jwt as any, config as any, {} as any, {} as any);
+  const blacklist = { useOnce: jest.fn().mockResolvedValue(true) };
+  const service = new AuthService(prisma as any, jwt as any, config as any, {} as any, blacklist as any);
   jest.spyOn(service as any, 'verifyPassword').mockResolvedValue(true);
   return { prisma, jwt, service };
 };

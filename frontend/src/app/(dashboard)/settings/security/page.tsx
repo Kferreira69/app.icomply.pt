@@ -50,6 +50,12 @@ export default function SecurityPage() {
     onSuccess: (data: any) => { setQrCodeUrl(data.qrCodeUrl); setOtpSecret(data.secret); setTwoFAStep('setup'); },
   });
 
+  // The server says why a code was refused (wrong, already used, too many tries), in the chosen language.
+  const showCodeError = (err: any) => {
+    const reason = [401, 429].includes(err?.response?.status) ? err.response.data?.message : undefined;
+    setTwoFAMsg({ type: 'error', text: reason || t('invalidCode') });
+  };
+
   const verify2FAMutation = useMutation({
     mutationFn: (token: string) => authApi.verify2FA(token),
     onSuccess: () => {
@@ -57,7 +63,7 @@ export default function SecurityPage() {
       qc.invalidateQueries({ queryKey: ['2fa-status'] }); setTotpToken('');
       setTimeout(() => setTwoFAMsg(null), 4000);
     },
-    onError: () => setTwoFAMsg({ type: 'error', text: t('invalidCode') }),
+    onError: showCodeError,
   });
 
   const disable2FAMutation = useMutation({
@@ -67,7 +73,7 @@ export default function SecurityPage() {
       qc.invalidateQueries({ queryKey: ['2fa-status'] }); setTotpToken('');
       setTimeout(() => setTwoFAMsg(null), 4000);
     },
-    onError: () => setTwoFAMsg({ type: 'error', text: t('invalidCode') }),
+    onError: showCodeError,
   });
 
   const onSubmitPassword = handleSubmit((data) => {

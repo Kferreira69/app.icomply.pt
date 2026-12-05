@@ -31,6 +31,9 @@ const CLOSED_ACCOUNT = ['SUSPENDED', 'DELETED'];
 // What "Remember me for 30 days" on the sign-in screen promises.
 export const REMEMBER_ME_DAYS = 30;
 
+// A code is accepted for at most three 30-second steps (90 s): its mark outlives that.
+const SPENT_CODE_SECONDS = 120;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -110,7 +113,7 @@ export class AuthService {
     // With 2FA on, the password alone opens no session: no token is issued until the code is right.
     if (user.totpEnabled && user.totpSecret) {
       if (!dto.totpCode) return { mfaRequired: true as const };
-      if (!authenticator.verify({ token: dto.totpCode, secret: user.totpSecret })) {
+      if (!(await this.acceptCode(user.id, dto.totpCode, user.totpSecret))) {
         throw new UnauthorizedException('Código 2FA inválido');
       }
     }
@@ -321,6 +324,20 @@ export class AuthService {
 
   // ── 2FA / TOTP ────────────────────────────────────────────────
 
+  /**
+   * Checks a code of the authenticator app and spends it: each one is good for a single use (RFC 6238, 5.2).
+   * False when it is wrong; a right one that was already used is refused with its own message.
+   */
+  private async acceptCode(userId: string, token: string, secret: string): Promise<boolean> {
+    if (!authenticator.verify({ token, secret })) return false;
+    // Tied to the secret, so that setting 2FA up again starts afresh.
+    const mark = createHmac('sha256', secret).update(token).digest('base64url');
+    if (!(await this.blacklist.useOnce(`2fa:${userId}:${mark}`, SPENT_CODE_SECONDS))) {
+      throw new UnauthorizedException('Código 2FA já utilizado. Aguarde pelo código seguinte.');
+    }
+    return true;
+  }
+
   /** Generate a new TOTP secret and return the QR code data URL + secret */
   async setup2FA(userId: string): Promise<{ secret: string; qrCodeUrl: string; otpAuthUrl: string }> {
     const user = await this.prisma.user.findUnique({
@@ -356,7 +373,7 @@ export class AuthService {
     });
     if (!user?.totpSecret) throw new BadRequestException('2FA setup not started');
 
-    const isValid = authenticator.verify({ token, secret: user.totpSecret });
+    const isValid = await this.acceptCode(userId, token, user.totpSecret);
     if (!isValid) throw new UnauthorizedException('Código 2FA inválido');
 
     await this.prisma.user.update({
@@ -373,7 +390,7 @@ export class AuthService {
     });
     if (!user?.totpEnabled) throw new BadRequestException('2FA não está activo');
 
-    const isValid = authenticator.verify({ token, secret: user.totpSecret! });
+    const isValid = await this.acceptCode(userId, token, user.totpSecret!);
     if (!isValid) throw new UnauthorizedException('Código 2FA inválido');
 
     await this.prisma.user.update({
@@ -389,7 +406,7 @@ export class AuthService {
       select: { totpSecret: true, totpEnabled: true },
     });
     if (!user?.totpEnabled || !user.totpSecret) return true; // 2FA not enabled — pass through
-    return authenticator.verify({ token, secret: user.totpSecret });
+    return this.acceptCode(userId, token, user.totpSecret);
   }
 
   /** Check if a user has 2FA enabled (used during login to decide if token is needed) */

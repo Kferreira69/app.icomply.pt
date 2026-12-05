@@ -189,6 +189,8 @@ export class AuthController {
   }
 
   @ApiBearerAuth('JWT')
+  // The screen sends a refused request twice (it renews the session in between): 10 here is 5 codes typed.
+  @Throttle({ short: { limit: 10, ttl: 300000 } })
   @Post('2fa/disable')
   @ApiOperation({ summary: 'Disable 2FA (requires valid TOTP token)' })
   disable2FA(

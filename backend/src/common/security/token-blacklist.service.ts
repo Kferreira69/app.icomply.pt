@@ -31,6 +31,11 @@ export class TokenBlacklistService {
     this.logger.debug(`Token revoked: ${jti} (TTL ${ttlSeconds}s)`);
   }
 
+  /** Spends a value that is good for one use only: false when it had already been spent. */
+  async useOnce(key: string, ttlSeconds: number): Promise<boolean> {
+    return (await this.redis.set(`once:${key}`, '1', 'EX', ttlSeconds, 'NX')) === 'OK';
+  }
+
   /** Returns true when the token has been explicitly revoked. */
   async isRevoked(jti: string): Promise<boolean> {
     const exists = await this.redis.exists(`bl:${jti}`);
