@@ -21,6 +21,7 @@ const SKIP_BODY_LOG = [
   '/auth/change-password',
   '/auth/accept-invite',
   '/ai-assistant/key', // the customer's AI API key
+  '/evidence-integrations', // the connection settings carry the customer's credentials
   '/public/intake/', // answers typed by people outside the platform
 ];
 

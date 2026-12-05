@@ -8,6 +8,28 @@ import { fetchAwsCloudTrailEvents } from './providers/aws-cloudtrail.provider';
 import { fetchAzureAdAuditLogs } from './providers/azure-ad.provider';
 import { GcpAuditProvider } from './providers/gcp-audit.provider';
 
+// What is sent instead of a stored secret. Receiving it back means "keep what is stored".
+export const SECRET_MASK = '•'.repeat(8);
+
+// Only these configuration keys are shown; every other one is treated as a secret.
+const VISIBLE_CONFIG_KEYS = ['org', 'limit', 'region', 'trailArn', 'tenantId', 'clientId', 'projectId', 'url', 'accessKeyId'];
+
+function masked<T extends { config?: unknown }>(integration: T): T {
+  const config = integration?.config;
+  if (!config || typeof config !== 'object') return integration;
+  const entries = Object.entries(config).map(([key, value]) =>
+    [key, VISIBLE_CONFIG_KEYS.includes(key) || value === '' || value === null ? value : SECRET_MASK]);
+  return { ...integration, config: Object.fromEntries(entries) };
+}
+
+function withStoredSecrets(incoming: Record<string, any>, stored: Record<string, any>) {
+  const entries = Object.entries(incoming).flatMap(([key, value]) => {
+    if (value !== SECRET_MASK) return [[key, value]];
+    return stored[key] === undefined ? [] : [[key, stored[key]]];
+  });
+  return Object.fromEntries(entries);
+}
+
 @Injectable()
 export class EvidenceIntegrationsService {
   private readonly gcpProvider = new GcpAuditProvider();
@@ -16,21 +38,21 @@ export class EvidenceIntegrationsService {
 
   // ── CRUD ────────────────────────────────────────────────────────
 
-  create(organizationId: string, dto: CreateIntegrationDto) {
-    return this.prisma.evidenceIntegration.create({
+  async create(organizationId: string, dto: CreateIntegrationDto) {
+    return masked(await this.prisma.evidenceIntegration.create({
       data: {
         organizationId,
         name: dto.name,
         provider: dto.provider,
-        config: dto.config,
+        config: withStoredSecrets(dto.config, {}),
         description: dto.description,
         isActive: dto.isActive ?? true,
       },
-    });
+    }));
   }
 
-  findAll(organizationId: string) {
-    return this.prisma.evidenceIntegration.findMany({
+  async findAll(organizationId: string) {
+    const integrations = await this.prisma.evidenceIntegration.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -40,9 +62,15 @@ export class EvidenceIntegrationsService {
         },
       },
     });
+    return integrations.map(masked);
   }
 
   async findOne(id: string, organizationId: string) {
+    return masked(await this.owned(id, organizationId));
+  }
+
+  /** The record as stored, secrets included: for use inside this service only. */
+  private async owned(id: string, organizationId: string) {
     const integration = await this.prisma.evidenceIntegration.findFirst({
       where: { id, organizationId },
       include: {
@@ -57,36 +85,40 @@ export class EvidenceIntegrationsService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateIntegrationDto) {
-    await this.findOne(id, organizationId);
-    return this.prisma.evidenceIntegration.update({
+    const current = await this.owned(id, organizationId);
+    // A stored secret is only carried over while the provider stays the same.
+    const stored = dto.provider === undefined || dto.provider === current.provider
+      ? ((current.config ?? {}) as Record<string, any>)
+      : {};
+    return masked(await this.prisma.evidenceIntegration.update({
       where: { id },
       data: {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.provider !== undefined && { provider: dto.provider }),
-        ...(dto.config !== undefined && { config: dto.config }),
+        ...(dto.config !== undefined && { config: withStoredSecrets(dto.config, stored) }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       },
-    });
+    }));
   }
 
   async remove(id: string, organizationId: string) {
-    await this.findOne(id, organizationId);
-    return this.prisma.evidenceIntegration.delete({ where: { id } });
+    await this.owned(id, organizationId);
+    return masked(await this.prisma.evidenceIntegration.delete({ where: { id } }));
   }
 
   async toggleActive(id: string, organizationId: string) {
-    const integration = await this.findOne(id, organizationId);
-    return this.prisma.evidenceIntegration.update({
+    const integration = await this.owned(id, organizationId);
+    return masked(await this.prisma.evidenceIntegration.update({
       where: { id },
       data: { isActive: !integration.isActive },
-    });
+    }));
   }
 
   // ── Sync ────────────────────────────────────────────────────────
 
   async runSync(id: string, organizationId: string) {
-    const integration = await this.findOne(id, organizationId);
+    const integration = await this.owned(id, organizationId);
 
     // Create sync log with RUNNING status
     const syncLog = await this.prisma.integrationSyncLog.create({

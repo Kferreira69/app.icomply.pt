@@ -3,6 +3,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ControlsService } from './controls.service';
 import { ControlStatus, UserRole } from '../generated/prisma/client';
 import { Roles } from '../common/decorators/roles.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('Controls')
 @ApiBearerAuth('JWT')
@@ -13,25 +14,27 @@ export class ControlsController {
   @Get()
   @ApiOperation({ summary: 'List controls (optionally filtered by framework)' })
   findAll(
+    @CurrentUser('organizationId') organizationId: string,
     @Query('frameworkId') frameworkId?: string,
     @Query('status') status?: ControlStatus,
   ) {
-    return this.service.findAll(frameworkId, status);
+    return this.service.findAll(organizationId, frameworkId, status);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.service.findOne(id);
+  findOne(@CurrentUser('organizationId') organizationId: string, @Param('id') id: string) {
+    return this.service.findOne(organizationId, id);
   }
 
-  // Reading the control catalogue is fine for any authenticated user; only
-  // changing an implementation status requires at least a compliance role.
+  // Reading the control catalogue is fine for any authenticated user; the status
+  // belongs to the shared record and is only changed from the platform backoffice.
   @Patch(':id/status')
-  @Roles(UserRole.COMPLIANCE_MANAGER)
+  @Roles(UserRole.SUPER_ADMIN)
   updateStatus(
+    @CurrentUser('id') userId: string,
     @Param('id') id: string,
     @Body('status') status: ControlStatus,
   ) {
-    return this.service.updateStatus(id, status);
+    return this.service.updateStatus(userId, id, status);
   }
 }

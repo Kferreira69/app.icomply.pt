@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { date, intBetween, oneOf, required, text } from '../common/utils/input';
 import { ApprovalEntityType, ApprovalDecision, ApprovalStatus } from '../generated/prisma/client';
 
 @Injectable()
@@ -32,14 +33,14 @@ export class ApprovalsService {
 
     return this.prisma.approvalRequest.create({
       data: {
-        entityType: data.entityType,
-        entityId: data.entityId,
-        title: data.title,
-        description: data.description,
+        entityType: oneOf(data.entityType, Object.values(ApprovalEntityType), 'Tipo'),
+        entityId: required(data.entityId, 'Registo', 100),
+        title: required(data.title, 'Título'),
+        description: text(data.description),
         organizationId,
         requestedById,
-        threshold: threshold ?? 1,
-        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
+        threshold: threshold === undefined || threshold === null ? 1 : intBetween(threshold, 1, 100, 'Mínimo de aprovações'),
+        dueDate: date(data.dueDate, 'Data limite') ?? undefined,
         votes: {
           create: approverIds.map(approverId => ({ approverId })),
         },
