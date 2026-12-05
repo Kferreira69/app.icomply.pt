@@ -281,3 +281,21 @@ describe('UnifiedControlsService AI Act code', () => {
     expect(rows.map((r) => r.frameworkMappings)).toEqual([['AI_Act:Art9'], ['AI_Act:Art9', 'GDPR:Art35'], ['AI_Act']]);
   });
 });
+
+describe('UnifiedControlsService framework counts', () => {
+  it('counts a control once per framework, however many clauses it maps', async () => {
+    const { service, prisma } = make();
+    prisma.unifiedControl.findMany = jest.fn().mockResolvedValue([
+      { id: 'a', status: 'GAP', frameworkMappings: ['GDPR:Art33', 'GDPR:Art34', 'ISO27001:A.5.24'] },
+      { id: 'b', status: 'IMPLEMENTED', frameworkMappings: ['GDPR:Art35'] },
+    ]);
+
+    const coverage = await service.getCoverageMatrix(ORG);
+    expect(coverage.find((f) => f.framework === 'GDPR')).toMatchObject({ total: 2, implemented: 1, coverage: 50 });
+
+    const impact = await service.getGapImpact(ORG);
+    expect(impact.frameworkImpact).toContainEqual({ framework: 'ISO27001', gapCount: 1 });
+    // The mock ignores the status filter, so both controls reach the gap list.
+    expect(impact.frameworkImpact).toContainEqual({ framework: 'GDPR', gapCount: 2 });
+  });
+});

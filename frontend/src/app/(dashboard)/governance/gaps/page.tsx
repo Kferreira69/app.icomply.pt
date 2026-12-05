@@ -158,7 +158,7 @@ export default function GapImpactPage() {
                 <div className="text-right flex-shrink-0">
                   <p className="text-xs text-gray-500">{t('regExposure')}</p>
                   <p className="text-xl font-bold text-red-600">
-                    {gap.frameworkMappings?.length ?? 0}
+                    {new Set(gap.frameworkMappings?.map((m: string) => m.split(':')[0])).size}
                   </p>
                 </div>
               </div>

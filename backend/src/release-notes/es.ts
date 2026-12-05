@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.51': {
+    title: "Recuento por marco corregido",
+    items: [[
+      "La matriz de cobertura y el análisis de brechas cuentan ahora controles: un control con varias cláusulas del mismo marco cuenta una sola vez.",
+      "En cada brecha, el número de exposición regulatoria indica ahora cuántos marcos están afectados.",
+      "La matriz por categoría de los Controles Unificados utiliza el mismo recuento.",
+    ]],
+  },
   '2026.12.50': {
     title: "Código de dos factores al iniciar sesión",
     items: [[

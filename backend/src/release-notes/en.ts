@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.51': {
+    title: "Counting by framework corrected",
+    items: [[
+      "The coverage matrix and the gap analysis now count controls: a control with several clauses of the same framework counts only once.",
+      "On each gap, the regulatory exposure number now shows how many frameworks are affected.",
+      "The matrix by category in Unified Controls uses the same count.",
+    ]],
+  },
   '2026.12.50': {
     title: "Two-factor code at sign-in",
     items: [[
