@@ -492,5 +492,4 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'O pedido acabou de ser enviado. Aguarde uns minutos antes de reenviar.': ['The request has just been sent. Wait a few minutes before sending it again.', 'La solicitud acaba de enviarse. Espere unos minutos antes de reenviarla.', 'La demande vient d’être envoyée. Patientez quelques minutes avant de la renvoyer.'],
   'No máximo {max} relatórios guardados': ['At most {max} saved reports', 'Máximo {max} informes guardados', '{max} rapports enregistrés au maximum'],
   'Para o seu próprio 2FA use a página de Segurança': ['For your own 2FA use the Security page', 'Para su propio 2FA use la página de Seguridad', 'Pour votre propre 2FA, utilisez la page Sécurité'],
-  'Registo não encontrado': ['Record not found', 'Registro no encontrado', 'Enregistrement introuvable'],
 };
