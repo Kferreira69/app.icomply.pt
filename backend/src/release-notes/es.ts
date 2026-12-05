@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.52': {
+    title: "Restablecer y cambiar la contraseña",
+    items: [[
+      "Restablecer la contraseña con el enlace recibido por correo vuelve a funcionar, y la página indica lo que falta cuando un campo está vacío, es corto o no coincide.",
+      "Cambiar su propia contraseña vuelve a funcionar en todas las cuentas.",
+      "La página Configuración > Seguridad está ahora disponible para todos los usuarios, para cambiar la contraseña y la autenticación de dos factores.",
+    ]],
+  },
   '2026.12.51': {
     title: "Recuento por marco corregido",
     items: [[

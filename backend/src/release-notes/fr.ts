@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.52': {
+    title: "Réinitialiser et modifier le mot de passe",
+    items: [[
+      "La réinitialisation du mot de passe par le lien reçu par e-mail fonctionne à nouveau, et la page indique ce qui manque lorsqu’un champ est vide, trop court ou ne correspond pas.",
+      "La modification de son propre mot de passe fonctionne à nouveau sur tous les comptes.",
+      "La page Paramètres > Sécurité est désormais accessible à tous les utilisateurs, pour changer le mot de passe et l’authentification à deux facteurs.",
+    ]],
+  },
   '2026.12.51': {
     title: "Décompte par référentiel corrigé",
     items: [[

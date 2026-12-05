@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.52',
+    date: '2026-12-05',
+    title: 'Repor e alterar a palavra-passe',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A reposição da palavra-passe pela ligação recebida por email volta a funcionar, e a página indica o que falta quando um campo está vazio, é curto ou não coincide.',
+          'Alterar a própria palavra-passe volta a funcionar em todas as contas.',
+          'A página Definições > Segurança passa a estar disponível a todos os utilizadores, para mudarem a palavra-passe e a autenticação de dois fatores.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.51',
     date: '2026-12-05',
     title: 'Contagem por referencial corrigida',
