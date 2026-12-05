@@ -20,6 +20,8 @@ export const OBLIGATION_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as co
 const canonicalMapping = (mapping: string) => mapping.replace(/^EUAI_Act(?=:|$)/, 'AI_Act');
 const withCanonicalMappings = <T extends { frameworkMappings: string[] }>(control: T): T =>
   ({ ...control, frameworkMappings: [...new Set(control.frameworkMappings.map(canonicalMapping))] });
+// A control often maps several clauses of one framework; it still counts as one control there.
+const frameworksOf = (mappings: string[]) => new Set(mappings.map((m) => canonicalMapping(m).split(':')[0]));
 const MAX_BULK = 200;
 const MAX_SEED_DOMAINS = 20;
 
@@ -270,8 +272,7 @@ export class UnifiedControlsService {
     // Build framework → coverage map
     const frameworkCoverage: Record<string, { total: number; implemented: number }> = {};
     for (const ctrl of controls) {
-      for (const mapping of ctrl.frameworkMappings) {
-        const framework = canonicalMapping(mapping).split(':')[0];
+      for (const framework of frameworksOf(ctrl.frameworkMappings)) {
         if (!frameworkCoverage[framework]) frameworkCoverage[framework] = { total: 0, implemented: 0 };
         frameworkCoverage[framework].total++;
         if (IMPLEMENTED_STATUSES.includes(ctrl.status)) frameworkCoverage[framework].implemented++;
@@ -516,8 +517,7 @@ export class UnifiedControlsService {
 
     const frameworkImpact: Record<string, number> = {};
     for (const gap of gaps) {
-      for (const mapping of gap.frameworkMappings) {
-        const fw = mapping.split(':')[0];
+      for (const fw of frameworksOf(gap.frameworkMappings)) {
         frameworkImpact[fw] = (frameworkImpact[fw] || 0) + 1;
       }
     }

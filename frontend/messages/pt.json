@@ -411,6 +411,8 @@
     "checkEmailDesc": "Se o email existir na plataforma, receberá um link para redefinir a password.",
     "back": "Voltar",
     "rememberMe": "Lembrar-me durante 30 dias",
+    "totpLabel": "Código de autenticação",
+    "totpHint": "Introduza o código de 6 dígitos da sua aplicação de autenticação.",
     "emailPlaceholder": "nome@empresa.pt",
     "allRightsReserved": "Todos os direitos reservados",
     "invalidResetLink": "Link de redefinição inválido.",
@@ -1479,6 +1481,9 @@
       "high": "Elevado",
       "critical": "Crítico"
     },
+    "noData": "Sem dados",
+    "noScoreHint": "Sem testes de resiliência registados",
+    "noRiskHint": "Sem incidentes nem testes registados",
     "doraLevel": "Nível DORA",
     "scoreOf100": "Score {score}/100",
     "ictRisk": "Risco TIC",
@@ -2544,6 +2549,8 @@
     "managePermissions": "Gerir Permissões",
     "suspend": "Suspender",
     "resendInvite": "Reenviar Convite",
+    "reset2fa": "Repor 2FA",
+    "reset2faConfirm": "Desativar a autenticação de dois fatores deste utilizador? Passa a entrar só com a palavra-passe até a configurar de novo.",
     "userCount": "{count} utilizador · {total} total",
     "roleAdmin": "Administrador",
     "roleComplianceManager": "Gestor Compliance",
@@ -3335,7 +3342,10 @@
         "relationRequired": "Seleccione a sua relação com a organização",
         "submit": "Erro ao submeter a denúncia.",
         "tokenRequired": "Introduza o token seguro da sua denúncia.",
-        "notFound": "Denúncia não encontrada. Verifique o token e tente novamente."
+        "notFound": "Denúncia não encontrada. Verifique o token e tente novamente.",
+        "orgNotFound": "Não encontrámos o canal desta organização, pelo que a denúncia não foi registada. Confirme a ligação junto da organização.",
+        "tooMany": "Demasiados pedidos a partir deste endereço. Aguarde alguns minutos e tente novamente.",
+        "status": "Não foi possível consultar o estado. Tente novamente."
       },
       "receivedTitle": "Denúncia Recebida",
       "receivedText": "A sua denúncia foi registada com sucesso. Guarde os dados abaixo.",
@@ -3396,7 +3406,9 @@
       "submittedOn": "Data de submissão",
       "outcome": "Resultado da investigação",
       "rights": "Nos termos da Lei 93/2021, tem direito à confidencialidade da sua identidade, protecção contra represálias e acompanhamento do estado da denúncia.",
-      "newReport": "← Submeter uma nova denúncia"
+      "newReport": "← Submeter uma nova denúncia",
+      "noOrgTitle": "Ligação incompleta",
+      "noOrgText": "Esta ligação não indica a organização a que se dirige. Peça à sua organização a ligação do canal de denúncias."
     }
   },
   "esg": {
@@ -3793,6 +3805,11 @@
     "loading": "A carregar..."
   },
   "itsm": {
+    "escalateToDora": "Escalar para DORA",
+    "inDora": "No DORA",
+    "escalateConfirm": "Escalar o incidente {id} para o registo de incidentes DORA?",
+    "escalateSuccess": "Incidente {id} escalado para o DORA. Confirme a severidade e a categoria.",
+    "openDora": "Abrir o DORA",
     "title": "IT Service Management",
     "subtitle": "Change · Incident · Problem Management",
     "changeManagement": "Change Management",
@@ -8610,7 +8627,8 @@
     "sending": "A enviar...",
     "send": "Enviar respostas",
     "error": "Ocorreu um erro. Tente novamente.",
-    "footer": "Formulário gerido por iComply · As suas respostas são confidenciais"
+    "footer": "Formulário gerido por iComply · As suas respostas são confidenciais",
+    "tooMany": "Demasiados pedidos a partir deste endereço. Aguarde alguns minutos e tente novamente."
   },
   "signPublic": {
     "tooMany": "Demasiados pedidos seguidos. Aguarde um minuto e tente de novo.",

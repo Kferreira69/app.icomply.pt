@@ -12,9 +12,11 @@ export class CreateFindingDto {
   @IsString()
   title: string;
 
-  @ApiProperty()
+  // The form lets it be blank (the service stores '').
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  description: string;
+  description?: string;
 
   @ApiPropertyOptional({ enum: FindingSeverity })
   @IsOptional()

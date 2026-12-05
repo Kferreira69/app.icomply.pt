@@ -2,6 +2,59 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.53': {
+    title: "Auditor access, integration keys and two-factor code",
+    items: [[
+      "In the Audit Portal, the auditor access links are now available only to people who can manage Audits.",
+      "Stronger protection for the keys of the evidence integrations.",
+      "The two-factor code now accepts a small clock difference between your phone and the server.",
+    ]],
+  },
+  '2026.12.52': {
+    title: "Resetting and changing your password",
+    items: [[
+      "Resetting your password through the link sent by email works again, and the page tells you what is missing when a field is empty, too short or does not match.",
+      "Changing your own password works again for every account.",
+      "The Settings > Security page is now available to every user, to change the password and two-factor authentication.",
+    ]],
+  },
+  '2026.12.51': {
+    title: "Counting by framework corrected",
+    items: [[
+      "The coverage matrix and the gap analysis now count controls: a control with several clauses of the same framework counts only once.",
+      "On each gap, the regulatory exposure number now shows how many frameworks are affected.",
+      "The matrix by category in Unified Controls uses the same count.",
+    ]],
+  },
+  '2026.12.50': {
+    title: "Two-factor code at sign-in",
+    items: [[
+      "With two-factor authentication turned on, signing in now asks for the code from your authenticator app.",
+      "If you lose your authenticator app, ask your Administrator to reset two-factor authentication under Users.",
+    ]],
+  },
+  '2026.12.49': {
+    title: "Stronger access security",
+    items: [[
+      "We have strengthened the separation between organisations and the access controls in several areas.",
+      "Evidence integrations: stored secrets are no longer shown; when editing, leaving the field as it is keeps the value.",
+      "Suspending a user cancels pending invitations and password reset links.",
+    ]],
+  },
+  '2026.12.48': {
+    title: "Security hardening",
+    items: [[
+      "We have tightened the checks on the data sent when records are saved.",
+    ]],
+  },
+  '2026.12.46': {
+    title: "DORA: no records, no score",
+    items: [[
+      "With no resilience tests recorded, the DORA page no longer shows a score and a level: it now says “No data”.",
+      "With no incidents or tests recorded, ICT risk says “No data” instead of “Low”.",
+      "The five DORA pillars no longer carry done marks, which were the same for every organisation.",
+    ]],
+  },
   '2026.12.45': {
     title: "AI Act without repeated entries",
     items: [[
@@ -58,6 +111,26 @@ export const RELEASES_EN: ReleaseTexts = {
       ['Stronger protection of access to stored files.'],
     ],
   },
+  '2026.12.37': {
+    title: "Escalating IT incidents to DORA",
+    items: [
+      [
+        "ITSM: every incident has an \"Escalate to DORA\" button, for those who can write in both the ITSM and DORA modules.",
+        "The DORA incident takes its severity from the priority (P1 and P2: Major; P3: Significant; P4: Minor), an initial category and the affected system. Check them in the DORA module.",
+        "The list shows which incidents were already escalated, and the same incident is not escalated twice.",
+      ],
+      ["API: escalating an IT incident to the DORA incident register no longer fails."],
+    ],
+  },
+  '2026.12.36': {
+    title: 'Audits show up again',
+    items: [[
+      'The Audits page showed zero records: the list, the counters and the status filter are back.',
+      'The Findings tab lists the recorded findings again.',
+      'Upcoming audits now show only those planned or in progress in the next 90 days, nearest first.',
+      'A finding can now be recorded without filling in the description.',
+    ]],
+  },
   '2026.12.35': {
     title: 'New reports, four languages and the Board Pack as PDF',
     items: [
@@ -87,6 +160,27 @@ export const RELEASES_EN: ReleaseTexts = {
       ],
       [
         "Tighter control over who can change the texts of the application.",
+      ],
+    ],
+  },
+  '2026.12.33': {
+    title: "Data received by iGuard",
+    items: [
+      ["Data sent to iGuard with the token of a network probe or of a device is now accepted; before, it was always refused.", "iGuard, Statistics: the percentages of the checks can no longer show above 100%."],
+      ["The token of a network probe is now shown only to those who can manage iGuard, and the data received is checked more strictly."],
+    ],
+  },
+  '2026.12.31': {
+    title: "Whistleblowing channel and forms open to people without an account",
+    items: [
+      [
+        "People without an account can again submit a report, check its status and answer a form shared by link.",
+        "“Copy public link” now copies the link to your organisation’s own channel. If you shared a link copied before, replace it.",
+        "A report that is not recorded is no longer presented as received.",
+        "Form answers are now checked: required fields and offered options.",
+      ],
+      [
+        "Stronger privacy for reporters, including new reference codes, which are no longer sequential.",
       ],
     ],
   },

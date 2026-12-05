@@ -18,6 +18,108 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.53',
+    date: '2026-12-05',
+    title: 'Acessos de auditores, chaves de integrações e código de dois fatores',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'No Portal de Auditoria, as ligações de acesso dos auditores passam a estar disponíveis apenas a quem pode gerir Auditorias.',
+          'Reforçada a proteção das chaves das integrações de evidências.',
+          'O código de dois fatores passa a aceitar uma pequena diferença de relógio entre o telemóvel e o servidor.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.52',
+    date: '2026-12-05',
+    title: 'Repor e alterar a palavra-passe',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A reposição da palavra-passe pela ligação recebida por email volta a funcionar, e a página indica o que falta quando um campo está vazio, é curto ou não coincide.',
+          'Alterar a própria palavra-passe volta a funcionar em todas as contas.',
+          'A página Definições > Segurança passa a estar disponível a todos os utilizadores, para mudarem a palavra-passe e a autenticação de dois fatores.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.51',
+    date: '2026-12-05',
+    title: 'Contagem por referencial corrigida',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A matriz de cobertura e a análise de lacunas passam a contar controlos: um controlo com várias cláusulas do mesmo referencial conta uma só vez.',
+          'Em cada lacuna, o número de exposição regulatória indica agora quantos referenciais são afetados.',
+          'A matriz por categoria dos Controlos Unificados usa a mesma contagem.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.50',
+    date: '2026-12-05',
+    title: 'Código de dois fatores ao iniciar sessão',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'Com a autenticação de dois fatores ativa, ao iniciar sessão passa a ser pedido o código da aplicação de autenticação.',
+          'Quem perder a aplicação de autenticação pode pedir ao Administrador que reponha a autenticação de dois fatores em Utilizadores.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.49',
+    date: '2026-12-05',
+    title: 'Reforço de segurança nos acessos',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'Reforçámos a separação entre organizações e o controlo de acessos em várias áreas.',
+          'Integrações de evidências: os segredos guardados deixam de ser mostrados; ao editar, deixar o campo como está mantém o valor.',
+          'Suspender um utilizador anula os convites e as ligações de redefinição de palavra-passe pendentes.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.48',
+    date: '2026-12-05',
+    title: 'Reforço de segurança',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'Reforçámos a verificação dos dados enviados ao guardar registos.',
+        ],
+      },
+    ],
+  },
+  {
+    version: '2026.12.46',
+    date: '2026-12-05',
+    title: 'DORA: sem registos, sem pontuação',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Sem testes de resiliência registados, o ecrã DORA deixa de mostrar uma pontuação e um nível: passa a indicar «Sem dados».',
+          'Sem incidentes nem testes registados, o risco TIC indica «Sem dados» em vez de «Baixo».',
+          'Os cinco pilares DORA deixam de aparecer com marcas de concluído, que eram iguais para todas as organizações.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.45',
     date: '2026-12-04',
     title: 'Regulamento de IA sem entradas repetidas',
@@ -122,6 +224,41 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.37',
+    date: '2026-12-04',
+    title: 'Escalar incidentes de TI para o DORA',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'ITSM: cada incidente tem o botão «Escalar para DORA», para quem pode escrever nos módulos ITSM e DORA.',
+          'O incidente DORA recebe a severidade pela prioridade (P1 e P2: Major; P3: Significativo; P4: Menor), uma categoria inicial e o sistema afetado. Confirme-os no módulo DORA.',
+          'A lista mostra os incidentes já escalados e o mesmo incidente não é escalado duas vezes.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: ['API: a escalada de um incidente de TI para o registo de incidentes DORA deixa de falhar.'],
+      },
+    ],
+  },
+  {
+    version: '2026.12.36',
+    date: '2026-12-04',
+    title: 'As auditorias voltam a aparecer',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A página de Auditorias mostrava zero registos: voltam a aparecer a lista, os contadores e o filtro por estado.',
+          'O separador Findings volta a listar as constatações registadas.',
+          'As próximas auditorias mostram apenas as planeadas ou em curso nos 90 dias seguintes, começando pela mais próxima.',
+          'Já é possível registar uma constatação sem preencher a descrição.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.35',
     date: '2026-12-04',
     title: 'Novos relatórios, quatro idiomas e Board Pack em PDF',
@@ -167,6 +304,44 @@ export const RELEASES: Release[] = [
       {
         kind: 'seguranca',
         items: ['Reforçado o controlo de quem pode alterar os textos da aplicação.'],
+      },
+    ],
+  },
+  {
+    version: '2026.12.33',
+    date: '2026-12-04',
+    title: 'Receção de dados no iGuard',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Os dados enviados ao iGuard com o token de uma sonda de rede ou de um dispositivo passam a ser aceites; antes eram sempre recusados.',
+          'iGuard, Estatísticas: as percentagens das verificações deixam de poder aparecer acima dos 100%.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['O token de uma sonda de rede passa a ser mostrado só a quem pode gerir o iGuard, e os dados recebidos são verificados com mais rigor.'],
+      },
+    ],
+  },
+  {
+    version: '2026.12.31',
+    date: '2026-12-04',
+    title: 'Canal de denúncias e formulários abertos a quem não tem conta',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Quem não tem conta volta a poder submeter uma denúncia, consultar o estado dela e responder a um formulário partilhado por ligação.',
+          '«Copiar link público» passa a copiar a ligação do canal da sua organização. Se divulgou uma ligação copiada antes, substitua-a.',
+          'Uma denúncia que não fique registada deixa de ser dada como recebida.',
+          'As respostas aos formulários são verificadas: campos obrigatórios e opções previstas.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da privacidade de quem denuncia, também nos novos códigos de referência, que deixam de ser sequenciais.'],
       },
     ],
   },

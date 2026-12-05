@@ -107,6 +107,19 @@ export class UsersController {
     return this.service.reactivate(id, orgId, requesterId, requesterRole);
   }
 
+  @Patch(':id/reset-2fa')
+  @Roles(UserRole.ADMIN)
+  @RequireModule('users', 2)
+  @ApiOperation({ summary: 'Turn off 2FA of a user who lost the authenticator app' })
+  reset2FA(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') requesterId: string,
+    @CurrentUser('role') requesterRole: UserRole,
+  ) {
+    return this.service.reset2FA(id, orgId, requesterId, requesterRole);
+  }
+
   @Delete(':id')
   @Roles(UserRole.ADMIN)
   @RequireModule('users', 2)

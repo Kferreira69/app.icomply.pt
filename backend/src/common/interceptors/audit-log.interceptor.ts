@@ -21,7 +21,15 @@ const SKIP_BODY_LOG = [
   '/auth/change-password',
   '/auth/accept-invite',
   '/ai-assistant/key', // the customer's AI API key
+  '/evidence-integrations', // the connection settings carry the customer's credentials
+  '/public/intake/', // answers typed by people outside the platform
+  '/iguard/probe-report', // the customer's internal network: addresses, ports, firmware
+  '/iguard/report', // the security state of an employee's device
 ];
+
+// Public side of the whistleblowing channel: not logged at all. The line would tie an address and a time to a report,
+// and the status URL carries the reporter's secret token.
+const NEVER_LOG = /\/whistleblow\/(submit|status)\//i;
 
 // Campos a redactar no body antes de logar
 const SENSITIVE_FIELDS = [
@@ -44,6 +52,8 @@ export class AuditLogInterceptor implements NestInterceptor {
 
     // X-Request-Id no header — útil para correlacionar logs com o cliente
     response.setHeader('X-Request-Id', requestId);
+
+    if (NEVER_LOG.test(url)) return next.handle();
 
     const shouldLogBody = !SKIP_BODY_LOG.some(path => url.includes(path));
     const sanitizedBody = shouldLogBody

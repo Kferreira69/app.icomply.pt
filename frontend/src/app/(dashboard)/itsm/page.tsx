@@ -2,9 +2,11 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { itsmApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { usePermissions } from '@/hooks/use-permissions';
 import {
   Settings, AlertCircle, Bug, Plus, Pencil, X,
   CheckCircle2, Clock, AlertTriangle, Circle, MinusCircle,
@@ -258,8 +260,11 @@ function ChangeRow({ item, onEdit }: { item: any; onEdit: () => void }) {
   );
 }
 
-function IncidentRow({ item, onEdit }: { item: any; onEdit: () => void }) {
+function IncidentRow({ item, onEdit, onEscalate, escalating, canOpenDora }: {
+  item: any; onEdit: () => void; onEscalate?: () => void; escalating: boolean; canOpenDora: boolean;
+}) {
   const t = useTranslations('itsm');
+  const inDora = 'inline-block mr-2 text-xs px-2 py-1 rounded-full font-medium bg-indigo-100 text-indigo-700';
   const pr = INCIDENT_PRIORITY[item.priority] || INCIDENT_PRIORITY.P3;
   const st = INCIDENT_STATUS[item.status] || INCIDENT_STATUS.NEW;
   return (
@@ -269,7 +274,18 @@ function IncidentRow({ item, onEdit }: { item: any; onEdit: () => void }) {
       <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-semibold ${pr.bg} ${pr.color}`}>{t(pr.label)}</span></td>
       <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(st.label)}</span></td>
       <td className="px-4 py-3 text-xs text-gray-500">{format(new Date(item.createdAt), 'dd/MM/yy HH:mm')}</td>
-      <td className="px-4 py-3 text-right"><button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+      <td className="px-4 py-3 text-right whitespace-nowrap">
+        {item.doraIncidentId ? (
+          canOpenDora
+            ? <Link href="/dora" className={`${inDora} hover:underline`}>{t('inDora')}</Link>
+            : <span className={inDora}>{t('inDora')}</span>
+        ) : onEscalate && (
+          <button onClick={onEscalate} disabled={escalating} className="inline-flex items-center gap-1 mr-2 px-2 py-1 rounded border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50">
+            <ArrowUpCircle className="w-3.5 h-3.5" />{t('escalateToDora')}
+          </button>
+        )}
+        <button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 align-middle"><Pencil className="w-3.5 h-3.5" /></button>
+      </td>
     </tr>
   );
 }
@@ -311,6 +327,11 @@ export default function ItsmPage() {
   const [tab, setTab] = useState('incidents');
   const [editItem, setEditItem] = useState<any>(null);
   const [showModal, setShowModal] = useState<string | null>(null);
+  // Reference of the incident just escalated, for the confirmation message.
+  const [escalated, setEscalated] = useState<string | null>(null);
+  const { can } = usePermissions();
+  // The server asks for both: it reads the ITSM incident and writes in the DORA register.
+  const canEscalate = can('itsm', 2) && can('dora', 2);
 
   const { data: dashboard } = useQuery({ queryKey: ['itsm-dashboard'], queryFn: () => itsmApi.dashboard().then(r => r.data) });
   const { data: changes = [] } = useQuery({ queryKey: ['itsm-changes'], queryFn: () => itsmApi.listChanges().then(r => r.data), enabled: tab === 'changes' });
@@ -321,6 +342,19 @@ export default function ItsmPage() {
   const updateChangeMut = useMutation({ mutationFn: ({ id, data }: any) => itsmApi.updateChange(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['itsm-changes'] }); setEditItem(null); } });
   const createIncidentMut = useMutation({ mutationFn: (d: any) => itsmApi.createIncident(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ['itsm-incidents'] }); qc.invalidateQueries({ queryKey: ['itsm-dashboard'] }); setShowModal(null); } });
   const updateIncidentMut = useMutation({ mutationFn: ({ id, data }: any) => itsmApi.updateIncident(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['itsm-incidents'] }); setEditItem(null); } });
+  // Refusals are shown by the default mutation error handler; the list is reloaded either way.
+  const escalateMut = useMutation({
+    mutationFn: (item: any) => itsmApi.escalateToDora(item.id),
+    onMutate: () => setEscalated(null),
+    onSuccess: (_res, item) => {
+      setEscalated(item.incidentId);
+      ['dora-incidents', 'dora-dashboard', 'dora-register-dashboard'].forEach(k => qc.invalidateQueries({ queryKey: [k] }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['itsm-incidents'] }),
+  });
+  const escalate = (item: any) => {
+    if (window.confirm(tr('escalateConfirm', { id: item.incidentId }))) escalateMut.mutate(item);
+  };
   const createProblemMut = useMutation({ mutationFn: (d: any) => itsmApi.createProblem(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ['itsm-problems'] }); qc.invalidateQueries({ queryKey: ['itsm-dashboard'] }); setShowModal(null); } });
   const updateProblemMut = useMutation({ mutationFn: ({ id, data }: any) => itsmApi.updateProblem(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['itsm-problems'] }); setEditItem(null); } });
 
@@ -386,6 +420,13 @@ export default function ItsmPage() {
       )}
 
       {/* Incidents */}
+      {tab === 'incidents' && escalated && (
+        <div role="status" className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="flex-1">{tr('escalateSuccess', { id: escalated })} {can('dora', 1) && <Link href="/dora" className="font-medium underline">{tr('openDora')}</Link>}</p>
+          <button type="button" onClick={() => setEscalated(null)} aria-label={tCommon('close')} className="shrink-0 text-green-600 hover:text-green-800"><X className="h-4 w-4" /></button>
+        </div>
+      )}
       {tab === 'incidents' && (
         <div className="bg-white rounded-xl border overflow-hidden">
           {(incidents as any[]).length === 0 ? (
@@ -394,7 +435,7 @@ export default function ItsmPage() {
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
               {['ID',tr('colTitleSystem'),tr('fieldPriority'),tCommon('status'),tCommon('created'),''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
-              {(incidents as any[]).map((item: any) => <IncidentRow key={item.id} item={item} onEdit={() => setEditItem({ type: 'incident', item })} />)}
+              {(incidents as any[]).map((item: any) => <IncidentRow key={item.id} item={item} onEdit={() => setEditItem({ type: 'incident', item })} onEscalate={canEscalate ? () => escalate(item) : undefined} escalating={escalateMut.isPending} canOpenDora={can('dora', 1)} />)}
             </tbody></table>
           )}
         </div>

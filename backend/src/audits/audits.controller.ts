@@ -32,6 +32,18 @@ export class AuditsController {
     return this.service.findAll(orgId, projectId, status);
   }
 
+  // Fixed paths go before ':id', or Nest takes "findings" for an audit id.
+  @Get('findings')
+  @RequireModule('audits', 1)
+  @ApiOperation({ summary: 'List all findings across audits for the organization' })
+  listFindings(
+    @CurrentUser('organizationId') orgId: string,
+    @Query('auditId') auditId?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.service.listFindings(orgId, auditId, status);
+  }
+
   @Get(':id')
   @RequireModule('audits', 1)
   findOne(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
@@ -59,17 +71,6 @@ export class AuditsController {
     @Body() body: { status: AuditStatus; summary?: string; score?: number },
   ) {
     return this.service.updateStatus(id, body.status, orgId, body.summary, body.score);
-  }
-
-  @Get('findings')
-  @RequireModule('audits', 1)
-  @ApiOperation({ summary: 'List all findings across audits for the organization' })
-  listFindings(
-    @CurrentUser('organizationId') orgId: string,
-    @Query('auditId') auditId?: string,
-    @Query('status') status?: string,
-  ) {
-    return this.service.listFindings(orgId, auditId, status);
   }
 
   @Post(':id/findings')

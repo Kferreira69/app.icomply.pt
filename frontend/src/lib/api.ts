@@ -125,15 +125,29 @@ api.interceptors.response.use(
   },
 );
 
+// ── Pages open to visitors without account ───────────────────
+// No session is sent, even when the visitor happens to be signed in (a report must not travel with the reporter's
+// token or cookie), and a failure never ends in the login screen.
+const publicApi = axios.create({
+  baseURL: BASE_URL,
+  headers: { 'Content-Type': 'application/json' },
+  timeout: 30000,
+  withCredentials: false,
+});
+publicApi.interceptors.request.use((config) => {
+  if (typeof window !== 'undefined') config.headers['Accept-Language'] = cookieLocale();
+  return config;
+});
+
 // ── Typed API helpers ────────────────────────────────────────
 
 export const authApi = {
-  login: (email: string, password: string) =>
-    api.post('/auth/login', { email, password }),
+  login: (email: string, password: string, totpCode?: string) =>
+    api.post('/auth/login', { email, password, ...(totpCode && { totpCode }) }),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
-  resetPassword: (data: { token: string; newPassword: string }) =>
+  resetPassword: (data: { token: string; password: string }) =>
     api.post('/auth/reset-password', data),
   acceptInvite: (data: { token: string; password: string; firstName?: string; lastName?: string }) =>
     api.post('/auth/accept-invite', data),
@@ -166,6 +180,7 @@ export const usersApi = {
   setPassword: (id: string, password: string) => api.post(`/users/${id}/set-password`, { password }),
   changePassword: (currentPassword: string, newPassword: string) => api.post('/users/me/change-password', { currentPassword, newPassword }),
   resendInvite: (id: string) => api.post(`/users/${id}/resend-invite`),
+  reset2FA: (id: string) => api.patch(`/users/${id}/reset-2fa`),
   uploadAvatar: (file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -528,9 +543,9 @@ export const doraApi = {
 export const whistleblowApi = {
   // Public (no auth)
   submit: (orgSlug: string, data: any) =>
-    api.post(`/whistleblow/submit/${orgSlug}`, data),
+    publicApi.post(`/whistleblow/submit/${encodeURIComponent(orgSlug)}`, data),
   checkStatus: (token: string) =>
-    api.get(`/whistleblow/status/${token}`),
+    publicApi.get(`/whistleblow/status/${encodeURIComponent(token)}`),
 
   // Protected
   dashboard: () => api.get('/whistleblow/dashboard'),
@@ -977,6 +992,7 @@ export const itsmApi = {
     api.get('/itsm/incidents', { params }),
   createIncident:  (data: any)                    => api.post('/itsm/incidents', data),
   updateIncident:  (id: string, data: any)        => api.patch(`/itsm/incidents/${id}`, data),
+  escalateToDora:  (id: string)                   => api.post(`/itsm/incidents/${id}/escalate-dora`),
   // Problem Management
   listProblems:    (params?: { status?: string }) => api.get('/itsm/problems', { params }),
   createProblem:   (data: any)                    => api.post('/itsm/problems', data),
@@ -1139,9 +1155,9 @@ export const intakeApi = {
   update:            (id: string, data: any)                => api.patch(`/intake/${id}`, data),
   remove:            (id: string)                           => api.delete(`/intake/${id}`),
   getSubmissions:    (id: string, page = 1, limit = 20)     => api.get(`/intake/${id}/submissions`, { params: { page, limit } }),
-  getPublicForm:     (token: string)                        => api.get(`/public/intake/${token}`),
+  getPublicForm:     (token: string)                        => publicApi.get(`/public/intake/${encodeURIComponent(token)}`),
   submitPublic:      (token: string, data: { answers: Record<string, any>; submitterName?: string; submitterEmail?: string }) =>
-                       api.post(`/public/intake/${token}/submit`, data),
+                       publicApi.post(`/public/intake/${encodeURIComponent(token)}/submit`, data),
 };
 
 // ── Action Plans ──────────────────────────────────────────────

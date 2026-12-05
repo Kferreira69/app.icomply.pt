@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { date, intBetween, oneOf, required, text } from '../common/utils/input';
 import { ApprovalEntityType, ApprovalDecision, ApprovalStatus } from '../generated/prisma/client';
 
 @Injectable()
@@ -20,7 +21,7 @@ export class ApprovalsService {
       dueDate?: string;
     },
   ) {
-    const { approverIds, threshold, ...rest } = data;
+    const { approverIds, threshold } = data;
     if (!approverIds?.length) throw new BadRequestException('Pelo menos 1 aprovador é obrigatório');
 
     // Validate all approvers belong to org
@@ -32,11 +33,14 @@ export class ApprovalsService {
 
     return this.prisma.approvalRequest.create({
       data: {
-        ...rest,
+        entityType: oneOf(data.entityType, Object.values(ApprovalEntityType), 'Tipo'),
+        entityId: required(data.entityId, 'Registo', 100),
+        title: required(data.title, 'Título'),
+        description: text(data.description),
         organizationId,
         requestedById,
-        threshold: threshold ?? 1,
-        dueDate: rest.dueDate ? new Date(rest.dueDate) : undefined,
+        threshold: threshold === undefined || threshold === null ? 1 : intBetween(threshold, 1, 100, 'Mínimo de aprovações'),
+        dueDate: date(data.dueDate, 'Data limite') ?? undefined,
         votes: {
           create: approverIds.map(approverId => ({ approverId })),
         },

@@ -2,6 +2,59 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.53': {
+    title: "Accesos de auditores, claves de integraciones y código de dos factores",
+    items: [[
+      "En el Portal de Auditoría, los enlaces de acceso de los auditores solo están disponibles para quien puede gestionar Auditorías.",
+      "Protección reforzada de las claves de las integraciones de evidencias.",
+      "El código de dos factores admite ahora una pequeña diferencia de reloj entre el teléfono y el servidor.",
+    ]],
+  },
+  '2026.12.52': {
+    title: "Restablecer y cambiar la contraseña",
+    items: [[
+      "Restablecer la contraseña con el enlace recibido por correo vuelve a funcionar, y la página indica lo que falta cuando un campo está vacío, es corto o no coincide.",
+      "Cambiar su propia contraseña vuelve a funcionar en todas las cuentas.",
+      "La página Configuración > Seguridad está ahora disponible para todos los usuarios, para cambiar la contraseña y la autenticación de dos factores.",
+    ]],
+  },
+  '2026.12.51': {
+    title: "Recuento por marco corregido",
+    items: [[
+      "La matriz de cobertura y el análisis de brechas cuentan ahora controles: un control con varias cláusulas del mismo marco cuenta una sola vez.",
+      "En cada brecha, el número de exposición regulatoria indica ahora cuántos marcos están afectados.",
+      "La matriz por categoría de los Controles Unificados utiliza el mismo recuento.",
+    ]],
+  },
+  '2026.12.50': {
+    title: "Código de dos factores al iniciar sesión",
+    items: [[
+      "Con la autenticación de dos factores activada, al iniciar sesión se pide ahora el código de la aplicación de autenticación.",
+      "Si pierde la aplicación de autenticación, pida al Administrador que restablezca la autenticación de dos factores en Usuarios.",
+    ]],
+  },
+  '2026.12.49': {
+    title: "Accesos más seguros",
+    items: [[
+      "Hemos reforzado la separación entre organizaciones y el control de accesos en varias áreas.",
+      "Integraciones de evidencias: los secretos guardados ya no se muestran; al editar, dejar el campo como está conserva el valor.",
+      "Suspender a un usuario anula las invitaciones y los enlaces de restablecimiento de contraseña pendientes.",
+    ]],
+  },
+  '2026.12.48': {
+    title: "Refuerzo de seguridad",
+    items: [[
+      "Hemos reforzado la verificación de los datos enviados al guardar registros.",
+    ]],
+  },
+  '2026.12.46': {
+    title: "DORA: sin registros, sin puntuación",
+    items: [[
+      "Sin pruebas de resiliencia registradas, la pantalla DORA deja de mostrar una puntuación y un nivel: ahora indica «Sin datos».",
+      "Sin incidentes ni pruebas registrados, el riesgo TIC indica «Sin datos» en lugar de «Bajo».",
+      "Los cinco pilares DORA dejan de aparecer con marcas de completado, que eran iguales para todas las organizaciones.",
+    ]],
+  },
   '2026.12.45': {
     title: "Reglamento de IA sin entradas repetidas",
     items: [[
@@ -58,6 +111,26 @@ export const RELEASES_ES: ReleaseTexts = {
       ['Mayor protección en el acceso a los archivos guardados.'],
     ],
   },
+  '2026.12.37': {
+    title: "Escalar incidentes de TI a DORA",
+    items: [
+      [
+        "ITSM: cada incidente tiene el botón «Escalar a DORA», para quien puede escribir en los módulos ITSM y DORA.",
+        "El incidente DORA recibe la severidad según la prioridad (P1 y P2: Mayor; P3: Significativo; P4: Menor), una categoría inicial y el sistema afectado. Confírmelos en el módulo DORA.",
+        "La lista muestra los incidentes ya escalados y el mismo incidente no se escala dos veces.",
+      ],
+      ["API: el escalado de un incidente de TI al registro de incidentes DORA deja de fallar."],
+    ],
+  },
+  '2026.12.36': {
+    title: 'Las auditorías vuelven a aparecer',
+    items: [[
+      'La página de Auditorías mostraba cero registros: vuelven a aparecer la lista, los contadores y el filtro por estado.',
+      'La pestaña de hallazgos vuelve a mostrar los hallazgos registrados.',
+      'Las próximas auditorías muestran solo las planificadas o en curso en los 90 días siguientes, empezando por la más cercana.',
+      'Ya se puede registrar un hallazgo sin rellenar la descripción.',
+    ]],
+  },
   '2026.12.35': {
     title: 'Nuevos informes, cuatro idiomas y el Board Pack en PDF',
     items: [
@@ -87,6 +160,27 @@ export const RELEASES_ES: ReleaseTexts = {
       ],
       [
         "Más control sobre quién puede cambiar los textos de la aplicación.",
+      ],
+    ],
+  },
+  '2026.12.33': {
+    title: "Recepción de datos en iGuard",
+    items: [
+      ["Los datos enviados a iGuard con el token de una sonda de red o de un dispositivo ya se admiten; antes siempre se rechazaban.", "iGuard, Estadísticas: los porcentajes de las comprobaciones ya no pueden aparecer por encima del 100 %."],
+      ["El token de una sonda de red ya solo se muestra a quien puede gestionar iGuard, y los datos recibidos se comprueban con más rigor."],
+    ],
+  },
+  '2026.12.31': {
+    title: "Canal de denuncias y formularios abiertos a quien no tiene cuenta",
+    items: [
+      [
+        "Quien no tiene cuenta puede volver a presentar una denuncia, consultar su estado y responder a un formulario compartido por enlace.",
+        "«Copiar enlace público» copia ahora el enlace del canal de su organización. Si difundió un enlace copiado antes, sustitúyalo.",
+        "Una denuncia que no queda registrada deja de darse por recibida.",
+        "Las respuestas a los formularios se verifican: campos obligatorios y opciones previstas.",
+      ],
+      [
+        "Más privacidad para quien denuncia, también con los nuevos códigos de referencia, que dejan de ser consecutivos.",
       ],
     ],
   },

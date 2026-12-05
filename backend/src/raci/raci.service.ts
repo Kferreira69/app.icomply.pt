@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { oneOf, text } from '../common/utils/input';
 import { RaciRole, RaciEntityType } from '../generated/prisma/client';
 
 @Injectable()
@@ -62,13 +63,26 @@ export class RaciService {
     entityId: string,
     assignments: Array<{ userId: string; role: RaciRole; notes?: string }>,
   ) {
-    await this.prisma.raciAssignment.deleteMany({ where: { organizationId, entityType, entityId } });
-    if (assignments.length === 0) return { assignments: [], grouped: { R: [], A: [], C: [], I: [] } };
+    // Everything is checked before the current assignments are removed.
+    if (!Array.isArray(assignments)) throw new BadRequestException('assignments deve ser uma lista');
+    const rows = assignments.map(a => ({
+      organizationId,
+      entityType,
+      entityId,
+      userId: text(a?.userId, 100) ?? '',
+      role: oneOf(a?.role, Object.values(RaciRole), 'Papel'),
+      notes: text(a?.notes),
+    }));
+    const userIds = [...new Set(rows.map(r => r.userId))];
+    if (userIds.length) {
+      const found = await this.prisma.user.count({ where: { id: { in: userIds }, organizationId } });
+      if (found !== userIds.length) throw new NotFoundException('User not found in this organization');
+    }
 
-    await this.prisma.raciAssignment.createMany({
-      data: assignments.map(a => ({ organizationId, entityType, entityId, ...a })),
-      skipDuplicates: true,
-    });
+    await this.prisma.raciAssignment.deleteMany({ where: { organizationId, entityType, entityId } });
+    if (rows.length === 0) return { assignments: [], grouped: { R: [], A: [], C: [], I: [] } };
+
+    await this.prisma.raciAssignment.createMany({ data: rows, skipDuplicates: true });
     return this.getForEntity(entityType, entityId, organizationId);
   }
 

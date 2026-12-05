@@ -17,7 +17,7 @@ function ResetPasswordForm() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
-  const { register, handleSubmit, watch, formState: { isSubmitting } } = useForm<{
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<{
     password: string;
     confirmPassword: string;
   }>();
@@ -25,7 +25,7 @@ function ResetPasswordForm() {
   const onSubmit = async ({ password }: { password: string; confirmPassword: string }) => {
     setError('');
     try {
-      await authApi.resetPassword({ token, newPassword: password });
+      await authApi.resetPassword({ token, password });
       setDone(true);
       setTimeout(() => router.push('/login'), 3000);
     } catch (e: any) {
@@ -70,23 +70,25 @@ function ResetPasswordForm() {
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('resetNewLabel')}</label>
           <input
-            {...register('password', { required: true, minLength: { value: 8, message: t('minPassword') } })}
+            {...register('password', { required: t('minPassword'), minLength: { value: 8, message: t('minPassword') } })}
             type="password"
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none"
             placeholder="••••••••"
           />
+          {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('resetConfirmLabel')}</label>
           <input
             {...register('confirmPassword', {
-              required: true,
+              required: t('passwordsDontMatch'),
               validate: v => v === watch('password') || t('passwordsDontMatch'),
             })}
             type="password"
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary outline-none"
             placeholder="••••••••"
           />
+          {errors.confirmPassword && <p className="mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>}
         </div>
 
         {error && (

@@ -110,12 +110,17 @@ export default function SubmitPage() {
     );
   }
 
+  // 403 = the form was switched off; 429 = too many requests from this address
+  const loadStatus = (error as any)?.response?.status;
+
   if (error || !form) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-300 mx-auto mb-3" />
-          <p className="text-gray-600 font-medium">{t('notFound')}</p>
+          <p className="text-gray-600 font-medium">
+            {t(loadStatus === 429 ? 'tooMany' : !error || loadStatus === 403 || loadStatus === 404 ? 'notFound' : 'error')}
+          </p>
         </div>
       </div>
     );
@@ -190,7 +195,11 @@ export default function SubmitPage() {
           </button>
 
           {mutation.isError && (
-            <p className="text-center text-sm text-red-600">{t('error')}</p>
+            <p className="text-center text-sm text-red-600">
+              {(mutation.error as any)?.response?.status === 429
+                ? t('tooMany')
+                : (mutation.error as any)?.response?.data?.message || t('error')}
+            </p>
           )}
         </div>
 

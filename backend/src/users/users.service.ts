@@ -11,7 +11,7 @@ import { StorageService } from '../common/storage/storage.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { Prisma, UserRole } from '../generated/prisma/client';
-import * as bcrypt from 'bcryptjs';
+import { hashPassword, verifyPassword } from '../common/security/password';
 import { v4 as uuid } from 'uuid';
 
 @Injectable()
@@ -163,7 +163,14 @@ export class UsersService {
     this.assertCanManage(target, requesterRole);
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { status: 'SUSPENDED' },
+      // Pending reset and invitation links stop working together with the account.
+      data: {
+        status: 'SUSPENDED',
+        inviteToken: null,
+        inviteExpiresAt: null,
+        passwordResetToken: null,
+        passwordResetExpiresAt: null,
+      },
       select: this.safeSelect(),
     });
 
@@ -195,6 +202,31 @@ export class UsersService {
         organizationId,
         userId: requesterId,
         action: 'USER_REACTIVATED',
+        entity: 'User',
+        entityId: id,
+        metadata: { targetUserId: id, targetEmail: updated.email },
+      },
+    });
+
+    return updated;
+  }
+
+  /** For someone who lost the authenticator app: they sign in with the password and set 2FA up again. */
+  async reset2FA(id: string, organizationId: string, requesterId: string, requesterRole?: UserRole) {
+    if (id === requesterId) throw new ForbiddenException('Para o seu próprio 2FA use a página de Segurança');
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { totpEnabled: false, totpSecret: null, totpVerifiedAt: null },
+      select: this.safeSelect(),
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId,
+        userId: requesterId,
+        action: 'USER_2FA_RESET',
         entity: 'User',
         entityId: id,
         metadata: { targetUserId: id, targetEmail: updated.email },
@@ -298,7 +330,7 @@ export class UsersService {
     if (typeof newPassword !== 'string' || newPassword.length < 8) {
       throw new ForbiddenException('Password must be at least 8 characters');
     }
-    const hashed = await bcrypt.hash(newPassword, 12);
+    const hashed = await hashPassword(newPassword);
     return this.prisma.user.update({
       where: { id },
       data: { passwordHash: hashed },
@@ -310,13 +342,13 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
     if (user.passwordHash) {
-      const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+      const valid = typeof currentPassword === 'string' && await verifyPassword(currentPassword, user.passwordHash);
       if (!valid) throw new ForbiddenException('Current password is incorrect');
     }
-    if (newPassword.length < 8) {
+    if (typeof newPassword !== 'string' || newPassword.length < 8) {
       throw new ForbiddenException('Password must be at least 8 characters');
     }
-    const hashed = await bcrypt.hash(newPassword, 12);
+    const hashed = await hashPassword(newPassword);
     await this.prisma.user.update({ where: { id }, data: { passwordHash: hashed } });
     return { success: true };
   }
@@ -368,6 +400,7 @@ export class UsersService {
       avatarUrl: true,
       phone: true,
       lastLoginAt: true,
+      totpEnabled: true,
       organizationId: true,
       orgRoleId: true,
       orgRole: { select: { id: true, name: true } },

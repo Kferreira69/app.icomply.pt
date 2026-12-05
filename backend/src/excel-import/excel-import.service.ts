@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 
@@ -18,6 +18,14 @@ export class ExcelImportService {
     userId?: string,
   ) {
     if (!file) throw new BadRequestException('No file provided');
+
+    // The rows are written into this project: it has to belong to the caller's organisation.
+    if (projectId) {
+      const project = typeof projectId === 'string'
+        ? await this.prisma.project.findFirst({ where: { id: projectId, organizationId }, select: { id: true } })
+        : null;
+      if (!project) throw new NotFoundException('Project not found');
+    }
 
     // Store file
     const { key } = await this.storage.uploadFile(

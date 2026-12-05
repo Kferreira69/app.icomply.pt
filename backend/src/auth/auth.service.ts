@@ -14,12 +14,18 @@ import * as bcrypt from 'bcryptjs'; // kept for migrating legacy bcrypt hashes
 import { v4 as uuid } from 'uuid';
 import { authenticator } from 'otplib';
 import type { StringValue } from 'ms';
+
+// One 30-second step of tolerance each way (RFC 6238), so that a phone clock slightly out does not lock its owner out.
+authenticator.options = { window: 1 };
  
 const QRCode = require('qrcode') as { toDataURL: (text: string) => Promise<string> };
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+
+// A reset link or an old invitation must not bring back an account that an administrator closed.
+const CLOSED_ACCOUNT = ['SUSPENDED', 'DELETED'];
 
 @Injectable()
 export class AuthService {
@@ -85,6 +91,14 @@ export class AuthService {
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
     const user = await this.validateUser(dto.email, dto.password);
 
+    // With 2FA on, the password alone opens no session: no token is issued until the code is right.
+    if (user.totpEnabled && user.totpSecret) {
+      if (!dto.totpCode) return { mfaRequired: true as const };
+      if (!authenticator.verify({ token: dto.totpCode, secret: user.totpSecret })) {
+        throw new UnauthorizedException('Código 2FA inválido');
+      }
+    }
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date(), status: 'ACTIVE' },
@@ -123,7 +137,10 @@ export class AuthService {
       },
     );
 
-    const { passwordHash, inviteToken, passwordResetToken, ...safeUser } = user;
+    const {
+      passwordHash, totpSecret, inviteToken, inviteExpiresAt, passwordResetToken, passwordResetExpiresAt,
+      ...safeUser
+    } = user;
 
     return { accessToken, refreshToken, user: safeUser };
   }
@@ -169,7 +186,7 @@ export class AuthService {
       where: { email: dto.email.toLowerCase() },
     });
 
-    if (!user) return { message: 'If the email exists, a reset link was sent' };
+    if (!user || CLOSED_ACCOUNT.includes(user.status)) return { message: 'If the email exists, a reset link was sent' };
 
     const token = uuid();
     const expiresAt = new Date(Date.now() + 3600 * 1000);
@@ -192,7 +209,7 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new BadRequestException('Invalid or expired reset token');
+    if (!user || CLOSED_ACCOUNT.includes(user.status)) throw new BadRequestException('Invalid or expired reset token');
 
     const hash = await this.hashPassword(dto.password);
 
@@ -240,7 +257,7 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new BadRequestException('Invalid or expired invite token');
+    if (!user || CLOSED_ACCOUNT.includes(user.status)) throw new BadRequestException('Invalid or expired invite token');
 
     const hash = await this.hashPassword(password);
 

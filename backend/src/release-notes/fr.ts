@@ -2,6 +2,59 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.53': {
+    title: "Accès des auditeurs, clés des intégrations et code à deux facteurs",
+    items: [[
+      "Dans le Portail d’audit, les liens d’accès des auditeurs ne sont désormais disponibles que pour les personnes qui peuvent gérer les Audits.",
+      "Protection renforcée des clés des intégrations de preuves.",
+      "Le code à deux facteurs accepte désormais un petit écart d’horloge entre le téléphone et le serveur.",
+    ]],
+  },
+  '2026.12.52': {
+    title: "Réinitialiser et modifier le mot de passe",
+    items: [[
+      "La réinitialisation du mot de passe par le lien reçu par e-mail fonctionne à nouveau, et la page indique ce qui manque lorsqu’un champ est vide, trop court ou ne correspond pas.",
+      "La modification de son propre mot de passe fonctionne à nouveau sur tous les comptes.",
+      "La page Paramètres > Sécurité est désormais accessible à tous les utilisateurs, pour changer le mot de passe et l’authentification à deux facteurs.",
+    ]],
+  },
+  '2026.12.51': {
+    title: "Décompte par référentiel corrigé",
+    items: [[
+      "La matrice de couverture et l’analyse des écarts comptent désormais des contrôles : un contrôle portant plusieurs clauses d’un même référentiel ne compte qu’une fois.",
+      "Pour chaque écart, le nombre d’exposition réglementaire indique désormais combien de référentiels sont concernés.",
+      "La matrice par catégorie des Contrôles unifiés applique le même décompte.",
+    ]],
+  },
+  '2026.12.50': {
+    title: "Code à deux facteurs à la connexion",
+    items: [[
+      "Avec l’authentification à deux facteurs activée, la connexion demande désormais le code de l’application d’authentification.",
+      "En cas de perte de l’application d’authentification, demandez à l’Administrateur de réinitialiser cette authentification dans Utilisateurs.",
+    ]],
+  },
+  '2026.12.49': {
+    title: "Sécurité des accès renforcée",
+    items: [[
+      "Nous avons renforcé la séparation entre organisations et le contrôle des accès dans plusieurs domaines.",
+      "Intégrations de preuves : les secrets enregistrés ne sont plus affichés ; à la modification, laisser le champ tel quel conserve la valeur.",
+      "La suspension d’un utilisateur annule les invitations et les liens de réinitialisation du mot de passe en attente.",
+    ]],
+  },
+  '2026.12.48': {
+    title: "Renforcement de la sécurité",
+    items: [[
+      "Nous avons renforcé la vérification des données envoyées lors de l'enregistrement.",
+    ]],
+  },
+  '2026.12.46': {
+    title: "DORA : sans enregistrement, pas de score",
+    items: [[
+      "Sans test de résilience enregistré, la page DORA n’affiche plus de score ni de niveau : elle indique désormais « Aucune donnée ».",
+      "Sans incident ni test enregistré, le risque TIC indique « Aucune donnée » au lieu de « Faible ».",
+      "Les cinq piliers DORA n’affichent plus de coches, qui étaient identiques pour toutes les organisations.",
+    ]],
+  },
   '2026.12.45': {
     title: "Règlement sur l’IA sans doublons",
     items: [[
@@ -58,6 +111,26 @@ export const RELEASES_FR: ReleaseTexts = {
       ['Protection renforcée de l’accès aux fichiers enregistrés.'],
     ],
   },
+  '2026.12.37': {
+    title: "Escalader les incidents informatiques vers DORA",
+    items: [
+      [
+        "ITSM : chaque incident dispose du bouton « Escalader vers DORA », pour les personnes pouvant écrire dans les modules ITSM et DORA.",
+        "L’incident DORA reçoit sa gravité selon la priorité (P1 et P2 : Majeur ; P3 : Significatif ; P4 : Mineur), une catégorie initiale et le système concerné. Vérifiez-les dans le module DORA.",
+        "La liste indique les incidents déjà escaladés, et un même incident n’est pas escaladé deux fois.",
+      ],
+      ["API : l’escalade d’un incident informatique vers le registre des incidents DORA n’échoue plus."],
+    ],
+  },
+  '2026.12.36': {
+    title: 'Les audits réapparaissent',
+    items: [[
+      'La page Audits affichait zéro enregistrement : la liste, les compteurs et le filtre par statut sont de retour.',
+      'L’onglet des constats affiche à nouveau les constats enregistrés.',
+      'Les prochains audits ne montrent que ceux planifiés ou en cours dans les 90 jours à venir, le plus proche en premier.',
+      'Il est désormais possible d’enregistrer un constat sans remplir la description.',
+    ]],
+  },
   '2026.12.35': {
     title: 'Nouveaux rapports, quatre langues et le Board Pack en PDF',
     items: [
@@ -87,6 +160,27 @@ export const RELEASES_FR: ReleaseTexts = {
       ],
       [
         "Contrôle renforcé sur les personnes autorisées à modifier les textes de l'application.",
+      ],
+    ],
+  },
+  '2026.12.33': {
+    title: "Réception des données dans iGuard",
+    items: [
+      ["Les données envoyées à iGuard avec le jeton d’une sonde réseau ou d’un appareil sont désormais acceptées ; elles étaient auparavant toujours refusées.", "iGuard, Statistiques : les pourcentages des vérifications ne peuvent plus dépasser 100 %."],
+      ["Le jeton d’une sonde réseau n’est plus affiché qu’aux personnes qui peuvent gérer iGuard, et les données reçues sont vérifiées plus strictement."],
+    ],
+  },
+  '2026.12.31': {
+    title: "Dispositif d’alerte et formulaires ouverts aux personnes sans compte",
+    items: [
+      [
+        "Les personnes sans compte peuvent de nouveau déposer un signalement, consulter son état et répondre à un formulaire partagé par lien.",
+        "« Copier le lien public » copie désormais le lien du dispositif de votre organisation. Si vous avez diffusé un lien copié auparavant, remplacez-le.",
+        "Un signalement qui n’est pas enregistré n’est plus présenté comme reçu.",
+        "Les réponses aux formulaires sont vérifiées : champs obligatoires et options prévues.",
+      ],
+      [
+        "Confidentialité renforcée pour les lanceurs d’alerte, notamment avec de nouveaux codes de référence qui ne sont plus séquentiels.",
       ],
     ],
   },

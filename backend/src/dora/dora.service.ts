@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { boolStrict, date, intBetween, num, oneOf, required, text, textList } from '../common/utils/input';
 import {
   DoraIncidentSeverity,
   DoraIncidentStatus,
@@ -63,6 +64,47 @@ export interface UpdateDoraTestDto {
   remediationDeadline?: string;
   remediationStatus?: string;
   conductedById?: string;
+}
+
+// The interfaces above only describe the request: the data written is built here, field by field.
+// An empty date leaves the stored one as it is.
+
+function incidentChanges(dto: any) {
+  const data: any = {};
+  if (dto?.title !== undefined) data.title = required(dto.title, 'Título');
+  if (dto?.description !== undefined) data.description = text(dto.description) ?? '';
+  if (dto?.severity !== undefined) data.severity = oneOf(dto.severity, Object.values(DoraIncidentSeverity), 'Gravidade');
+  if (dto?.category !== undefined) data.category = oneOf(dto.category, Object.values(DoraIncidentCategory), 'Categoria');
+  if (dto?.status !== undefined) data.status = oneOf(dto.status, Object.values(DoraIncidentStatus), 'Estado');
+  if (dto?.affectedSystems !== undefined) data.affectedSystems = textList(dto.affectedSystems, 'Sistemas afetados', 100, 500);
+  if (dto?.rootCause !== undefined) data.rootCause = text(dto.rootCause);
+  if (dto?.impact !== undefined) data.impact = text(dto.impact);
+  if (dto?.estimatedLoss !== undefined) data.estimatedLoss = num(dto.estimatedLoss, 'Perda estimada');
+  if (dto?.reportedToRegulator !== undefined) data.reportedToRegulator = boolStrict(dto.reportedToRegulator, 'Comunicado ao regulador');
+  if (dto?.regulatoryRef !== undefined) data.regulatoryRef = text(dto.regulatoryRef, 500);
+  if (dto?.resolvedAt) data.resolvedAt = date(dto.resolvedAt, 'Data de resolução');
+  if (dto?.initialReportAt) data.initialReportAt = date(dto.initialReportAt, 'Data do relatório inicial');
+  if (dto?.intermediaryReportAt) data.intermediaryReportAt = date(dto.intermediaryReportAt, 'Data do relatório intermédio');
+  if (dto?.finalReportAt) data.finalReportAt = date(dto.finalReportAt, 'Data do relatório final');
+  return data;
+}
+
+function testChanges(dto: any) {
+  const data: any = {};
+  if (dto?.title !== undefined) data.title = required(dto.title, 'Título');
+  if (dto?.testType !== undefined) data.testType = oneOf(dto.testType, Object.values(DoraTestType), 'Tipo de teste');
+  if (dto?.status !== undefined) data.status = oneOf(dto.status, Object.values(DoraTestStatus), 'Estado');
+  if (dto?.scope !== undefined) data.scope = text(dto.scope);
+  if (dto?.provider !== undefined) data.provider = text(dto.provider, 500);
+  if (dto?.findings !== undefined) data.findings = text(dto.findings);
+  if (dto?.criticalFindings !== undefined) data.criticalFindings = intBetween(dto.criticalFindings, 0, 1_000_000, 'Constatações críticas');
+  if (dto?.highFindings !== undefined) data.highFindings = intBetween(dto.highFindings, 0, 1_000_000, 'Constatações altas');
+  if (dto?.remediationStatus !== undefined) data.remediationStatus = text(dto.remediationStatus, 500);
+  if (dto?.plannedDate) data.plannedDate = date(dto.plannedDate, 'Data planeada');
+  if (dto?.executedDate) data.executedDate = date(dto.executedDate, 'Data de execução');
+  if (dto?.nextTestDate) data.nextTestDate = date(dto.nextTestDate, 'Data do próximo teste');
+  if (dto?.remediationDeadline) data.remediationDeadline = date(dto.remediationDeadline, 'Prazo de correção');
+  return data;
 }
 
 @Injectable()
@@ -133,17 +175,24 @@ export class DoraService {
       }),
     ]);
 
-    // Simple DORA compliance score: penalise open majors, reward completed tests
+    // Simple DORA compliance score: reward completed tests, penalise major incidents.
+    // Both indicators are null when the organisation has nothing to base them on:
+    // the page then says "no data" instead of showing a number that is not theirs.
     const completedTests = testsByStatus.find(s => s.status === 'COMPLETED')?._count ?? 0;
     const totalTests = testsByStatus.reduce((sum, s) => sum + s._count, 0);
-    const testScore = totalTests === 0 ? 70 : (completedTests / totalTests) * 100;
     const penaltyPerMajor = 10;
-    const complianceScore = Math.max(0, Math.min(100,
-      Math.round(testScore - (majorIncidents * penaltyPerMajor)),
+    const complianceScore = totalTests === 0 ? null : Math.max(0, Math.min(100,
+      Math.round((completedTests / totalTests) * 100 - (majorIncidents * penaltyPerMajor)),
     ));
+    // ICT risk index: higher is worse.
+    const ictRiskScore = totalIncidents === 0 && totalTests === 0 ? null : Math.min(100,
+      (majorIncidents * 20) + (openIncidents * 5) + (overdueTests * 10),
+    );
 
     return {
       complianceScore,
+      ictRiskScore,
+      totalTests,
       totalIncidents,
       openIncidents,
       majorIncidents,
@@ -204,16 +253,9 @@ export class DoraService {
 
   async updateIncident(organizationId: string, id: string, data: UpdateDoraIncidentDto) {
     await this.getIncident(organizationId, id);
-    const { detectedAt: _det, resolvedAt, initialReportAt, intermediaryReportAt, finalReportAt, ...rest } = data as any;
     return this.prisma.doraIncident.update({
       where: { id },
-      data: {
-        ...rest,
-        ...(resolvedAt && { resolvedAt: new Date(resolvedAt) }),
-        ...(initialReportAt && { initialReportAt: new Date(initialReportAt) }),
-        ...(intermediaryReportAt && { intermediaryReportAt: new Date(intermediaryReportAt) }),
-        ...(finalReportAt && { finalReportAt: new Date(finalReportAt) }),
-      },
+      data: incidentChanges(data),
       include: { reportedBy: { select: { id: true, firstName: true, lastName: true } } },
     });
   }
@@ -267,20 +309,24 @@ export class DoraService {
 
   async updateTest(organizationId: string, id: string, data: UpdateDoraTestDto) {
     await this.getTest(organizationId, id);
-    const {
-      plannedDate, executedDate, nextTestDate, remediationDeadline, ...rest
-    } = data as any;
+    const changes = testChanges(data);
+    if (data?.conductedById !== undefined) {
+      changes.conductedById = await this.userOfOrg(organizationId, data.conductedById);
+    }
     return this.prisma.doraTest.update({
       where: { id },
-      data: {
-        ...rest,
-        ...(plannedDate && { plannedDate: new Date(plannedDate) }),
-        ...(executedDate && { executedDate: new Date(executedDate) }),
-        ...(nextTestDate && { nextTestDate: new Date(nextTestDate) }),
-        ...(remediationDeadline && { remediationDeadline: new Date(remediationDeadline) }),
-      },
+      data: changes,
       include: { conductedBy: { select: { id: true, firstName: true, lastName: true } } },
     });
+  }
+
+  /** Empty clears the field; anything else has to be a user of the organisation. */
+  private async userOfOrg(organizationId: string, value: unknown): Promise<string | null> {
+    const id = text(value, 100);
+    if (!id) return null;
+    const user = await this.prisma.user.findFirst({ where: { id, organizationId }, select: { id: true } });
+    if (!user) throw new BadRequestException('Utilizador inválido (não pertence à organização)');
+    return id;
   }
 
   async deleteTest(organizationId: string, id: string) {

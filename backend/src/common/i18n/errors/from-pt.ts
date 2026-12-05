@@ -201,6 +201,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Conteúdo da avaliação inválido': ['Invalid assessment content', 'Contenido de la evaluación no válido', 'Contenu de l’analyse non valide'],
   'Após as medidas indique a probabilidade e a gravidade, ou nenhuma das duas': ['After the measures, provide both likelihood and severity, or neither', 'Después de las medidas, indique la probabilidad y la gravedad, o ninguna de las dos', 'Après les mesures, indiquez la probabilité et la gravité, ou aucune des deux'],
   'O fim da utilização não pode ser antes do início': ['The end of use cannot be before the start', 'El fin de la utilización no puede ser anterior al inicio', 'La fin d’utilisation ne peut pas précéder le début'],
+  'Este incidente já foi escalado para o DORA': ['This incident has already been escalated to DORA', 'Este incidente ya se ha escalado a DORA', 'Cet incident a déjà été escaladé vers DORA'],
   'Corpo do pedido inválido': ['Invalid request body', 'Cuerpo de la petición no válido', 'Corps de la requête non valide'],
   'Disponível com o add-on FRIA Engine.': ['Available with the FRIA Engine add-on.', 'Disponible con el add-on FRIA Engine.', 'Disponible avec le module FRIA Engine.'],
   'Avaliação não encontrada': ['Assessment not found', 'Evaluación no encontrada', 'Analyse introuvable'],
@@ -278,6 +279,8 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'fields deve ser uma lista': ['fields must be a list', 'fields debe ser una lista', 'fields doit être une liste'],
   'answers inválido': ['answers is invalid', 'answers no es válido', 'answers n’est pas valide'],
   'Respostas demasiado grandes': ['Answers are too large', 'Las respuestas son demasiado grandes', 'Les réponses sont trop volumineuses'],
+  'Preencha todos os campos obrigatórios': ['Fill in all the required fields', 'Rellene todos los campos obligatorios', 'Remplissez tous les champs obligatoires'],
+  'Há uma resposta com um valor não aceite': ['One answer has a value that is not accepted', 'Una respuesta tiene un valor no admitido', 'Une réponse contient une valeur non acceptée'],
   'Responsável é obrigatório': ['An owner is required', 'El responsable es obligatorio', 'Le responsable est obligatoire'],
   'Idioma não suportado': ['Language not supported', 'Idioma no admitido', 'Langue non prise en charge'],
   'Chave de texto inválida': ['Invalid text key', 'Clave de texto no válida', 'Clé de texte non valide'],
@@ -473,4 +476,5 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Há signatários com o mesmo email': ['Some signatories have the same email', 'Hay firmantes con el mismo correo', 'Plusieurs signataires ont le même e-mail'],
   'O pedido acabou de ser enviado. Aguarde uns minutos antes de reenviar.': ['The request has just been sent. Wait a few minutes before sending it again.', 'La solicitud acaba de enviarse. Espere unos minutos antes de reenviarla.', 'La demande vient d’être envoyée. Patientez quelques minutes avant de la renvoyer.'],
   'No máximo {max} relatórios guardados': ['At most {max} saved reports', 'Máximo {max} informes guardados', '{max} rapports enregistrés au maximum'],
+  'Para o seu próprio 2FA use a página de Segurança': ['For your own 2FA use the Security page', 'Para su propio 2FA use la página de Seguridad', 'Pour votre propre 2FA, utilisez la page Sécurité'],
 };

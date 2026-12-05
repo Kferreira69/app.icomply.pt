@@ -411,6 +411,8 @@
     "checkEmailDesc": "Si l'e-mail existe sur la plateforme, vous recevrez un lien pour réinitialiser votre mot de passe.",
     "back": "Retour",
     "rememberMe": "Se souvenir de moi pendant 30 jours",
+    "totpLabel": "Code d’authentification",
+    "totpHint": "Saisissez le code à 6 chiffres de votre application d’authentification.",
     "emailPlaceholder": "nom@entreprise.fr",
     "allRightsReserved": "Tous droits réservés",
     "invalidResetLink": "Lien de réinitialisation non valide.",
@@ -1479,6 +1481,9 @@
       "high": "Élevé",
       "critical": "Critique"
     },
+    "noData": "Aucune donnée",
+    "noScoreHint": "Aucun test de résilience enregistré",
+    "noRiskHint": "Aucun incident ni test enregistré",
     "doraLevel": "Niveau DORA",
     "scoreOf100": "Score {score}/100",
     "ictRisk": "Risque TIC",
@@ -2544,6 +2549,8 @@
     "managePermissions": "Gérer les permissions",
     "suspend": "Suspendre",
     "resendInvite": "Renvoyer l'invitation",
+    "reset2fa": "Réinitialiser la 2FA",
+    "reset2faConfirm": "Désactiver l’authentification à deux facteurs de cet utilisateur ? Il se connectera avec le seul mot de passe jusqu’à ce qu’il la configure à nouveau.",
     "userCount": "{count} utilisateur · {total} total",
     "roleAdmin": "Administrateur",
     "roleComplianceManager": "Responsable conformité",
@@ -3335,7 +3342,10 @@
         "relationRequired": "Sélectionnez votre lien avec l'organisation",
         "submit": "Erreur lors de l'envoi du signalement.",
         "tokenRequired": "Saisissez le jeton sécurisé de votre signalement.",
-        "notFound": "Signalement introuvable. Vérifiez le jeton et réessayez."
+        "notFound": "Signalement introuvable. Vérifiez le jeton et réessayez.",
+        "orgNotFound": "Le dispositif de cette organisation est introuvable : votre signalement n’a pas été enregistré. Vérifiez le lien auprès de l’organisation.",
+        "tooMany": "Trop de demandes depuis cette adresse. Patientez quelques minutes puis réessayez.",
+        "status": "Impossible de consulter l’état. Veuillez réessayer."
       },
       "receivedTitle": "Signalement reçu",
       "receivedText": "Votre signalement a bien été enregistré. Conservez les informations ci-dessous.",
@@ -3396,7 +3406,9 @@
       "submittedOn": "Date d'envoi",
       "outcome": "Résultat de l'enquête",
       "rights": "En vertu de la loi 93/2021, vous avez droit à la confidentialité de votre identité, à la protection contre les représailles et au suivi du statut de votre signalement.",
-      "newReport": "← Soumettre un nouveau signalement"
+      "newReport": "← Soumettre un nouveau signalement",
+      "noOrgTitle": "Lien incomplet",
+      "noOrgText": "Ce lien n’indique pas à quelle organisation il s’adresse. Demandez à votre organisation le lien de son dispositif d’alerte."
     }
   },
   "esg": {
@@ -3793,6 +3805,11 @@
     "loading": "Chargement..."
   },
   "itsm": {
+    "escalateToDora": "Escalader vers DORA",
+    "inDora": "Dans DORA",
+    "escalateConfirm": "Escalader l’incident {id} vers le registre des incidents DORA ?",
+    "escalateSuccess": "Incident {id} escaladé vers DORA. Vérifiez la gravité et la catégorie.",
+    "openDora": "Ouvrir DORA",
     "title": "Gestion des Services IT",
     "subtitle": "Changements · Incidents · Problèmes",
     "changeManagement": "Gestion des Changements",
@@ -8610,7 +8627,8 @@
     "sending": "Envoi en cours...",
     "send": "Envoyer les réponses",
     "error": "Une erreur s'est produite. Réessayez.",
-    "footer": "Formulaire géré par iComply · Vos réponses sont confidentielles"
+    "footer": "Formulaire géré par iComply · Vos réponses sont confidentielles",
+    "tooMany": "Trop de demandes depuis cette adresse. Patientez quelques minutes puis réessayez."
   },
   "signPublic": {
     "tooMany": "Trop de requêtes consécutives. Patientez une minute puis réessayez.",

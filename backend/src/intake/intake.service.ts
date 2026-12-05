@@ -6,6 +6,8 @@ import { v4 as uuid } from 'uuid';
 const INTAKE_FIELD_TYPES = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date', 'file'] as const;
 const MAX_FIELDS = 100;
 const MAX_OPTIONS = 100;
+const MAX_ANSWER = 10_000;
+const CHOICE_TYPES = ['select', 'radio', 'checkbox'];
 
 @Injectable()
 export class IntakeService {
@@ -85,11 +87,48 @@ export class IntakeService {
   async findByToken(token: string) {
     const form = await this.prisma.intakeForm.findUnique({
       where: { publicToken: token },
-      select: { id: true, title: true, description: true, fields: true, isActive: true, organization: { select: { name: true } } },
+      select: { id: true, title: true, description: true, fields: true, isActive: true, organization: { select: { name: true, isActive: true } } },
     });
     if (!form) throw new NotFoundException('Form not found');
-    if (!form.isActive) throw new ForbiddenException('This form is no longer accepting submissions');
+    if (!form.isActive || form.organization?.isActive === false) {
+      throw new ForbiddenException('This form is no longer accepting submissions');
+    }
     return form;
+  }
+
+  /** What an anonymous visitor gets: what the page draws, no internal ids. */
+  async getPublicForm(token: string) {
+    const { title, description, fields, organization } = await this.findByToken(token);
+    return { title, description, fields, organization: { name: organization?.name } };
+  }
+
+  // Keeps the answers to the questions of the form (anything else in the body is dropped), as text or, for
+  // checkboxes, a list of the offered options.
+  private parseAnswers(fields: unknown, answers: Record<string, any>) {
+    const kept: [string, string | string[]][] = [];
+    for (const field of Array.isArray(fields) ? (fields as any[]) : []) {
+      const value = Object.prototype.hasOwnProperty.call(answers, field.id) ? answers[field.id] : undefined;
+      const options: string[] = CHOICE_TYPES.includes(field.type) && Array.isArray(field.options) ? field.options : [];
+      const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim())
+        || (Array.isArray(value) && !value.length);
+      if (empty) {
+        // A choice question with no options cannot be answered on the page, so it cannot be demanded.
+        if (field.required && (!CHOICE_TYPES.includes(field.type) || options.length)) {
+          throw new BadRequestException('Preencha todos os campos obrigatórios');
+        }
+        continue;
+      }
+      const list = field.type === 'checkbox';
+      const values: unknown[] = list && Array.isArray(value) ? value : [value];
+      const valid = (list === Array.isArray(value))
+        && values.length <= MAX_OPTIONS
+        && values.every(v => (typeof v === 'string' || typeof v === 'number')
+          && String(v).length <= MAX_ANSWER
+          && (!options.length || options.includes(String(v))));
+      if (!valid) throw new BadRequestException('Há uma resposta com um valor não aceite');
+      kept.push([field.id, list ? values.map(String) : String(value)]);
+    }
+    return Object.fromEntries(kept);
   }
 
   async update(id: string, organizationId: string, dto: any) {
@@ -117,16 +156,18 @@ export class IntakeService {
       throw new BadRequestException('answers inválido');
     }
     if (JSON.stringify(dto.answers).length > 100_000) throw new BadRequestException('Respostas demasiado grandes');
-    return this.prisma.intakeSubmission.create({
+    const submission = await this.prisma.intakeSubmission.create({
       data: {
         intakeFormId: form.id,
-        answers: dto.answers,
+        answers: this.parseAnswers(form.fields, dto.answers),
         submitterName: text(dto.submitterName, 200),
         submitterEmail: text(dto.submitterEmail, 254),
         // Set by the server from the request headers, not typed by anyone: cut rather than refuse.
         ipAddress: String(dto.ipAddress ?? '').slice(0, 100) || null,
       },
     });
+    // Not the stored row: it carries the address the server noted.
+    return { id: submission.id };
   }
 
   async getSubmissions(id: string, organizationId: string, page = 1, limit = 20) {

@@ -56,7 +56,7 @@ interface NetworkProbe {
   id: string;
   name: string;
   subnetCIDR: string;
-  probeToken: string;
+  probeToken?: string; // only sent to who can manage iGuard
   status: 'ACTIVE' | 'INACTIVE' | 'ERROR';
   lastScannedAt?: string;
   createdAt: string;
@@ -400,8 +400,6 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
     { label: t('kpiNonCompliant'), value: stats.nonCompliant, color: 'text-red-700', bg: 'bg-red-50 border-red-200' },
   ];
 
-  const totalForPct = stats.active || 1;
-
   return (
     <div className="space-y-6">
       {/* KPI cards */}
@@ -419,7 +417,8 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 space-y-4">
           <h3 className="font-semibold text-gray-900 text-sm">{t('complianceChecks')}</h3>
           {checks.map(c => {
-            const pct = Math.round(((stats.checkStats?.[c.key] ?? 0) / totalForPct) * 100);
+            // already the percentage of the active devices (IGuardService.getOrgStats)
+            const pct = stats.checkStats?.[c.key] ?? 0;
             return <ProgressBar key={c.key} label={c.label} pct={pct} />;
           })}
           <p className="text-xs text-gray-400 pt-1">
@@ -648,12 +647,14 @@ function ProbesTab() {
                 </div>
 
                 {/* Probe install token */}
-                <div className="px-4 pb-3">
-                  <p className="text-xs text-gray-500 mb-1">{t('probeToken')}</p>
-                  <code className="text-xs font-mono bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 break-all">
-                    {probe.probeToken}
-                  </code>
-                </div>
+                {probe.probeToken && (
+                  <div className="px-4 pb-3">
+                    <p className="text-xs text-gray-500 mb-1">{t('probeToken')}</p>
+                    <code className="text-xs font-mono bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 break-all">
+                      {probe.probeToken}
+                    </code>
+                  </div>
+                )}
 
                 {/* Expanded devices */}
                 {isExpanded && (
@@ -681,7 +682,7 @@ function ProbesTab() {
                                 {[d.vendor, d.os, d.firmwareVersion].filter(Boolean).join(' · ')}
                               </p>
                             </div>
-                            {d.riskScore !== undefined && (
+                            {d.riskScore != null && (
                               <div className={cn(
                                 'text-xs font-bold px-2 py-1 rounded-full',
                                 d.riskScore >= 70 ? 'bg-red-50 text-red-700' :
