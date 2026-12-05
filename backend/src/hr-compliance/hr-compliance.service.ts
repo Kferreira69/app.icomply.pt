@@ -7,6 +7,7 @@ const SHST_STATUSES = ['REPORTED', 'INVESTIGATING', 'CORRECTIVE_ACTION', 'CLOSED
 const CONTRACT_TYPES = ['PERMANENT', 'FIXED_TERM', 'TEMPORARY', 'INTERNSHIP', 'SERVICE_AGREEMENT', 'PART_TIME', 'REMOTE'] as const;
 const CONTRACT_STATUSES = ['DRAFT', 'ACTIVE', 'EXPIRED', 'TERMINATED', 'SUSPENDED'] as const;
 const REMOTE_TYPES = ['FULL_REMOTE', 'HYBRID', 'OCCASIONAL'] as const;
+const TRAINING_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'EXPIRED'] as const;
 
 const MAX_MONEY = 9_999_999_999.99; // Decimal(12,2)
 
@@ -24,6 +25,7 @@ export class HrComplianceService {
       remoteWorkers,
       trainings,
       enrollments,
+      completedRecords,
     ] = await Promise.all([
       this.prisma.hrSalaryBand.count({ where: { organizationId: orgId, isActive: true } }),
       this.prisma.hrShstIncident.groupBy({
@@ -41,6 +43,8 @@ export class HrComplianceService {
       this.prisma.hrTrainingEnrollment.count({
         where: { training: { organizationId: orgId }, status: 'COMPLETED' },
       }),
+      // Individual records only: a course's completions are already counted by its enrolments.
+      this.prisma.hrTraining.count({ where: { organizationId: orgId, status: 'COMPLETED', employeeName: { not: null } } }),
     ]);
 
     const openIncidents = shstIncidents.find(s => s.status === 'REPORTED')?._count.id ?? 0;
@@ -52,7 +56,7 @@ export class HrComplianceService {
       activeContracts,
       remoteWorkers,
       trainings,
-      trainingCompletions: enrollments,
+      trainingCompletions: enrollments + completedRecords,
     };
   }
 
@@ -243,9 +247,17 @@ export class HrComplianceService {
       },
       include: {
         _count: { select: { enrollments: true } },
+        // Every enrolment with the person's name: participants, "my courses" and the report use them.
         enrollments: {
-          where: { status: 'COMPLETED' },
-          select: { id: true },
+          select: {
+            id: true,
+            userId: true,
+            status: true,
+            completedAt: true,
+            expiresAt: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+          orderBy: { user: { firstName: 'asc' } },
         },
       },
       orderBy: { trainingDate: 'desc' },
@@ -266,6 +278,13 @@ export class HrComplianceService {
       data.durationHours = hours;
     }
     if (dto?.instructor !== undefined) data.instructor = text(dto.instructor, 300);
+    if (dto?.employeeName !== undefined) data.employeeName = text(dto.employeeName, 300);
+    if (dto?.status !== undefined) {
+      data.status = dto.status === null || dto.status === '' ? null : oneOf(dto.status, TRAINING_STATUSES, 'Estado');
+    }
+    if (dto?.completedAt !== undefined) data.completedAt = date(dto.completedAt, 'Data de conclusão');
+    if (dto?.expiresAt !== undefined) data.expiresAt = date(dto.expiresAt, 'Data de validade');
+    if (dto?.certificateNumber !== undefined) data.certificateNumber = text(dto.certificateNumber, 100);
     if (dto?.location !== undefined) data.location = text(dto.location, 300);
     if (dto?.mandatory !== undefined) data.mandatory = boolStrict(dto.mandatory, 'Obrigatória');
     if (dto?.certificationRequired !== undefined) data.certificationRequired = boolStrict(dto.certificationRequired, 'Certificação obrigatória');
@@ -290,6 +309,15 @@ export class HrComplianceService {
   async updateTraining(orgId: string, id: string, dto: any) {
     await this.assertBelongsToOrg(orgId, 'hrTraining', id);
     return this.prisma.hrTraining.update({ where: { id }, data: this.trainingChanges(dto, false) });
+  }
+
+  // People who can be enrolled. Names only: the full user list belongs to user administration.
+  async listEnrollableUsers(orgId: string) {
+    return this.prisma.user.findMany({
+      where: { organizationId: orgId, status: { in: ['ACTIVE', 'INVITED'] } },
+      select: { id: true, firstName: true, lastName: true },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    });
   }
 
   async enrollUser(orgId: string, trainingId: string, userId: string) {

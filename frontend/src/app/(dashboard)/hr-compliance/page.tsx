@@ -631,9 +631,65 @@ function ShstTab() {
 
 // ── Contracts tab ─────────────────────────────────────────────────────────────
 
+const CONTRACT_TYPES = ['PERMANENT', 'FIXED_TERM', 'TEMPORARY', 'INTERNSHIP', 'SERVICE_AGREEMENT', 'PART_TIME', 'REMOTE'];
+const CONTRACT_STATUSES = ['DRAFT', 'ACTIVE', 'EXPIRED', 'TERMINATED', 'SUSPENDED'];
+
+const EMPTY_CONTRACT = {
+  employeeName: '', employeeEmail: '', jobTitle: '', department: '', contractType: 'PERMANENT',
+  status: 'ACTIVE', startDate: '', endDate: '', salary: '',
+};
+
+function ContractModal({ onClose, onSave, saving }: { onClose: () => void; onSave: (d: typeof EMPTY_CONTRACT) => void; saving: boolean }) {
+  const t = useTranslations('hrCompliance');
+  const tc = useTranslations('common');
+  const [form, setForm] = useState(EMPTY_CONTRACT);
+  const set = (k: keyof typeof EMPTY_CONTRACT) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm(p => ({ ...p, [k]: e.target.value }));
+
+  return (
+    <ModalShell title={t('contracts.new')} onClose={onClose}>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`${t('employee')} *`}><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder={t('employeeName')} /></Field>
+        <Field label={t('contracts.email')}><input type="email" value={form.employeeEmail} onChange={set('employeeEmail')} className={inputCls} /></Field>
+        <Field label={`${t('contracts.colRole')} *`}><input value={form.jobTitle} onChange={set('jobTitle')} className={inputCls} /></Field>
+        <Field label={t('department')}><input value={form.department} onChange={set('department')} className={inputCls} /></Field>
+        <Field label={t('type')}>
+          <select value={form.contractType} onChange={set('contractType')} className={selectCls}>
+            {CONTRACT_TYPES.map(v => <option key={v} value={v}>{t(`contractType.${v}`)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('statusLabel')}>
+          <select value={form.status} onChange={set('status')} className={selectCls}>
+            {CONTRACT_STATUSES.map(v => <option key={v} value={v}>{t(`contractStatus.${v}`)}</option>)}
+          </select>
+        </Field>
+        <Field label={`${t('contracts.colStart')} *`}><input type="date" value={form.startDate} onChange={set('startDate')} className={inputCls} /></Field>
+        <Field label={t('contracts.colEnd')}><input type="date" value={form.endDate} onChange={set('endDate')} className={inputCls} /></Field>
+        <Field label={t('contracts.colSalary')}><input type="number" min="0" step="0.01" value={form.salary} onChange={set('salary')} className={inputCls} /></Field>
+      </div>
+      <div className="flex gap-2 justify-end pt-2">
+        <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
+        <button onClick={() => onSave(form)} disabled={saving || !form.employeeName.trim() || !form.jobTitle.trim() || !form.startDate} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
+          {saving ? tc('saving') : tc('save')}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
 function ContractsTab() {
   const t = useTranslations('hrCompliance');
   const locale = intlLocale(useLocale());
+  const qc = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const createMutation = useMutation({
+    mutationFn: (d: typeof EMPTY_CONTRACT) => hrComplianceApi.createContract(d),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['hr-contracts'] });
+      qc.invalidateQueries({ queryKey: ['hr-dashboard'] });
+      setCreating(false);
+    },
+  });
   const { data: contracts, isLoading } = useQuery({
     queryKey: ['hr-contracts'],
     queryFn: () => hrComplianceApi.listContracts().then(r => r.data),
@@ -647,8 +703,6 @@ function ContractsTab() {
     SUSPENDED:  'bg-yellow-100 text-yellow-700',
   };
 
-  const CONTRACT_TYPES = ['PERMANENT', 'FIXED_TERM', 'TEMPORARY', 'INTERNSHIP', 'SERVICE_AGREEMENT', 'PART_TIME', 'REMOTE'];
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -656,7 +710,7 @@ function ContractsTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('contracts.title')}</h3>
           <p className="text-sm text-gray-500">{t('contracts.subtitle')}</p>
         </div>
-        <button className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+        <button onClick={() => setCreating(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
           <Plus className="w-4 h-4" /> {t('contracts.new')}
         </button>
       </div>
@@ -700,6 +754,10 @@ function ContractsTab() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {creating && (
+        <ContractModal onClose={() => setCreating(false)} onSave={d => createMutation.mutate(d)} saving={createMutation.isPending} />
       )}
     </div>
   );
@@ -928,18 +986,45 @@ const TRAINING_STATUS_COLORS: Record<string, string> = {
 
 const TRAINING_TYPES = ['COMPLIANCE', 'SAFETY', 'ONBOARDING', 'LEADERSHIP', 'TECHNICAL', 'GENERAL'];
 
-function TrainingModal({ initial, onClose, onSave, saving }: { initial: TrainingForm; onClose: () => void; onSave: (d: TrainingForm) => void; saving: boolean }) {
+const dayOf = (value?: string | null): string => (value ? new Date(value).toISOString().split('T')[0] : '');
+
+// A row is either one person's record (employee, status and dates typed here) or a course with
+// enrolments (Workforce), in which case the same columns are worked out from the enrolments.
+function trainingView(tr: any, now: Date) {
+  const enrolments: any[] = tr.enrollments ?? [];
+  const done = enrolments.filter(e => e.status === 'COMPLETED');
+  const allDone = enrolments.length > 0 && done.length === enrolments.length;
+  const completedAt: string | null = tr.completedAt
+    ?? (allDone ? done.map(e => e.completedAt).filter(Boolean).sort().pop() ?? null : null);
+  const expiresAt: Date | null = tr.expiresAt
+    ? new Date(tr.expiresAt)
+    : tr.expiresAfterMonths
+      ? new Date(new Date(tr.trainingDate).getTime() + tr.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000)
+      : null;
+  const stored: string = tr.status ?? (allDone ? 'COMPLETED' : done.length ? 'IN_PROGRESS' : 'PENDING');
+  // The expiry date counts until the end of that day.
+  const expired = !!expiresAt && expiresAt.getTime() + 24 * 60 * 60 * 1000 <= now.getTime();
+  const person = enrolments.length === 1 && enrolments[0].user
+    ? `${enrolments[0].user.firstName} ${enrolments[0].user.lastName}`
+    : null;
+  return { status: expired ? 'EXPIRED' : stored, stored, completedAt, expiresAt, person, enrolled: enrolments.length };
+}
+
+function TrainingModal({ initial, isEdit, onClose, onSave, saving }: { initial: TrainingForm; isEdit: boolean; onClose: () => void; onSave: (d: TrainingForm) => void; saving: boolean }) {
   const t = useTranslations('hrCompliance');
   const tc = useTranslations('common');
   const [form, setForm] = useState<TrainingForm>(initial);
   const set = (k: keyof TrainingForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm(p => ({ ...p, [k]: e.target.value }));
 
+  // A course with enrolments has no single employee, so editing it does not ask for one.
+  const employeeRequired = !isEdit || !!initial.employeeName;
+
   return (
-    <ModalShell title={initial.courseTitle ? t('training.edit') : t('training.new')} onClose={onClose}>
+    <ModalShell title={isEdit ? t('training.edit') : t('training.new')} onClose={onClose}>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <Field label={`${t('employee')} *`}><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder={t('employeeName')} /></Field>
+          <Field label={employeeRequired ? `${t('employee')} *` : t('employee')}><input value={form.employeeName} onChange={set('employeeName')} className={inputCls} placeholder={t('employeeName')} /></Field>
         </div>
         <div className="col-span-2">
           <Field label={`${t('training.course')} *`}><input value={form.courseTitle} onChange={set('courseTitle')} className={inputCls} placeholder={t('training.coursePlaceholder')} /></Field>
@@ -964,7 +1049,7 @@ function TrainingModal({ initial, onClose, onSave, saving }: { initial: Training
       </div>
       <div className="flex gap-2 justify-end pt-2">
         <button onClick={onClose} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg">{tc('cancel')}</button>
-        <button onClick={() => onSave(form)} disabled={saving || !form.employeeName || !form.courseTitle} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
+        <button onClick={() => onSave(form)} disabled={saving || (employeeRequired && !form.employeeName.trim()) || !form.courseTitle.trim()} className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
           {saving ? tc('saving') : tc('save')}
         </button>
       </div>
@@ -983,34 +1068,56 @@ function TrainingTab() {
     queryFn: () => hrComplianceApi.listTrainings().then(r => r.data),
   });
 
-  const createMutation = useMutation({
-    mutationFn: (d: TrainingForm) => hrComplianceApi.createTraining({
-      title: d.courseTitle,
-      category: d.trainingType,
-      trainingDate: d.completedAt || new Date().toISOString().split('T')[0],
-      instructor: d.provider,
-      durationHours: 1,
-    }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['hr-trainings'] }); setModal({ open: false, record: null }); },
+  const now = new Date();
+  const toForm = (tr: any): TrainingForm => ({
+    employeeName: tr.employeeName ?? '',
+    courseTitle: tr.title || '',
+    trainingType: tr.category || 'COMPLIANCE',
+    status: trainingView(tr, now).stored,
+    completedAt: dayOf(tr.completedAt),
+    expiresAt: dayOf(tr.expiresAt),
+    provider: tr.instructor || '',
+    certificationNumber: tr.certificateNumber ?? '',
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: TrainingForm }) => hrComplianceApi.updateTraining(id, {
-      category: data.trainingType,
-      instructor: data.provider,
+  // Name in the form -> name in the API.
+  const FIELDS: [keyof TrainingForm, string][] = [
+    ['courseTitle', 'title'], ['trainingType', 'category'], ['provider', 'instructor'],
+    ['employeeName', 'employeeName'], ['status', 'status'], ['completedAt', 'completedAt'],
+    ['expiresAt', 'expiresAt'], ['certificationNumber', 'certificateNumber'],
+  ];
+  const payload = (d: TrainingForm, previous?: TrainingForm) => Object.fromEntries(
+    FIELDS.filter(([key]) => !previous || d[key] !== previous[key]).map(([key, name]) => [name, d[key]]),
+  );
+
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['hr-trainings'] });
+    qc.invalidateQueries({ queryKey: ['hr-dashboard'] });
+    setModal({ open: false, record: null });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: (d: TrainingForm) => hrComplianceApi.createTraining({
+      ...payload(d),
+      trainingDate: d.completedAt || new Date().toISOString().split('T')[0],
+      durationHours: 1,
     }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['hr-trainings'] }); setModal({ open: false, record: null }); },
+    onSuccess: done,
+  });
+
+  // Only what was changed is sent: values worked out from enrolments are not stored by just saving.
+  const updateMutation = useMutation({
+    mutationFn: ({ record, data }: { record: any; data: TrainingForm }) =>
+      hrComplianceApi.updateTraining(record.id, payload(data, toForm(record))),
+    onSuccess: done,
   });
 
   const items: any[] = trainings || [];
-  const year = new Date().getFullYear();
-  const now = new Date();
-  const completed = items.filter((t: any) => {
-    const enrollments = t.enrollments || [];
-    return enrollments.length > 0 && new Date(t.trainingDate).getFullYear() === year;
-  }).length;
-  const pending = items.filter((t: any) => (t.enrollments?.length ?? 0) === 0).length;
-  const expired = items.filter((t: any) => t.expiresAfterMonths && new Date(t.trainingDate).getTime() + t.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000 < now.getTime()).length;
+  const year = now.getFullYear();
+  const views = items.map((tr: any) => ({ tr, view: trainingView(tr, now) }));
+  const completed = views.filter(({ tr, view }) => view.status === 'COMPLETED' && new Date(view.completedAt ?? tr.trainingDate).getFullYear() === year).length;
+  const pending = views.filter(({ view }) => view.status === 'PENDING' || view.status === 'IN_PROGRESS').length;
+  const expired = views.filter(({ view }) => view.status === 'EXPIRED').length;
   const saving = createMutation.isPending || updateMutation.isPending;
 
   return (
@@ -1043,37 +1150,34 @@ function TrainingTab() {
               </tr>
             </thead>
             <tbody>
-              {items.map((tr: any) => {
-                const hasEnrollments = (tr.enrollments?.length ?? 0) > 0;
-                const isExpired = tr.expiresAfterMonths && new Date(tr.trainingDate).getTime() + tr.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000 < now.getTime();
-                const statusKey = isExpired ? 'EXPIRED' : hasEnrollments ? 'COMPLETED' : 'PENDING';
-                return (
-                  <tr key={tr.id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="px-4 py-3 text-sm text-gray-700">{tr.instructor || '—'}</td>
-                    <td className="px-4 py-3">
-                      <p className="text-sm font-medium text-gray-900">{tr.title}</p>
-                      <p className="text-xs text-gray-400">{tr.location || t('online')}</p>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-600">{TRAINING_TYPES.includes(tr.category) ? t(`trainingType.${tr.category}`) : tr.category}</td>
-                    <td className="px-4 py-3">
-                      <span className={cn('text-xs px-2 py-1 rounded-full font-medium', TRAINING_STATUS_COLORS[statusKey])}>
-                        {t(`trainingStatus.${statusKey}`)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {hasEnrollments ? new Date(tr.trainingDate).toLocaleDateString(locale) : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {tr.expiresAfterMonths ? new Date(new Date(tr.trainingDate).getTime() + tr.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000).toLocaleDateString(locale) : '—'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button onClick={() => setModal({ open: true, record: tr })} className="text-gray-400 hover:text-blue-600">
-                        <Edit className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {views.map(({ tr, view }) => (
+                <tr key={tr.id} className="border-b border-gray-100 hover:bg-gray-50">
+                  <td className="px-4 py-3 text-sm text-gray-700">
+                    {tr.employeeName || view.person || (view.enrolled ? t('training.enrolledCount', { count: view.enrolled }) : '—')}
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="text-sm font-medium text-gray-900">{tr.title}</p>
+                    <p className="text-xs text-gray-400">{[tr.instructor, tr.location].filter(Boolean).join(' · ') || t('online')}</p>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-gray-600">{TRAINING_TYPES.includes(tr.category) ? t(`trainingType.${tr.category}`) : tr.category}</td>
+                  <td className="px-4 py-3">
+                    <span className={cn('text-xs px-2 py-1 rounded-full font-medium', TRAINING_STATUS_COLORS[view.status])}>
+                      {t(`trainingStatus.${view.status}`)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-gray-500">
+                    {view.completedAt ? new Date(view.completedAt).toLocaleDateString(locale) : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-gray-500">
+                    {view.expiresAt ? view.expiresAt.toLocaleDateString(locale) : '—'}
+                  </td>
+                  <td className="px-4 py-3">
+                    <button onClick={() => setModal({ open: true, record: tr })} className="text-gray-400 hover:text-blue-600">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
               {!items.length && (
                 <tr><td colSpan={7} className="text-center py-8 text-gray-400 text-sm">{t('training.empty')}</td></tr>
               )}
@@ -1084,18 +1188,10 @@ function TrainingTab() {
 
       {modal.open && (
         <TrainingModal
-          initial={modal.record ? {
-            employeeName: modal.record.instructor || '',
-            courseTitle: modal.record.title || '',
-            trainingType: modal.record.category || 'COMPLIANCE',
-            status: 'COMPLETED',
-            completedAt: new Date(modal.record.trainingDate).toISOString().split('T')[0],
-            expiresAt: modal.record.expiresAfterMonths ? new Date(new Date(modal.record.trainingDate).getTime() + modal.record.expiresAfterMonths * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] : '',
-            provider: modal.record.instructor || '',
-            certificationNumber: '',
-          } : EMPTY_TRAINING}
+          initial={modal.record ? toForm(modal.record) : EMPTY_TRAINING}
+          isEdit={!!modal.record}
           onClose={() => setModal({ open: false, record: null })}
-          onSave={d => modal.record ? updateMutation.mutate({ id: modal.record.id, data: d }) : createMutation.mutate(d)}
+          onSave={d => modal.record ? updateMutation.mutate({ record: modal.record, data: d }) : createMutation.mutate(d)}
           saving={saving}
         />
       )}

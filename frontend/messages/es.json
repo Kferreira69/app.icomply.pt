@@ -7497,7 +7497,8 @@
       "colStart": "Inicio",
       "colEnd": "Fin",
       "colSalary": "Salario",
-      "empty": "No hay contratos registrados"
+      "empty": "No hay contratos registrados",
+      "email": "Correo electrónico"
     },
     "remoteStatus": {
       "ACTIVE": "Activo",
@@ -7552,7 +7553,8 @@
       "add": "Nueva formación",
       "colCompleted": "Completada",
       "colExpires": "Caduca",
-      "empty": "No hay formaciones registradas"
+      "empty": "No hay formaciones registradas",
+      "enrolledCount": "{count, plural, one {# inscrito} other {# inscritos}}"
     }
   },
   "identityVerification": {

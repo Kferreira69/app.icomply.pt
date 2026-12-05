@@ -93,6 +93,12 @@ export class HrComplianceController {
     return this.svc.updateTraining(this.orgId(req), id, dto);
   }
 
+  @Get('enrollable-users')
+  @RequireModule('hrCompliance', 2)
+  listEnrollableUsers(@Request() req: any) {
+    return this.svc.listEnrollableUsers(this.orgId(req));
+  }
+
   @Post('trainings/:id/enroll/:userId')
   @RequireModule('hrCompliance', 2)
   enroll(@Param('id') id: string, @Param('userId') userId: string, @Request() req: any) {

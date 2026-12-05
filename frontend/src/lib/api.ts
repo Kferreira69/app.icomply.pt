@@ -877,6 +877,7 @@ export const hrComplianceApi = {
   listTrainings:   (params?: any)                   => api.get('/hr-compliance/trainings', { params }),
   createTraining:  (data: any)                      => api.post('/hr-compliance/trainings', data),
   updateTraining:  (id: string, data: any)          => api.put(`/hr-compliance/trainings/${id}`, data),
+  listEnrollable:  ()                               => api.get('/hr-compliance/enrollable-users'),
   enroll:          (trainingId: string, userId: string) => api.post(`/hr-compliance/trainings/${trainingId}/enroll/${userId}`, {}),
   complete:        (enrollmentId: string, data: any) => api.put(`/hr-compliance/enrollments/${enrollmentId}/complete`, data),
   // Contracts

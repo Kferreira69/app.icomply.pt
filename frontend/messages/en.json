@@ -7497,7 +7497,8 @@
       "colStart": "Start",
       "colEnd": "End",
       "colSalary": "Salary",
-      "empty": "No contracts recorded"
+      "empty": "No contracts recorded",
+      "email": "Email"
     },
     "remoteStatus": {
       "ACTIVE": "Active",
@@ -7552,7 +7553,8 @@
       "add": "New training",
       "colCompleted": "Completed",
       "colExpires": "Expires",
-      "empty": "No training recorded"
+      "empty": "No training recorded",
+      "enrolledCount": "{count, plural, one {# enrolled} other {# enrolled}}"
     }
   },
   "identityVerification": {
