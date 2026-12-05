@@ -19,7 +19,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '2026.12.46',
-    date: '2026-12-04',
+    date: '2026-12-05',
     title: 'DORA: sem registos, sem pontuação',
     changes: [
       {
