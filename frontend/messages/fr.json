@@ -5506,15 +5506,16 @@
     "saveError": "L’enregistrement a échoué. Veuillez réessayer.",
     "localImport": {
       "title": "{count, plural, one {# réunion enregistrée uniquement dans ce navigateur} other {# réunions enregistrées uniquement dans ce navigateur}}",
-      "explanation": "Les autres utilisateurs ne les voient pas. Si elles appartiennent à l’organisation « {organization} », importez-les. Une copie reste dans ce navigateur.",
-      "readOnly": "Les autres utilisateurs ne les voient pas et votre compte ne permet pas de les importer. Téléchargez une copie ou demandez un accès en écriture à la gouvernance.",
+      "explanation": "Ces réunions n’indiquent pas à quelle organisation elles appartiennent et peuvent être d’une autre organisation utilisant ce navigateur. Ne les affichez et ne les importez que si elles sont à cette organisation. Une copie reste dans ce navigateur.",
+      "readOnly": "Ces réunions ne sont pas dans la plateforme et votre compte ne permet pas de les importer. Demandez à une personne ayant un accès en écriture dans cette organisation de le faire dans ce navigateur.",
       "decisions": "{count, plural, =0 {aucune décision} one {# décision} other {# décisions}}",
       "import": "Importer",
       "download": "Télécharger une copie",
       "confirm": "{count, plural, one {Importer # réunion} other {Importer # réunions}} dans l’organisation « {organization} » ?",
       "done": "{imported, plural, =0 {Aucune nouvelle réunion importée.} one {# réunion importée.} other {# réunions importées.}}",
       "existing": "{count, plural, one {# avait déjà été importée.} other {# avaient déjà été importées.}}",
-      "failed": "{count, plural, one {# n’a pas été importée et reste enregistrée dans ce navigateur :} other {# n’ont pas été importées et restent enregistrées dans ce navigateur :}}"
+      "failed": "{count, plural, one {# n’a pas été importée et reste enregistrée dans ce navigateur :} other {# n’ont pas été importées et restent enregistrées dans ce navigateur :}}",
+      "statement": "Je confirme que ces réunions appartiennent à l’organisation « {organization} »."
     }
   },
   "diagnostic": {

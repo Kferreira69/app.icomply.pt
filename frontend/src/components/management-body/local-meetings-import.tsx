@@ -27,8 +27,9 @@ async function importPatiently(meeting: LocalMeeting) {
 }
 
 /**
- * Shown while this browser still holds meetings that never reached the database. The import is asked for, never
- * automatic: the browser does not know which organisation those records belong to.
+ * Shown while this browser still holds meetings that never reached the database. The browser does not know which
+ * organisation they belong to, and may be shared: only someone who can write sees anything of their content, and only
+ * after stating that they are this organisation's. The import is asked for, never automatic.
  */
 export function LocalMeetingsImport({ canWrite }: { canWrite: boolean }) {
   const t = useTranslations('managementBody.localImport');
@@ -37,6 +38,7 @@ export function LocalMeetingsImport({ canWrite }: { canWrite: boolean }) {
   const user = useAuthStore(s => s.user);
   const [pending, setPending] = useState<LocalMeeting[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirmedFor, setConfirmedFor] = useState('');
   const [result, setResult] = useState<{ imported: number; existing: number; failed: { title: string; reason: string }[] } | null>(null);
 
   useEffect(() => {
@@ -46,6 +48,7 @@ export function LocalMeetingsImport({ canWrite }: { canWrite: boolean }) {
   if (!user || (pending.length === 0 && !result)) return null;
 
   const organization = user.organization?.name ?? '';
+  const confirmed = canWrite && confirmedFor === user.organizationId;
   const dateLabel = (value?: string) => {
     const d = new Date(value ?? '');
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString(intl);
@@ -92,25 +95,34 @@ export function LocalMeetingsImport({ canWrite }: { canWrite: boolean }) {
               <p className="text-sm text-amber-800">{canWrite ? t('explanation', { organization }) : t('readOnly')}</p>
             </div>
           </div>
-          <ul className="text-xs text-amber-900 space-y-0.5 max-h-32 overflow-y-auto pl-8 list-disc">
-            {pending.map(m => (
-              <li key={m.id}>
-                {m.title || m.id} {dateLabel(m.date) && `· ${dateLabel(m.date)}`} · {t('decisions', { count: m.decisions?.length ?? 0 })}
-              </li>
-            ))}
-          </ul>
-          <div className="flex gap-2 flex-wrap pl-8">
-            {canWrite && (
-              <button onClick={run} disabled={busy}
-                className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-amber-700 disabled:opacity-60">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}{t('import')}
-              </button>
-            )}
-            <button onClick={download}
-              className="flex items-center gap-2 border border-amber-300 text-amber-800 px-4 py-2 rounded-xl text-sm font-medium hover:bg-amber-100">
-              <Download className="w-4 h-4" />{t('download')}
-            </button>
-          </div>
+          {canWrite && (
+            <label className="flex items-start gap-2 pl-8 text-sm text-amber-900 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 rounded" checked={confirmed}
+                onChange={e => setConfirmedFor(e.target.checked ? user.organizationId : '')} />
+              {t('statement', { organization })}
+            </label>
+          )}
+          {confirmed && (
+            <>
+              <ul className="text-xs text-amber-900 space-y-0.5 max-h-32 overflow-y-auto pl-12 list-disc">
+                {pending.map(m => (
+                  <li key={m.id}>
+                    {m.title || m.id} {dateLabel(m.date) && `· ${dateLabel(m.date)}`} · {t('decisions', { count: m.decisions?.length ?? 0 })}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2 flex-wrap pl-8">
+                <button onClick={run} disabled={busy}
+                  className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-amber-700 disabled:opacity-60">
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}{t('import')}
+                </button>
+                <button onClick={download}
+                  className="flex items-center gap-2 border border-amber-300 text-amber-800 px-4 py-2 rounded-xl text-sm font-medium hover:bg-amber-100">
+                  <Download className="w-4 h-4" />{t('download')}
+                </button>
+              </div>
+            </>
+          )}
         </>
       )}
       {result && (

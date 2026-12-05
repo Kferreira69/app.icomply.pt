@@ -5506,15 +5506,16 @@
     "saveError": "It could not be saved. Please try again.",
     "localImport": {
       "title": "{count, plural, one {# meeting stored only in this browser} other {# meetings stored only in this browser}}",
-      "explanation": "Other users cannot see them. If they belong to the organisation “{organization}”, import them. A copy stays in this browser.",
-      "readOnly": "Other users cannot see them and your account cannot import them. Download a copy or ask for write access to governance.",
+      "explanation": "These meetings do not say which organisation they belong to and may be from another one that uses this browser. Only view and import them if they belong to this organisation. A copy stays in this browser.",
+      "readOnly": "These meetings are not in the platform and your account cannot import them. Ask someone with write access in this organisation to do it in this browser.",
       "decisions": "{count, plural, =0 {no decisions} one {# decision} other {# decisions}}",
       "import": "Import",
       "download": "Download a copy",
       "confirm": "{count, plural, one {Import # meeting} other {Import # meetings}} into the organisation “{organization}”?",
       "done": "{imported, plural, =0 {No new meeting imported.} one {# meeting imported.} other {# meetings imported.}}",
       "existing": "{count, plural, one {# had already been imported.} other {# had already been imported.}}",
-      "failed": "{count, plural, one {# was not imported and is still stored in this browser:} other {# were not imported and are still stored in this browser:}}"
+      "failed": "{count, plural, one {# was not imported and is still stored in this browser:} other {# were not imported and are still stored in this browser:}}",
+      "statement": "I confirm these meetings belong to the organisation “{organization}”."
     }
   },
   "diagnostic": {

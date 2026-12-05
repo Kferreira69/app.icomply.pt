@@ -5506,15 +5506,16 @@
     "saveError": "Não foi possível guardar. Tente novamente.",
     "localImport": {
       "title": "{count, plural, one {# reunião guardada apenas neste browser} other {# reuniões guardadas apenas neste browser}}",
-      "explanation": "Os outros utilizadores não as veem. Se pertencem à organização «{organization}», importe-as. Fica uma cópia neste browser.",
-      "readOnly": "Os outros utilizadores não as veem e a sua conta não permite importá-las. Descarregue uma cópia ou peça acesso de escrita à governação.",
+      "explanation": "Estas reuniões não indicam a que organização pertencem e podem ser de outra que use este browser. Só as veja e importe se forem desta organização. Fica uma cópia neste browser.",
+      "readOnly": "Estas reuniões não estão na plataforma e a sua conta não permite importá-las. Peça a quem tenha permissão de escrita nesta organização que o faça neste browser.",
       "decisions": "{count, plural, =0 {sem decisões} one {# decisão} other {# decisões}}",
       "import": "Importar",
       "download": "Descarregar cópia",
       "confirm": "{count, plural, one {Importar # reunião} other {Importar # reuniões}} para a organização «{organization}»?",
       "done": "{imported, plural, =0 {Nenhuma reunião nova importada.} one {# reunião importada.} other {# reuniões importadas.}}",
       "existing": "{count, plural, one {# já tinha sido importada.} other {# já tinham sido importadas.}}",
-      "failed": "{count, plural, one {# não foi importada e continua guardada neste browser:} other {# não foram importadas e continuam guardadas neste browser:}}"
+      "failed": "{count, plural, one {# não foi importada e continua guardada neste browser:} other {# não foram importadas e continuam guardadas neste browser:}}",
+      "statement": "Confirmo que estas reuniões são da organização «{organization}»."
     }
   },
   "diagnostic": {
