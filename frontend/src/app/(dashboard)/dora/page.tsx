@@ -120,10 +120,11 @@ function IncidentModal({ incident, onClose, onSave }: {
     onSave({
       ...form,
       affectedSystems: form.affectedSystems.split(',').map((s: string) => s.trim()).filter(Boolean),
-      estimatedLoss: form.estimatedLoss ? Number(form.estimatedLoss) : undefined,
-      resolvedAt: form.resolvedAt || undefined,
-      rootCause: form.rootCause || undefined,
-      regulatoryRef: form.regulatoryRef || undefined,
+      // An emptied optional field goes as null: leaving it out would keep the old value.
+      estimatedLoss: form.estimatedLoss === '' ? null : Number(form.estimatedLoss),
+      resolvedAt: form.resolvedAt || null,
+      rootCause: form.rootCause || null,
+      regulatoryRef: form.regulatoryRef || null,
     });
   };
 
@@ -271,14 +272,15 @@ function TestModal({ test, onClose, onSave }: {
   const handleSubmit = () => {
     onSave({
       ...form,
-      executedDate: form.executedDate || undefined,
-      nextTestDate: form.nextTestDate || undefined,
-      scope: form.scope || undefined,
-      provider: form.provider || undefined,
-      findings: form.findings || undefined,
+      // An emptied optional field goes as null: leaving it out would keep the old value.
+      executedDate: form.executedDate || null,
+      nextTestDate: form.nextTestDate || null,
+      scope: form.scope || null,
+      provider: form.provider || null,
+      findings: form.findings || null,
       criticalFindings: Number(form.criticalFindings),
       highFindings: Number(form.highFindings),
-      remediationStatus: form.remediationStatus || undefined,
+      remediationStatus: form.remediationStatus || null,
     });
   };
 
