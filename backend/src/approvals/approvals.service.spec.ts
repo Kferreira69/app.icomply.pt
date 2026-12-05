@@ -52,7 +52,7 @@ describe('ApprovalsService.create', () => {
 });
 
 describe('ApprovalsService.create values', () => {
-  const ok = { entityType: 'POLICY', entityId: 'p1', title: 't', approverIds: ['u2'] };
+  const ok = { entityType: 'POLICY' as const, entityId: 'p1', title: 't', approverIds: ['u2'] };
 
   it.each([
     ['entityType', 'OTHER'],
@@ -65,5 +65,24 @@ describe('ApprovalsService.create values', () => {
     const { prisma, service } = setup();
     await expect(service.create('org1', 'u1', { ...ok, [field]: value } as any)).rejects.toThrow(BadRequestException);
     expect(prisma.approvalRequest.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('ApprovalsService.create minimum', () => {
+  const ok = { entityType: 'POLICY' as const, entityId: 'p1', title: 't', approverIds: ['u2'] };
+
+  it('refuses a minimum that the chosen approvers cannot reach', async () => {
+    const { prisma, service } = setup();
+    await expect(service.create('org1', 'u1', { ...ok, threshold: 2 })).rejects.toThrow(
+      'O mínimo de aprovações não pode ser superior ao número de aprovadores',
+    );
+    expect(prisma.approvalRequest.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts as many approvals as approvers', async () => {
+    const { prisma, service } = setup();
+    prisma.user.findMany.mockResolvedValue([{ id: 'u2' }, { id: 'u3' }]);
+    await service.create('org1', 'u1', { ...ok, approverIds: ['u2', 'u3'], threshold: 2 });
+    expect(prisma.approvalRequest.create.mock.calls[0][0].data.threshold).toBe(2);
   });
 });

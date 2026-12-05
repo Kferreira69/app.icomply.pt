@@ -9,6 +9,7 @@ import {
   CheckCircle2, Clock, XCircle, MinusCircle, Circle, Zap,
   User, Calendar,
 } from 'lucide-react';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 
@@ -560,7 +561,8 @@ function BibliotecaTab() {
                     <td className="px-4 py-3 hidden md:table-cell">
                       <span className="text-xs text-gray-500 truncate max-w-[120px] block">{c.owner || '—'}</span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <RecordGovernanceButton entityId={c.id} entityName={c.title} raciType="CONTROL" />
                       <button
                         onClick={() => setEditControl(c)}
                         className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"

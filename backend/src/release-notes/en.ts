@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.57': {
+    title: "Approvals, RACI matrix, roles and whistleblowing",
+    items: [[
+      "You can now request approvals and assign RACI roles from the records themselves, such as risks, policies, projects, audits and corrective actions, and the My role tab shows your assignments.",
+    ], [
+      "In the Whistleblowing Channel, the trend of the last months now includes the months of the previous year.",
+      "Creating a custom role with a name already in use now explains why, and a role with an invalid permission level no longer stops the screen from opening.",
+    ]],
+  },
   '2026.12.56': {
     title: "Roles, NIS2, DORA, policies and GDPR",
     items: [[

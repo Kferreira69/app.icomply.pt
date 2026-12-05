@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { approvalsApi, type ApprovalEntityType, usersApi } from '@/lib/api';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { approvalsApi, type ApprovalEntityType } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
 import { cn } from '@/lib/utils';
 import {
@@ -32,31 +32,43 @@ function UserAvatar({ user, size = 'sm' }: { user: any; size?: 'xs' | 'sm' }) {
   return <div className={cn(sz, 'rounded-full bg-primary flex items-center justify-center font-bold text-white flex-shrink-0')}>{initials}</div>;
 }
 
+/** The panel, the Approvals screen and its counters all read approval requests. */
+const refreshApprovals = (qc: QueryClient) =>
+  qc.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('approvals') });
+
+function ActionError({ error }: { error: any }) {
+  const t = useTranslations('approvals');
+  if (!error) return null;
+  return <p role="alert" className="text-xs text-red-600">{error?.response?.data?.message?.toString() ?? t('actionError')}</p>;
+}
+
 // ── Create approval request form ──────────────────────────────────────────────
-function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: ApprovalEntityType; entityId: string; onClose: () => void }) {
+function CreateApprovalForm({ entityType, entityId, entityName, onClose }: { entityType: ApprovalEntityType; entityId: string; entityName?: string; onClose: () => void }) {
   const t = useTranslations('approvals');
   const tc = useTranslations('common');
   const qc = useQueryClient();
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(entityName ?? '');
   const [description, setDescription] = useState('');
   const [selectedApprovers, setSelectedApprovers] = useState<any[]>([]);
   const [threshold, setThreshold] = useState(1);
   const [dueDate, setDueDate] = useState('');
 
   const { data: usersData } = useQuery({
-    queryKey: ['users-list'],
-    queryFn: () => usersApi.list({ limit: 100 }).then(r => r.data?.data ?? []),
+    queryKey: ['approvals-people'],
+    queryFn: () => approvalsApi.people().then(r => r.data ?? []),
   });
+  // removing an approver can leave the minimum above the number chosen
+  const minimum = Math.min(Math.max(threshold, 1), Math.max(selectedApprovers.length, 1));
 
   const mutation = useMutation({
     mutationFn: () => approvalsApi.create({
       entityType, entityId, title, description,
       approverIds: selectedApprovers.map(u => u.id),
-      threshold,
+      threshold: minimum,
       dueDate: dueDate || undefined,
     }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['approvals', entityType, entityId] });
+      refreshApprovals(qc);
       onClose();
     },
   });
@@ -102,7 +114,7 @@ function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: App
       {selectedApprovers.length > 1 && (
         <div className="flex items-center gap-2">
           <label className="text-xs text-gray-500 whitespace-nowrap">{t('minApprovals')}</label>
-          <input type="number" min={1} max={selectedApprovers.length} value={threshold}
+          <input type="number" min={1} max={selectedApprovers.length} value={minimum}
             onChange={e => setThreshold(Number(e.target.value))}
             className="w-16 text-sm border border-gray-200 rounded-lg px-2 py-1 text-center"
           />
@@ -110,9 +122,14 @@ function CreateApprovalForm({ entityType, entityId, onClose }: { entityType: App
         </div>
       )}
 
-      <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)}
-        className="w-full text-sm border border-gray-200 rounded-xl px-3 py-2 text-gray-600"
-      />
+      <label className="block text-xs text-gray-500">
+        {t('dueDateOptional')}
+        <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)}
+          className="mt-1 w-full text-sm border border-gray-200 rounded-xl px-3 py-2 text-gray-600"
+        />
+      </label>
+
+      <ActionError error={mutation.error} />
 
       <div className="flex gap-2">
         <button
@@ -148,12 +165,12 @@ function ApprovalCard({ request }: { request: any }) {
   const voteMutation = useMutation({
     mutationFn: ({ decision, comment }: { decision: string; comment?: string }) =>
       approvalsApi.vote(request.id, decision as any, comment),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['approvals'] }),
+    onSuccess: () => refreshApprovals(qc),
   });
 
   const cancelMutation = useMutation({
     mutationFn: () => approvalsApi.cancel(request.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['approvals'] }),
+    onSuccess: () => refreshApprovals(qc),
   });
 
   return (
@@ -237,6 +254,8 @@ function ApprovalCard({ request }: { request: any }) {
             </div>
           )}
 
+          <ActionError error={voteMutation.error ?? cancelMutation.error} />
+
           {/* Cancel — only requester */}
           {request.requestedBy?.id === user?.id && request.status === 'PENDING' && (
             <button onClick={() => cancelMutation.mutate()}
@@ -254,10 +273,12 @@ function ApprovalCard({ request }: { request: any }) {
 interface ApprovalPanelProps {
   entityType: ApprovalEntityType;
   entityId: string;
+  /** Offered as the title of a new request. */
+  entityName?: string;
   readonly?: boolean;
 }
 
-export function ApprovalPanel({ entityType, entityId, readonly = false }: ApprovalPanelProps) {
+export function ApprovalPanel({ entityType, entityId, entityName, readonly = false }: ApprovalPanelProps) {
   const t = useTranslations('approvals');
   const [creating, setCreating] = useState(false);
   const qKey = ['approvals', entityType, entityId];
@@ -290,7 +311,7 @@ export function ApprovalPanel({ entityType, entityId, readonly = false }: Approv
         )}
       </div>
 
-      {creating && <CreateApprovalForm entityType={entityType} entityId={entityId} onClose={() => setCreating(false)} />}
+      {creating && <CreateApprovalForm entityType={entityType} entityId={entityId} entityName={entityName} onClose={() => setCreating(false)} />}
 
       {requests.length === 0 && !creating && (
         <p className="text-xs text-gray-400 italic text-center py-3">{t('noRequests')}</p>

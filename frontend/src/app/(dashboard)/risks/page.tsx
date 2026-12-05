@@ -18,6 +18,7 @@ import { cn, getStatusColor, formatDate, cleanFormData } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { HelpButton } from '@/components/help/HelpButton';
 import { ModuleGuard } from '@/components/module-guard';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // ── Types ──────────────────────────────────────────────────────
 type RiskLevel = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
@@ -1303,6 +1304,7 @@ export default function RisksPage() {
                           <Shield className="w-3 h-3" />
                           {r.treatmentPlan ? t('review') : t('treat')}
                         </button>
+                        <RecordGovernanceButton entityId={r.id} entityName={r.title} approvalType="RISK" raciType="RISK" />
                         <button onClick={() => setEditingRisk(r)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={tCommon('edit') as string}>
                           <Pencil className="w-3.5 h-3.5" />
                         </button>

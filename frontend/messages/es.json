@@ -6008,6 +6008,9 @@
     }
   },
   "approvals": {
+    "recordTitle": "Aprobaciones y RACI",
+    "dueDateOptional": "Plazo (opcional)",
+    "actionError": "No se ha podido completar la operación.",
     "newRequest": "Nueva solicitud de aprobación",
     "requestTitlePlaceholder": "Título de la solicitud",
     "requestDescriptionPlaceholder": "Descripción / contexto (opcional)",
@@ -6185,6 +6188,8 @@
     "activatedBy": "Activado por {name}"
   },
   "raci": {
+    "actionError": "No se ha podido completar la operación.",
+    "removeAssignment": "Quitar asignación",
     "assignRole": "Asignar rol RACI",
     "noUsers": "No hay usuarios disponibles",
     "notDefined": "Sin RACI definido",
@@ -6200,7 +6205,7 @@
     "noAssignments": "Sin asignaciones RACI",
     "noAssignmentsHint": "Todavía no tiene ningún rol asignado en ninguna entidad.",
     "noModuleAssignments": "Sin asignaciones RACI para este módulo",
-    "noModuleAssignmentsHint": "Abra cualquier registro de este módulo y asigne roles RACI en el panel lateral.",
+    "noModuleAssignmentsHint": "Abra un registro de este módulo, o su fila en la lista, y use el botón con el icono de personas.",
     "entity": "Entidad",
     "pageHint": "Asigne roles RACI abriendo cualquier registro de los módulos siguientes",
     "myRole": "Mi rol",

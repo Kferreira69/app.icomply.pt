@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.57': {
+    title: "Aprobaciones, matriz RACI, perfiles y denuncias",
+    items: [[
+      "Ya se pueden pedir aprobaciones y asignar roles RACI desde los propios registros, como riesgos, políticas, proyectos, auditorías y acciones correctivas, y la pestaña Mi papel muestra las asignaciones.",
+    ], [
+      "En el Canal de Denuncias, la evolución de los últimos meses muestra también los meses del año anterior.",
+      "Al crear un perfil propio con un nombre ya usado se explica el motivo, y un perfil con un nivel de permiso no válido ya no impide que se abra la pantalla.",
+    ]],
+  },
   '2026.12.56': {
     title: "Perfiles, NIS2, DORA, políticas y RGPD",
     items: [[

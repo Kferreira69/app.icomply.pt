@@ -19,6 +19,7 @@ import { ModuleGuard } from '@/components/module-guard';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuditReport } from '@/components/audits/use-audit-report';
 import { useParams } from 'next/navigation';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // ── Colour maps ──────────────────────────────────────────────────────────────
 
@@ -595,6 +596,7 @@ function AuditDetail() {
           </div>
         </div>
         <div className="flex items-center gap-3">
+          <RecordGovernanceButton variant="text" entityId={audit.id} entityName={audit.title} approvalType="AUDIT" raciType="AUDIT" />
           {canWrite ? (
             <>
               <select

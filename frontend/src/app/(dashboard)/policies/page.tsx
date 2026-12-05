@@ -18,6 +18,7 @@ import { saveBlobResponse } from '@/lib/download';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/table-skeleton';
 import { format } from 'date-fns';
+import { RecordGovernance } from '@/components/governance/record-governance';
 
 // The values of the PolicyCategory enum in the API: anything else is refused on save.
 const POLICY_CATEGORIES = [
@@ -417,6 +418,10 @@ function ViewPolicyModal({
 
           {/* Attachments */}
           <PolicyAttachments policy={policy} readOnly={policy.status === 'ARCHIVED'} />
+
+          <div className="mt-6">
+            <RecordGovernance entityId={policy.id} entityName={policy.title} approvalType="POLICY" raciType="POLICY" />
+          </div>
 
           {/* Stats */}
           {policy._count && (
