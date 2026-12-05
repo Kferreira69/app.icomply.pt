@@ -118,6 +118,14 @@ export const RELEASES_FR: ReleaseTexts = {
       "Nous avons renforcé la vérification des données envoyées lors de l'enregistrement.",
     ]],
   },
+  '2026.12.47': {
+    title: 'Preuves par lot, aide et recherche',
+    items: [[
+      'Preuves : l’approbation ou le rejet de plusieurs preuves à la fois fonctionne à nouveau, et l’écran prévient quand ce n’est pas possible.',
+      'Aide : la carte qui invite votre équipe ouvre la page des utilisateurs.',
+      'Recherche : « couverture des contrôles » ouvre la carte des référentiels.',
+    ]],
+  },
   '2026.12.46': {
     title: "DORA : sans enregistrement, pas de score",
     items: [[

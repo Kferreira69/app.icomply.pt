@@ -118,6 +118,14 @@ export const RELEASES_ES: ReleaseTexts = {
       "Hemos reforzado la verificación de los datos enviados al guardar registros.",
     ]],
   },
+  '2026.12.47': {
+    title: 'Evidencias en bloque, ayuda y búsqueda',
+    items: [[
+      'Evidencias: aprobar o rechazar varias a la vez vuelve a funcionar, y la pantalla avisa cuando no es posible.',
+      'Ayuda: la tarjeta para invitar a su equipo abre la página de usuarios.',
+      'Búsqueda: «cobertura de controles» abre el mapa de marcos.',
+    ]],
+  },
   '2026.12.46': {
     title: "DORA: sin registros, sin puntuación",
     items: [[
