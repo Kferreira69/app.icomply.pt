@@ -18,6 +18,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.61',
+    date: '2026-12-05',
+    title: 'ISO 27701: registos guardados na plataforma',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Na ISO 27701, as transferências internacionais e os sub-processadores passam a ficar guardados na plataforma, visíveis a quem tem acesso na organização.',
+          'Os registos antigos guardados apenas num browser podem ser importados, depois de confirmar a organização, sem os apagar e sem os duplicar.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Nestes registos, eliminar pede confirmação, as falhas ao guardar ou carregar mostram uma mensagem e quem só tem leitura não vê os botões de alteração.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.60',
     date: '2026-12-05',
     title: 'Fornecedores para quem só tem leitura',

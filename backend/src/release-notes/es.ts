@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.61': {
+    title: "ISO 27701: registros guardados en la plataforma",
+    items: [[
+      "En ISO 27701, las transferencias internacionales y los subencargados quedan guardados en la plataforma, visibles para quien tiene acceso en la organización.",
+      "Los registros antiguos guardados solo en un navegador se pueden importar, tras confirmar la organización, sin borrarlos ni duplicarlos.",
+    ], [
+      "En estos registros, eliminar pide confirmación, los fallos al guardar o cargar muestran un mensaje y quien solo tiene lectura no ve los botones de modificación.",
+    ]],
+  },
   '2026.12.60': {
     title: "Proveedores para quien solo lee",
     items: [[
