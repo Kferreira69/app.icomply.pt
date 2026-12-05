@@ -2,9 +2,11 @@ import { Module } from '@nestjs/common';
 import { AiAssistantController } from './ai-assistant.controller';
 import { AiAssistantService } from './ai-assistant.service';
 import { AiCredentialsService } from './ai-credentials.service';
+import { AiUsageController } from './ai-usage.controller';
+import { AiUsageService } from './ai-usage.service';
 
 @Module({
-  controllers: [AiAssistantController],
-  providers: [AiAssistantService, AiCredentialsService],
+  controllers: [AiAssistantController, AiUsageController],
+  providers: [AiAssistantService, AiCredentialsService, AiUsageService],
 })
 export class AiAssistantModule {}

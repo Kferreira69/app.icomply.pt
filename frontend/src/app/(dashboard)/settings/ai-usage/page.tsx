@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Brain, Zap, TrendingUp, Database, Loader2, AlertTriangle } from 'lucide-react';
+import { Brain, Zap, TrendingUp, Database, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
@@ -13,24 +13,26 @@ const aiUsageApi = {
   getUsage: () => api.get('/ai-usage'),
 };
 
+interface AiUsage {
+  totalTokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  requestCount: number;
+  /** null while no cost is calculated for any request */
+  estimatedCostUsd: number | null;
+  byEndpoint: { endpoint: string; tokens: number }[];
+}
+
+/** The features the server counts; anything else is shown as it comes. */
+const FEATURES = ['chat', 'generate-policy', 'gap-analysis', 'audit-prep'];
+
 export default function AiUsagePage() {
   const t = useTranslations('aiUsage');
   const numberLocale = intlLocale(useLocale());
-  const { data, isLoading } = useQuery({
+  const { data: stats, isLoading } = useQuery<AiUsage>({
     queryKey: ['ai-usage'],
-    queryFn: () => aiUsageApi.getUsage().then(r => r.data).catch(() => null),
+    queryFn: () => aiUsageApi.getUsage().then(r => r.data),
   });
-
-  // Show static info if no data available
-  const stats = data || {
-    totalTokens: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    requestCount: 0,
-    estimatedCostUsd: 0,
-    byEndpoint: [],
-    byModel: [],
-  };
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -47,15 +49,24 @@ export default function AiUsagePage() {
 
         {isLoading ? (
           <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-violet-600" /></div>
+        ) : !stats ? (
+          // without an answer there is nothing to show: zeros would read as "nothing was used"
+          <p className="text-sm text-gray-500 py-4">{t('loadError')}</p>
         ) : (
           <div className="space-y-5">
             {/* Stats grid */}
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: t('totalTokens'),    value: stats.totalTokens?.toLocaleString(numberLocale) || '0',    icon: Database, color: 'bg-violet-50 text-violet-600' },
-                { label: t('requests'),       value: stats.requestCount?.toLocaleString(numberLocale) || '0',   icon: Zap,      color: 'bg-blue-50 text-blue-600' },
-                { label: t('inputTokens'),    value: stats.inputTokens?.toLocaleString(numberLocale) || '0',    icon: TrendingUp, color: 'bg-green-50 text-green-600' },
-                { label: t('cost'),           value: `$${(stats.estimatedCostUsd || 0).toFixed(4)}`, icon: Brain,   color: 'bg-amber-50 text-amber-600' },
+                { label: t('totalTokens'), value: stats.totalTokens.toLocaleString(numberLocale),  icon: Database,   color: 'bg-violet-50 text-violet-600' },
+                { label: t('requests'),    value: stats.requestCount.toLocaleString(numberLocale), icon: Zap,        color: 'bg-blue-50 text-blue-600' },
+                { label: t('inputTokens'), value: stats.inputTokens.toLocaleString(numberLocale),  icon: TrendingUp, color: 'bg-green-50 text-green-600' },
+                {
+                  label: t('cost'),
+                  value: stats.estimatedCostUsd == null ? '—' : `$${stats.estimatedCostUsd.toFixed(4)}`,
+                  hint: stats.estimatedCostUsd == null ? t('costUnknown') : undefined,
+                  icon: Brain,
+                  color: 'bg-amber-50 text-amber-600',
+                },
               ].map(s => (
                 <div key={s.label} className="bg-gray-50 rounded-xl p-4">
                   <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center mb-2', s.color)}>
@@ -63,45 +74,35 @@ export default function AiUsagePage() {
                   </div>
                   <p className="text-2xl font-bold text-gray-900">{s.value}</p>
                   <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
+                  {s.hint && <p className="text-xs text-gray-400 mt-1">{s.hint}</p>}
                 </div>
               ))}
             </div>
 
             {/* By endpoint */}
-            {stats.byEndpoint?.length > 0 && (
+            {stats.byEndpoint.length > 0 && (
               <div>
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{t('byFeature')}</p>
                 <div className="space-y-2">
-                  {stats.byEndpoint.map((e: any) => (
+                  {stats.byEndpoint.map((e) => (
                     <div key={e.endpoint} className="flex items-center justify-between py-2 border-b border-gray-50">
-                      <span className="text-sm text-gray-700">{e.endpoint}</span>
-                      <span className="text-sm font-semibold text-gray-900">{t('tokens', { count: e.tokens?.toLocaleString(numberLocale) ?? '' })}</span>
+                      <span className="text-sm text-gray-700">{FEATURES.includes(e.endpoint) ? t(`feature.${e.endpoint}`) : e.endpoint}</span>
+                      <span className="text-sm font-semibold text-gray-900">{t('tokens', { count: e.tokens.toLocaleString(numberLocale) })}</span>
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Usage limits info */}
-            <div className={cn('flex items-start gap-3 p-4 rounded-xl border', stats.requestCount === 0 ? 'bg-blue-50 border-blue-100' : 'bg-amber-50 border-amber-100')}>
-              {stats.requestCount === 0 ? (
-                <>
-                  <Brain className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-blue-900">{t('noUsageTitle')}</p>
-                    <p className="text-xs text-blue-700 mt-1">{t('noUsageText')}</p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-amber-900">{t('limitsTitle')}</p>
-                    <p className="text-xs text-amber-700 mt-1">{t('limitsText')}</p>
-                  </div>
-                </>
-              )}
-            </div>
+            {stats.requestCount === 0 && (
+              <div className="flex items-start gap-3 p-4 rounded-xl border bg-blue-50 border-blue-100">
+                <Brain className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-blue-900">{t('noUsageTitle')}</p>
+                  <p className="text-xs text-blue-700 mt-1">{t('noUsageText')}</p>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -368,6 +368,8 @@
       "pin": "Keep open",
       "unpin": "Unpin",
       "tryNewMenu": "Try the new menu",
+      "featureOffTitle": "Feature unavailable",
+      "featureOffText": "This feature is switched off at the moment.",
       "classicMenu": "Classic menu",
       "version": "Version {version}",
       "versionNews": "Version {version} · What's new",
@@ -6299,8 +6301,14 @@
     "tokens": "{count} tokens",
     "noUsageTitle": "No usage yet",
     "noUsageText": "Use the AI Assistant or the AI Compliance Tools to start generating documents and analyses.",
-    "limitsTitle": "Plan limits",
-    "limitsText": "The token limit depends on the subscription plan. Upgrade to Enterprise for unlimited use.",
+    "costUnknown": "Cost is not calculated in the application.",
+    "loadError": "The AI usage could not be read.",
+    "feature": {
+      "chat": "Assistant",
+      "generate-policy": "Policy drafting",
+      "gap-analysis": "Gap analysis",
+      "audit-prep": "Audit preparation"
+    },
     "key": {
       "title": "Organisation AI key",
       "subtitle": "Use your own AI account in the assistant and the AI tools",

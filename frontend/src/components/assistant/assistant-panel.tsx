@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { useHelp } from '@/components/help/HelpContext';
 import { useNavModel, PLAN_RANK, PLAN_LABEL } from '@/components/layout/sidebar';
+import { DISABLED } from '@/lib/nav-flags';
 import { activeHref } from '@/components/layout/nav-areas';
 import { AssistantMascot } from './mascot';
 import { usePanelWidth } from './use-panel-width';
@@ -103,7 +104,7 @@ export function AssistantPanel() {
   }, [open]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, loading]);
 
-  if (!user || user.role === 'SUPPORT') return null;
+  if (!user || user.role === 'SUPPORT' || flagsMap['ai_assistant'] === DISABLED) return null;
 
   // shortcuts have blanks like [norma]: select the first one, so typing replaces it
   const fill = (text: string) => {

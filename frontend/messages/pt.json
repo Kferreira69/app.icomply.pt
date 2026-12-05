@@ -368,6 +368,8 @@
       "pin": "Fixar aberto",
       "unpin": "Desprender",
       "tryNewMenu": "Experimentar o menu novo",
+      "featureOffTitle": "Funcionalidade indisponível",
+      "featureOffText": "Esta funcionalidade está desligada de momento.",
       "classicMenu": "Menu clássico",
       "version": "Versão {version}",
       "versionNews": "Versão {version} · Novidades",
@@ -6299,8 +6301,14 @@
     "tokens": "{count} tokens",
     "noUsageTitle": "Sem utilização ainda",
     "noUsageText": "Use o AI Assistant ou as AI Compliance Tools para começar a gerar documentos e análises.",
-    "limitsTitle": "Limites do plano",
-    "limitsText": "O limite de tokens depende do plano de subscrição. Actualize para Enterprise para uso ilimitado.",
+    "costUnknown": "O custo não é calculado na aplicação.",
+    "loadError": "Não foi possível ler o consumo de IA.",
+    "feature": {
+      "chat": "Assistente",
+      "generate-policy": "Geração de políticas",
+      "gap-analysis": "Análise de lacunas",
+      "audit-prep": "Preparação de auditoria"
+    },
     "key": {
       "title": "Chave de IA da organização",
       "subtitle": "Use a sua própria conta de IA no assistente e nas ferramentas de IA",

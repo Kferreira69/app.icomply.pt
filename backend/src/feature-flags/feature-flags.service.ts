@@ -101,11 +101,11 @@ export class FeatureFlagsService implements OnModuleInit {
     return { updated: results.length };
   }
 
+  /** key -> plan the feature requires, or DISABLED: leaving a switched-off key out would read as "no plan needed". */
   async getPublic() {
     const flags = await (this.prisma as any).planFeatureFlag.findMany({
-      where:   { isActive: true },
-      select:  { key: true, requiredPlan: true },
+      select:  { key: true, requiredPlan: true, isActive: true },
     });
-    return Object.fromEntries(flags.map((f: any) => [f.key, f.requiredPlan]));
+    return Object.fromEntries(flags.map((f: any) => [f.key, f.isActive ? f.requiredPlan : 'DISABLED']));
   }
 }
