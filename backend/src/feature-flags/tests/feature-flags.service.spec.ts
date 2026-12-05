@@ -1,4 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import * as ts from 'typescript';
 import { FeatureFlagsService } from '../feature-flags.service';
 
 function make() {
@@ -9,6 +12,38 @@ function make() {
   };
   return { service: new FeatureFlagsService(prisma), prisma };
 }
+
+/** The frontend has no test runner: its menu filter is compiled and run here. */
+function menuFilter() {
+  const source = readFileSync(join(__dirname, '../../../../frontend/src/lib/nav-flags.ts'), 'utf8');
+  const exports: any = {};
+  new Function('exports', ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(exports);
+  return exports.splitDisabled;
+}
+
+describe('a switched-off feature', () => {
+  it('is answered as DISABLED, not left out as if it needed no plan', async () => {
+    const findMany = jest.fn(async () => [
+      { key: 'ai_assistant', requiredPlan: 'ENTERPRISE', isActive: false },
+      { key: 'audits', requiredPlan: 'STARTER', isActive: true },
+    ]);
+    const service = new FeatureFlagsService({ planFeatureFlag: { findMany } } as any);
+    await expect(service.getPublic()).resolves.toEqual({ ai_assistant: 'DISABLED', audits: 'STARTER' });
+  });
+
+  it('leaves the menu, with the groups it empties; other items stay', () => {
+    const { sections, disabledHrefs } = menuFilter()([
+      { key: 'tools', items: [{ href: '/ai-assistant', flagKey: 'ai_assistant' }, { href: '/excel-import' }, { href: '/x', flagKey: 'unknown' }] },
+      { key: 'domains', domains: [{ key: 'a', items: [{ href: '/aml', flagKey: 'aml' }] }, { key: 'b', items: [{ href: '/esg', flagKey: 'esg' }] }] },
+      { key: 'only-off', items: [{ href: '/identity-verification', flagKey: 'aml' }] },
+    ], { ai_assistant: 'DISABLED', aml: 'DISABLED', esg: 'FREE' });
+
+    expect(sections.map((s: any) => s.key)).toEqual(['tools', 'domains']);
+    expect(sections[0].items.map((i: any) => i.href)).toEqual(['/excel-import', '/x']);
+    expect(sections[1].domains.map((d: any) => d.key)).toEqual(['b']);
+    expect(disabledHrefs).toEqual(['/ai-assistant', '/aml', '/identity-verification']);
+  });
+});
 
 describe('FeatureFlagsService', () => {
   describe('updateFlag', () => {

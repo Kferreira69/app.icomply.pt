@@ -69,7 +69,7 @@ A política deve incluir:
 
 Formate como documento de política profissional. Língua: ${body.language || 'português europeu'}.`;
 
-    const reply = await this.service.chat(req.user.organizationId, [{ role: 'user', content: prompt }], body.framework.toLowerCase());
+    const reply = await this.service.chat(req.user.organizationId, [{ role: 'user', content: prompt }], body.framework.toLowerCase(), 'generate-policy');
     return { policy: reply, policyType: body.policyType, framework: body.framework };
   }
 
@@ -87,7 +87,7 @@ Para cada área/domínio do framework, indica:
 
 Termina com os TOP 5 próximos passos prioritários para atingir conformidade.`;
 
-    const reply = await this.service.chat(req.user.organizationId, [{ role: 'user', content: prompt }], body.framework.toLowerCase());
+    const reply = await this.service.chat(req.user.organizationId, [{ role: 'user', content: prompt }], body.framework.toLowerCase(), 'gap-analysis');
     return { analysis: reply, framework: body.framework };
   }
 
@@ -104,7 +104,7 @@ Inclui:
 4. Lista de verificação pré-auditoria (7 dias antes, 3 dias antes, dia da auditoria)
 5. Contactos e responsáveis que devem estar disponíveis durante a auditoria`;
 
-    const reply = await this.service.chat(req.user.organizationId, [{ role: 'user', content: prompt }], body.framework.toLowerCase());
+    const reply = await this.service.chat(req.user.organizationId, [{ role: 'user', content: prompt }], body.framework.toLowerCase(), 'audit-prep');
     return { checklist: reply, framework: body.framework };
   }
 }

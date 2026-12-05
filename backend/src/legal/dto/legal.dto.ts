@@ -18,8 +18,8 @@ export class AcceptDpaDto {
 
 export class PublishDpaDto {
   @Matches(VERSION) version!: string;
-  // multipart: arrives as text
-  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() requiresAcceptance?: boolean;
+  // multipart: arrives as text. Read it from the request body: the implicit conversion has already turned "false" into true
+  @IsOptional() @Transform(({ obj, key }) => (obj[key] === undefined ? undefined : obj[key] === true || obj[key] === 'true')) @IsBoolean() requiresAcceptance?: boolean;
 }
 
 export class RecordSignedDpaDto {

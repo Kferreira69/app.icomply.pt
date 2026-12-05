@@ -368,6 +368,8 @@
       "pin": "Keep open",
       "unpin": "Unpin",
       "tryNewMenu": "Try the new menu",
+      "featureOffTitle": "Feature unavailable",
+      "featureOffText": "This feature is switched off at the moment.",
       "classicMenu": "Classic menu",
       "version": "Version {version}",
       "versionNews": "Version {version} · What's new",
@@ -1942,7 +1944,9 @@
       "HIGH": "High",
       "CRITICAL": "Critical"
     },
-    "selectedCount": "{count, plural, one {# task selected} other {# tasks selected}}"
+    "selectedCount": "{count, plural, one {# task selected} other {# tasks selected}}",
+    "noAssignee": "No assignee",
+    "chooseAssignee": "Choose an assignee…"
   },
   "evidence": {
     "title": "Evidence",
@@ -6226,7 +6230,8 @@
     "start": "Start",
     "end": "End",
     "today": "Today",
-    "recentEntries": "Recent entries"
+    "recentEntries": "Recent entries",
+    "actionError": "The time could not be recorded. Please try again."
   },
   "settingsNav": {
     "organization": "Organisation",
@@ -6299,8 +6304,14 @@
     "tokens": "{count} tokens",
     "noUsageTitle": "No usage yet",
     "noUsageText": "Use the AI Assistant or the AI Compliance Tools to start generating documents and analyses.",
-    "limitsTitle": "Plan limits",
-    "limitsText": "The token limit depends on the subscription plan. Upgrade to Enterprise for unlimited use.",
+    "costUnknown": "Cost is not calculated in the application.",
+    "loadError": "The AI usage could not be read.",
+    "feature": {
+      "chat": "Assistant",
+      "generate-policy": "Policy drafting",
+      "gap-analysis": "Gap analysis",
+      "audit-prep": "Audit preparation"
+    },
     "key": {
       "title": "Organisation AI key",
       "subtitle": "Use your own AI account in the assistant and the AI tools",
@@ -8137,7 +8148,10 @@
     "overdueObligations": "Overdue obligations",
     "impactSummary": "{gaps, plural, one {# gap} other {# gaps}} affecting {frameworks, plural, one {# framework} other {# frameworks}}",
     "gapCount": "{count, plural, one {# gap} other {# gaps}}",
-    "fieldTitle": "Title *"
+    "fieldTitle": "Title *",
+    "loadFailed": "The data could not be loaded.",
+    "gapsNoControls": "There are no controls to analyse yet",
+    "gapsNoControlsDesc": "Add the controls to the library first."
   },
   "standardPage": {
     "status": {
@@ -8385,7 +8399,13 @@
     "clear": "Clear",
     "gapCount": "{count, plural, one {# gap} other {# gaps}}",
     "controlsWithGaps": "Controls with Gaps ({count})",
-    "controlsWithGapsShown": "Controls with Gaps ({count} of {total} shown)"
+    "controlsWithGapsShown": "Controls with Gaps ({count} of {total} shown)",
+    "loadFailed": "The data could not be loaded.",
+    "tryAgain": "Try again",
+    "gapsNoControls": "There are no controls to analyse yet",
+    "gapsNoControlsDesc": "Import the controls in the Control library first.",
+    "openLibrary": "Open the Control library",
+    "selectControl": "Select {title}"
   },
   "rag": {
     "setRag": "Set RAG",

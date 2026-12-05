@@ -14,6 +14,7 @@ import { SearchHighlight } from '@/components/layout/search-highlight';
 import { HelpProvider } from '@/components/help/HelpContext';
 import { HelpSidebar } from '@/components/help/HelpSidebar';
 import { LegalGate } from '@/components/legal/legal-gate';
+import { FeatureGate } from '@/components/layout/feature-gate';
 import { LicenceBanner } from '@/components/licence/licence-banner';
 
 const PIN_KEY = 'icomply-nav-pinned';
@@ -109,7 +110,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           />
           <LicenceBanner />
           <main className="flex-1 overflow-y-auto p-6">
-            <PlanGate>{children}</PlanGate>
+            <FeatureGate><PlanGate>{children}</PlanGate></FeatureGate>
           </main>
         </div>
 

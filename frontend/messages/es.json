@@ -368,6 +368,8 @@
       "pin": "Fijar abierto",
       "unpin": "Desanclar",
       "tryNewMenu": "Probar el nuevo menú",
+      "featureOffTitle": "Funcionalidad no disponible",
+      "featureOffText": "Esta funcionalidad está desactivada en este momento.",
       "classicMenu": "Menú clásico",
       "version": "Versión {version}",
       "versionNews": "Versión {version} · Novedades",
@@ -1942,7 +1944,9 @@
       "HIGH": "Alta",
       "CRITICAL": "Crítica"
     },
-    "selectedCount": "{count, plural, one {# tarea seleccionada} other {# tareas seleccionadas}}"
+    "selectedCount": "{count, plural, one {# tarea seleccionada} other {# tareas seleccionadas}}",
+    "noAssignee": "Sin asignar",
+    "chooseAssignee": "Elegir responsable…"
   },
   "evidence": {
     "title": "Evidencias",
@@ -6226,7 +6230,8 @@
     "start": "Inicio",
     "end": "Fin",
     "today": "Hoy",
-    "recentEntries": "Entradas recientes"
+    "recentEntries": "Entradas recientes",
+    "actionError": "No se ha podido registrar el tiempo. Inténtelo de nuevo."
   },
   "settingsNav": {
     "organization": "Organización",
@@ -6299,8 +6304,14 @@
     "tokens": "{count} tokens",
     "noUsageTitle": "Todavía sin uso",
     "noUsageText": "Utilice el AI Assistant o las AI Compliance Tools para empezar a generar documentos y análisis.",
-    "limitsTitle": "Límites del plan",
-    "limitsText": "El límite de tokens depende del plan de suscripción. Cambie a Enterprise para un uso ilimitado.",
+    "costUnknown": "El coste no se calcula en la aplicación.",
+    "loadError": "No se ha podido leer el uso de IA.",
+    "feature": {
+      "chat": "Asistente",
+      "generate-policy": "Redacción de políticas",
+      "gap-analysis": "Análisis de brechas",
+      "audit-prep": "Preparación de auditoría"
+    },
     "key": {
       "title": "Clave de IA de la organización",
       "subtitle": "Use su propia cuenta de IA en el asistente y en las herramientas de IA",
@@ -8137,7 +8148,10 @@
     "overdueObligations": "Obligaciones vencidas",
     "impactSummary": "{gaps, plural, one {# brecha} other {# brechas}} con impacto en {frameworks, plural, one {# marco} other {# marcos}}",
     "gapCount": "{count, plural, one {# brecha} other {# brechas}}",
-    "fieldTitle": "Título *"
+    "fieldTitle": "Título *",
+    "loadFailed": "No se han podido cargar los datos.",
+    "gapsNoControls": "Todavía no hay controles que analizar",
+    "gapsNoControlsDesc": "Añada primero los controles a la biblioteca."
   },
   "standardPage": {
     "status": {
@@ -8385,7 +8399,13 @@
     "clear": "Limpiar",
     "gapCount": "{count, plural, one {# brecha} other {# brechas}}",
     "controlsWithGaps": "Controles con brechas ({count})",
-    "controlsWithGapsShown": "Controles con brechas (se muestran {count} de {total})"
+    "controlsWithGapsShown": "Controles con brechas (se muestran {count} de {total})",
+    "loadFailed": "No se han podido cargar los datos.",
+    "tryAgain": "Volver a intentar",
+    "gapsNoControls": "Todavía no hay controles que analizar",
+    "gapsNoControlsDesc": "Importe primero los controles en la Biblioteca de controles.",
+    "openLibrary": "Abrir la Biblioteca de controles",
+    "selectControl": "Seleccionar {title}"
   },
   "rag": {
     "setRag": "Definir RAG",

@@ -2,6 +2,19 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.55': {
+    title: "Utilisation de l’IA, tâches, Gouvernance et modules",
+    items: [[
+      "La page Utilisation de l’IA affiche désormais les requêtes effectuées et les tokens consommés, par fonctionnalité, à partir de cette version.",
+      "Une fonctionnalité désactivée n’apparaît plus dans le menu, et sa page indique qu’elle est indisponible.",
+      "Dans Tâches, on peut choisir le responsable et en réattribuer plusieurs à la fois, et le chronomètre, les saisies de temps et les totaux réapparaissent.",
+      "Le responsable CIS est enregistré, les exigences TISAX affichent leur titre, les durées des tests de continuité sont enregistrées correctement et les cartes Intégrations ouvrent une nouvelle intégration.",
+      "L’analyse des écarts n’indique plus l’absence d’écarts quand il n’y a pas encore de contrôles ou que les données ne se chargent pas.",
+      "L’Horizon réglementaire affiche toutes les obligations, celles à impact critique en premier, et signale un changement de statut non enregistré.",
+    ], [
+      "Dans la Bibliothèque de contrôles, il est désormais possible de sélectionner les contrôles un à un.",
+    ]],
+  },
   '2026.12.54': {
     title: "Audits, Ressources humaines, Notifications, import Excel et sessions",
     items: [[

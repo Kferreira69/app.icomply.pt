@@ -18,6 +18,30 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.55',
+    date: '2026-12-05',
+    title: 'Utilização de IA, tarefas, Governação e módulos',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A página Utilização de IA passa a mostrar os pedidos feitos e os tokens consumidos, por funcionalidade, a contar desta versão.',
+          'Uma funcionalidade que esteja desligada deixa de aparecer no menu, e a sua página indica que está indisponível.',
+          'Nas Tarefas é possível escolher o responsável e reatribuir várias de uma vez, e o cronómetro, as entradas de tempo e os totais voltam a aparecer.',
+          'O responsável em CIS é gravado, os requisitos TISAX mostram o título, os tempos dos testes de continuidade são gravados corretamente e os cartões de Integrações abrem uma integração nova.',
+          'A análise de lacunas deixa de indicar que não há lacunas quando ainda não há controlos ou os dados não carregam.',
+          'O Horizonte Regulatório mostra todas as obrigações, com as de impacto crítico primeiro, e avisa quando uma alteração de estado não é gravada.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Na Biblioteca de Controlos já é possível selecionar controlos um a um.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.54',
     date: '2026-12-05',
     title: 'Auditorias, Recursos Humanos, Notificações, importação Excel e sessões',

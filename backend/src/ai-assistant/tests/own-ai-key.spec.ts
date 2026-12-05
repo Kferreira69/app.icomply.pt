@@ -86,7 +86,7 @@ describe('the organisation’s own AI key', () => {
 describe('chat with the organisation’s own key', () => {
   function assistant(own: any) {
     const prisma = { organization: { findUnique: async () => ({ aiProvider: 'AUTO', aiModel: null }) } } as any;
-    const service = new AiAssistantService(prisma, config({ ANTHROPIC_API_KEY: PLATFORM, OPENAI_API_KEY: PLATFORM }), { resolve: async () => own } as any);
+    const service = new AiAssistantService(prisma, config({ ANTHROPIC_API_KEY: PLATFORM, OPENAI_API_KEY: PLATFORM }), { resolve: async () => own } as any, { record: async () => {} } as any);
     jest.spyOn(service as any, 'buildOrgContext').mockResolvedValue('contexto');
     return service;
   }

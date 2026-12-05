@@ -22,6 +22,7 @@ import { APP_VERSION } from '@/lib/releases';
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { featureFlagsApi, api } from '@/lib/api';
+import { splitDisabled } from '@/lib/nav-flags';
 import { LocaleSwitcher } from '@/i18n/locale-switcher';
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -727,16 +728,17 @@ export function useNavModel() {
     },
   ];
 
-  const sections: NavSection[] = isSupportAgent
+  // features switched off in the backoffice leave the menu
+  const { sections, disabledHrefs } = splitDisabled<NavSection>(isSupportAgent
     ? [{ key: 'support', type: 'flat', label: t('section.support'), fixed: true, items: [supportItem] }]
-    : allSections;
+    : allSections, flagsMap);
 
   const allNavItems: NavLeaf[] = sections.flatMap(s => {
     if (s.type === 'flat' || s.type === 'flat-overflow') return s.items ?? [];
     return (s.domains ?? []).flatMap(d => d.items);
   });
 
-  return { sections, allNavItems, flagsMap, flagsPending, userPlan, isSupportAgent };
+  return { sections, allNavItems, disabledHrefs, flagsMap, flagsPending, userPlan, isSupportAgent };
 }
 
 export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryRail }: {

@@ -156,16 +156,18 @@ export default function ObligationsPage() {
   const tCommon = useTranslations('common');
   const [obligations, setObligations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
 
   const load = async () => {
     try {
       setLoading(true);
-      const res = await unifiedControlsApi.listObligations();
-      setObligations(res.data);
+      setFailed(false);
+      setObligations(await unifiedControlsApi.listAllObligations());
     } catch {
       setObligations([]);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -179,8 +181,12 @@ export default function ObligationsPage() {
   };
 
   const handleStatusChange = async (id: string, status: string) => {
-    await unifiedControlsApi.updateObligation(id, { status });
-    setObligations(prev => prev.map(o => o.id === id ? { ...o, status } : o));
+    try {
+      await unifiedControlsApi.updateObligation(id, { status });
+      setObligations(prev => prev.map(o => o.id === id ? { ...o, status } : o));
+    } catch (err) {
+      showError(err);
+    }
   };
 
   const filtered = obligations.filter(o =>
@@ -223,7 +229,7 @@ export default function ObligationsPage() {
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-white border border-gray-200 rounded-xl p-4">
             <p className="text-xs text-gray-500 mb-1">{label}</p>
-            <p className={`text-2xl font-bold ${color}`}>{value}</p>
+            <p className={`text-2xl font-bold ${color}`}>{failed ? '—' : value}</p>
           </div>
         ))}
       </div>
@@ -243,6 +249,14 @@ export default function ObligationsPage() {
       {/* List */}
       {loading ? (
         <div className="flex items-center justify-center h-48 text-gray-500">{t('loading')}</div>
+      ) : failed ? (
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <AlertTriangle className="w-12 h-12 text-red-500 mb-4" />
+          <p className="text-red-700 font-medium">{t('loadFailed')}</p>
+          <button onClick={load} className="mt-3 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-xl transition-colors">
+            {t('tryAgain')}
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 text-center">
           <ScrollText className="w-12 h-12 text-gray-300 mb-4" />

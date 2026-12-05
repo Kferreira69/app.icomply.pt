@@ -1,5 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
 import { TasksService } from '../tasks.service';
+import { UpdateTaskDto } from '../dto/update-task.dto';
 import { onDomainEvent } from '../../common/events/domain-events';
 
 const ORG = 'org-1';
@@ -149,5 +151,49 @@ describe('TasksService input handling', () => {
       await service.addComment('t1', ORG, 'me', ' olá ');
       expect(prisma.taskComment.create.mock.calls[0][0].data).toEqual({ taskId: 't1', userId: 'me', content: 'olá' });
     });
+  });
+});
+
+describe('TasksService assignment', () => {
+  it('lists only active people of the organisation, without support agents', async () => {
+    const { service, prisma } = make();
+    prisma.user.findMany = jest.fn().mockResolvedValue([]);
+    await service.assignees(ORG);
+    const args = prisma.user.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ organizationId: ORG, status: 'ACTIVE', role: { not: 'SUPPORT' } });
+    expect(args.select).toEqual({ id: true, firstName: true, lastName: true });
+  });
+
+  it('assigns the whole selection, only inside the organisation', async () => {
+    const { service, prisma } = make();
+    await service.bulkAssign(['t1', 't2'], 'u2', ORG);
+    expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'u2', organizationId: ORG });
+    expect(prisma.task.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['t1', 't2'] }, project: { organizationId: ORG } },
+      data: { assigneeId: 'u2' },
+    });
+  });
+
+  it('removes the assignee when none is given', async () => {
+    const { service, prisma } = make();
+    await service.bulkAssign(['t1'], null, ORG);
+    expect(prisma.task.updateMany.mock.calls[0][0].data).toEqual({ assigneeId: null });
+    await service.update('t1', ORG, { assigneeId: null } as any, 'me');
+    expect(prisma.task.update.mock.calls[0][0].data).toEqual({ assigneeId: null });
+  });
+
+  it('refuses someone from another organisation and an empty selection', async () => {
+    const { service, prisma } = make();
+    prisma.user.findFirst.mockResolvedValue(null);
+    await expect(service.bulkAssign(['t1'], 'stranger', ORG)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.bulkAssign([], 'u2', ORG)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps "no assignee" apart from "not sent" in the request body', () => {
+    const body = (value: unknown) => plainToInstance(UpdateTaskDto, value as object);
+    expect(body({ assigneeId: null }).assigneeId).toBeNull();
+    expect(body({ assigneeId: '' }).assigneeId).toBeNull();
+    expect(body({ title: 't' }).assigneeId).toBeUndefined();
   });
 });

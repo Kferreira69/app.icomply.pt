@@ -226,6 +226,9 @@ export const tasksApi = {
     api.post(`/tasks/${id}/comments`, { content }),
   bulkUpdateStatus: (ids: string[], status: string) =>
     api.patch('/tasks/bulk/status', { ids, status }),
+  assignees: () => api.get('/tasks/assignees'),
+  bulkAssign: (ids: string[], assigneeId: string | null) =>
+    api.patch('/tasks/bulk/assignee', { ids, assigneeId }),
   addDependency: (id: string, blockingTaskId: string) =>
     api.post(`/tasks/${id}/dependencies`, { blockingTaskId }),
   removeDependency: (id: string, blockingTaskId: string) =>
@@ -922,6 +925,17 @@ export const aiGovernanceApi = {
 
 // ── Unified Controls (Cross-Framework Engine) ─────────────────
 
+/** The API pages these lists; screens that count and search over them need every page. */
+async function allPages(url: string, params: Record<string, unknown> = {}) {
+  const limit = 500;
+  const rows: any[] = [];
+  for (let page = 1; ; page++) {
+    const { data } = await api.get(url, { params: { ...params, page, limit } });
+    rows.push(...data);
+    if (data.length < limit) return rows;
+  }
+}
+
 export const unifiedControlsApi = {
   // Analytics
   dashboard:       ()                      => api.get('/unified-controls/dashboard'),
@@ -929,6 +943,7 @@ export const unifiedControlsApi = {
   gapImpact:       ()                      => api.get('/unified-controls/gap-impact'),
   // Controls
   list:            (params?: any)          => api.get('/unified-controls', { params }),
+  listAll:         (params?: any)          => allPages('/unified-controls', params),
   create:          (data: any)             => api.post('/unified-controls', data),
   update:          (id: string, data: any) => api.put(`/unified-controls/${id}`, data),
   bulkUpdateStatus:(updates: any[])        => api.put('/unified-controls/bulk/status', { updates }),
@@ -941,6 +956,7 @@ export const unifiedControlsApi = {
     api.delete(`/unified-controls/${id}/evidence/${evidenceId}`),
   // Regulatory obligations
   listObligations:   (params?: any)          => api.get('/unified-controls/obligations', { params }),
+  listAllObligations: ()                     => allPages('/unified-controls/obligations'),
   createObligation:  (data: any)             => api.post('/unified-controls/obligations', data),
   updateObligation:  (id: string, data: any) => api.put(`/unified-controls/obligations/${id}`, data),
 };
@@ -1078,6 +1094,7 @@ export const soc2Api = {
 
 export const cisApi = {
   dashboard:     ()                          => api.get('/cis/dashboard'),
+  assignees:     ()                          => api.get('/cis/assignees'),
   updateControl: (id: string, data: any)     => api.patch(`/cis/${id}`, data),
   bulkUpdate:    (updates: any[])            => api.patch('/cis/bulk/update', { updates }),
 };

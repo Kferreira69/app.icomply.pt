@@ -15,6 +15,12 @@ export class CisController {
     return this.cisService.getDashboard(req.user.organizationId);
   }
 
+  @Get('assignees')
+  @RequireModule('cis', 2)
+  assignees(@Req() req: any) {
+    return this.cisService.assignees(req.user.organizationId);
+  }
+
   @Patch(':id')
   @RequireModule('cis', 2)
   updateControl(@Req() req: any, @Param('id') id: string, @Body() dto: any) {

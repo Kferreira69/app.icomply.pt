@@ -12,6 +12,7 @@ function make() {
       update: jest.fn().mockImplementation(echo),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       upsert: jest.fn().mockResolvedValue({ id: 'u' }),
+      count: jest.fn().mockResolvedValue(0),
     },
     regulatoryObligation: {
       create: jest.fn().mockImplementation(echo),
@@ -297,5 +298,44 @@ describe('UnifiedControlsService framework counts', () => {
     expect(impact.frameworkImpact).toContainEqual({ framework: 'ISO27001', gapCount: 1 });
     // The mock ignores the status filter, so both controls reach the gap list.
     expect(impact.frameworkImpact).toContainEqual({ framework: 'GDPR', gapCount: 2 });
+  });
+});
+
+describe('UnifiedControlsService obligations list', () => {
+  const stored = ['LOW', 'MEDIUM', 'CRITICAL', 'HIGH', 'CRITICAL'].map((priority, i) => ({ id: `o${i}`, priority }));
+  const withObligations = () => {
+    const made = make();
+    made.prisma.regulatoryObligation.findMany = jest.fn().mockImplementation(async () => stored.map((o) => ({ ...o })));
+    return made;
+  };
+
+  it('puts the most severe first and keeps the date order within a priority', async () => {
+    const { service, prisma } = withObligations();
+    const rows = await service.listObligations(ORG);
+    expect(rows.map((o: any) => o.id)).toEqual(['o2', 'o4', 'o3', 'o1', 'o0']);
+    expect(prisma.regulatoryObligation.findMany.mock.calls[0][0]).toEqual({
+      where: { organizationId: ORG },
+      orderBy: [{ complianceDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    });
+  });
+
+  it('pages after ordering, so a critical obligation is never left for the last page', async () => {
+    const { service } = withObligations();
+    const ids = async (page: number) => (await service.listObligations(ORG, { page, limit: 2 })).map((o: any) => o.id);
+    expect(await ids(1)).toEqual(['o2', 'o4']);
+    expect(await ids(2)).toEqual(['o3', 'o1']);
+    expect(await ids(3)).toEqual(['o0']);
+  });
+});
+
+describe('UnifiedControlsService gap analysis without controls', () => {
+  it('says how many controls the organisation has, so none at all is not read as no gaps', async () => {
+    const { service, prisma } = make();
+    prisma.unifiedControl.findMany = jest.fn().mockResolvedValue([]);
+    expect(await service.getGapImpact(ORG)).toMatchObject({ totalControls: 0, totalGaps: 0 });
+
+    prisma.unifiedControl.count.mockResolvedValue(3);
+    expect(await service.getGapImpact(ORG)).toMatchObject({ totalControls: 3, totalGaps: 0 });
+    expect(prisma.unifiedControl.count).toHaveBeenLastCalledWith({ where: { organizationId: ORG } });
   });
 });

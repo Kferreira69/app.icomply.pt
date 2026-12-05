@@ -368,6 +368,8 @@
       "pin": "Fixar aberto",
       "unpin": "Desprender",
       "tryNewMenu": "Experimentar o menu novo",
+      "featureOffTitle": "Funcionalidade indisponível",
+      "featureOffText": "Esta funcionalidade está desligada de momento.",
       "classicMenu": "Menu clássico",
       "version": "Versão {version}",
       "versionNews": "Versão {version} · Novidades",
@@ -1942,7 +1944,9 @@
       "HIGH": "Alta",
       "CRITICAL": "Crítica"
     },
-    "selectedCount": "{count, plural, one {# tarefa selecionada} other {# tarefas selecionadas}}"
+    "selectedCount": "{count, plural, one {# tarefa selecionada} other {# tarefas selecionadas}}",
+    "noAssignee": "Sem responsável",
+    "chooseAssignee": "Escolher responsável…"
   },
   "evidence": {
     "title": "Evidências",
@@ -6226,7 +6230,8 @@
     "start": "Início",
     "end": "Fim",
     "today": "Hoje",
-    "recentEntries": "Entradas recentes"
+    "recentEntries": "Entradas recentes",
+    "actionError": "Não foi possível registar o tempo. Tente novamente."
   },
   "settingsNav": {
     "organization": "Organização",
@@ -6299,8 +6304,14 @@
     "tokens": "{count} tokens",
     "noUsageTitle": "Sem utilização ainda",
     "noUsageText": "Use o AI Assistant ou as AI Compliance Tools para começar a gerar documentos e análises.",
-    "limitsTitle": "Limites do plano",
-    "limitsText": "O limite de tokens depende do plano de subscrição. Actualize para Enterprise para uso ilimitado.",
+    "costUnknown": "O custo não é calculado na aplicação.",
+    "loadError": "Não foi possível ler o consumo de IA.",
+    "feature": {
+      "chat": "Assistente",
+      "generate-policy": "Geração de políticas",
+      "gap-analysis": "Análise de lacunas",
+      "audit-prep": "Preparação de auditoria"
+    },
     "key": {
       "title": "Chave de IA da organização",
       "subtitle": "Use a sua própria conta de IA no assistente e nas ferramentas de IA",
@@ -8137,7 +8148,10 @@
     "overdueObligations": "Obrigações em Atraso",
     "impactSummary": "{gaps} gap(s) com impacto em {frameworks} framework(s)",
     "gapCount": "{count} gap(s)",
-    "fieldTitle": "Título *"
+    "fieldTitle": "Título *",
+    "loadFailed": "Não foi possível carregar os dados.",
+    "gapsNoControls": "Ainda não há controlos para analisar",
+    "gapsNoControlsDesc": "Adicione primeiro os controlos na biblioteca."
   },
   "standardPage": {
     "status": {
@@ -8385,7 +8399,13 @@
     "clear": "Limpar",
     "gapCount": "{count, plural, =0 {# lacunas} one {# lacuna} other {# lacunas}}",
     "controlsWithGaps": "Controlos com lacunas ({count})",
-    "controlsWithGapsShown": "Controlos com lacunas ({count} de {total} apresentados)"
+    "controlsWithGapsShown": "Controlos com lacunas ({count} de {total} apresentados)",
+    "loadFailed": "Não foi possível carregar os dados.",
+    "tryAgain": "Tentar novamente",
+    "gapsNoControls": "Ainda não há controlos para analisar",
+    "gapsNoControlsDesc": "Importe primeiro os controlos na Biblioteca de controlos.",
+    "openLibrary": "Abrir a Biblioteca de controlos",
+    "selectControl": "Seleccionar {title}"
   },
   "rag": {
     "setRag": "Definir RAG",

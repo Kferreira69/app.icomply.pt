@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, oneOf, text } from '../common/utils/input';
+import { activePeople } from '../common/utils/people';
 
 const STATUSES = ['NOT_IMPLEMENTED', 'PARTIAL', 'IMPLEMENTED', 'NOT_APPLICABLE'] as const;
 const DONE = 'IMPLEMENTED';
@@ -34,9 +35,14 @@ const CIS_CONTROLS = [
 export class CisService {
   constructor(private readonly prisma: PrismaService) {}
 
+  assignees(organizationId: string) {
+    return activePeople(this.prisma, organizationId);
+  }
+
   async getDashboard(organizationId: string) {
     const controls = await (this.prisma as any).cisControl.findMany({
       where: { organizationId },
+      include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
       orderBy: [{ controlId: 'asc' }, { safeGuardId: 'asc' }],
     });
 

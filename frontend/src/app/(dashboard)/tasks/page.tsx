@@ -15,6 +15,7 @@ import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 import { cn, formatDate, getStatusColor, getPriorityColor, isOverdue, cleanFormData } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { KanbanBoard } from '@/components/tasks/kanban-board';
+import { AssigneeSelect, useAssignees, NOBODY, type Person } from '@/components/tasks/assignee-select';
 import { HelpButton } from '@/components/help/HelpButton';
 
 const STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'];
@@ -133,6 +134,8 @@ function EditTaskModal({ task, onClose }: { task: any; onClose: () => void }) {
   const t = useTranslations('tasks');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
+  const { data: people } = useAssignees();
+  const [assigneeId, setAssigneeId] = useState<string>(task.assigneeId || '');
   const { register, handleSubmit } = useForm({
     defaultValues: {
       title: task.title,
@@ -144,7 +147,11 @@ function EditTaskModal({ task, onClose }: { task: any; onClose: () => void }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: any) => tasksApi.update(task.id, cleanFormData(data)),
+    // The assignee is only sent when it was changed; empty means "nobody"
+    mutationFn: (data: any) => tasksApi.update(task.id, {
+      ...cleanFormData(data),
+      ...(assigneeId !== (task.assigneeId || '') && { assigneeId: assigneeId || null }),
+    }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); onClose(); },
   });
 
@@ -177,6 +184,12 @@ function EditTaskModal({ task, onClose }: { task: any; onClose: () => void }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('dueDate')}</label>
             <input {...register('dueDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
           </div>
+          {people && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('colAssignee')}</label>
+              <AssigneeSelect people={people} current={task.assignee} value={assigneeId} onChange={e => setAssigneeId(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
+            </div>
+          )}
           {updateMutation.isError && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{t('saveError')}</p>
           )}
@@ -266,6 +279,46 @@ function BulkActionBar({
   );
 }
 
+// ── Reassign modal ────────────────────────────────────────────
+
+function ReassignModal({ ids, onClose, onDone }: { ids: string[]; onClose: () => void; onDone: () => void }) {
+  const t = useTranslations('tasks');
+  const tCommon = useTranslations('common');
+  const qc = useQueryClient();
+  const { data: people, isError } = useAssignees();
+  const [assigneeId, setAssigneeId] = useState('');
+
+  const assignMutation = useMutation({
+    mutationFn: () => tasksApi.bulkAssign(ids, assigneeId === NOBODY ? null : assigneeId),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); onDone(); },
+  });
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+        <div>
+          <h3 className="text-lg font-bold text-gray-900">{t('reassign')}</h3>
+          <p className="text-sm text-gray-500">{t('selectedCount', { count: ids.length })}</p>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1">{t('colAssignee')}</label>
+          <AssigneeSelect people={(people as Person[]) ?? []} placeholder={t('chooseAssignee')} value={assigneeId} onChange={e => setAssigneeId(e.target.value)} disabled={!people} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
+        </div>
+        {(isError || assignMutation.isError) && (
+          <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{t('saveError')}</p>
+        )}
+        <div className="flex gap-3 pt-2">
+          <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
+          <button type="button" onClick={() => assignMutation.mutate()} disabled={!people || !assigneeId || assignMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
+            {assignMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+            {tCommon('save')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────
 
 export default function TasksPage() {
@@ -283,7 +336,9 @@ export default function TasksPage() {
   const [editingTask, setEditingTask] = useState<any | null>(null);
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
+  const [showReassign, setShowReassign] = useState(false);
   const qc = useQueryClient();
+  const { data: people } = useAssignees();
 
   const STATUS_LABELS: Record<string, string> = {
     TODO: t('status.TODO'),
@@ -672,6 +727,12 @@ export default function TasksPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">{t('dueDate')}</label>
                 <input {...register('dueDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
               </div>
+              {people && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('colAssignee')}</label>
+                  <AssigneeSelect people={people} {...register('assigneeId')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
+                </div>
+              )}
               {createMutation.isError && (
                 <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                   {t('createError')}
@@ -695,9 +756,17 @@ export default function TasksPage() {
           count={selectedTaskIds.size}
           onClear={() => setSelectedTaskIds(new Set())}
           onChangeStatus={status => bulkStatusMutation.mutate({ ids: Array.from(selectedTaskIds), status })}
-          onReassign={() => { /* TODO: open reassign modal */ }}
+          onReassign={() => setShowReassign(true)}
           statusLabels={STATUS_LABELS}
           isPending={bulkStatusMutation.isPending}
+        />
+      )}
+
+      {showReassign && someSelected && (
+        <ReassignModal
+          ids={Array.from(selectedTaskIds)}
+          onClose={() => setShowReassign(false)}
+          onDone={() => { setShowReassign(false); setSelectedTaskIds(new Set()); }}
         />
       )}
 

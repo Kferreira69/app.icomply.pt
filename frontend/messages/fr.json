@@ -368,6 +368,8 @@
       "pin": "Épingler ouvert",
       "unpin": "Détacher",
       "tryNewMenu": "Essayer le nouveau menu",
+      "featureOffTitle": "Fonctionnalité indisponible",
+      "featureOffText": "Cette fonctionnalité est désactivée pour le moment.",
       "classicMenu": "Menu classique",
       "version": "Version {version}",
       "versionNews": "Version {version} · Nouveautés",
@@ -1942,7 +1944,9 @@
       "HIGH": "Haute",
       "CRITICAL": "Critique"
     },
-    "selectedCount": "{count, plural, one {# tâche sélectionnée} other {# tâches sélectionnées}}"
+    "selectedCount": "{count, plural, one {# tâche sélectionnée} other {# tâches sélectionnées}}",
+    "noAssignee": "Sans responsable",
+    "chooseAssignee": "Choisir un responsable…"
   },
   "evidence": {
     "title": "Preuves",
@@ -6226,7 +6230,8 @@
     "start": "Début",
     "end": "Fin",
     "today": "Aujourd’hui",
-    "recentEntries": "Saisies récentes"
+    "recentEntries": "Saisies récentes",
+    "actionError": "Impossible d’enregistrer le temps. Veuillez réessayer."
   },
   "settingsNav": {
     "organization": "Organisation",
@@ -6299,8 +6304,14 @@
     "tokens": "{count} tokens",
     "noUsageTitle": "Aucune utilisation pour le moment",
     "noUsageText": "Utilisez l'AI Assistant ou les AI Compliance Tools pour commencer à générer des documents et des analyses.",
-    "limitsTitle": "Limites de la formule",
-    "limitsText": "La limite de tokens dépend de la formule d'abonnement. Passez à Enterprise pour une utilisation illimitée.",
+    "costUnknown": "Le coût n'est pas calculé dans l'application.",
+    "loadError": "Impossible de lire l'utilisation de l'IA.",
+    "feature": {
+      "chat": "Assistant",
+      "generate-policy": "Rédaction de politiques",
+      "gap-analysis": "Analyse d'écarts",
+      "audit-prep": "Préparation d'audit"
+    },
     "key": {
       "title": "Clé d'IA de l'organisation",
       "subtitle": "Utilisez votre propre compte d'IA dans l'assistant et les outils d'IA",
@@ -8137,7 +8148,10 @@
     "overdueObligations": "Obligations en retard",
     "impactSummary": "{gaps, plural, one {# écart} other {# écarts}} touchant {frameworks, plural, one {# référentiel} other {# référentiels}}",
     "gapCount": "{count, plural, one {# écart} other {# écarts}}",
-    "fieldTitle": "Titre *"
+    "fieldTitle": "Titre *",
+    "loadFailed": "Impossible de charger les données.",
+    "gapsNoControls": "Aucun contrôle à analyser pour le moment",
+    "gapsNoControlsDesc": "Ajoutez d’abord les contrôles à la bibliothèque."
   },
   "standardPage": {
     "status": {
@@ -8385,7 +8399,13 @@
     "clear": "Effacer",
     "gapCount": "{count, plural, one {# écart} other {# écarts}}",
     "controlsWithGaps": "Contrôles présentant des écarts ({count})",
-    "controlsWithGapsShown": "Contrôles présentant des écarts ({count} sur {total} affichés)"
+    "controlsWithGapsShown": "Contrôles présentant des écarts ({count} sur {total} affichés)",
+    "loadFailed": "Impossible de charger les données.",
+    "tryAgain": "Réessayer",
+    "gapsNoControls": "Aucun contrôle à analyser pour le moment",
+    "gapsNoControlsDesc": "Importez d’abord les contrôles dans la Bibliothèque de contrôles.",
+    "openLibrary": "Ouvrir la Bibliothèque de contrôles",
+    "selectControl": "Sélectionner {title}"
   },
   "rag": {
     "setRag": "Définir le RAG",

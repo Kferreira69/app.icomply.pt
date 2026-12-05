@@ -8,6 +8,7 @@ import {
   Shield, Eye, Brain, Scale, Briefcase, Building2, Zap, Loader2,
 } from 'lucide-react';
 import { unifiedControlsApi } from '@/lib/api';
+import { showError } from '@/components/ui/toaster';
 
 // ── Status config ─────────────────────────────────────────────
 
@@ -55,9 +56,13 @@ function getFrameworkColor(mapping: string) {
 
 function ControlRow({
   control,
+  selected,
+  onToggle,
   onStatusChange,
 }: {
   control: any;
+  selected: boolean;
+  onToggle: (id: string) => void;
   onStatusChange: (id: string, status: string) => void;
 }) {
   const t = useTranslations('governanceHub');
@@ -72,6 +77,13 @@ function ControlRow({
     <div className="border border-gray-200 rounded-xl overflow-hidden bg-white hover:bg-gray-50 transition-colors">
       {/* Row header */}
       <div className="flex items-center gap-3 px-4 py-3">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggle(control.id)}
+          aria-label={t('selectControl', { title: control.title })}
+          className="w-4 h-4 flex-shrink-0 cursor-pointer accent-rose-600"
+        />
         <button
           onClick={() => setExpanded(e => !e)}
           className="text-gray-400 hover:text-gray-700 flex-shrink-0"
@@ -124,7 +136,7 @@ function ControlRow({
 
       {/* Expanded detail */}
       {expanded && (
-        <div className="px-10 pb-4 border-t border-gray-100 bg-gray-50">
+        <div className="px-16 pb-4 border-t border-gray-100 bg-gray-50">
           <div className="pt-3 space-y-3">
             <div>
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">{t('objective')}</p>
@@ -159,6 +171,8 @@ function ControlRow({
 // ── Main page ─────────────────────────────────────────────────
 
 const DOMAINS_TO_SEED = ['SECURITY', 'PRIVACY', 'AI_GOVERNANCE'];
+// The most status changes the API takes in one request.
+const BULK_SIZE = 200;
 
 export default function UnifiedControlsPage() {
   const t = useTranslations('governanceHub');
@@ -176,8 +190,7 @@ export default function UnifiedControlsPage() {
   const load = async () => {
     try {
       setLoading(true);
-      const res = await unifiedControlsApi.list({ domain: domainFilter || undefined });
-      setControls(res.data);
+      setControls(await unifiedControlsApi.listAll({ domain: domainFilter || undefined }));
     } catch {
       setControls([]);
     } finally {
@@ -192,6 +205,8 @@ export default function UnifiedControlsPage() {
     try {
       await unifiedControlsApi.seed(DOMAINS_TO_SEED);
       await load();
+    } catch (err) {
+      showError(err);
     } finally {
       setSeeding(false);
     }
@@ -201,19 +216,26 @@ export default function UnifiedControlsPage() {
     try {
       await unifiedControlsApi.update(id, { status });
       setControls(prev => prev.map(c => c.id === id ? { ...c, status } : c));
-    } catch { /* ignore */ }
+    } catch (err) {
+      showError(err);
+    }
   };
 
   const handleBulkUpdate = async () => {
-    if (!selected.size) return;
+    if (!selectedShown.length) return;
     setBulking(true);
     try {
-      const updates = Array.from(selected).map(id => ({ id, status: bulkStatus }));
-      await unifiedControlsApi.bulkUpdateStatus(updates);
-      setControls(prev => prev.map(c => selected.has(c.id) ? { ...c, status: bulkStatus } : c));
+      for (let i = 0; i < selectedShown.length; i += BULK_SIZE) {
+        const ids = new Set(selectedShown.slice(i, i + BULK_SIZE).map(c => c.id));
+        await unifiedControlsApi.bulkUpdateStatus(Array.from(ids, id => ({ id, status: bulkStatus })));
+        setControls(prev => prev.map(c => ids.has(c.id) ? { ...c, status: bulkStatus } : c));
+      }
       setSelected(new Set());
-    } catch { /* ignore */ }
-    finally { setBulking(false); }
+    } catch (err) {
+      showError(err);
+    } finally {
+      setBulking(false);
+    }
   };
 
   const toggleSelect = (id: string) => {
@@ -229,6 +251,10 @@ export default function UnifiedControlsPage() {
     if (statusFilter && c.status !== statusFilter) return false;
     return true;
   });
+
+  // A bulk change only reaches ticked controls that are on screen, never ones a filter has hidden.
+  const selectedShown = filtered.filter(c => selected.has(c.id));
+  const allShownSelected = selectedShown.length === filtered.length;
 
   // Stats
   const total = controls.length;
@@ -340,21 +366,21 @@ export default function UnifiedControlsPage() {
       {/* Bulk action toolbar */}
       {filtered.length > 0 && (
         <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-xl px-4 py-2.5">
-          <button onClick={selected.size === filtered.length ? clearSelection : selectAll}
+          <button onClick={allShownSelected ? clearSelection : selectAll}
             className="text-xs text-gray-600 hover:text-gray-900 transition-colors">
-            {selected.size === filtered.length ? t('deselectAll') : t('selectAll', { count: filtered.length })}
+            {allShownSelected ? t('deselectAll') : t('selectAll', { count: filtered.length })}
           </button>
-          {selected.size > 0 && (
+          {selectedShown.length > 0 && (
             <>
               <span className="text-gray-300">|</span>
-              <span className="text-xs text-rose-600 font-medium">{t('selectedCount', { count: selected.size })}</span>
+              <span className="text-xs text-rose-600 font-medium">{t('selectedCount', { count: selectedShown.length })}</span>
               <select value={bulkStatus} onChange={e => setBulkStatus(e.target.value)}
                 className="px-2 py-1 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs focus:outline-none">
                 {Object.entries(STATUS_CONFIG).map(([k, v]) => <option key={k} value={k}>{t(v.label)}</option>)}
               </select>
               <button onClick={handleBulkUpdate} disabled={bulking}
                 className="flex items-center gap-1.5 px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-medium disabled:opacity-50">
-                {bulking && <Loader2 className="w-3 h-3 animate-spin" />} {t('applyTo', { count: selected.size })}
+                {bulking && <Loader2 className="w-3 h-3 animate-spin" />} {t('applyTo', { count: selectedShown.length })}
               </button>
               <button onClick={clearSelection} className="text-xs text-gray-500 hover:text-gray-700">{t('clear')}</button>
             </>
@@ -404,6 +430,8 @@ export default function UnifiedControlsPage() {
                   <ControlRow
                     key={c.id}
                     control={c}
+                    selected={selected.has(c.id)}
+                    onToggle={toggleSelect}
                     onStatusChange={handleStatusChange}
                   />
                 ))}
