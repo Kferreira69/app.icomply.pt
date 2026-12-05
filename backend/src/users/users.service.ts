@@ -211,6 +211,31 @@ export class UsersService {
     return updated;
   }
 
+  /** For someone who lost the authenticator app: they sign in with the password and set 2FA up again. */
+  async reset2FA(id: string, organizationId: string, requesterId: string, requesterRole?: UserRole) {
+    if (id === requesterId) throw new ForbiddenException('Para o seu próprio 2FA use a página de Segurança');
+    const target = await this.findOne(id, organizationId);
+    this.assertCanManage(target, requesterRole);
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { totpEnabled: false, totpSecret: null, totpVerifiedAt: null },
+      select: this.safeSelect(),
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId,
+        userId: requesterId,
+        action: 'USER_2FA_RESET',
+        entity: 'User',
+        entityId: id,
+        metadata: { targetUserId: id, targetEmail: updated.email },
+      },
+    });
+
+    return updated;
+  }
+
   /**
    * Permanently delete a user, but only if they have no meaningful activity
    * (no assigned/created tasks, no owned risks, no evidence uploads, no CAPA
@@ -375,6 +400,7 @@ export class UsersService {
       avatarUrl: true,
       phone: true,
       lastLoginAt: true,
+      totpEnabled: true,
       organizationId: true,
       orgRoleId: true,
       orgRole: { select: { id: true, name: true } },

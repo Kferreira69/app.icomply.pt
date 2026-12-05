@@ -46,6 +46,7 @@ export class AuthController {
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? req.ip;
     const ua = req.headers['user-agent'];
     const result = await this.authService.login(dto, ip, ua);
+    if ('mfaRequired' in result) return result;
 
     // Set tokens in HttpOnly cookies (SPA can also use the returned tokens)
     res.cookie('access_token', result.accessToken, COOKIE_OPTIONS);
@@ -124,6 +125,7 @@ export class AuthController {
     const result = await this.authService.acceptInvite(
       dto.token, dto.password, dto.firstName, dto.lastName, ip, ua,
     );
+    if ('mfaRequired' in result) return result;
     res.cookie('access_token', result.accessToken, COOKIE_OPTIONS);
     res.cookie('refresh_token', result.refreshToken, REFRESH_COOKIE_OPTIONS);
     return result;

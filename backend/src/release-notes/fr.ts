@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.50': {
+    title: "Code à deux facteurs à la connexion",
+    items: [[
+      "Avec l’authentification à deux facteurs activée, la connexion demande désormais le code de l’application d’authentification.",
+      "En cas de perte de l’application d’authentification, demandez à l’Administrateur de réinitialiser cette authentification dans Utilisateurs.",
+    ]],
+  },
   '2026.12.49': {
     title: "Sécurité des accès renforcée",
     items: [[
