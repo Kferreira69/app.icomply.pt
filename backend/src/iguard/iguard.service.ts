@@ -1,11 +1,12 @@
 import {
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { DeviceReportDto } from './dto/device-report.dto';
+import { DiscoveredDeviceDto } from './dto/probe-report.dto';
 import { DeviceAgent, DeviceReport, NetworkProbe, DiscoveredDevice } from '../generated/prisma/client';
 
 @Injectable()
@@ -129,6 +130,8 @@ export class IGuardService {
       data: {
         organizationId: orgId,
         userId,
+        // The only credential of a public route: random, not the cuid default of the schema
+        deviceToken: randomBytes(32).toString('hex'),
         deviceName: dto.deviceName,
         hostname: dto.hostname,
         os: dto.os,
@@ -160,18 +163,13 @@ export class IGuardService {
 
   // ─── Agent method (device-token auth) ────────────────────────
 
+  /** `device` comes from DeviceTokenGuard, which authenticated it. */
   async submitReport(
-    deviceToken: string,
+    device: Pick<DeviceAgent, 'id' | 'deviceType' | 'agentVersion' | 'osVersion'>,
     dto: DeviceReportDto,
   ): Promise<{ ok: boolean }> {
-    const device = await this.prisma.deviceAgent.findUnique({
-      where: { deviceToken },
-    });
-
-    if (!device || device.status === 'REVOKED') {
-      throw new UnauthorizedException('Invalid or revoked device token');
-    }
-
+    // Prisma refuses a plain null on a Json column
+    const openPorts = dto.openPorts ?? undefined;
     const isServer = device.deviceType === 'SERVER';
     let score = 0;
 
@@ -199,13 +197,13 @@ export class IGuardService {
         diskEncryption: dto.diskEncryption ?? false,
         screenLock: dto.screenLock ?? false,
         antivirusEnabled: dto.antivirusEnabled ?? false,
-        osUpToDate: dto.osUpToDate,
+        osUpToDate: dto.osUpToDate ?? false,
         passwordManager: dto.passwordManager,
         screenLockTimeout: dto.screenLockTimeout,
         sshRootLoginDisabled: dto.sshRootLoginDisabled,
         firewallActive: dto.firewallActive,
         pendingPatches: dto.pendingPatches,
-        openPorts: dto.openPorts as any,
+        openPorts,
         complianceScore: score,
         rawData: dto.rawData ?? undefined,
       },
@@ -228,7 +226,7 @@ export class IGuardService {
         sshRootLoginDisabled: dto.sshRootLoginDisabled,
         firewallActive: dto.firewallActive,
         pendingPatches: dto.pendingPatches,
-        openPorts: dto.openPorts as any,
+        openPorts,
         complianceScore: score,
       },
     });
@@ -238,17 +236,23 @@ export class IGuardService {
 
   // ─── Network Probe methods ────────────────────────────────────
 
-  async listProbes(orgId: string): Promise<(NetworkProbe & { _count: { discoveredDevices: number } })[]> {
-    return this.prisma.networkProbe.findMany({
+  /** The token signs the reports of a probe: sent only to who can manage iGuard (`withToken`). */
+  async listProbes(
+    orgId: string,
+    withToken: boolean,
+  ): Promise<(Omit<NetworkProbe, 'probeToken'> & { probeToken?: string; _count: { discoveredDevices: number } })[]> {
+    const probes = await this.prisma.networkProbe.findMany({
       where: { organizationId: orgId },
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { discoveredDevices: true } } },
     });
+    return withToken ? probes : probes.map(({ probeToken: _token, ...rest }) => rest);
   }
 
   async createProbe(orgId: string, name: string, subnetCIDR: string): Promise<NetworkProbe> {
     return this.prisma.networkProbe.create({
-      data: { organizationId: orgId, name, subnetCIDR },
+      // The token is the only credential of a public route: random, not the cuid default of the schema
+      data: { organizationId: orgId, name, subnetCIDR, probeToken: randomBytes(32).toString('hex') },
     });
   }
 
@@ -272,32 +276,19 @@ export class IGuardService {
     await this.prisma.networkProbe.delete({ where: { id: probeId } });
   }
 
+  /** `probeId` comes from ProbeTokenGuard, which authenticated the probe. */
   async submitProbeReport(
-    probeToken: string,
-    devices: Array<{
-      ipAddress: string;
-      hostname?: string;
-      macAddress?: string;
-      vendor?: string;
-      deviceCategory?: string;
-      os?: string;
-      firmwareVersion?: string;
-      openPorts?: number[];
-    }>,
+    probeId: string,
+    devices: DiscoveredDeviceDto[],
   ): Promise<{ ok: boolean; upserted: number }> {
-    const probe = await this.prisma.networkProbe.findUnique({
-      where: { probeToken },
-    });
-    if (!probe || probe.status === 'INACTIVE') {
-      throw new UnauthorizedException('Invalid or inactive probe token');
-    }
-
     let upserted = 0;
     for (const d of devices) {
+      // Prisma refuses a plain null on a Json column
+      const openPorts = d.openPorts ?? undefined;
       await this.prisma.discoveredDevice.upsert({
-        where: { probeId_ipAddress: { probeId: probe.id, ipAddress: d.ipAddress } },
+        where: { probeId_ipAddress: { probeId, ipAddress: d.ipAddress } },
         create: {
-          probeId: probe.id,
+          probeId,
           ipAddress: d.ipAddress,
           hostname: d.hostname,
           macAddress: d.macAddress,
@@ -305,7 +296,7 @@ export class IGuardService {
           deviceCategory: d.deviceCategory,
           os: d.os,
           firmwareVersion: d.firmwareVersion,
-          openPorts: d.openPorts as any,
+          openPorts,
           lastSeenAt: new Date(),
           firstSeenAt: new Date(),
         },
@@ -316,7 +307,7 @@ export class IGuardService {
           deviceCategory: d.deviceCategory,
           os: d.os,
           firmwareVersion: d.firmwareVersion,
-          openPorts: d.openPorts as any,
+          openPorts,
           lastSeenAt: new Date(),
         },
       });
@@ -324,7 +315,7 @@ export class IGuardService {
     }
 
     await this.prisma.networkProbe.update({
-      where: { id: probe.id },
+      where: { id: probeId },
       data: { lastScannedAt: new Date(), status: 'ACTIVE' },
     });
 
