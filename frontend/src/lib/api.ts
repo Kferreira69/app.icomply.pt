@@ -821,6 +821,7 @@ export type RaciEntityType =
   | 'PROCESS' | 'VENDOR' | 'INCIDENT' | 'BOARD_REPORT' | 'PROJECT' | 'TASK';
 
 export const raciApi = {
+  people: () => api.get('/raci/people'),
   getForEntity: (entityType: RaciEntityType, entityId: string) =>
     api.get(`/raci/entity/${entityType}/${entityId}`),
   assign: (data: { entityType: RaciEntityType; entityId: string; userId: string; role: RaciRole; notes?: string }) =>
@@ -843,6 +844,7 @@ export type ApprovalEntityType =
   | 'SOA_STATEMENT' | 'EVIDENCE' | 'PROJECT' | 'DOCUMENT';
 
 export const approvalsApi = {
+  people: () => api.get('/approvals/people'),
   create: (data: {
     entityType: ApprovalEntityType; entityId: string; title: string;
     description?: string; approverIds: string[]; threshold?: number; dueDate?: string;

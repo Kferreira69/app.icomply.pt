@@ -18,6 +18,11 @@ const PERMISSION_LEVELS = [
   { value: 'write', color: 'bg-green-100 text-green-700' },
 ];
 
+/** Anything other than read or write gives no access, which is how the server reads it. */
+const levelOf = (value: unknown) => (value === 'read' || value === 'write' ? value : 'none');
+const withKnownLevels = (permissions: Record<string, unknown> | null | undefined) =>
+  Object.fromEntries(Object.entries(permissions || {}).map(([key, value]) => [key, levelOf(value)]));
+
 const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
 
 export default function CustomRolesPage() {
@@ -37,6 +42,7 @@ export default function CustomRolesPage() {
   const createMutation = useMutation({
     mutationFn: (d: any) => orgRolesApi.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['org-roles'] }); setShowForm(false); setForm({ name: '', description: '', permissions: {} }); },
+    onError: async (error: unknown) => setSaveError((await errorMessage(error)) ?? t('saveError')),
   });
 
   const updateMutation = useMutation({
@@ -51,7 +57,7 @@ export default function CustomRolesPage() {
   });
 
   const togglePermission = (moduleKey: string) => {
-    const current = (editing?.permissions || form.permissions)[moduleKey] || 'none';
+    const current = levelOf((editing?.permissions || form.permissions)[moduleKey]);
     const next = current === 'none' ? 'read' : current === 'read' ? 'write' : 'none';
     if (editing) setEditing((p: any) => ({ ...p, permissions: { ...p.permissions, [moduleKey]: next } }));
     else setForm(p => ({ ...p, permissions: { ...p.permissions, [moduleKey]: next } }));
@@ -60,7 +66,7 @@ export default function CustomRolesPage() {
   const PermGrid = ({ perms, onToggle }: { perms: Record<string, string>; onToggle: (k: string) => void }) => (
     <div className="grid grid-cols-2 gap-1.5 mt-3">
       {ALL_MODULES.map(m => {
-        const level = perms[m] || 'none';
+        const level = levelOf(perms[m]);
         const config = PERMISSION_LEVELS.find(p => p.value === level)!;
         return (
           <button key={m} onClick={() => onToggle(m)} type="button" title={t(`level.${level}`)}
@@ -87,7 +93,7 @@ export default function CustomRolesPage() {
               <p className="text-xs text-gray-500">{t('subtitle')}</p>
             </div>
           </div>
-          <button onClick={() => { setShowForm(true); setEditing(null); }}
+          <button onClick={() => { setSaveError(''); setShowForm(true); setEditing(null); }}
             className="flex items-center gap-1.5 text-sm text-primary hover:underline">
             <Plus className="w-4 h-4" /> {t('newRole')}
           </button>
@@ -100,9 +106,10 @@ export default function CustomRolesPage() {
             <input className={inp} value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} placeholder={t('descriptionOptional')} />
             <p className="text-xs font-medium text-gray-500 mt-1">{t('permissionsHint')}</p>
             <PermGrid perms={form.permissions} onToggle={togglePermission} />
+            {saveError && <p role="alert" className="text-xs text-red-600">{saveError}</p>}
             <div className="flex gap-2 pt-1">
               <button onClick={() => setShowForm(false)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-100">{t('cancel')}</button>
-              <button onClick={() => createMutation.mutate(form)} disabled={!form.name || createMutation.isPending}
+              <button onClick={() => { setSaveError(''); createMutation.mutate(form); }} disabled={!form.name || createMutation.isPending}
                 className="flex-1 py-2 bg-primary text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-1.5">
                 {createMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {t('create')}
               </button>
@@ -123,11 +130,11 @@ export default function CustomRolesPage() {
                     <p className="text-sm font-semibold text-gray-900">{role.name}</p>
                     {role.description && <p className="text-xs text-gray-500 mt-0.5">{role.description}</p>}
                     <p className="text-xs text-gray-400 mt-1">
-                      {t('modulesWithAccess', { count: Object.entries(role.permissions || {}).filter(([, v]) => v !== 'none').length })}
+                      {t('modulesWithAccess', { count: Object.entries(role.permissions || {}).filter(([, v]) => levelOf(v) !== 'none').length })}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
-                    <button onClick={() => { setSaveError(''); setEditing(editing?.id === role.id ? null : { ...role, permissions: role.permissions || {} }); }}
+                    <button onClick={() => { setSaveError(''); setShowForm(false); setEditing(editing?.id === role.id ? null : { ...role, permissions: withKnownLevels(role.permissions) }); }}
                       title={t('edit')} aria-label={t('edit')}
                       className="p-1.5 hover:bg-gray-50 rounded-lg text-gray-400 hover:text-gray-700">
                       <Edit2 className="w-3.5 h-3.5" />

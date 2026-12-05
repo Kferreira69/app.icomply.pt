@@ -6008,6 +6008,9 @@
     }
   },
   "approvals": {
+    "recordTitle": "Approvals and RACI",
+    "dueDateOptional": "Due date (optional)",
+    "actionError": "The operation could not be completed.",
     "newRequest": "New approval request",
     "requestTitlePlaceholder": "Request title",
     "requestDescriptionPlaceholder": "Description / context (optional)",
@@ -6185,6 +6188,8 @@
     "activatedBy": "Activated by {name}"
   },
   "raci": {
+    "actionError": "The operation could not be completed.",
+    "removeAssignment": "Remove assignment",
     "assignRole": "Assign RACI role",
     "noUsers": "No users available",
     "notDefined": "No RACI defined",
@@ -6200,7 +6205,7 @@
     "noAssignments": "No RACI assignments",
     "noAssignmentsHint": "You have no role assigned on any entity yet.",
     "noModuleAssignments": "No RACI assignments for this module",
-    "noModuleAssignmentsHint": "Open any record in this module and assign RACI roles in the side panel.",
+    "noModuleAssignmentsHint": "Open a record of this module, or find its row in the list, and use the button with the people icon.",
     "entity": "Entity",
     "pageHint": "Assign RACI roles by opening any record in the modules below",
     "myRole": "My role",

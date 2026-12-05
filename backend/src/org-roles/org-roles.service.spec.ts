@@ -37,3 +37,13 @@ describe('editing a custom role', () => {
     expect(prisma.orgRole.update).not.toHaveBeenCalled();
   });
 });
+
+describe('permission levels of a custom role', () => {
+  it('refuses a level other than none, read or write, and writes nothing', async () => {
+    const { service, prisma } = build();
+
+    await expect(service.update('r1', 'o1', { permissions: { risks: 'admin' as any } })).rejects.toThrow('Nível de permissão inválido');
+    await expect(service.create('o1', { name: 'Novo', permissions: { risks: 2 as any } })).rejects.toThrow('Nível de permissão inválido');
+    expect(prisma.orgRole.update).not.toHaveBeenCalled();
+  });
+});

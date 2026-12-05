@@ -4,9 +4,8 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { raciApi, type RaciRole, type RaciEntityType } from '@/lib/api';
-import { usersApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { Plus, X, Loader2, Users, ChevronDown } from 'lucide-react';
+import { Plus, X, Loader2, Users } from 'lucide-react';
 
 const ROLE_META: Record<RaciRole, { label: string; full: string; color: string; bg: string }> = {
   R: { label: 'R', full: 'Responsible',  color: 'text-blue-700',   bg: 'bg-blue-100' },
@@ -22,7 +21,7 @@ interface RaciPanelProps {
   compact?: boolean;
 }
 
-interface UserOption { id: string; firstName: string; lastName: string; email: string; avatarUrl?: string; }
+interface UserOption { id: string; firstName: string; lastName: string; avatarUrl?: string; }
 
 function UserAvatar({ user, size = 'sm' }: { user: UserOption; size?: 'sm' | 'xs' }) {
   const initials = `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`;
@@ -45,8 +44,8 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
   const [selectedRole, setSelectedRole] = useState<RaciRole>('R');
 
   const { data } = useQuery({
-    queryKey: ['users-list'],
-    queryFn: () => usersApi.list({ limit: 100 }).then(r => r.data?.data ?? []),
+    queryKey: ['raci-people'],
+    queryFn: () => raciApi.people().then(r => r.data ?? []),
     enabled: open,
   });
 
@@ -72,7 +71,7 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-20 p-3 space-y-3">
+          <div className="absolute right-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-20 p-3 space-y-3">
             <p className="text-xs font-semibold text-gray-600">{t('assignRole')}</p>
 
             {/* Role selector */}
@@ -102,9 +101,6 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
                   )}>
                   <UserAvatar user={u} size="xs" />
                   <span className="truncate">{u.firstName} {u.lastName}</span>
-                  <span className={cn('ml-auto truncate text-[10px]', selectedUser?.id === u.id ? 'text-white/70' : 'text-gray-400')}>
-                    {u.email}
-                  </span>
                 </button>
               ))}
             </div>
@@ -133,16 +129,20 @@ export function RaciPanel({ entityType, entityId, readonly = false, compact = fa
     queryFn: () => raciApi.getForEntity(entityType, entityId).then(r => r.data),
   });
 
+  // the record, "my role", the matrix and the counters all read assignments
+  const refresh = () => qc.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('raci') });
+
   const assignMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: RaciRole }) =>
       raciApi.assign({ entityType, entityId, userId, role }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
+    onSuccess: refresh,
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: string) => raciApi.remove(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qKey }),
+    onSuccess: refresh,
   });
+  const failed: any = assignMutation.error ?? removeMutation.error;
 
   if (isLoading) return (
     <div className="flex items-center justify-center py-6">
@@ -189,6 +189,8 @@ export function RaciPanel({ entityType, entityId, readonly = false, compact = fa
         )}
       </div>
 
+      {failed && <p role="alert" className="text-xs text-red-600">{failed?.response?.data?.message?.toString() ?? t('actionError')}</p>}
+
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(Object.keys(ROLE_META) as RaciRole[]).map(role => {
           const meta = ROLE_META[role];
@@ -218,7 +220,9 @@ export function RaciPanel({ entityType, entityId, readonly = false, compact = fa
                     {!readonly && (
                       <button
                         onClick={() => removeMutation.mutate(a.id)}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-red-100 rounded text-red-400 transition-all"
+                        aria-label={t('removeAssignment')}
+                        title={t('removeAssignment')}
+                        className="opacity-60 group-hover:opacity-100 p-0.5 hover:bg-red-100 rounded text-red-400 transition-all"
                       >
                         <X className="w-3 h-3" />
                       </button>

@@ -1,11 +1,17 @@
 import { BadRequestException, Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { oneOf, text } from '../common/utils/input';
+import { organizationPeople } from '../common/utils/people';
 import { RaciRole, RaciEntityType } from '../generated/prisma/client';
 
 @Injectable()
 export class RaciService {
   constructor(private prisma: PrismaService) {}
+
+  /** Who can be given a role */
+  listPeople(organizationId: string) {
+    return organizationPeople(this.prisma, organizationId);
+  }
 
   /** Get all RACI assignments for a specific entity */
   async getForEntity(entityType: RaciEntityType, entityId: string, organizationId: string) {

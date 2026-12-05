@@ -18,6 +18,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.57',
+    date: '2026-12-05',
+    title: 'Aprovações, matriz RACI, perfis e denúncias',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Já é possível pedir aprovações e atribuir papéis RACI a partir dos próprios registos, como riscos, políticas, projetos, auditorias e ações corretivas, e o separador O meu papel mostra as atribuições.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'No Canal de Denúncias, a evolução dos últimos meses mostra também os meses do ano anterior.',
+          'Criar um perfil próprio com um nome já usado explica o motivo, e um perfil com um nível de permissão inválido deixa de impedir o ecrã de abrir.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.56',
     date: '2026-12-05',
     title: 'Perfis, NIS2, DORA, políticas e RGPD',

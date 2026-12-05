@@ -26,6 +26,7 @@ import { useAuthStore } from '@/store/auth-store';
 import type { ReportOverview } from '@/components/reports/shared';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants / helpers
@@ -783,6 +784,7 @@ export default function BoardReportsPage() {
                   <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold', STATUS_CONFIG[selected.status]?.color || '')}>
                     {STATUS_CONFIG[selected.status] ? t(`status.${selected.status}`) : null}
                   </span>
+                  <RecordGovernanceButton entityId={selected.id} entityName={selected.title} approvalType="BOARD_REPORT" raciType="BOARD_REPORT" />
                   {canWrite && selected.status === 'DRAFT' && (
                     <button
                       onClick={() => { setEditForm({ title: selected.title, period: selected.period, sections: selected.sections ?? [] }); setShowEdit(true); }}

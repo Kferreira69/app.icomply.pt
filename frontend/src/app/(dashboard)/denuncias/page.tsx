@@ -72,6 +72,14 @@ export default function DenunciasPage() {
     enabled: tab === 'stats',
   });
 
+  // The monthly trend starts in the previous year from January to May, and the report is per year.
+  const trendStartYear = lastSixMonths()[0].year;
+  const { data: previousStatsData } = useQuery({
+    queryKey: ['whistleblow-menac-stats', trendStartYear],
+    queryFn: () => whistleblowApi.menacReport(trendStartYear).then(r => r.data),
+    enabled: tab === 'stats' && trendStartYear < currentYear,
+  });
+
   const { data: selectedReport } = useQuery({
     queryKey: ['whistleblow-report', selectedId],
     queryFn: () => whistleblowApi.getReport(selectedId!).then(r => r.data),
@@ -431,7 +439,7 @@ export default function DenunciasPage() {
 
       {/* ── Estatísticas Tab ── */}
       {tab === 'stats' && (
-        <StatsTab dash={dash} statsData={statsData} currentYear={currentYear} />
+        <StatsTab dash={dash} statsData={statsData} previousStatsData={previousStatsData} currentYear={currentYear} />
       )}
 
       {/* ── Code of Conduct Tab ── */}
@@ -915,7 +923,17 @@ const CATEGORY_COLORS: string[] = [
 
 const MONTH_KEYS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; // i18n-ignore
 
-function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any; currentYear: number }) {
+/** The last 6 calendar months, oldest first, ending in the current one. */
+function lastSixMonths(now = new Date()) {
+  return Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+    return { month: d.getMonth() + 1, year: d.getFullYear() };
+  });
+}
+
+function StatsTab({ dash, statsData, previousStatsData, currentYear }: {
+  dash: any; statsData: any; previousStatsData: any; currentYear: number;
+}) {
   const t = useTranslations('denuncias');
 
   if (!dash) {
@@ -937,14 +955,21 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
     count: g.statuses.reduce((s, st) => s + (byStatus.find(b => b.status === st)?.count ?? 0), 0),
   }));
 
-  // Monthly trend (last 6 months)
-  const now = new Date();
-  const last6Months = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
-    return { month: d.getMonth() + 1, year: d.getFullYear(), label: t(`month.${MONTH_KEYS[d.getMonth()]}`) };
+  // Monthly trend (last 6 months), each month read from the report of its own year
+  const months = lastSixMonths();
+  const firstYear = months[0].year;
+  const trendReady = !!statsData && (firstYear === currentYear || !!previousStatsData);
+  const trend = months.map(({ month, year }) => {
+    const report = year === currentYear ? statsData : previousStatsData;
+    const byMonth: { month: number; count: number }[] = report?.byMonth ?? [];
+    return {
+      month,
+      year,
+      label: t(`month.${MONTH_KEYS[month - 1]}`),
+      count: byMonth.find(bm => bm.month === month)?.count ?? 0,
+    };
   });
-
-  const byMonth: { month: number; count: number }[] = statsData?.byMonth ?? [];
+  const maxCount = Math.max(...trend.map(m => m.count), 1);
 
   return (
     <div className="space-y-6">
@@ -1071,9 +1096,9 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
       {/* Monthly trend */}
       <div className="bg-white border rounded-xl p-5">
         <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-gray-400" /> {t('stats.trend', { year: String(currentYear) })}
+          <TrendingUp className="w-4 h-4 text-gray-400" /> {t('stats.trend', { year: firstYear === currentYear ? String(currentYear) : `${firstYear}–${currentYear}` })}
         </h3>
-        {!statsData ? (
+        {!trendReady ? (
           <p className="text-sm text-gray-400 text-center py-4">{t('stats.loadingTrend')}</p>
         ) : (
           <table className="w-full text-sm">
@@ -1085,12 +1110,7 @@ function StatsTab({ dash, statsData, currentYear }: { dash: any; statsData: any;
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {last6Months.map(({ month, year: mYear, label }) => {
-                // Only use current year data since statsData is for currentYear
-                const count = mYear === currentYear
-                  ? (byMonth.find(bm => bm.month === month)?.count ?? 0)
-                  : 0;
-                const maxCount = Math.max(...byMonth.map(bm => bm.count), 1);
+              {trend.map(({ month, year: mYear, label, count }) => {
                 const barWidth = Math.max((count / maxCount) * 100, count > 0 ? 5 : 0);
                 return (
                   <tr key={`${mYear}-${month}`}>

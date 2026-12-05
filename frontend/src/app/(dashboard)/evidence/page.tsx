@@ -11,6 +11,7 @@ import { HelpButton } from '@/components/help/HelpButton';
 import { cn, formatDate, formatBytes, formatRelative, getStatusColor } from '@/lib/utils';
 import { ModuleGuard } from '@/components/module-guard';
 import { saveBlobResponse } from '@/lib/download';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 function StatusIcon({ status }: { status: string }) {
   if (status === 'APPROVED') return <CheckCircle className="w-4 h-4 text-green-500" />;
@@ -269,7 +270,8 @@ export default function EvidencePage() {
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-500">{formatRelative(e.createdAt)}</td>
                   <td className="px-4 py-3 text-xs text-gray-500">{formatBytes(e.fileSize)}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <RecordGovernanceButton entityId={e.id} entityName={e.title} approvalType="EVIDENCE" />
                     <button type="button" onClick={() => download(e.id, e.fileName)} title={tCommon('download')} aria-label={`${tCommon('download')}: ${e.fileName}`} className="p-1.5 rounded text-gray-500 hover:text-primary hover:bg-gray-100">
                       <Download className="w-4 h-4" />
                     </button>

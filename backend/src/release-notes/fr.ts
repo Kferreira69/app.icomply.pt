@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.57': {
+    title: "Approbations, matrice RACI, profils et alertes",
+    items: [[
+      "Il est désormais possible de demander des approbations et d’attribuer des rôles RACI depuis les fiches elles-mêmes, comme les risques, politiques, projets, audits et actions correctives, et l’onglet Mon rôle affiche les attributions.",
+    ], [
+      "Dans le canal d’alerte, l’évolution des derniers mois inclut désormais les mois de l’année précédente.",
+      "La création d’un profil personnalisé avec un nom déjà utilisé en indique la raison, et un profil avec un niveau d’autorisation non valide n’empêche plus l’écran de s’ouvrir.",
+    ]],
+  },
   '2026.12.56': {
     title: "Profils, NIS2, DORA, politiques et RGPD",
     items: [[

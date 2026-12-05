@@ -12,6 +12,7 @@ import { cn, formatDate, getStatusColor, getPriorityColor, getRiskColor, isOverd
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { GanttChart, type GanttItem } from '@/components/gantt/GanttChart';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'];
 
@@ -133,6 +134,7 @@ export default function ProjectDetailPage() {
             </p>
           </div>
         </div>
+        <RecordGovernanceButton variant="text" entityId={project.id} entityName={project.name} approvalType="PROJECT" raciType="PROJECT" />
       </div>
 
       {/* KPIs */}
