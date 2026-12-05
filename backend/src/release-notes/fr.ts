@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.51': {
+    title: "Décompte par référentiel corrigé",
+    items: [[
+      "La matrice de couverture et l’analyse des écarts comptent désormais des contrôles : un contrôle portant plusieurs clauses d’un même référentiel ne compte qu’une fois.",
+      "Pour chaque écart, le nombre d’exposition réglementaire indique désormais combien de référentiels sont concernés.",
+      "La matrice par catégorie des Contrôles unifiés applique le même décompte.",
+    ]],
+  },
   '2026.12.50': {
     title: "Code à deux facteurs à la connexion",
     items: [[
