@@ -63,6 +63,9 @@ function fmtMinutes(mins: number | null | undefined): string {
   return `${h}h ${m}m`;
 }
 
+// The plan's test form asks for hours; times are stored in minutes.
+const hoursToMinutes = (hours: string) => (hours ? Math.round(Number(hours) * 60) : undefined);
+
 // ── Plan Modal ────────────────────────────────────────────────
 
 function PlanModal({ initial, onClose, onSave }: { initial?: any; onClose: () => void; onSave: (d: any) => void }) {
@@ -184,11 +187,11 @@ function TestModal({ planId, onClose, onSave }: { planId: string; onClose: () =>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('rtoActualHours')}</label>
-              <input type="number" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.rtoActual} onChange={e => set('rtoActual', e.target.value)} />
+              <input type="number" min="0" step="any" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.rtoActual} onChange={e => set('rtoActual', e.target.value)} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('rpoActualHours')}</label>
-              <input type="number" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.rpoActual} onChange={e => set('rpoActual', e.target.value)} />
+              <input type="number" min="0" step="any" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.rpoActual} onChange={e => set('rpoActual', e.target.value)} />
             </div>
           </div>
           <div>
@@ -206,8 +209,8 @@ function TestModal({ planId, onClose, onSave }: { planId: string; onClose: () =>
             testType: form.testType,
             testedAt: new Date(form.testedAt).toISOString(),
             result: form.result,
-            rtoActual: form.rtoActual ? parseInt(form.rtoActual) : undefined,
-            rpoActual: form.rpoActual ? parseInt(form.rpoActual) : undefined,
+            rtoActual: hoursToMinutes(form.rtoActual),
+            rpoActual: hoursToMinutes(form.rpoActual),
             findings: form.findings || undefined,
             correctiveActions: form.correctiveActions || undefined,
           })}>{t('registerTest')}</Button>

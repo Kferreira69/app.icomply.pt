@@ -3,11 +3,20 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { APP_VERSION, RELEASES } from '../releases';
 import { AiCredentialsService, type OwnAiCredential } from './ai-credentials.service';
+import { AiUsageService, type AiCallUsage } from './ai-usage.service';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+
+interface ProviderReply {
+  text: string;
+  usage: AiCallUsage;
+}
+
+/** The AI feature a request came from, as counted in the usage page. */
+export type AiFeature = 'chat' | 'generate-policy' | 'gap-analysis' | 'audit-prep';
 
 @Injectable()
 export class AiAssistantService {
@@ -21,6 +30,7 @@ export class AiAssistantService {
     private prisma: PrismaService,
     private config: ConfigService,
     private credentials: AiCredentialsService,
+    private usage: AiUsageService,
   ) {
     this.anthropicKey = this.config.get<string>('ANTHROPIC_API_KEY');
     this.openaiKey    = this.config.get<string>('OPENAI_API_KEY');
@@ -146,9 +156,10 @@ CAPACIDADES:
     systemPrompt: string,
     model?: string | null,
     apiKey: string | undefined = this.anthropicKey,
-  ): Promise<string> {
+  ): Promise<ProviderReply> {
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY não configurada');
 
+    const requested = model || 'claude-sonnet-4-5';
     const response = await fetch(this.anthropicUrl, {
       method: 'POST',
       headers: {
@@ -157,7 +168,7 @@ CAPACIDADES:
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: model || 'claude-sonnet-4-5',
+        model: requested,
         max_tokens: 2048,
         system: systemPrompt,
         messages,
@@ -171,10 +182,17 @@ CAPACIDADES:
 
     const result = await response.json() as {
       content: Array<{ type: string; text: string }>;
+      model?: string;
+      usage?: { input_tokens?: number; output_tokens?: number };
     };
     const text = result.content.find((c) => c.type === 'text')?.text;
     if (!text) throw new Error('Resposta vazia da Anthropic');
-    return text;
+    const inputTokens = result.usage?.input_tokens ?? 0;
+    const outputTokens = result.usage?.output_tokens ?? 0;
+    return {
+      text,
+      usage: { model: result.model ?? requested, inputTokens, outputTokens, totalTokens: inputTokens + outputTokens },
+    };
   }
 
   // ── OpenAI ───────────────────────────────────────────────────
@@ -184,7 +202,7 @@ CAPACIDADES:
     systemPrompt: string,
     model?: string | null,
     apiKey: string | undefined = this.openaiKey,
-  ): Promise<string> {
+  ): Promise<ProviderReply> {
     if (!apiKey) throw new Error('OPENAI_API_KEY não configurada');
 
     const openaiMessages = [
@@ -192,6 +210,7 @@ CAPACIDADES:
       ...messages,
     ];
 
+    const requested = model || 'gpt-4o-mini';
     const response = await fetch(this.openaiUrl, {
       method: 'POST',
       headers: {
@@ -199,7 +218,7 @@ CAPACIDADES:
         'authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        model: model || 'gpt-4o-mini',
+        model: requested,
         max_tokens: 2048,
         messages: openaiMessages,
       }),
@@ -212,15 +231,22 @@ CAPACIDADES:
 
     const result = await response.json() as {
       choices: Array<{ message: { content: string } }>;
+      model?: string;
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     };
     const text = result.choices?.[0]?.message?.content;
     if (!text) throw new Error('Resposta vazia da OpenAI');
-    return text;
+    const inputTokens = result.usage?.prompt_tokens ?? 0;
+    const outputTokens = result.usage?.completion_tokens ?? 0;
+    return {
+      text,
+      usage: { model: result.model ?? requested, inputTokens, outputTokens, totalTokens: result.usage?.total_tokens ?? inputTokens + outputTokens },
+    };
   }
 
   // ── The customer's own key ───────────────────────────────────
 
-  private async chatWithOwnKey(own: OwnAiCredential, messages: ChatMessage[], systemPrompt: string): Promise<string> {
+  private async chatWithOwnKey(own: OwnAiCredential, messages: ChatMessage[], systemPrompt: string): Promise<ProviderReply> {
     try {
       return own.provider === 'ANTHROPIC'
         ? await this.chatWithAnthropic(messages, systemPrompt, own.model, own.apiKey)
@@ -242,7 +268,18 @@ CAPACIDADES:
     organizationId: string,
     messages: ChatMessage[],
     currentModule?: string,
+    feature: AiFeature = 'chat',
   ): Promise<string> {
+    const reply = await this.askProvider(organizationId, messages, currentModule);
+    await this.usage.record(organizationId, feature, reply.usage);
+    return reply.text;
+  }
+
+  private async askProvider(
+    organizationId: string,
+    messages: ChatMessage[],
+    currentModule?: string,
+  ): Promise<ProviderReply> {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       select: { aiProvider: true, aiModel: true },

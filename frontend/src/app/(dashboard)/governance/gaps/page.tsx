@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { Zap, AlertTriangle, TrendingUp, Target, BarChart2 } from 'lucide-react';
 import { unifiedControlsApi } from '@/lib/api';
 
@@ -21,17 +22,47 @@ const STATUS_COLOR: Record<string, string> = {
   PLANNED:     'text-yellow-700 bg-yellow-50 border-yellow-200',
 };
 
+/** The screen when there is no list to show: it failed, there is nothing to analyse, or there are no gaps. */
+function Notice({ icon: Icon, iconColor, titleColor, title, description, children }: {
+  icon: React.ElementType;
+  iconColor: string;
+  titleColor: string;
+  title: string;
+  description?: string;
+  children?: React.ReactNode;
+}) {
+  const t = useTranslations('governanceHub');
+  return (
+    <div className="p-6">
+      <div className="flex items-center gap-2 mb-6">
+        <Zap className="w-6 h-6 text-rose-600" />
+        <h1 className="text-2xl font-bold text-gray-900">{t('gapAnalysisTitle')}</h1>
+      </div>
+      <div className="flex flex-col items-center justify-center h-64 text-center">
+        <Icon className={`w-12 h-12 mb-4 ${iconColor}`} />
+        <p className={`font-medium ${titleColor}`}>{title}</p>
+        {description && <p className="text-gray-500 text-sm mt-1">{description}</p>}
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function GapImpactPage() {
   const t = useTranslations('governanceHub');
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const load = () => {
     unifiedControlsApi.gapImpact()
       .then(r => setData(r.data))
       .catch(() => setData(null))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const retry = () => { setLoading(true); load(); };
 
   if (loading) {
     return (
@@ -41,24 +72,33 @@ export default function GapImpactPage() {
     );
   }
 
-  const gaps: any[]     = data?.gaps || [];
-  const fwImpact: any[] = data?.frameworkImpact || [];
-  const totalGaps       = data?.totalGaps ?? gaps.length;
+  // A failed request, or an organisation without controls, must not read as "no gaps".
+  if (!data) {
+    return (
+      <Notice icon={AlertTriangle} iconColor="text-red-500" titleColor="text-red-700" title={t('loadFailed')}>
+        <button onClick={retry} className="mt-3 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-xl transition-colors">
+          {t('tryAgain')}
+        </button>
+      </Notice>
+    );
+  }
+
+  const gaps: any[]     = data.gaps || [];
+  const fwImpact: any[] = data.frameworkImpact || [];
+  const totalGaps       = data.totalGaps ?? gaps.length;
+
+  if (data.totalControls === 0) {
+    return (
+      <Notice icon={Target} iconColor="text-gray-300" titleColor="text-gray-600" title={t('gapsNoControls')} description={t('gapsNoControlsDesc')}>
+        <Link href="/governance/controls" className="mt-3 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm rounded-xl transition-colors">
+          {t('openLibrary')}
+        </Link>
+      </Notice>
+    );
+  }
 
   if (totalGaps === 0) {
-    return (
-      <div className="p-6">
-        <div className="flex items-center gap-2 mb-6">
-          <Zap className="w-6 h-6 text-rose-600" />
-          <h1 className="text-2xl font-bold text-gray-900">{t('gapAnalysisTitle')}</h1>
-        </div>
-        <div className="flex flex-col items-center justify-center h-64 text-center">
-          <Target className="w-12 h-12 text-green-500 mb-4" />
-          <p className="text-green-700 font-medium">{t('noGaps')}</p>
-          <p className="text-gray-500 text-sm mt-1">{t('noGapsDesc')}</p>
-        </div>
-      </div>
-    );
+    return <Notice icon={Target} iconColor="text-green-500" titleColor="text-green-700" title={t('noGaps')} description={t('noGapsDesc')} />;
   }
 
   return (

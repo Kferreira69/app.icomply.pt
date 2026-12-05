@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
 import { Play, Square, Plus, Trash2, Clock, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 
 // ── Types ─────────────────────────────────────────────────────
@@ -57,7 +58,7 @@ const timeTrackingApi = {
   stopTimer: (id: string) =>
     api.patch<TimeEntry>(`/time-tracking/${id}/stop`),
   getTaskEntries: (taskId: string) =>
-    api.get<TimeEntry[]>(`/time-tracking/task/${taskId}`),
+    api.get<{ entries: TimeEntry[]; totalMinutes: number }>(`/time-tracking/task/${taskId}`),
   createManual: (body: { taskId: string; startedAt: string; endedAt: string; description?: string }) =>
     api.post<TimeEntry>('/time-tracking/manual', body),
   deleteEntry: (id: string) =>
@@ -75,6 +76,7 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
   const tc = useTranslations('common');
   const locale = useLocale();
   const qc = useQueryClient();
+  const { user: me } = useAuthStore();
   const [elapsed, setElapsed] = useState(0);
   const [activeDescription, setActiveDescription] = useState('');
   const [showManual, setShowManual] = useState(false);
@@ -84,15 +86,12 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
 
   const { data: entries = [], isLoading } = useQuery({
     queryKey: ['time-entries', taskId],
-    queryFn: () => timeTrackingApi.getTaskEntries(taskId).then(r => {
-      // API may return array directly or wrapped
-      const raw = r.data as any;
-      return Array.isArray(raw) ? raw : (raw?.data ?? []);
-    }),
+    queryFn: () => timeTrackingApi.getTaskEntries(taskId).then(r => r.data.entries),
   });
 
+  // The list has everyone's time on the task; only one's own timer can be stopped.
   const activeEntry: TimeEntry | undefined = (entries as TimeEntry[]).find(
-    (e) => !e.endedAt,
+    (e) => !e.endedAt && e.userId === me?.id,
   );
 
   // Elapsed ticker
@@ -139,6 +138,8 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
     mutationFn: (id: string) => timeTrackingApi.deleteEntry(id),
     onSuccess: () => invalidate(),
   });
+
+  const failure = startMutation.error ?? stopMutation.error ?? manualMutation.error ?? deleteMutation.error;
 
   // Compute summaries
   const completedEntries = (entries as TimeEntry[]).filter(e => e.endedAt && e.durationMinutes != null);
@@ -211,6 +212,12 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
             {showManual ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
+      )}
+
+      {failure && (
+        <p role="alert" className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+          {(failure as any)?.response?.data?.message?.toString() ?? t('actionError')}
+        </p>
       )}
 
       {/* Manual entry form */}
@@ -292,14 +299,16 @@ export function TimeTracker({ taskId }: TimeTrackerProps) {
                   <p className="text-xs text-gray-500 truncate mt-0.5">{entry.description}</p>
                 )}
               </div>
-              <button
-                onClick={() => deleteMutation.mutate(entry.id)}
-                disabled={deleteMutation.isPending}
-                className="p-1 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
-                title={tc('delete')}
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              {entry.userId === me?.id && (
+                <button
+                  onClick={() => deleteMutation.mutate(entry.id)}
+                  disabled={deleteMutation.isPending}
+                  className="p-1 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
+                  title={tc('delete')}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           ))}
         </div>

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { TaskDependenciesPanel } from '@/components/tasks/task-dependencies-panel';
 import { TimeTracker } from '@/components/time-tracking/TimeTracker';
+import { AssigneeSelect, useAssignees } from '@/components/tasks/assignee-select';
 import { format, formatDistanceToNow } from 'date-fns';
 import { pt, enGB, es, fr } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
@@ -58,6 +59,13 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
     qc.invalidateQueries({ queryKey: ['task', taskId] });
     qc.invalidateQueries({ queryKey: ['tasks'] });
   };
+
+  const { data: people } = useAssignees();
+
+  const assigneeMutation = useMutation({
+    mutationFn: (assigneeId: string | null) => tasksApi.update(taskId, { assigneeId }),
+    onSuccess: () => invalidate(),
+  });
 
   const commentMutation = useMutation({
     mutationFn: (content: string) => tasksApi.addComment(taskId, content),
@@ -169,9 +177,21 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
             </div>
             <div>
               <span className="text-gray-400 text-xs block">{t('colAssignee')}</span>
-              <span className="font-medium text-gray-700">
-                {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : '—'}
-              </span>
+              {people ? (
+                <AssigneeSelect
+                  people={people}
+                  current={task.assignee}
+                  value={task.assignee?.id ?? ''}
+                  onChange={e => assigneeMutation.mutate(e.target.value || null)}
+                  disabled={assigneeMutation.isPending}
+                  className="text-sm font-medium text-gray-700 bg-transparent border-0 p-0 focus:ring-0 cursor-pointer max-w-full"
+                />
+              ) : (
+                <span className="font-medium text-gray-700">
+                  {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : '—'}
+                </span>
+              )}
+              {assigneeMutation.isError && <span className="block text-xs text-red-600">{t('saveError')}</span>}
             </div>
             <div>
               <span className="text-gray-400 text-xs block">{t('dueDate')}</span>

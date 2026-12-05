@@ -109,3 +109,22 @@ describe('CisService — input handling', () => {
     });
   });
 });
+
+describe('CisService — responsible', () => {
+  it('returns who is responsible with each control', async () => {
+    const { service, model } = make();
+    model.findMany.mockResolvedValue([{ id: 'c1', status: 'PARTIAL', implementationGroup: 'IG1' }]);
+    await service.getDashboard(ORG);
+    expect(model.findMany.mock.calls[0][0].include).toEqual({
+      responsible: { select: { id: true, firstName: true, lastName: true } },
+    });
+  });
+
+  it('saves and clears the responsible', async () => {
+    const { service, model } = make();
+    model.findFirst.mockResolvedValue({ id: 'c1', completedAt: null });
+    await service.updateControl(ORG, 'c1', { responsibleId: 'u1' });
+    await service.updateControl(ORG, 'c1', { responsibleId: null });
+    expect(model.update.mock.calls.map((c: any) => c[0].data)).toEqual([{ responsibleId: 'u1' }, { responsibleId: null }]);
+  });
+});

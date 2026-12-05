@@ -5,6 +5,7 @@ import { intlLocale } from '@/i18n/format';
 import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { cisApi } from '@/lib/api';
+import { AssigneeSelect, type Person } from '@/components/tasks/assignee-select';
 import {
   Shield, CheckCircle2, XCircle, AlertCircle, MinusCircle, Pencil, X,
   ChevronDown, ChevronRight, ListChecks, PieChart, Clock, AlertTriangle,
@@ -209,12 +210,17 @@ function ImplementationModal({
   const t = useTranslations('cis');
   const [form, setForm] = useState({
     status:       control.status      ?? 'NOT_IMPLEMENTED',
-    assignedTo:   control.assignedTo  ?? '',
+    responsibleId: control.responsibleId ?? '',
     targetDate:   control.targetDate  ? control.targetDate.slice(0, 10) : '',
     notes:        control.notes       ?? '',
     evidence:     control.evidence    ?? '',
   });
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
+  const { data: people } = useQuery<Person[]>({
+    queryKey: ['cis-assignees'],
+    queryFn: () => cisApi.assignees().then(r => r.data),
+    retry: false,
+  });
 
   const igCfg = IG_CONFIG[control.implementationGroup] ?? { label: control.implementationGroup, color: 'text-gray-600', bg: 'bg-gray-100' };
   const overdue = isOverdue({ ...control, status: form.status, targetDate: form.targetDate || control.targetDate });
@@ -279,12 +285,13 @@ function ImplementationModal({
           {/* Responsável */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('owner')}</label>
-            <input
-              type="text"
+            <AssigneeSelect
+              people={people ?? []}
+              current={control.responsible}
+              disabled={!people}
               className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder={t('ownerPlaceholder')}
-              value={form.assignedTo}
-              onChange={e => s('assignedTo', e.target.value)}
+              value={form.responsibleId}
+              onChange={e => s('responsibleId', e.target.value)}
             />
           </div>
 
@@ -338,6 +345,8 @@ function ImplementationModal({
               notes:      form.notes || null,
               evidence:   form.evidence || null,
               targetDate: form.targetDate ? new Date(form.targetDate).toISOString() : null,
+              // only when changed, so that saving the rest never drops whoever is there
+              ...(form.responsibleId !== (control.responsibleId ?? '') && { responsibleId: form.responsibleId || null }),
             })}
             disabled={isSaving}
             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -535,7 +544,7 @@ function ImplRow({ c, onEdit }: { c: any; onEdit: (c: any) => void }) {
 
       {/* Responsible */}
       <span className="text-xs text-gray-500 w-28 flex-shrink-0 truncate hidden md:block">
-        {c.assignedTo || '—'}
+        {c.responsible ? `${c.responsible.firstName} ${c.responsible.lastName}` : '—'}
       </span>
 
       {/* Target date */}

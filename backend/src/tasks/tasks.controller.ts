@@ -55,6 +55,14 @@ export class TasksController {
     );
   }
 
+  // Declared before ':id', which would otherwise catch it
+  @Get('assignees')
+  @RequireModule('tasks', 2)
+  @ApiOperation({ summary: 'People a task can be assigned to' })
+  assignees(@CurrentUser('organizationId') orgId: string) {
+    return this.service.assignees(orgId);
+  }
+
   @Get(':id')
   @RequireModule('tasks', 1)
   findOne(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
@@ -91,6 +99,16 @@ export class TasksController {
     @CurrentUser('organizationId') orgId: string,
   ) {
     return this.service.bulkUpdateStatus(ids, status, orgId);
+  }
+
+  @Patch('bulk/assignee')
+  @RequireModule('tasks', 2)
+  bulkAssign(
+    @Body('ids') ids: string[],
+    @Body('assigneeId') assigneeId: string | null,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.service.bulkAssign(ids, assigneeId, orgId);
   }
 
   // ─── Dependencies ────────────────────────────────────────────
