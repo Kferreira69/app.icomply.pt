@@ -36,7 +36,7 @@ export default function LoginPage() {
     setError('');
     try {
       const code = data.totpCode?.replace(/\s/g, '');
-      const res = await authApi.login(data.email, data.password, code);
+      const res = await authApi.login(data.email, data.password, code, rememberMe);
       if (res.data.mfaRequired) {
         setMfaRequired(true);
         return;

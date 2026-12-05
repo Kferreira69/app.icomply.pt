@@ -142,9 +142,9 @@ publicApi.interceptors.request.use((config) => {
 // ── Typed API helpers ────────────────────────────────────────
 
 export const authApi = {
-  login: (email: string, password: string, totpCode?: string) =>
-    api.post('/auth/login', { email, password, ...(totpCode && { totpCode }) }),
-  logout: () => api.post('/auth/logout'),
+  login: (email: string, password: string, totpCode?: string, rememberMe?: boolean) =>
+    api.post('/auth/login', { email, password, ...(totpCode && { totpCode }), ...(rememberMe && { rememberMe }) }),
+  logout: (refreshToken?: string | null) => api.post('/auth/logout', refreshToken ? { refreshToken } : {}),
   me: () => api.get('/auth/me'),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (data: { token: string; password: string }) =>

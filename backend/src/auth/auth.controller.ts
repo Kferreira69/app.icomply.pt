@@ -5,7 +5,7 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Response as Res, Request as Req } from 'express';
-import { AuthService } from './auth.service';
+import { AuthService, REMEMBER_ME_DAYS } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -50,7 +50,9 @@ export class AuthController {
 
     // Set tokens in HttpOnly cookies (SPA can also use the returned tokens)
     res.cookie('access_token', result.accessToken, COOKIE_OPTIONS);
-    res.cookie('refresh_token', result.refreshToken, REFRESH_COOKIE_OPTIONS);
+    res.cookie('refresh_token', result.refreshToken, dto.rememberMe
+      ? { ...REFRESH_COOKIE_OPTIONS, maxAge: REMEMBER_ME_DAYS * 24 * 60 * 60 * 1000 }
+      : REFRESH_COOKIE_OPTIONS);
 
     return result;
   }
@@ -62,13 +64,15 @@ export class AuthController {
   async logout(
     @Request() req: Req,
     @Response({ passthrough: true }) res: Res,
+    // The refresh cookie is only sent to /auth/refresh, so the app sends the token here.
+    @Body('refreshToken') refreshToken?: string,
   ) {
     // Revoke the token (from cookie or Authorization header)
     const token =
       req.cookies?.access_token ||
       req.headers.authorization?.replace('Bearer ', '');
 
-    if (token) await this.authService.logout(token);
+    if (token || refreshToken) await this.authService.logout(token ?? '', refreshToken);
 
     res.clearCookie('access_token', { path: '/' });
     res.clearCookie('refresh_token', { path: '/api/v1/auth/refresh' });
