@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.53': {
+    title: "Accesos de auditores, claves de integraciones y código de dos factores",
+    items: [[
+      "En el Portal de Auditoría, los enlaces de acceso de los auditores solo están disponibles para quien puede gestionar Auditorías.",
+      "Protección reforzada de las claves de las integraciones de evidencias.",
+      "El código de dos factores admite ahora una pequeña diferencia de reloj entre el teléfono y el servidor.",
+    ]],
+  },
   '2026.12.52': {
     title: "Restablecer y cambiar la contraseña",
     items: [[
