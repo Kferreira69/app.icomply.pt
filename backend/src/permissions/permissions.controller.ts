@@ -22,8 +22,8 @@ export class PermissionsController {
   // anyone else's per-module permission levels.
   @Get(':userId')
   @Roles(UserRole.ADMIN)
-  getUserPermissions(@Param('userId') userId: string) {
-    return this.service.getUserPermissions(userId);
+  getUserPermissions(@Request() req: any, @Param('userId') userId: string) {
+    return this.service.getColleaguePermissions(req.user.organizationId, userId);
   }
 
   // PUT /permissions/:userId  — set permissions (admin only)

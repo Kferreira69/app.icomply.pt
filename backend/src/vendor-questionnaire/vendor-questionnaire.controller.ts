@@ -12,6 +12,7 @@ import { Public } from '../common/decorators/public.decorator';
 import { VendorQuestionnaireService, EVIDENCE_MAX_BYTES, isAllowedEvidence } from './vendor-questionnaire.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { PermissionsService } from '../permissions/permissions.service';
 
 const evidenceUpload = FileInterceptor('file', {
   limits: { fileSize: EVIDENCE_MAX_BYTES, files: 1, fields: 0 },
@@ -24,7 +25,7 @@ const evidenceUpload = FileInterceptor('file', {
 @ApiTags('Vendor Questionnaires')
 @Controller('vendor-questionnaires')
 export class VendorQuestionnaireController {
-  constructor(private svc: VendorQuestionnaireService) {}
+  constructor(private svc: VendorQuestionnaireService, private permissions: PermissionsService) {}
 
   // ── Authenticated endpoints ───────────────────────────────────
 
@@ -94,11 +95,13 @@ export class VendorQuestionnaireController {
   @RequireModule('vendors', 1)
   @Get('vendors/:vendorId')
   @ApiOperation({ summary: 'List questionnaires of a vendor, with answers and score' })
-  list(
+  async list(
     @Param('vendorId') vendorId: string,
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
   ) {
-    return this.svc.list(vendorId, orgId);
+    const levels = await this.permissions.getUserPermissions(userId);
+    return this.svc.list(vendorId, orgId, (levels.vendors ?? 0) >= 2);
   }
 
   @ApiBearerAuth('JWT')

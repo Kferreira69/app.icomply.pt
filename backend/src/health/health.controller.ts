@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Headers, Inject, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Headers, Inject, Optional } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
@@ -48,7 +48,6 @@ export class HealthController {
         mail: {
           status: mailStatus.ok ? 'up' : (mailStatus.mode === 'stub' ? 'not_configured' : 'down'),
           mode: mailStatus.mode,
-          ...(mailStatus.error ? { error: mailStatus.error } : {}),
         },
       },
     };
@@ -77,11 +76,7 @@ export class HealthController {
   @ApiBearerAuth('JWT')
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Send a test email to the current admin user' })
-  async sendTestEmail(
-    @CurrentUser('email') email: string,
-    @Body('to') to?: string,
-  ) {
-    const recipient = to || email;
+  async sendTestEmail(@CurrentUser('email') recipient: string) {
     const result = await this.mail.sendTestEmail(recipient);
     return {
       ...result,

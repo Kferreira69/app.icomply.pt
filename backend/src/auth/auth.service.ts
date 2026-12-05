@@ -292,9 +292,11 @@ export class AuthService {
   async setup2FA(userId: string): Promise<{ secret: string; qrCodeUrl: string; otpAuthUrl: string }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, organization: { select: { name: true } } },
+      select: { email: true, totpEnabled: true, organization: { select: { name: true } } },
     });
     if (!user) throw new NotFoundException('User not found');
+    // Replacing an active second factor goes through disabling it, which asks for a code.
+    if (user.totpEnabled) throw new BadRequestException('O 2FA já está activo. Desactive-o antes de o configurar de novo.');
 
     const secret = authenticator.generateSecret();
     const otpAuthUrl = authenticator.keyuri(

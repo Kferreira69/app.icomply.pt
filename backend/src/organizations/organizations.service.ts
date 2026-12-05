@@ -2,9 +2,11 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { UserRole } from '../generated/prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { PLATFORM_ORG } from '../common/platform-admin';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { SOC2_DONE_STATUSES } from '../soc2/soc2.service';
@@ -70,8 +72,14 @@ export class OrganizationsService {
   }
 
   async update(id: string, dto: UpdateOrganizationDto, caller?: OrgCaller) {
-    await this.findOne(id, caller);
-    return this.prisma.organization.update({ where: { id }, data: this.editable(dto) });
+    const current = await this.findOne(id, caller);
+    const data = this.editable(dto);
+    // The name of the organisation that runs the platform carries rights of its own: nobody else may take it.
+    const takesPlatformName = (name: unknown) => String(name ?? '').toLowerCase().includes(PLATFORM_ORG);
+    if (takesPlatformName(data.name) && !takesPlatformName(current.name)) {
+      throw new BadRequestException('Este nome de organização está reservado.');
+    }
+    return this.prisma.organization.update({ where: { id }, data });
   }
 
   async getDashboardStats(organizationId: string) {
