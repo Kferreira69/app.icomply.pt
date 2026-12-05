@@ -2,6 +2,22 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.54': {
+    title: "Audits, Human Resources, Notifications, Excel import and sessions",
+    items: [[
+      "In Audits, the exported checklist now matches the screen and the exported PDF carries today’s date.",
+      "In corrective actions (CAPA) you can choose the owner and the finding, and read-only users can view without changing.",
+      "In the Audit Portal, documentation requests now prepare an email in your mail program instead of reporting a sending that did not happen, and the auditor’s requests can be read and answered.",
+      "In Human Resources, the new contract button opens the form and training records keep the employee, status, completion, validity and certificate.",
+      "The Notifications page shows the notifications again, with tabs by subject and “Load more”.",
+      "In the Whistleblowing Channel, the annual report and the monthly trend load again.",
+      "In Excel import, templates download and the history shows each import with its status and number of rows.",
+      "Opening a higher-plan page by its address now shows the plan notice, as the menu already did.",
+    ], [
+      "With “Remember me”, the session lasts the 30 days shown on screen. Signing out and changing the password stop sessions from being renewed.",
+      "Stronger protection for integration credentials, emails and the areas reserved for platform management.",
+    ]],
+  },
   '2026.12.53': {
     title: "Auditor access, integration keys and two-factor code",
     items: [[
