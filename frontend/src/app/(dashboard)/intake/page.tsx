@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { intakeApi, IntakeField, IntakeFieldType } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth-store';
+import { FormResponses } from './responses';
 import {
   ClipboardList, Plus, Trash2, Eye, EyeOff, Copy, Link2,
   ChevronDown, ChevronUp, GripVertical, Loader2,
@@ -13,9 +15,15 @@ import {
 
 const FIELD_TYPES: IntakeFieldType[] = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date'];
 
+// Mirrors @Roles on GET intake/:id/submissions (the role guard also lets the roles above Compliance Manager in).
+const RESPONSE_READERS = ['SUPER_ADMIN', 'ADMIN', 'CISO', 'COMPLIANCE_MANAGER', 'LEGAL'];
+
 function newField(): IntakeField {
   return { id: crypto.randomUUID(), type: 'text', label: '', required: false };
 }
+
+const withCleanOptions = (field: IntakeField): IntakeField =>
+  field.options ? { ...field, options: field.options.map(o => o.trim()).filter(Boolean) } : field;
 
 function FormBuilder({ initial, onSave, onCancel }: {
   initial?: { title: string; description?: string; fields: IntakeField[] };
@@ -77,13 +85,16 @@ function FormBuilder({ initial, onSave, onCancel }: {
                   placeholder={t('fieldLabelPlaceholder')} />
                 <select value={f.type} onChange={e => updateField(idx, { type: e.target.value as IntakeFieldType })}
                   className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none bg-white">
+                  {f.type === 'file' && <option value="file">{t('retiredType')}</option>}
                   {FIELD_TYPES.map(type => <option key={type} value={type}>{t(`fieldType.${type}`)}</option>)}
                 </select>
-                <label className="flex items-center gap-1 text-xs text-gray-500 cursor-pointer">
-                  <input type="checkbox" checked={f.required} onChange={e => updateField(idx, { required: e.target.checked })}
-                    className="rounded" />
-                  {tc('required')}
-                </label>
+                {f.type !== 'file' && (
+                  <label className="flex items-center gap-1 text-xs text-gray-500 cursor-pointer">
+                    <input type="checkbox" checked={f.required} onChange={e => updateField(idx, { required: e.target.checked })}
+                      className="rounded" />
+                    {tc('required')}
+                  </label>
+                )}
                 <div className="flex gap-0.5">
                   <button onClick={() => moveField(idx, -1)} disabled={idx === 0}
                     className="p-1 hover:bg-gray-200 rounded disabled:opacity-30"><ChevronUp className="w-3.5 h-3.5" /></button>
@@ -94,14 +105,17 @@ function FormBuilder({ initial, onSave, onCancel }: {
                 </div>
               </div>
 
+              {f.type === 'file' && <p className="pl-6 text-xs text-amber-700">{t('retiredTypeHint')}</p>}
+
               {(f.type === 'select' || f.type === 'radio' || f.type === 'checkbox') && (
                 <div className="pl-6">
-                  <input
+                  <textarea
+                    rows={3}
                     value={(f.options ?? []).join('\n')}
-                    onChange={e => updateField(idx, { options: e.target.value.split('\n').filter(Boolean) })}
+                    // empty lines stay while typing (Enter starts the next option); they are dropped on save
+                    onChange={e => updateField(idx, { options: e.target.value.split('\n') })}
                     className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 resize-none"
                     placeholder={t('oneOptionPerLine')}
-                    onKeyDown={e => { if (e.key === 'Enter') e.stopPropagation(); }}
                   />
                   <p className="text-[10px] text-gray-400 mt-0.5">{t('oneOptionPerLine')}</p>
                 </div>
@@ -114,7 +128,7 @@ function FormBuilder({ initial, onSave, onCancel }: {
       <div className="flex justify-end gap-2 pt-2">
         <button onClick={onCancel}
           className="px-4 py-2 text-sm text-gray-500 hover:text-gray-700 font-medium">{tc('cancel')}</button>
-        <button onClick={() => onSave({ title, description: desc || undefined, fields })}
+        <button onClick={() => onSave({ title, description: desc || undefined, fields: fields.map(withCleanOptions) })}
           disabled={!title.trim() || fields.length === 0}
           className="px-5 py-2 bg-primary text-white text-sm font-semibold rounded-xl disabled:opacity-40 hover:opacity-90">
           {t('saveForm')}
@@ -140,7 +154,12 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
-function FormCard({ form, onEdit, onDelete }: { form: any; onEdit: () => void; onDelete: () => void }) {
+function FormCard({ form, onEdit, onDelete, onResponses }: {
+  form: any;
+  onEdit: () => void;
+  onDelete: () => void;
+  onResponses?: () => void; // absent for who may not read the answers
+}) {
   const t = useTranslations('intake');
   const tc = useTranslations('common');
   const qc = useQueryClient();
@@ -168,8 +187,13 @@ function FormCard({ form, onEdit, onDelete }: { form: any; onEdit: () => void; o
           </div>
           {form.description && <p className="text-xs text-gray-500 mt-0.5 truncate">{form.description}</p>}
           <div className="flex items-center gap-3 mt-1 text-[10px] text-gray-400">
-            <span className="flex items-center gap-1"><FileText className="w-3 h-3" />{t('fieldsCount', { count: (form.fields as any[]).length })}</span>
+            <span className="flex items-center gap-1"><FileText className="w-3 h-3" />{t('fieldsCount', { count: (form.fields as IntakeField[]).filter(f => f.type !== 'file').length })}</span>
             <span className="flex items-center gap-1"><Users className="w-3 h-3" />{t('responsesCount', { count: form._count?.submissions ?? 0 })}</span>
+            {onResponses && (form._count?.submissions ?? 0) > 0 && (
+              <button onClick={onResponses} className="text-xs text-primary font-semibold hover:underline">
+                {t('responses.view')}
+              </button>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -201,8 +225,11 @@ export default function IntakePage() {
   const t = useTranslations('intake');
   const tc = useTranslations('common');
   const qc = useQueryClient();
-  const [view, setView] = useState<'list' | 'create' | 'edit'>('list');
+  const role = useAuthStore(s => s.user?.role);
+  const canReadResponses = RESPONSE_READERS.includes(role ?? '');
+  const [view, setView] = useState<'list' | 'create' | 'edit' | 'responses'>('list');
   const [editTarget, setEditTarget] = useState<any>(null);
+  const [responsesTarget, setResponsesTarget] = useState<any>(null);
 
   const { data: summary } = useQuery({
     queryKey: ['intake-summary'],
@@ -277,11 +304,16 @@ export default function IntakePage() {
               {(forms ?? []).map((f: any) => (
                 <FormCard key={f.id} form={f}
                   onEdit={() => { setEditTarget(f); setView('edit'); }}
+                  onResponses={canReadResponses ? () => { setResponsesTarget(f); setView('responses'); } : undefined}
                   onDelete={() => {}} />
               ))}
             </div>
           )}
         </>
+      )}
+
+      {view === 'responses' && responsesTarget && (
+        <FormResponses form={responsesTarget} onBack={() => { setView('list'); setResponsesTarget(null); }} />
       )}
 
       {(view === 'create' || view === 'edit') && (

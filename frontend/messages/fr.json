@@ -5952,6 +5952,8 @@
     "fieldsCount": "{count, plural, one {# champ} other {# champs}}",
     "responsesCount": "{count, plural, one {# réponse} other {# réponses}}",
     "confirmDelete": "Supprimer le formulaire et toutes les réponses ?",
+    "retiredType": "Fichier (retiré)",
+    "retiredTypeHint": "Ce type a été retiré : les répondants ne voient plus la question. Changez son type ou supprimez-la.",
     "fieldType": {
       "text": "Texte court",
       "textarea": "Texte long",
@@ -5962,6 +5964,22 @@
       "radio": "Choix unique",
       "checkbox": "Cases à cocher",
       "date": "Date"
+    },
+    "responses": {
+      "view": "Voir les réponses",
+      "title": "Réponses : {title}",
+      "total": "{count, plural, one {# réponse} other {# réponses}}",
+      "empty": "Ce formulaire n’a pas encore de réponses.",
+      "error": "Impossible de charger les réponses.",
+      "forbidden": "Vous n’avez pas l’autorisation de voir les réponses des formulaires.",
+      "tryAgain": "Réessayer",
+      "email": "E-mail",
+      "notGiven": "Non indiqué",
+      "noAnswer": "Sans réponse",
+      "removedQuestion": "Question qui n’est plus dans le formulaire",
+      "untitledQuestion": "Question sans texte",
+      "fileNotSent": "Seul le nom a été enregistré : le fichier n’a pas été envoyé.",
+      "page": "Page {page} sur {totalPages}"
     }
   },
   "portfolio": {

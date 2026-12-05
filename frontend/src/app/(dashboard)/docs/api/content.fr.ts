@@ -426,6 +426,19 @@ export const apiDocsFr: ApiDocsContent = {
         'DELETE /environment/obligations/:id': 'Supprimer une exigence légale',
       },
     },
+    intake: {
+      tag: 'Formulaires de collecte',
+      desc: 'Formulaires partagés par lien et consultation de leurs réponses',
+      endpoints: {
+        'GET /intake': 'Formulaires de l’organisation',
+        'POST /intake': 'title, description, fields (Administrateur ou Responsable conformité)',
+        'PATCH /intake/:id': 'Modifier le titre, la description, les champs ou l’état (Administrateur ou Responsable conformité)',
+        'DELETE /intake/:id': 'Supprimer le formulaire et ses réponses (Administrateur)',
+        'GET /intake/:id/submissions': 'Réponses, de la plus récente à la plus ancienne : page, limit (100 au maximum) ; Administrateur ou Responsable conformité',
+        'GET /public/intake/:token': 'Sans session : ce que montre la page publique',
+        'POST /public/intake/:token/submit': 'Sans session : answers, submitterName, submitterEmail',
+      },
+    },
     qualityDocuments: {
       tag: 'Documents qualité (gestion documentaire)',
       desc: 'Documents maîtrisés par norme ISO, avec versions (fichier réel) et approbation',

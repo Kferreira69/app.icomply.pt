@@ -43,6 +43,10 @@ const text: HelpKbText = {
       q: 'Where do I keep the Quality Manual and the procedures?',
       a: 'In Document Management (Manage → Policies & Reports menu): choose the standard (for example, ISO 9001) and the clause, and upload the Word or PDF file. Each document has versions and an approval workflow.',
     },
+    {
+      q: 'Where do I see the responses to the forms I shared?',
+      a: 'In “Intake forms”, click “View responses” on the form: each response shows the questions, name, email and date, 20 per page. Only the people who manage the forms can read them (Administrator, CISO, Compliance Manager or Legal).',
+    },
   ],
   categories: {
     'primeiros-passos': {

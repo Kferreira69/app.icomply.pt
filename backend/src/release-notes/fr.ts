@@ -150,6 +150,21 @@ export const RELEASES_FR: ReleaseTexts = {
       ["Le jeton d’une sonde réseau n’est plus affiché qu’aux personnes qui peuvent gérer iGuard, et les données reçues sont vérifiées plus strictement."],
     ],
   },
+  '2026.12.32': {
+    title: "Les réponses aux formulaires sont consultables dans l’application",
+    items: [
+      [
+        "Dans « Formulaires de collecte », « Voir les réponses » affiche chaque réponse avec les questions, le nom, l’e-mail et la date, 20 par page.",
+      ],
+      [
+        "Le type de champ « fichier », qui enregistrait le nom sans envoyer le fichier, a été retiré. Les formulaires qui l’utilisaient ne posent plus cette question.",
+        "Dans les questions à choix (liste, choix unique et cases à cocher), il est désormais possible de saisir plusieurs options.",
+      ],
+      [
+        "Seules les personnes qui gèrent les formulaires peuvent consulter les réponses.",
+      ],
+    ],
+  },
   '2026.12.31': {
     title: "Dispositif d’alerte et formulaires ouverts aux personnes sans compte",
     items: [

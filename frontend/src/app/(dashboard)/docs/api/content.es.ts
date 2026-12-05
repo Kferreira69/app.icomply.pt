@@ -426,6 +426,19 @@ export const apiDocsEs: ApiDocsContent = {
         'DELETE /environment/obligations/:id': 'Eliminar un requisito legal',
       },
     },
+    intake: {
+      tag: 'Formularios de solicitud',
+      desc: 'Formularios compartidos por enlace y consulta de sus respuestas',
+      endpoints: {
+        'GET /intake': 'Formularios de la organización',
+        'POST /intake': 'title, description, fields (Administrador o Gestor de Cumplimiento)',
+        'PATCH /intake/:id': 'Cambiar título, descripción, campos o estado (Administrador o Gestor de Cumplimiento)',
+        'DELETE /intake/:id': 'Eliminar el formulario y sus respuestas (Administrador)',
+        'GET /intake/:id/submissions': 'Respuestas, de la más reciente a la más antigua: page, limit (máx. 100); Administrador o Gestor de Cumplimiento',
+        'GET /public/intake/:token': 'Sin sesión: lo que muestra la página pública',
+        'POST /public/intake/:token/submit': 'Sin sesión: answers, submitterName, submitterEmail',
+      },
+    },
     qualityDocuments: {
       tag: 'Documentos de calidad (gestión documental)',
       desc: 'Documentos controlados por norma ISO, con versiones (fichero real) y aprobación',
