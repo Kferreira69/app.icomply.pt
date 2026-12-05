@@ -51,3 +51,29 @@ describe('editing the text of a policy', () => {
     expect(prisma.policyVersion.create).not.toHaveBeenCalled();
   });
 });
+
+describe('moving a policy between states', () => {
+  it.each(['APPROVED', 'IN_REVIEW', 'ARCHIVED'])('does not accept a %s policy for review', async (status) => {
+    const { service, prisma } = make({ status });
+    await expect(service.submitForReview('p1', ORG)).rejects.toThrow('Só um rascunho');
+    expect(prisma.policy.update).not.toHaveBeenCalled();
+  });
+
+  it('sends a draft for review', async () => {
+    const { service, prisma } = make({ status: 'DRAFT' });
+    await service.submitForReview('p1', ORG);
+    expect(written(prisma)).toEqual({ status: 'IN_REVIEW' });
+  });
+
+  it.each(['APPROVED', 'IN_REVIEW', 'ARCHIVED'])('leaves no approver on a %s policy taken back to draft', async (status) => {
+    const { service, prisma } = make({ status });
+    await service.revertToDraft('p1', ORG);
+    expect(written(prisma)).toEqual({ status: 'DRAFT', approverId: null, approvedAt: null });
+  });
+
+  it('keeps who approved it when a policy is archived', async () => {
+    const { service, prisma } = make();
+    await service.archive('p1', ORG);
+    expect(written(prisma)).toEqual({ status: 'ARCHIVED' });
+  });
+});

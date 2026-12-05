@@ -352,6 +352,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Registo não encontrado': ['Record not found', 'Registro no encontrado', 'Fiche introuvable'],
   'Não pode alterar as suas próprias permissões': ['You cannot change your own permissions', 'No puede modificar sus propios permisos', 'Vous ne pouvez pas modifier vos propres autorisations'],
   'Framework inválida': ['Invalid framework', 'Marco no válido', 'Référentiel non valide'],
+  'Só um rascunho pode ser enviado para revisão': ['Only a draft can be sent for review', 'Solo un borrador puede enviarse a revisión', 'Seul un brouillon peut être envoyé en révision'],
   'O criador da política não pode aprovar a sua própria política (separação de funções)': ['The creator of the policy cannot approve their own policy (segregation of duties)', 'El creador de la política no puede aprobar su propia política (segregación de funciones)', 'Le créateur de la politique ne peut pas approuver sa propre politique (séparation des tâches)'],
   'Quem carregou o último anexo não pode aprovar a política (separação de funções)': ['Whoever uploaded the latest attachment cannot approve the policy (segregation of duties)', 'Quien cargó el último anexo no puede aprobar la política (segregación de funciones)', 'La personne qui a téléversé la dernière pièce jointe ne peut pas approuver la politique (séparation des tâches)'],
   'Ficheiro demasiado grande (máx. 25 MB)': ['File too large (max. 25 MB)', 'Archivo demasiado grande (máx. 25 MB)', 'Fichier trop volumineux (max. 25 Mo)'],
