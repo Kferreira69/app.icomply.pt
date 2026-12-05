@@ -340,7 +340,7 @@ export const auditLogsApi = {
 };
 
 export const notificationsApi = {
-  list:              (params?: { page?: number; limit?: number; unreadOnly?: boolean }) => api.get('/notifications', { params }),
+  list:              (params?: { page?: number; limit?: number; unreadOnly?: boolean; category?: 'tasks' | 'risks' | 'evidence' | 'capa' }) => api.get('/notifications', { params }),
   unreadCount:       ()              => api.get('/notifications/unread-count'),
   markAsRead:        (id: string)    => api.patch(`/notifications/${id}/read`),
   markAllAsRead:     ()              => api.patch('/notifications/read-all'),
