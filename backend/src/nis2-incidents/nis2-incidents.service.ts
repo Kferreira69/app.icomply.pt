@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { date, oneOf, required, text, textList } from '../common/utils/input';
+import { finalReportDue } from './nis2-deadlines';
 
 export const NIS2_INCIDENT_SEVERITIES = ['SIGNIFICANT', 'MAJOR', 'CRITICAL'] as const;
 const NIS2_SUBMISSION_TYPES = ['EARLY_WARNING', 'INITIAL_REPORT', 'FINAL_REPORT'] as const;
@@ -97,7 +98,7 @@ export class Nis2IncidentsService {
     const deadlines = {
       earlyWarning: new Date(detected.getTime() + 24 * 3600000),
       initialReport: new Date(detected.getTime() + 72 * 3600000),
-      finalReport: new Date(detected.getTime() + 30 * 24 * 3600000),
+      finalReport: finalReportDue(detected, n.initialReportAt ? new Date(n.initialReportAt) : null),
     };
     const nca = NCA_CONTACTS[n.authorityCountry || 'EU'] || NCA_CONTACTS['EU'];
     return { ...n, deadlines, nca };

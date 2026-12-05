@@ -34,12 +34,35 @@ const NAME = { select: { firstName: true, lastName: true } } as const;
 
 /**
  * The period keeps the records that existed during it (created before its end, and not closed before its start).
+ * A closing date only counts while the record is closed: a reopened one keeps the date it was closed before.
  * The states shown are the current ones: the application keeps no history of past states.
  */
-const alive = (closedField: string | null, from?: Date, to?: Date) => ({
+const alive = (closed: { field: string; status: string } | null, from?: Date, to?: Date) => ({
   ...(to && { createdAt: { lte: to } }),
-  ...(from && closedField && { AND: [{ OR: [{ [closedField]: null }, { [closedField]: { gte: from } }] }] }),
+  ...(from && closed && {
+    AND: [{ OR: [{ status: { not: closed.status as any } }, { [closed.field]: null }, { [closed.field]: { gte: from } }] }],
+  }),
 });
+
+const ENDED_AUDIT = ['COMPLETED', 'CANCELLED'];
+
+/** An audit belongs to a period by its own dates; the dates of its record only stand in for the ones not filled. */
+export function auditPeriod(from?: Date, to?: Date): any[] {
+  return [
+    ...(to ? [{ OR: [{ startDate: { lte: to } }, { startDate: null, createdAt: { lte: to } }] }] : []),
+    ...(from
+      ? [{
+          OR: [
+            { status: { notIn: ENDED_AUDIT } },
+            { endDate: { gte: from } },
+            { endDate: null, completedAt: { gte: from } },
+            { endDate: null, completedAt: null, startDate: { gte: from } },
+            { endDate: null, completedAt: null, startDate: null, createdAt: { gte: from } },
+          ],
+        }]
+      : []),
+  ];
+}
 
 export async function loadDataset(
   prisma: PrismaService,
@@ -82,7 +105,7 @@ export async function loadDataset(
 
   const [tasks, risks, evidence, audits, capas] = await Promise.all([
     prisma.task.findMany({
-      where: { project: { organizationId }, ...(scoped && { projectId: inScope }), ...alive('completedAt', from, to) },
+      where: { project: { organizationId }, ...(scoped && { projectId: inScope }), ...alive({ field: 'completedAt', status: 'DONE' }, from, to) },
       select: {
         id: true, title: true, status: true, priority: true, dueDate: true, completedAt: true, createdAt: true,
         projectId: true, project: { select: { name: true } }, assignee: NAME, _count: { select: { evidences: true } },
@@ -90,7 +113,7 @@ export async function loadDataset(
       orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
     }),
     prisma.risk.findMany({
-      where: { organizationId, AND: [riskScope, alive('closedAt', from, to)] },
+      where: { organizationId, AND: [riskScope, alive({ field: 'closedAt', status: 'CLOSED' }, from, to)] },
       include: { owner: NAME, project: { select: { name: true } } },
       orderBy: [{ inherentScore: 'desc' }, { title: 'asc' }],
     }),
@@ -107,17 +130,17 @@ export async function loadDataset(
         AND: [
           { OR: [{ organizationId }, { project: { organizationId } }] },
           scoped ? { projectId: inScope } : {},
-          alive('completedAt', from, to),
+          ...auditPeriod(from, to),
         ],
       },
-      include: { findings: { select: { severity: true, status: true } } },
+      include: { findings: { select: { severity: true, status: true, capas: { select: { status: true } } } } },
       orderBy: { createdAt: 'desc' },
     }),
     prisma.capa.findMany({
       where: {
         createdBy: { organizationId },
         ...(scoped && { finding: { audit: { projectId: inScope } } }),
-        ...alive('closedAt', from, to),
+        ...alive({ field: 'closedAt', status: 'CLOSED' }, from, to),
       },
       include: { assignee: NAME },
       orderBy: [{ dueDate: 'asc' }],
