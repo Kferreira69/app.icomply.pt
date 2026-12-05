@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.52': {
+    title: "Resetting and changing your password",
+    items: [[
+      "Resetting your password through the link sent by email works again, and the page tells you what is missing when a field is empty, too short or does not match.",
+      "Changing your own password works again for every account.",
+      "The Settings > Security page is now available to every user, to change the password and two-factor authentication.",
+    ]],
+  },
   '2026.12.51': {
     title: "Counting by framework corrected",
     items: [[

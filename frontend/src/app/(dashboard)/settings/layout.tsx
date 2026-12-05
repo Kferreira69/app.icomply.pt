@@ -21,7 +21,8 @@ const SETTINGS_TABS = [
 ];
 
 // Sub-pages every authenticated user (not just ADMIN/SUPER_ADMIN) may reach.
-const OPEN_TO_ALL_USERS = ['/settings/profile', '/settings/notifications', '/settings/sso'];
+// Security holds the person's own password and 2FA.
+const OPEN_TO_ALL_USERS = ['/settings/profile', '/settings/security', '/settings/notifications', '/settings/sso'];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const t = useTranslations('settingsNav');
