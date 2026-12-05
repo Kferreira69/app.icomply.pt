@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.48',
+    date: '2026-12-05',
+    title: 'Reforço de segurança',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'Reforçámos a verificação dos dados enviados ao guardar registos.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.45',
     date: '2026-12-04',
     title: 'Regulamento de IA sem entradas repetidas',

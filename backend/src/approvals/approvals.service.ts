@@ -20,7 +20,7 @@ export class ApprovalsService {
       dueDate?: string;
     },
   ) {
-    const { approverIds, threshold, ...rest } = data;
+    const { approverIds, threshold } = data;
     if (!approverIds?.length) throw new BadRequestException('Pelo menos 1 aprovador é obrigatório');
 
     // Validate all approvers belong to org
@@ -32,11 +32,14 @@ export class ApprovalsService {
 
     return this.prisma.approvalRequest.create({
       data: {
-        ...rest,
+        entityType: data.entityType,
+        entityId: data.entityId,
+        title: data.title,
+        description: data.description,
         organizationId,
         requestedById,
         threshold: threshold ?? 1,
-        dueDate: rest.dueDate ? new Date(rest.dueDate) : undefined,
+        dueDate: data.dueDate ? new Date(data.dueDate) : undefined,
         votes: {
           create: approverIds.map(approverId => ({ approverId })),
         },
