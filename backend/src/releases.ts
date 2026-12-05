@@ -23,7 +23,7 @@ export const RELEASES: Release[] = [
     title: 'Auditorias, Recursos Humanos, Notificações, importação Excel e sessões',
     changes: [
       {
-        kind: 'correcao',
+        kind: 'corrigido',
         items: [
           'Em Auditorias, a checklist exportada passa a dizer o mesmo que o ecrã e o PDF exportado tem a data do dia.',
           'Nas ações corretivas (CAPA) é possível escolher o responsável e a constatação, e quem só tem leitura consulta sem alterar.',

@@ -243,13 +243,12 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
 // ── Auditor actions panel ────────────────────────────────────────────────────
 
 function ActionsPanel({ audit, canWrite, onStatusChange }: { audit: any; canWrite: boolean; onStatusChange: (s: string) => void }) {
+  // Writing a report asks for write access to Reports: without it the button would only fail.
   const { can } = usePermissions();
   const t = useTranslations('audits');
   const tCommon = useTranslations('common');
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
-  // Writing a report asks for write access to Reports: without it the button would only fail.
-  const { can } = usePermissions();
   const { generate: handleGenerateReport, isGenerating } = useAuditReport(audit.id);
 
   const handleExportChecklist = async () => {
