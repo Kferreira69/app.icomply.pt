@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, StreamableFile } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, StreamableFile } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
 import { Response } from 'express';
@@ -6,12 +6,22 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
+import { PermissionsService } from '../permissions/permissions.service';
+import { LANGS, Lang, requestedLanguage } from '../common/i18n/language';
 import { ReportFormat, ReportType } from '../generated/prisma/client';
 import { boolStrict, oneOf, required, text } from '../common/utils/input';
-import { ALL_KINDS, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
+import { ADDON_KINDS, ALL_KINDS, IGNORED_FILTERS, KIND_MODULE, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
 import { loadDataset, ReportFilters } from './report-data';
-import { buildReport, overview } from './report-builders';
-import { buildAuditReport, loadAudit } from './report-audit';
+import { register, translator } from './report-i18n';
+import { context } from './report-context';
+import { buildReport, isBasicKind, overview } from './report-builders';
+import { buildAuditReport, consolidatedAudits, History, loadAudit } from './report-audit';
+import { frameworkStatus, policyStatus, vendorRisk } from './report-governance';
+import { gdprStatus, INCIDENT_PARTS, incidentReport } from './report-privacy-incidents';
+import { scheduledReportEmail } from './report-email';
+import { AdvancedReportingService } from './advanced/advanced.service';
+import { ANY_CONFIG_MODULE, configModules, INDICATOR_KEYS, ReportConfig } from './advanced/advanced-rules';
+import { comparisonText, customDocument, evolution, executiveDashboard } from './advanced/advanced-docs';
 import { reportPdf } from './report-pdf';
 import { reportWorkbook } from './report-excel';
 
@@ -23,6 +33,10 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** A report still "in preparation" after this long was lost (the server restarted while writing it). */
 const STALE_MS = 10 * 60 * 1000;
 const HISTORY_LIMIT = 100;
+/** Read before leaving out what the person cannot see, so that their history is not cut short by the others'. */
+const HISTORY_READ = HISTORY_LIMIT * 5;
+/** Above this the email carries only the link. */
+const MAX_ATTACHMENT = 10 * 1024 * 1024;
 
 const FILE: Record<string, { mime: string; ext: string }> = {
   PDF: { mime: 'application/pdf', ext: 'pdf' },
@@ -30,27 +44,23 @@ const FILE: Record<string, { mime: string; ext: string }> = {
   JSON: { mime: 'application/json', ext: 'json' },
 };
 
-type ReportParameters = ReportFilters & { auditId?: string };
+type ReportParameters = ReportFilters & { auditId?: string; definitionId?: string; language?: Lang };
+/** What is stored with a report: what was asked, who may see it, and what the page shows about it. */
+type StoredParameters = ReportParameters & { content?: ReportKind; modules?: string[]; labels?: unknown; error?: string };
 
 export interface ScheduleRun {
-  reportId: string;
+  reportId: string | null;
   status: string;
   recipients: number;
   sent: number;
   emailConfigured: boolean;
 }
 
-/** Everything the API accepts. EXECUTIVE_DASHBOARD has no screen of its own. */
-const ACCEPTED_TYPES = [...ALL_KINDS, 'EXECUTIVE_DASHBOARD'] as const;
-
-/** What is written for a type: without content of its own, a type gets the compliance summary. */
-const contentKind = (type: string, params: ReportParameters): ReportKind =>
-  type === 'EXECUTIVE_DASHBOARD' || (type === 'AUDIT_REPORT' && !params.auditId) ? 'COMPLIANCE_SUMMARY' : (type as ReportKind);
-
-/** AAAAMMDD_Nome, the date first. */
-export const reportName = (type: ReportKind, now = new Date()) => {
+/** AAAAMMDD_Nome, the date first. Characters a file system refuses are left out. */
+export const reportName = (title: string, now = new Date()) => {
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(now).replace(/-/g, '');
-  return `${date}_${REPORT_TITLE[type].replace(/\s+/g, '_')}`;
+  const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().replace(/\s+/g, '_').slice(0, 100);
+  return `${date}_${clean || 'Relatorio'}`;
 };
 
 @Injectable()
@@ -63,84 +73,215 @@ export class ReportsService {
     private mail: MailService,
     private config: ConfigService,
     private complianceMetrics: ComplianceMetricsService,
+    private advanced: AdvancedReportingService,
+    private permissions: PermissionsService,
   ) {}
 
   private get frontendUrl(): string {
     return this.config.get<string>('FRONTEND_URL', 'https://app.icomply.pt');
   }
 
-  // ── Generation ────────────────────────────────────────────────
+  // ── Who may see what ──────────────────────────────────────────
 
-  async generate(organizationId: string, type: ReportType, format: ReportFormat, parameters: Record<string, any> = {}) {
-    const { report, orgName, params } = await this.createReport(organizationId, type, format, parameters);
-    this.processReport(report.id, organizationId, orgName, report.type, report.format, params)
-      .catch((err) => this.logger.error(`Report ${report.id}: ${err.message}`));
-    return { ...this.publicReport(report), message: 'Relatório em preparação.' };
+  /** Levels of a person by module. Without a person (the daily job) nothing is restricted. */
+  private async levels(userId?: string): Promise<Record<string, number> | null> {
+    return userId ? this.permissions.getUserPermissions(userId) : null;
   }
 
-  private async createReport(organizationId: string, type: unknown, format: unknown, parameters: unknown) {
-    const kind = oneOf(type, ACCEPTED_TYPES, 'Tipo de relatório') as ReportType;
+  private allowed(levels: Record<string, number> | null, modules: string[] = []) {
+    return !levels || modules.every((m) => (levels[m] ?? 0) >= 1);
+  }
+
+  private async assertModules(userId: string | undefined, modules: string[]) {
+    if (!this.allowed(await this.levels(userId), modules)) {
+      throw new ForbiddenException('Não tem acesso a um dos módulos deste relatório.');
+    }
+  }
+
+  /** The modules a stored report or schedule shows, besides Reports. */
+  private modulesOfType(type: string): string[] {
+    if (type === 'INCIDENT_REPORT') return [...INCIDENT_PARTS];
+    const own = KIND_MODULE[type as ReportKind];
+    return own ? [own] : [];
+  }
+
+  /** Whether a person may ask for this kind: the incident report only needs one of its registers. */
+  private mayAsk(levels: Record<string, number> | null, type: string) {
+    if (type === 'INCIDENT_REPORT') return INCIDENT_PARTS.some((m) => this.allowed(levels, [m]));
+    return this.allowed(levels, this.modulesOfType(type));
+  }
+
+  // ── Generation ────────────────────────────────────────────────
+
+  /**
+   * What is actually written for a type. The executive dashboard and the consolidated audit report come with the
+   * Advanced Reporting add-on; without it those two carry the compliance summary, as they always have.
+   */
+  private async contentOf(organizationId: string, type: ReportKind, params: ReportParameters): Promise<ReportKind> {
+    const addonContent = (ADDON_KINDS as readonly string[]).includes(type) && !(type === 'AUDIT_REPORT' && params.auditId);
+    if (!addonContent) return type;
+    return (await this.advanced.hasAddon(organizationId)) ? type : 'COMPLIANCE_SUMMARY';
+  }
+
+  /** Content, modules needed and name of a report of this type, before anything is written. */
+  private async plan(organizationId: string, type: ReportKind, params: ReportParameters, userId?: string) {
+    const tr = translator(params.language);
+    const content = await this.contentOf(organizationId, type, params);
+    let modules = this.modulesOfType(content);
+    let title = tr(REPORT_TITLE[content]);
+
+    if (content === 'AUDIT_REPORT') {
+      modules = ['audits'];
+      if (!params.auditId) title = tr('Relatório Consolidado de Auditorias');
+    }
+    if (content === 'CUSTOM_REPORT') {
+      if (!params.definitionId) throw new BadRequestException('Escolha o relatório guardado');
+      await this.advanced.assertAddon(organizationId);
+      const definition = await this.advanced.find(organizationId, params.definitionId);
+      modules = configModules(definition.config as unknown as ReportConfig);
+      title = definition.name;
+    }
+    if (content === 'INCIDENT_REPORT') {
+      const levels = await this.levels(userId);
+      const readable = modules.filter((m) => this.allowed(levels, [m]));
+      // with none, all stay and the check below refuses
+      if (readable.length) modules = readable;
+    }
+    return { content, modules, title };
+  }
+
+  async generate(
+    organizationId: string,
+    userId: string | undefined,
+    type: ReportType,
+    format: ReportFormat,
+    parameters: Record<string, any> = {},
+    acceptLanguage?: string,
+  ) {
+    const created = await this.createReport(organizationId, userId, type, format, parameters, acceptLanguage);
+    this.processReport(created).catch((err) => this.logger.error(`Report ${created.report.id}: ${err.message}`));
+    return { ...this.publicReport(created.report), message: 'Relatório em preparação.' };
+  }
+
+  private async createReport(
+    organizationId: string,
+    userId: string | undefined,
+    type: unknown,
+    format: unknown,
+    parameters: unknown,
+    acceptLanguage?: string,
+  ) {
+    const kind = oneOf(type, ALL_KINDS, 'Tipo de relatório') as ReportKind;
     const fileFormat = (format === undefined || format === null ? 'PDF' : oneOf(format, REPORT_FORMATS, 'Formato')) as ReportFormat;
     const params: ReportParameters = (await this.cleanParameters(organizationId, parameters)) ?? {};
+    params.language ??= requestedLanguage(acceptLanguage) ?? 'pt';
+
+    const { content, modules, title } = await this.plan(organizationId, kind, params, userId);
+    await this.assertModules(userId, modules);
+
+    const ignored = content === 'AUDIT_REPORT' && params.auditId
+      ? (['projectId', 'frameworkId', 'from', 'to'] as const)
+      : IGNORED_FILTERS[content] ?? [];
+    const dropped = ignored.filter((key) => params[key]);
+    for (const key of dropped) delete params[key];
 
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     const report = await this.prisma.report.create({
       data: {
         organizationId,
-        type: kind,
+        type: kind as ReportType,
         format: fileFormat,
-        name: reportName(contentKind(kind, params)),
-        parameters: params as any,
+        name: reportName(title),
+        parameters: { ...params, content, modules } as any,
         status: 'PENDING',
         projectId: params.projectId || null,
       },
     });
-    return { report, orgName: org?.name ?? 'Organização', params };
+    return { report, organization: org?.name ?? translator(params.language)('Organização'), params, content, modules, dropped: dropped.length > 0 };
   }
 
-  private async buildDocument(organizationId: string, orgName: string, type: ReportType, params: ReportParameters): Promise<ReportDoc> {
-    const kind = contentKind(type, params);
-    if (kind === 'AUDIT_REPORT') {
-      const audit = await loadAudit(this.prisma, organizationId, params.auditId!);
-      if (!audit) throw new NotFoundException('Auditoria não encontrada');
-      return buildAuditReport(audit, orgName);
+  private async buildDocument(organizationId: string, organization: string, content: ReportKind, params: ReportParameters, modules: string[]): Promise<ReportDoc> {
+    const lang = params.language ?? 'pt';
+    const tr = translator(lang);
+    const ctx = () => context(this.prisma, organizationId, params, tr);
+
+    if (isBasicKind(content)) return buildReport(content, await this.dataset(organizationId, params), lang);
+    switch (content) {
+      case 'FRAMEWORK_STATUS': return frameworkStatus(await ctx());
+      case 'VENDOR_RISK': return vendorRisk(await ctx());
+      case 'POLICY_STATUS': return policyStatus(await ctx());
+      case 'GDPR_STATUS': return gdprStatus(await ctx());
+      case 'INCIDENT_REPORT': return incidentReport(await ctx(), modules);
+      case 'AUDIT_REPORT': {
+        if (params.auditId) {
+          const audit = await loadAudit(this.prisma, organizationId, params.auditId);
+          if (!audit) throw new NotFoundException('Auditoria não encontrada');
+          return buildAuditReport(audit, organization, new Date(), tr);
+        }
+        return consolidatedAudits(await ctx(), await this.auditHistory(organizationId, params));
+      }
+      case 'EXECUTIVE_DASHBOARD': {
+        // The dashboard is about the whole organisation: its comparison has no record by project or standard.
+        const compared = await this.advanced.compared(organizationId, INDICATOR_KEYS, 'month', tr);
+        const c = await context(this.prisma, organizationId, {}, tr);
+        const doc = await executiveDashboard(c, await this.dataset(organizationId, {}), compared);
+        doc.notes.push(tr('O painel executivo refere-se sempre a toda a organização.'));
+        return doc;
+      }
+      case 'CUSTOM_REPORT': {
+        const definition = await this.advanced.find(organizationId, params.definitionId!);
+        const report = await this.advanced.build(organizationId, definition.config as unknown as ReportConfig, tr);
+        return customDocument(await ctx(), definition.name, report);
+      }
+      default:
+        throw new BadRequestException('Tipo de relatório inválido');
     }
-    return buildReport(kind, await this.dataset(organizationId, params));
+  }
+
+  private async auditHistory(organizationId: string, params: ReportParameters): Promise<History> {
+    const tr = translator(params.language);
+    const keys = ['findings_open', 'capas_open', 'capas_overdue'] as const;
+    const compared = await this.advanced.compared(organizationId, [...keys], 'quarter', tr);
+    const trend = evolution(compared, [...keys], tr);
+    const note = comparisonText(compared, tr);
+    return {
+      sections: trend ? [trend] : [],
+      notes: [
+        ...(note ? [note] : []),
+        ...(trend && (params.projectId || params.frameworkId) ? [tr('A evolução refere-se a toda a organização.')] : []),
+      ],
+    };
   }
 
   private dataset(organizationId: string, filters: ReportFilters) {
     return loadDataset(this.prisma, organizationId, filters, () => this.complianceMetrics.getComplianceScore(organizationId));
   }
 
-  private async processReport(
-    reportId: string,
-    organizationId: string,
-    orgName: string,
-    type: ReportType,
-    format: ReportFormat,
-    params: ReportParameters,
-  ) {
+  private async processReport(created: Awaited<ReturnType<ReportsService['createReport']>>) {
+    const { report, organization, params, content, modules, dropped } = created;
+    const stored: StoredParameters = { ...params, content, modules };
     try {
-      const doc = await this.buildDocument(organizationId, orgName, type, params);
-      const buffer = format === 'JSON'
+      const doc = await this.buildDocument(report.organizationId, organization, content, params, modules);
+      if (dropped) doc.notes.push(translator(params.language)('Os filtros que não se aplicam a este relatório foram ignorados.'));
+      const buffer = report.format === 'JSON'
         ? Buffer.from(JSON.stringify(doc, null, 2))
-        : format === 'EXCEL' ? await reportWorkbook(doc) : await reportPdf(doc);
-      const { mime, ext } = FILE[format];
-      const { key } = await this.storage.uploadFile(buffer, `${reportName(contentKind(type, params))}.${ext}`, mime, `reports/${organizationId}`);
+        : report.format === 'EXCEL' ? await reportWorkbook(doc) : await reportPdf(doc);
+      const { mime, ext } = FILE[report.format];
+      const { key } = await this.storage.uploadFile(buffer, `${report.name}.${ext}`, mime, `reports/${report.organizationId}`);
 
       await this.prisma.report.update({
-        where: { id: reportId },
-        data: { s3Key: key, status: 'READY', generatedAt: new Date(), parameters: { ...params, labels: doc.filters } as any },
+        where: { id: report.id },
+        data: { s3Key: key, status: 'READY', generatedAt: new Date(), parameters: { ...stored, labels: doc.filters } as any },
       });
+      return buffer;
     } catch (err: any) {
-      this.logger.error(`Report generation failed (${reportId}): ${err.message}`);
+      this.logger.error(`Report generation failed (${report.id}): ${err.message}`);
+      const error = translator(params.language)('Não foi possível criar o ficheiro. Tente de novo; se voltar a falhar, contacte o suporte.');
       await this.prisma.report.update({
-        where: { id: reportId },
-        data: {
-          status: 'FAILED',
-          parameters: { ...params, error: 'Não foi possível criar o ficheiro. Tente de novo; se voltar a falhar, contacte o suporte.' } as any,
-        },
+        where: { id: report.id },
+        data: { status: 'FAILED', parameters: { ...stored, error } as any },
       });
+      return null;
     }
   }
 
@@ -149,17 +290,30 @@ export class ReportsService {
   /** Storage keys and addresses stay on the server: the file is only reached through the download route. */
   private publicReport(report: any) {
     const { s3Url: _url, s3Key: _key, parameters, ...rest } = report;
-    const { error, labels, ...filters } = (parameters ?? {}) as Record<string, any>;
+    const { error, labels, modules: _modules, content, ...filters } = (parameters ?? {}) as StoredParameters;
     return {
       ...rest,
       parameters: filters,
+      content: content ?? rest.type,
       filters: (labels ?? []) as { label: string; value: string }[],
-      error: (error as string | undefined) ?? null,
+      error: error ?? null,
       downloadUrl: report.status === 'READY' ? `/api/v1/reports/${report.id}/download` : null,
     };
   }
 
-  async findAll(organizationId: string) {
+  private reportModules(report: { type: string; parameters: unknown }): string[] {
+    return (report.parameters as StoredParameters | null)?.modules ?? this.modulesOfType(report.type);
+  }
+
+  /** A report of this organisation that this person may read. */
+  private async ownReport(id: string, organizationId: string, userId?: string) {
+    const report = await this.prisma.report.findFirst({ where: { id, organizationId } });
+    if (!report) throw new NotFoundException('Relatório não encontrado');
+    await this.assertModules(userId, this.reportModules(report));
+    return report;
+  }
+
+  async findAll(organizationId: string, userId?: string) {
     await this.prisma.report.updateMany({
       where: { organizationId, status: 'PENDING', createdAt: { lt: new Date(Date.now() - STALE_MS) } },
       data: { status: 'FAILED' },
@@ -167,27 +321,25 @@ export class ReportsService {
     const reports = await this.prisma.report.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
-      take: HISTORY_LIMIT,
+      take: HISTORY_READ,
     });
-    return reports.map((r) => this.publicReport(r));
+    const levels = await this.levels(userId);
+    return reports.filter((r) => this.allowed(levels, this.reportModules(r))).slice(0, HISTORY_LIMIT).map((r) => this.publicReport(r));
   }
 
-  async findOne(id: string, organizationId: string) {
-    const report = await this.prisma.report.findFirst({ where: { id, organizationId } });
-    if (!report) throw new NotFoundException('Relatório não encontrado');
-    return this.publicReport(report);
+  async findOne(id: string, organizationId: string, userId?: string) {
+    return this.publicReport(await this.ownReport(id, organizationId, userId));
   }
 
   /**
    * The file always goes through the backend. Redirecting to a storage address does not work: the storage service
    * is only reachable inside the server's network, so the browser reported "Network Error".
    */
-  async downloadReport(id: string, organizationId: string, res: Response): Promise<StreamableFile> {
-    const report = await this.prisma.report.findFirst({ where: { id, organizationId } });
-    if (!report) throw new NotFoundException('Relatório não encontrado');
+  async downloadReport(id: string, organizationId: string, res: Response, userId?: string): Promise<StreamableFile> {
+    const report = await this.ownReport(id, organizationId, userId);
     if (report.status !== 'READY' || !report.s3Key) throw new NotFoundException('O relatório ainda não está pronto');
 
-    const buffer = this.storage.readLocalFile(report.s3Key) ?? (await this.storage.readS3Buffer(report.s3Key));
+    const buffer = await this.readFile(report.s3Key);
     if (!buffer) throw new NotFoundException('O ficheiro deste relatório já não está disponível. Gere-o de novo.');
 
     const { mime, ext } = FILE[report.format] ?? { mime: 'application/octet-stream', ext: 'bin' };
@@ -199,9 +351,12 @@ export class ReportsService {
     return new StreamableFile(buffer);
   }
 
-  async remove(id: string, organizationId: string) {
-    const report = await this.prisma.report.findFirst({ where: { id, organizationId } });
-    if (!report) throw new NotFoundException('Relatório não encontrado');
+  private async readFile(key: string) {
+    return this.storage.readLocalFile(key) ?? (await this.storage.readS3Buffer(key));
+  }
+
+  async remove(id: string, organizationId: string, userId?: string) {
+    const report = await this.ownReport(id, organizationId, userId);
     if (report.s3Key) {
       await this.storage.deleteFile(report.s3Key)
         .catch((err) => this.logger.warn(`Report file not deleted (${id}): ${err.message}`));
@@ -217,9 +372,9 @@ export class ReportsService {
     return overview(await this.dataset(organizationId, filters));
   }
 
-  /** What the filter lists and the schedule form need. */
-  async getOptions(organizationId: string) {
-    const [projects, frameworks] = await Promise.all([
+  /** What the filter lists, the report cards and the schedule form need. */
+  async getOptions(organizationId: string, userId?: string) {
+    const [projects, frameworks, levels, addon] = await Promise.all([
       this.prisma.project.findMany({
         where: { organizationId },
         select: { id: true, name: true, frameworkId: true },
@@ -230,16 +385,25 @@ export class ReportsService {
         select: { id: true, name: true },
         orderBy: { name: 'asc' },
       }),
+      this.levels(userId),
+      this.advanced.hasAddon(organizationId),
     ]);
-    return { projects, frameworks, emailConfigured: this.mail.getMode() !== 'stub' };
+    // The kinds of report this person may ask for.
+    const kinds = ALL_KINDS.filter((k) => k !== 'CUSTOM_REPORT' && this.mayAsk(levels, k));
+    const consolidated = addon && this.allowed(levels, ['audits']);
+    return { projects, frameworks, emailConfigured: this.mail.getMode() !== 'stub', addon, kinds, consolidated };
   }
 
-  // Only the filters and, for an audit report, the audit are read; every reference must belong to the organisation.
+  // Only the filters, the language and, for some types, the audit or saved report are read; every reference
+  // must belong to the organisation.
   private async cleanParameters(organizationId: string, v: unknown): Promise<ReportParameters | null> {
     if (v === undefined || v === null) return null;
     if (typeof v !== 'object' || Array.isArray(v)) throw new BadRequestException('parameters inválido');
     const raw = v as Record<string, unknown>;
     const params: ReportParameters = {};
+
+    const language = text(raw.language, 10);
+    if (language) params.language = oneOf(language, LANGS, 'Idioma') as Lang;
 
     const projectId = text(raw.projectId, 100);
     if (projectId) {
@@ -262,6 +426,11 @@ export class ReportsService {
       if (!audit) throw new BadRequestException('Auditoria inválida');
       params.auditId = auditId;
     }
+    const definitionId = text(raw.definitionId, 100);
+    if (definitionId) {
+      await this.advanced.find(organizationId, definitionId);
+      params.definitionId = definitionId;
+    }
     for (const key of ['from', 'to'] as const) {
       const value = text(raw[key], 10);
       if (!value) continue;
@@ -277,10 +446,29 @@ export class ReportsService {
     return params;
   }
 
+  /** The file of a saved report of the add-on. */
+  async generateCustom(organizationId: string, userId: string | undefined, definitionId: string, format: unknown, language: unknown, acceptLanguage?: string) {
+    await this.advanced.find(organizationId, definitionId);
+    return this.generate(
+      organizationId, userId, 'CUSTOM_REPORT' as ReportType, format as ReportFormat,
+      { definitionId, ...(language ? { language } : {}) }, acceptLanguage,
+    );
+  }
+
   // ── Scheduled Reports ─────────────────────────────────────────
 
-  async listSchedules(organizationId: string) {
-    return this.prisma.reportSchedule.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } });
+  private async scheduleModules(organizationId: string, schedule: { type: string; definitionId?: string | null }): Promise<string[]> {
+    if (!schedule.definitionId) return this.modulesOfType(schedule.type);
+    const definition = await this.prisma.reportDefinition.findFirst({ where: { id: schedule.definitionId, organizationId } });
+    return definition ? configModules(definition.config as unknown as ReportConfig) : ANY_CONFIG_MODULE;
+  }
+
+  async listSchedules(organizationId: string, userId?: string) {
+    const schedules = await this.prisma.reportSchedule.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } });
+    const levels = await this.levels(userId);
+    if (!levels) return schedules;
+    const visible = await Promise.all(schedules.map(async (s) => this.allowed(levels, await this.scheduleModules(organizationId, s))));
+    return schedules.filter((_, i) => visible[i]);
   }
 
   private cleanRecipients(v: unknown): string[] {
@@ -298,7 +486,7 @@ export class ReportsService {
   private async scheduleChanges(organizationId: string, dto: any, creating: boolean) {
     const data: any = {};
     if (creating || dto?.name !== undefined) data.name = required(dto?.name, 'Nome', 200);
-    if (dto?.type !== undefined || creating) data.type = dto?.type === undefined ? 'COMPLIANCE_SUMMARY' : oneOf(dto.type, ACCEPTED_TYPES, 'Tipo de relatório');
+    if (dto?.type !== undefined || creating) data.type = dto?.type === undefined ? 'COMPLIANCE_SUMMARY' : oneOf(dto.type, ALL_KINDS, 'Tipo de relatório');
     if (dto?.format !== undefined || creating) data.format = dto?.format === undefined ? 'PDF' : oneOf(dto.format, REPORT_FORMATS, 'Formato');
     if (dto?.frequency !== undefined || creating) data.frequency = dto?.frequency === undefined ? 'MONTHLY' : oneOf(dto.frequency, REPORT_FREQUENCIES, 'Frequência');
     if (dto?.recipients !== undefined) data.recipients = this.cleanRecipients(dto.recipients);
@@ -306,17 +494,42 @@ export class ReportsService {
     if (dto?.parameters !== undefined) {
       const params = await this.cleanParameters(organizationId, dto.parameters);
       // A schedule keeps what to report on, not a period: each run reports the situation of that day.
-      if (params) data.parameters = { ...(params.projectId && { projectId: params.projectId }), ...(params.frameworkId && { frameworkId: params.frameworkId }) };
+      if (params) {
+        data.parameters = {
+          ...(params.projectId && { projectId: params.projectId }),
+          ...(params.frameworkId && { frameworkId: params.frameworkId }),
+          ...(params.language && { language: params.language }),
+        };
+      }
     }
     if (dto?.isActive !== undefined) data.isActive = boolStrict(dto.isActive, 'isActive');
+
+    // Add-on: a saved report as the content, and the file attached to the email.
+    if (dto?.definitionId !== undefined) {
+      const definitionId = text(dto.definitionId, 100);
+      if (definitionId) {
+        await this.advanced.assertAddon(organizationId);
+        await this.advanced.find(organizationId, definitionId);
+        data.type = 'CUSTOM_REPORT';
+      }
+      data.definitionId = definitionId;
+    }
+    if (dto?.attachFile !== undefined) {
+      data.attachFile = boolStrict(dto.attachFile, 'attachFile');
+      if (data.attachFile) await this.advanced.assertAddon(organizationId);
+    }
     return data;
   }
 
-  async createSchedule(organizationId: string, userId: string, dto: any) {
+  async createSchedule(organizationId: string, userId: string, dto: any, acceptLanguage?: string) {
     const data = await this.scheduleChanges(organizationId, dto, true);
+    if (data.type === 'CUSTOM_REPORT' && !data.definitionId) throw new BadRequestException('Escolha o relatório guardado');
+    await this.assertModules(userId, await this.scheduleModules(organizationId, data));
+    const language = data.parameters?.language ?? requestedLanguage(acceptLanguage) ?? 'pt';
     return this.prisma.reportSchedule.create({
       data: {
         ...data,
+        parameters: { ...data.parameters, language },
         organizationId,
         createdById: userId,
         isActive: data.isActive ?? true,
@@ -325,15 +538,28 @@ export class ReportsService {
     });
   }
 
-  private async ownSchedule(id: string, organizationId: string) {
+  private async ownSchedule(id: string, organizationId: string, userId?: string) {
     const schedule = await this.prisma.reportSchedule.findFirst({ where: { id, organizationId } });
     if (!schedule) throw new NotFoundException('Agendamento não encontrado');
+    await this.assertModules(userId, await this.scheduleModules(organizationId, schedule));
     return schedule;
   }
 
-  async updateSchedule(id: string, organizationId: string, dto: any) {
-    await this.ownSchedule(id, organizationId);
+  async updateSchedule(id: string, organizationId: string, dto: any, userId?: string) {
+    const schedule = await this.ownSchedule(id, organizationId, userId);
     const data = await this.scheduleChanges(organizationId, dto, false);
+    // Choosing an ordinary type again drops the saved report the schedule had.
+    if (data.type && data.type !== 'CUSTOM_REPORT' && data.definitionId === undefined) data.definitionId = null;
+    const next = { type: data.type ?? schedule.type, definitionId: data.definitionId === undefined ? schedule.definitionId : data.definitionId };
+    if (next.type === 'CUSTOM_REPORT' && !next.definitionId) throw new BadRequestException('Escolha o relatório guardado');
+    await this.assertModules(userId, await this.scheduleModules(organizationId, next));
+    // A schedule whose saved report was deleted cannot be switched on again: it would have nothing to send.
+    if (data.isActive === true && next.definitionId) await this.advanced.find(organizationId, next.definitionId);
+    // A change of filters keeps the language, and the other way round.
+    if (data.parameters) {
+      const language = data.parameters.language ?? (schedule.parameters as StoredParameters | null)?.language;
+      if (language) data.parameters.language = language;
+    }
     return this.prisma.reportSchedule.update({
       where: { id },
       data: {
@@ -343,38 +569,60 @@ export class ReportsService {
     });
   }
 
-  async removeSchedule(id: string, organizationId: string) {
-    const schedule = await this.ownSchedule(id, organizationId);
+  async removeSchedule(id: string, organizationId: string, userId?: string) {
+    const schedule = await this.ownSchedule(id, organizationId, userId);
     await this.prisma.reportSchedule.deleteMany({ where: { id, organizationId } });
     return schedule;
   }
 
   /** Runs one schedule now, without moving its next date. */
-  async runScheduleNow(id: string, organizationId: string): Promise<ScheduleRun> {
-    const schedule = await this.ownSchedule(id, organizationId);
+  async runScheduleNow(id: string, organizationId: string, userId?: string): Promise<ScheduleRun> {
+    const schedule = await this.ownSchedule(id, organizationId, userId);
+    if (schedule.definitionId) await this.advanced.assertAddon(organizationId);
     const run = await this.execute(schedule);
     await this.prisma.reportSchedule.update({ where: { id }, data: { lastRunAt: new Date() } });
     return run;
   }
 
-  /** The report of a schedule, and the notice with the link to its recipients. */
+  /** The report of a schedule, and the notice to its recipients. */
   private async execute(schedule: any): Promise<ScheduleRun> {
-    const { report, orgName, params } = await this.createReport(
-      schedule.organizationId, schedule.type, schedule.format, schedule.parameters || {},
-    );
-    await this.processReport(report.id, schedule.organizationId, orgName, report.type, report.format, params);
-    const status = (await this.prisma.report.findUnique({ where: { id: report.id } }))?.status ?? 'FAILED';
-
     const emailConfigured = this.mail.getMode() !== 'stub';
     const recipients: string[] = schedule.recipients ?? [];
+    const addon = await this.advanced.hasAddon(schedule.organizationId);
+    // A saved report only runs while the add-on is active.
+    if (schedule.definitionId && !addon) {
+      return { reportId: null, status: 'SKIPPED', recipients: recipients.length, sent: 0, emailConfigured };
+    }
+
+    const created = await this.createReport(schedule.organizationId, undefined, schedule.type, schedule.format, {
+      ...(schedule.parameters || {}),
+      ...(schedule.definitionId && { definitionId: schedule.definitionId }),
+    });
+    const buffer = await this.processReport(created);
+    const { report, organization, params } = created;
+    const status = (await this.prisma.report.findUnique({ where: { id: report.id } }))?.status ?? 'FAILED';
+
     let sent = 0;
     if (status === 'READY' && emailConfigured && recipients.length) {
       let stats: any;
       try { stats = overview(await this.dataset(schedule.organizationId, params)); } catch { /* the notice goes without numbers */ }
-      for (const email of recipients) {
+      const attach = addon && schedule.attachFile && buffer && buffer.length <= MAX_ATTACHMENT;
+      const attachment = attach ? { filename: `${report.name}.${FILE[report.format].ext}`, content: buffer } : undefined;
+      // The storage address is internal to the server: the notice carries the link to the Reports page.
+      const email = scheduledReportEmail({
+        lang: params.language ?? 'pt',
+        schedule: schedule.name,
+        // the title without the date the file name starts with
+        report: report.name.replace(/^\d{8}_/, '').replace(/_/g, ' '),
+        organization,
+        frequency: schedule.frequency,
+        link: `${this.frontendUrl}/reports`,
+        attached: !!attachment,
+        stats,
+      });
+      for (const to of recipients) {
         try {
-          // The storage address is internal to the server: the notice carries the link to the Reports page.
-          await this.mail.sendScheduledReport(email, schedule.name, orgName, `${this.frontendUrl}/reports`, schedule.frequency, schedule.type, stats);
+          await this.mail.sendDocument(to, email.subject, email.html, attachment);
           sent++;
         } catch (err: any) {
           this.logger.warn(`Scheduled report ${schedule.id}: email not sent (${err.message})`);
@@ -421,3 +669,10 @@ export class ReportsService {
     this.logger.log(`Scheduled reports cron done — processed ${due.length}`);
   }
 }
+
+register({
+  'Os filtros que não se aplicam a este relatório foram ignorados.': ['The filters that do not apply to this report were ignored.', 'Los filtros que no se aplican a este informe se han ignorado.', 'Les filtres qui ne s’appliquent pas à ce rapport ont été ignorés.'],
+  'O painel executivo refere-se sempre a toda a organização.': ['The executive dashboard always covers the whole organisation.', 'El panel ejecutivo se refiere siempre a toda la organización.', 'Le tableau de bord exécutif porte toujours sur toute l’organisation.'],
+  'A evolução refere-se a toda a organização.': ['The trend covers the whole organisation.', 'La evolución se refiere a toda la organización.', 'L’évolution porte sur toute l’organisation.'],
+  'Não foi possível criar o ficheiro. Tente de novo; se voltar a falhar, contacte o suporte.': ['The file could not be created. Try again; if it fails again, contact support.', 'No se pudo crear el archivo. Inténtelo de nuevo; si vuelve a fallar, contacte con soporte.', 'Le fichier n’a pas pu être créé. Réessayez ; si l’échec persiste, contactez l’assistance.'],
+});

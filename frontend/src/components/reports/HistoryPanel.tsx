@@ -7,7 +7,7 @@ import { CheckCircle, Clock, Download, Loader2, Trash2, XCircle } from 'lucide-r
 import { reportsApi } from '@/lib/api';
 import { errorMessage } from '@/lib/download';
 import { formatDate, formatDateTime } from '@/lib/utils';
-import { downloadReportFile, FORMAT_LABEL, REPORT_KINDS, type ReportItem, type ReportOptions } from './shared';
+import { ADDON_KINDS, downloadReportFile, FORMAT_LABEL, REPORT_KINDS, type ReportItem, type ReportOptions } from './shared';
 
 const PAGE = 10;
 const SELECT = 'border border-gray-200 rounded-lg px-2 py-1.5 text-sm bg-white text-gray-700';
@@ -51,6 +51,15 @@ export function HistoryPanel({ reports, options, loading, failed, canWrite, onEr
   };
 
   const filtered = type ? reports.filter((r) => r.type === type) : reports;
+  // Saved reports are told apart by their name; the others by their kind and by what the file holds.
+  const title = (r: ReportItem) => {
+    // The stored name is the file name: date first, words joined by "_".
+    if (r.type === 'CUSTOM_REPORT') return r.name.replace(/^\d{8}_/, '').replace(/_/g, ' ');
+    if (r.type === 'AUDIT_REPORT' && !r.parameters?.auditId && r.content === 'AUDIT_REPORT') return t('consolidatedAudits');
+    return r.content && r.content !== r.type
+      ? `${t(`type.${r.type}`)} (${t(`type.${r.content}`)})`
+      : t(`type.${r.type}`);
+  };
   // Built from the parameters, not from the labels written in the file, which are in Portuguese only.
   const describe = (r: ReportItem) => {
     const p = r.parameters ?? {};
@@ -73,7 +82,7 @@ export function HistoryPanel({ reports, options, loading, failed, canWrite, onEr
         {reports.length > 0 && (
           <select aria-label={t('reportType')} className={SELECT} value={type} onChange={(e) => { setType(e.target.value); setLimit(PAGE); }}>
             <option value="">{t('allTypes')}</option>
-            {[...REPORT_KINDS, 'AUDIT_REPORT'].map((k) => <option key={k} value={k}>{t(`type.${k}`)}</option>)}
+            {[...REPORT_KINDS, ...ADDON_KINDS, 'CUSTOM_REPORT'].map((k) => <option key={k} value={k}>{t(`type.${k}`)}</option>)}
           </select>
         )}
       </div>
@@ -91,7 +100,7 @@ export function HistoryPanel({ reports, options, loading, failed, canWrite, onEr
               <div className="flex items-center gap-3 min-w-0">
                 <StatusIcon status={r.status} label={t(`status.${r.status}`)} />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">{t(`type.${r.type}`)} · {FORMAT_LABEL[r.format] ?? r.format}</p>
+                  <p className="text-sm font-medium text-gray-900 truncate">{title(r)} · {FORMAT_LABEL[r.format] ?? r.format}</p>
                   <p className="text-xs text-gray-500 truncate">{formatDateTime(r.createdAt)}{describe(r) && ` · ${describe(r)}`}</p>
                   {r.status === 'FAILED' && <p className="text-xs text-red-700">{t('generationFailed')}</p>}
                   {r.status === 'PENDING' && <p className="text-xs text-amber-700">{t('status.PENDING')}</p>}

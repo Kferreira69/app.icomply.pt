@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ReportsService } from '../reports.service';
 
 const ORG = 'org-1';
@@ -15,9 +15,14 @@ function make(schedule: any = { id: 's1', organizationId: ORG }) {
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  const service = new ReportsService(prisma, {} as any, {} as any, { get: jest.fn() } as any, {} as any);
+  const advanced: any = {
+    hasAddon: jest.fn().mockResolvedValue(false),
+    assertAddon: jest.fn().mockRejectedValue(new ForbiddenException('Disponível com o add-on Advanced Reporting.')),
+  };
+  const permissions: any = { getUserPermissions: jest.fn().mockResolvedValue({ reports: 2, vendors: 0, risks: 2 }) };
+  const service = new ReportsService(prisma, {} as any, {} as any, { get: jest.fn() } as any, {} as any, advanced, permissions);
   (service as any).processReport = jest.fn().mockResolvedValue(undefined);
-  return { service, prisma };
+  return { service, prisma, advanced, permissions };
 }
 
 describe('ReportsService – input handling', () => {
@@ -47,10 +52,29 @@ describe('ReportsService – input handling', () => {
       await expect(service.createSchedule(ORG, 'u', { name: '' })).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('keeps the language of the person who schedules, unless another is chosen', async () => {
+      const { service, prisma } = make();
+      await service.createSchedule(ORG, 'u', { name: 'n' }, 'fr-FR,fr;q=0.9');
+      await service.createSchedule(ORG, 'u', { name: 'n', parameters: { language: 'es' } }, 'fr-FR');
+      expect(prisma.reportSchedule.create.mock.calls.map((c: any) => c[0].data.parameters)).toEqual([{ language: 'fr' }, { language: 'es' }]);
+    });
+
+    it('does not schedule a report of a module the person cannot read', async () => {
+      const { service, prisma } = make();
+      await expect(service.createSchedule(ORG, 'u', { name: 'n', type: 'VENDOR_RISK' })).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.reportSchedule.create).not.toHaveBeenCalled();
+    });
+
+    it('needs the add-on to attach the file or to send a saved report', async () => {
+      const { service } = make();
+      await expect(service.createSchedule(ORG, 'u', { name: 'n', attachFile: true })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.createSchedule(ORG, 'u', { name: 'n', definitionId: 'd1' })).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
     it('only keeps projectId in parameters and requires it to be a project of the organisation', async () => {
       const { service, prisma } = make();
       await service.createSchedule(ORG, 'u', { name: 'n', parameters: { projectId: 'p1', extra: 'x' } });
-      expect(prisma.reportSchedule.create.mock.calls[0][0].data.parameters).toEqual({ projectId: 'p1' });
+      expect(prisma.reportSchedule.create.mock.calls[0][0].data.parameters).toEqual({ projectId: 'p1', language: 'pt' });
       expect(prisma.project.findFirst.mock.calls[0][0].where).toEqual({ id: 'p1', organizationId: ORG });
       prisma.project.findFirst.mockResolvedValue(null);
       await expect(service.createSchedule(ORG, 'u', { name: 'n', parameters: { projectId: 'foreign' } })).rejects.toBeInstanceOf(BadRequestException);
@@ -94,12 +118,12 @@ describe('ReportsService – input handling', () => {
   describe('generate', () => {
     it('validates type/format (format defaults to PDF) and the project reference', async () => {
       const { service, prisma } = make();
-      await expect(service.generate(ORG, 'NOPE' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
-      await expect(service.generate(ORG, 'RISK_REGISTER' as any, 'DOCX' as any)).rejects.toBeInstanceOf(BadRequestException);
-      await service.generate(ORG, 'RISK_REGISTER' as any, undefined as any, { projectId: 'p1' });
+      await expect(service.generate(ORG, 'u', 'NOPE' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.generate(ORG, 'u', 'RISK_REGISTER' as any, 'DOCX' as any)).rejects.toBeInstanceOf(BadRequestException);
+      await service.generate(ORG, 'u', 'RISK_REGISTER' as any, undefined as any, { projectId: 'p1' });
       expect(prisma.report.create.mock.calls[0][0].data).toMatchObject({ organizationId: ORG, type: 'RISK_REGISTER', format: 'PDF', projectId: 'p1' });
       prisma.project.findFirst.mockResolvedValue(null);
-      await expect(service.generate(ORG, 'RISK_REGISTER' as any, 'PDF' as any, { projectId: 'foreign' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.generate(ORG, 'u', 'RISK_REGISTER' as any, 'PDF' as any, { projectId: 'foreign' })).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 });

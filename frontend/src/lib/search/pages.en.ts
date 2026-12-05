@@ -39,7 +39,7 @@ const text: PagesText = {
     '/capa': ['CAPA — Corrective and preventive actions', 'corrective preventive nonconformities root cause improvement actions'],
     '/policies': ['Policies', 'policy procedures standards rules documents versions approval review attachments word manual'],
     '/signatures': ['Signatures', 'sign acceptance AI policy signed evidence receipt who is missing ISO 42001 acknowledgment'],
-    '/reports': ['Reports', 'export pdf excel board reports compliance report schedule history heat map executive summary evidence gaps risk register'],
+    '/reports': ['Reports', 'export pdf excel board reports compliance report schedule history heat map executive summary evidence gaps risk register board pack executive dashboard statement of applicability vendors policies acknowledgements gdpr incidents custom'],
     '/reports/time-report': ['Time Report', 'hours time tracking consultants billing'],
     '/unified-controls': ['Unified Control Library', 'controls mapping frameworks iso 27001 nis2 dora reuse'],
     '/governance/controls': ['Control Library', 'library of controls catalogue requirements'],

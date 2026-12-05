@@ -1,10 +1,18 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ReportsService, reportName } from '../reports.service';
 import { buildReport, overview } from '../report-builders';
 import { loadDataset, ReportDataset } from '../report-data';
 import { reportPdf } from '../report-pdf';
 import { reportWorkbook } from '../report-excel';
 import { REPORT_KINDS } from '../report-model';
+import { context } from '../report-context';
+import { translator } from '../report-i18n';
+import { gdprStatus, incidentReport } from '../report-privacy-incidents';
+import { finalReportDue } from '../../nis2-incidents/nis2-deadlines';
+import { buildAuditReport } from '../report-audit';
+import { printable, printableBlocks } from '../report-pdf';
+import { pair } from '../report-i18n';
+import { isBasicKind } from '../report-builders';
 
 const ORG = 'org-1';
 const NOW = new Date('2026-12-04T10:00:00Z');
@@ -23,7 +31,7 @@ const risk = (over: any = {}) => ({
 });
 
 describe('report content', () => {
-  it.each(REPORT_KINDS)('%s renders with no data, saying so', async (kind) => {
+  it.each(REPORT_KINDS.filter(isBasicKind))('%s renders with no data, saying so', async (kind) => {
     const doc = buildReport(kind, dataset());
     expect(doc.summary.length).toBeGreaterThan(0);
     expect(doc.sections.length).toBeGreaterThan(0);
@@ -52,7 +60,8 @@ describe('report content', () => {
   });
 
   it('names the file with the date first', () => {
-    expect(reportName('RISK_REGISTER', NOW)).toBe('20261204_Registo_de_Riscos');
+    expect(reportName('Registo de Riscos', NOW)).toBe('20261204_Registo_de_Riscos');
+    expect(reportName('Mensal: a/b'+String.fromCharCode(13, 10), NOW)).toBe('20261204_Mensal_a_b');
   });
 });
 
@@ -86,10 +95,14 @@ describe('report filters', () => {
 });
 
 describe('download and requests', () => {
-  const service = (prisma: any, storage: any = {}) =>
-    new ReportsService(prisma, storage, {} as any, { get: jest.fn() } as any, {} as any);
+  const service = (prisma: any, storage: any = {}, addon = false, levels: Record<string, number> = {}) =>
+    new ReportsService(
+      prisma, storage, {} as any, { get: jest.fn() } as any, {} as any,
+      { hasAddon: jest.fn().mockResolvedValue(addon) } as any,
+      { getUserPermissions: jest.fn().mockResolvedValue(levels) } as any,
+    );
 
-  const ready = { id: 'r1', organizationId: ORG, status: 'READY', s3Key: 'reports/org-1/a.pdf', format: 'PDF', name: '20261204_Registo_de_Riscos' };
+  const ready = { id: 'r1', organizationId: ORG, type: 'RISK_REGISTER', status: 'READY', s3Key: 'reports/org-1/a.pdf', format: 'PDF', name: '20261204_Registo_de_Riscos' };
 
   // The storage service is only reachable inside the server's network: a redirect to it gave "Network Error".
   it('sends the file itself, also when it lives in object storage', async () => {
@@ -126,14 +139,41 @@ describe('download and requests', () => {
     const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
     const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } });
     const written = jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
-    await s.generate(ORG, type as any, 'PDF' as any);
+    await s.generate(ORG, 'u', type as any, 'PDF' as any);
     expect(create.mock.calls[0][0].data).toMatchObject({ type, name: expect.stringMatching(/_Resumo_de_Conformidade$/) });
     expect(written).toHaveBeenCalled();
   });
 
+  it.each([
+    ['EXECUTIVE_DASHBOARD', 'en', /_Executive_Dashboard$/],
+    ['AUDIT_REPORT', 'fr', /_Rapport_Consolidé_des_Audits$/],
+  ])('gives %s its own content to who has the add-on, in the language asked for', async (type, language, name) => {
+    const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
+    const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } }, {}, true, { audits: 1 });
+    jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
+    await s.generate(ORG, 'u', type as any, 'PDF' as any, {}, language);
+    expect(create.mock.calls[0][0].data.name).toMatch(name);
+    expect(create.mock.calls[0][0].data.parameters).toMatchObject({ language, content: type });
+  });
+
+  it('neither writes nor shows a report of a module the person cannot read', async () => {
+    const create = jest.fn();
+    const hidden = { ...ready, type: 'GDPR_STATUS', parameters: { modules: ['gdpr'] } };
+    const prisma = {
+      organization: { findUnique: jest.fn() },
+      report: { create, updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([hidden, ready]), findFirst: jest.fn().mockResolvedValue(hidden) },
+    };
+    const s = service(prisma, {}, false, { reports: 2, gdpr: 0 });
+    await expect(s.generate(ORG, 'u', 'GDPR_STATUS' as any, 'PDF' as any)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(s.downloadReport('r1', ORG, {} as any, 'u')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(s.remove('r1', ORG, 'u')).rejects.toBeInstanceOf(ForbiddenException);
+    expect((await s.findAll(ORG, 'u')).map((r) => r.type)).toEqual([ready.type]);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('refuses a type it does not know and a period that ends before it starts', async () => {
     const s = service({});
-    await expect(s.generate(ORG, 'OTHER' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.generate(ORG, 'u', 'OTHER' as any, 'PDF' as any)).rejects.toBeInstanceOf(BadRequestException);
     await expect(s.getComplianceSummary(ORG, { from: '2026-02-01', to: '2026-01-01' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(s.getComplianceSummary(ORG, { from: '2026-02-31' })).rejects.toBeInstanceOf(BadRequestException);
   });
@@ -144,5 +184,95 @@ describe('download and requests', () => {
     expect(next('DAILY', '2026-12-04T06:00:03Z')).toBe('2026-12-05T00:00:00.000Z');
     expect(next('MONTHLY', '2027-01-31T06:00:00Z')).toBe('2027-02-28T00:00:00.000Z');
     expect(next('QUARTERLY', '2026-12-04T06:00:00Z')).toBe('2027-03-04T00:00:00.000Z');
+  });
+});
+
+describe('what the reports count', () => {
+  const day = (iso: string) => new Date(iso);
+  const finding = (over: any = {}) => ({ title: 'F', severity: 'MAJOR', status: 'OPEN', createdAt: NOW, capas: [], ...over });
+
+  it('counts a cancelled action as no action, and says when an open one is late', () => {
+    const doc = buildAuditReport({
+      title: 'A', type: 'INTERNAL', status: 'IN_PROGRESS', completedAt: day('2026-01-02'),
+      findings: [finding({ capas: [{ title: 'K', status: 'CANCELLED', dueDate: day('2026-01-01') }] }), finding({ title: 'G', capas: [{ title: 'L', status: 'OVERDUE', dueDate: null }] })],
+    }, 'Org', NOW);
+    const value = (label: string) => doc.kpis.find((k) => k.label === label)!.value;
+    expect(value('Ações corretivas')).toBe(1);
+    expect(value('Sem ação corretiva')).toBe(1);
+    // an audit in progress has no completion date, whatever is left in the record
+    expect(JSON.stringify(doc.sections[0])).toContain('["Concluída em","—"]');
+    expect(JSON.stringify(doc.sections[2])).toContain('— (em atraso)');
+    expect(overview(dataset({ capas: [{ status: 'OVERDUE', dueDate: null }, { status: 'CANCELLED', dueDate: day('2026-01-01') }] })).overdueCapas).toBe(1);
+  });
+
+  it('gives one month from the notification for the NIS2 final report', () => {
+    expect(finalReportDue(day('2026-01-28T10:00:00Z'), day('2026-01-31T09:00:00Z'))).toEqual(day('2026-02-28T09:00:00Z'));
+    expect(finalReportDue(day('2026-03-10T10:00:00Z'))).toEqual(day('2026-04-13T10:00:00Z'));
+  });
+
+  const prismaOf = (data: Record<string, any[]>) => new Proxy({}, {
+    get: (_t, model: string) => ({ findMany: async () => data[model] ?? [], findUnique: async () => ({ name: 'Org' }) }),
+  }) as any;
+  const request = (over: any) => ({ id: 'abcdefgh1', requestType: 'ACCESS', status: 'IN_PROGRESS', receivedAt: day('2026-11-04'), dueAt: day('2026-12-04T00:00:00Z'), respondedAt: null, extendedAt: null, ...over });
+
+  it('gives the whole last day to answer a data subject, and only counts answers of closed requests', async () => {
+    const c = await context(prismaOf({
+      dataSubjectRequest: [
+        request({}),
+        request({ status: 'COMPLETED', respondedAt: day('2026-12-04T18:00:00Z') }),
+        request({ status: 'IN_PROGRESS', dueAt: day('2027-01-04'), respondedAt: day('2026-11-10') }),
+      ],
+    }), ORG, {}, translator('pt'), NOW);
+    const doc = await gdprStatus(c);
+    const value = (label: string) => doc.kpis.find((k) => k.label === label)!.value;
+    expect(value('Pedidos em atraso')).toBe(0);
+    expect(value('Respondidos no prazo')).toBe('100%');
+  });
+
+  it('leaves out of the incident report the registers the person cannot read, and says so', async () => {
+    const prisma = prismaOf({ itsmIncident: [{ status: 'NEW', createdAt: NOW, priority: 'P1', slaBreached: false, incidentId: 'INC-1', title: 'segredo' }] });
+    const doc = await incidentReport(await context(prisma, ORG, {}, translator('pt'), NOW), ['nis2']);
+    expect(doc.sections.map((s) => s.title)).toEqual(['Evolução', 'NIS2']);
+    expect(JSON.stringify(doc)).not.toContain('segredo');
+    expect(doc.notes.join(' ')).toContain('DORA, Operação de TI');
+    const all = await incidentReport(await context(prisma, ORG, {}, translator('pt'), NOW));
+    // no incident carries the service level mark: the report does not claim any was met
+    expect(JSON.stringify(all)).not.toContain('SLA');
+  });
+
+  it('keeps an incident still open out of a period that ended before it happened', async () => {
+    const prisma = prismaOf({ doraIncident: [{ status: 'OPEN', detectedAt: day('2026-11-01'), severity: 'MAJOR', title: 'depois' }] });
+    const doc = await incidentReport(await context(prisma, ORG, { from: '2026-01-01', to: '2026-03-31' }, translator('pt'), NOW));
+    expect(JSON.stringify(doc)).not.toContain('depois');
+  });
+});
+
+describe('text written in the PDF', () => {
+  it('puts the French space before the colon', () => {
+    expect(pair('fr', 'Période', 'Q4')).toBe('Période : Q4');
+    expect(pair('pt', 'Período', 'Q4')).toBe('Período: Q4');
+  });
+
+  it('has no character the font cannot draw', () => {
+    expect(printable({ a: ['Perte : 125\u202F500 \u{1F600}'], n: 3 })).toEqual({ a: ['Perte : 125\u00A0500 '], n: 3 });
+    // flag, joined emoji with skin tone and keycap: nothing of the sequence is left behind
+    expect(printable('a\u{1F1F5}\u{1F1F9}b\u{1F469}\u{1F3FD}‍\u{1F4BB}c1️⃣d')).toBe('abc1d');
+    expect(printable('© ® ™')).toBe('© ® ™');
+  });
+});
+
+describe('sections without data', () => {
+  const bars = { kind: 'bars' as const, title: 'By severity', bars: [], empty: 'No breaches.' };
+  const table = { kind: 'table' as const, columns: [], rows: [], empty: 'No breaches.' };
+
+  it('says only once that there is nothing', () => {
+    expect(printableBlocks([bars, table])).toEqual([table]);
+  });
+
+  it('keeps a chart with data, or one without a table that says the same', () => {
+    const filled = { ...bars, bars: [{ label: 'High', value: 1 }] };
+    const filledTable = { ...table, rows: [['High']] };
+    expect(printableBlocks([filled, filledTable])).toEqual([filled, filledTable]);
+    expect(printableBlocks([bars])).toEqual([bars]);
   });
 });

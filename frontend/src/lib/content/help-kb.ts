@@ -24,7 +24,7 @@ export const FAQ = [
   },
   {
     q: 'Como exporto relatórios para a administração?',
-    a: 'Em Relatórios escolhe o tipo, os filtros (projeto, norma, período) e o formato PDF, Excel ou JSON. Em Board Reports preparas o board pack para aprovação do órgão de gestão; para o guardar em PDF usa «Imprimir».',
+    a: 'Em Relatórios escolhe o tipo, os filtros, o idioma do documento e o formato PDF, Excel ou JSON. Em Board Reports preparas o board pack, pedes a aprovação do órgão de gestão e descarregas o PDF do próprio pack.',
   },
   {
     q: 'Os meus dados estão seguros?',
@@ -326,15 +326,23 @@ export const KB_CATEGORIES = [
     articles: [
       {
         title: 'Como gerar um Board Report para a administração',
-        body: 'Em Relatórios → Board Reports clica em «Novo Relatório», indica o título e o período e guarda. No separador «Board Packs», abre o pack, junta os signatários (nome, email e cargo) e clica em «Pedir aprovação». Não é enviado email: cada signatário entra na aplicação, abre o pack e clica em «Assinar». Os números são os atuais da organização (conformidade, riscos, CAPA, evidências e auditorias). Para guardar em PDF usa «Imprimir».',
+        body: 'Em Relatórios → Board Reports clica em «Novo Relatório», indica o título, o período e as secções e guarda. No separador «Board Packs», abre o pack, junta os signatários (nome, email e cargo) e clica em «Pedir aprovação»: o conteúdo fica fixado nesse momento. Os signatários com conta recebem um email, quando o ambiente tem o envio configurado; podes reenviar a quem falta ou retirar o pedido (o pack volta a rascunho e as assinaturas são retiradas). Cada signatário entra na aplicação com o seu email, abre o pack e clica em «Assinar». É uma aprovação registada na aplicação (quem e quando), não uma assinatura eletrónica qualificada. «Descarregar PDF» gera o documento no idioma escolhido.',
       },
       {
         title: 'Como agendar relatórios automáticos',
-        body: 'Em Relatórios → Relatórios Automáticos clica em «Novo agendamento» e define o nome, o tipo, o formato (PDF, Excel ou JSON), a frequência (diária, semanal, mensal ou trimestral), os destinatários e, se quiseres, o projeto e a norma. Cada envio retrata o dia em que é gerado. Com «Gerar agora» experimentas sem esperar. Se o ambiente não tiver o envio de email configurado, o ecrã avisa e o relatório fica só no histórico.',
+        body: 'Em Relatórios → Relatórios Automáticos clica em «Novo agendamento» e define o nome, o tipo, o formato (PDF, Excel ou JSON), o idioma, a frequência (diária, semanal, mensal ou trimestral), os destinatários e, quando se aplicam, o projeto e a norma. Cada envio retrata o dia em que é gerado. Com «Gerar agora» experimentas sem esperar. Se o ambiente não tiver o envio de email configurado, o ecrã avisa e o relatório fica só no histórico. Com o add-on Advanced Reporting o ficheiro pode seguir em anexo.',
       },
       {
         title: 'Onde vejo o histórico de relatórios gerados?',
-        body: 'Em Relatórios → Histórico de Relatórios vês os relatórios gerados, com o tipo, o formato, a data e os filtros usados. Podes filtrar por tipo, descarregar e apagar. Os ficheiros começam pela data (AAAAMMDD) e o conteúdo é escrito em português.',
+        body: 'Em Relatórios → Histórico de Relatórios vês os relatórios gerados, com o tipo, o formato, a data e os filtros usados. Podes filtrar por tipo, descarregar e apagar. Só vês os relatórios dos módulos a que tens acesso. Os ficheiros começam pela data (AAAAMMDD).',
+      },
+      {
+        title: 'Que relatórios existem e quem os pode gerar?',
+        body: 'Resumo de Conformidade, Registo de Riscos, Estado das Tarefas, Lacunas de Evidência, Estado por Norma e SoA, Fornecedores e Risco de Terceiros, Políticas e Aceitações, Proteção de Dados (RGPD) e Incidentes; o relatório de uma auditoria gera-se na página da auditoria. Para gerar é preciso acesso de escrita a Relatórios e acesso ao módulo de que o relatório trata. O relatório de Incidentes mostra os registos (NIS2, DORA, operação de TI) a que tens acesso e diz o que ficou de fora. Os documentos saem em português, inglês, espanhol ou francês.',
+      },
+      {
+        title: 'O que traz o add-on Advanced Reporting?',
+        body: 'Painel executivo, relatório consolidado de auditorias, constatações e CAPA, separador «À medida» para montar e guardar relatórios, separador «Evolução» com a variação face ao período anterior e ficheiro em anexo nos relatórios agendados. Custa 59 €/mês (sem IVA). Sem o add-on, os relatórios guardados continuam legíveis e o painel executivo e as auditorias consolidadas geram o resumo de conformidade.',
       },
       {
         title: 'Como usar o endpoint GET /reports/kpis',

@@ -131,6 +131,26 @@ export const RELEASES_ES: ReleaseTexts = {
       'Ya se puede registrar un hallazgo sin rellenar la descripción.',
     ]],
   },
+  '2026.12.35': {
+    title: 'Nuevos informes, cuatro idiomas y el Board Pack en PDF',
+    items: [
+      [
+        'Nuevos informes: estado por norma y declaración de aplicabilidad, proveedores, políticas y aceptaciones, RGPD e incidentes (NIS2, DORA y operación de TI).',
+        'Los archivos PDF, Excel y JSON se generan en portugués, inglés, español o francés, a su elección.',
+        'El Board Pack tiene su propio PDF. Al pedir la aprobación el contenido queda fijado y los firmantes con cuenta reciben un correo, cuando el envío está configurado; puede reenviar o retirar la solicitud.',
+        'Complemento Advanced Reporting (59 €/mes): panel ejecutivo, auditorías, hallazgos y CAPA consolidados, informes a medida, evolución frente al periodo anterior y archivo adjunto en los envíos programados.',
+      ],
+      [
+        'Los retrasos, las fechas de cierre y las acciones correctivas se cuentan igual en todos los informes.',
+        'El informe de una auditoría muestra la evidencia, los plazos vencidos y lo que se hizo en cada acción.',
+        'Cada persona genera y ve los informes de los módulos a los que tiene acceso.',
+      ],
+      [
+        'El plazo del informe final NIS2 pasa a ser de un mes tras la notificación.',
+        'Los filtros que no se aplican a un informe se ignoran, y el archivo lo indica.',
+      ],
+    ],
+  },
   '2026.12.34': {
     title: "Los textos se corrigen sin esperar a una nueva versión",
     items: [

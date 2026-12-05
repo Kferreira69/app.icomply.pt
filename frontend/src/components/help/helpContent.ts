@@ -153,26 +153,30 @@ export const helpContent: Record<string, HelpContent> = {
   reports: {
     title: 'Relatórios',
     description:
-      'Relatórios de conformidade em PDF, Excel ou JSON, com os indicadores no ecrã, filtros, histórico e envio agendado.',
+      'Relatórios de conformidade em PDF, Excel ou JSON, em quatro idiomas, com indicadores no ecrã, filtros, histórico e envio agendado.',
     sections: [
       {
         heading: 'Filtros e indicadores',
-        text: 'Escolha o projeto, a norma e o período: aplicam-se aos indicadores, aos gráficos e aos ficheiros que gerar.',
+        text: 'Escolha o projeto, a norma e o período: aplicam-se aos indicadores, aos gráficos e aos ficheiros que gerar. Um filtro que não se aplica a um relatório é ignorado e o ficheiro di-lo.',
       },
       {
         heading: 'Gerar e descarregar',
-        text: 'Resumo de Conformidade, Registo de Riscos, Estado das Tarefas e Lacunas de Evidência. O ficheiro é descarregado quando fica pronto e fica no histórico. O relatório de uma auditoria gera-se na página da auditoria.',
+        text: 'Escolha o idioma do documento e o formato. Há relatórios de conformidade, riscos, tarefas, evidências, normas e SoA, fornecedores, políticas, RGPD e incidentes. O relatório de uma auditoria gera-se na página da auditoria.',
       },
       {
         heading: 'Relatórios automáticos',
         text: 'Frequência diária, semanal, mensal ou trimestral, com destinatários por email. «Gerar agora» permite experimentar um agendamento sem esperar.',
+      },
+      {
+        heading: 'Advanced Reporting (add-on)',
+        text: 'Painel executivo, auditorias consolidadas, relatórios à medida, evolução face ao período anterior e ficheiro em anexo nos envios.',
       },
     ],
     tips: [
       'Agende um Resumo de Conformidade mensal para a gestão de topo.',
       'O relatório de Lacunas de Evidência mostra as tarefas sem evidência e as evidências expiradas ou a expirar.',
       'Use Excel para tratar os dados e PDF para apresentar.',
-      'Os documentos são escritos em português.',
+      'Cada pessoa só vê os relatórios dos módulos a que tem acesso.',
     ],
   },
 

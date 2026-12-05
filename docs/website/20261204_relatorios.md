@@ -1,6 +1,6 @@
 # iComply 2026.12.28 — relatórios: conteúdos para o website
 
-Só descreve o que existe na versão 2026.12.28.
+Só descreve o que existe na versão 2026.12.28. Para versões seguintes ver `20261204_relatorios_avancados.md`.
 
 ## Notícia (PT)
 **Relatórios: do número no ecrã ao documento para a administração**

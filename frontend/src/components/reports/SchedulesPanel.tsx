@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { locales, localeNames } from '@/i18n/config';
 import { AlertTriangle, CalendarClock, Edit2, Loader2, Mail, Plus, Send, Trash2, X } from 'lucide-react';
 import { reportsApi } from '@/lib/api';
 import { errorMessage } from '@/lib/download';
 import { cn, formatDate, formatDateTime } from '@/lib/utils';
-import { FORMATS, FORMAT_LABEL, FREQUENCIES, REPORT_KINDS, type ReportOptions } from './shared';
+import type { Definition } from './advanced';
+import { ADDON_KINDS, FORMATS, FORMAT_LABEL, FREQUENCIES, REPORT_KINDS, type ReportOptions } from './shared';
 
 interface Schedule {
   id: string;
@@ -19,26 +21,36 @@ interface Schedule {
   isActive: boolean;
   lastRunAt: string | null;
   nextRunAt: string | null;
-  parameters: { projectId?: string; frameworkId?: string } | null;
+  parameters: { projectId?: string; frameworkId?: string; language?: string } | null;
+  definitionId: string | null;
+  attachFile: boolean;
 }
 
-const EMPTY = { name: '', type: 'COMPLIANCE_SUMMARY', format: 'PDF', frequency: 'MONTHLY', recipients: '', projectId: '', frameworkId: '' };
+/** `type` is a ready-made kind, or "def:<id>" for a saved report. */
+const EMPTY = { name: '', type: 'COMPLIANCE_SUMMARY', format: 'PDF', frequency: 'MONTHLY', recipients: '', projectId: '', frameworkId: '', language: '', attachFile: false };
 type Form = typeof EMPTY;
 
 const INPUT = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
 
-const toRequest = (f: Form) => ({
-  name: f.name,
-  type: f.type,
-  format: f.format,
-  frequency: f.frequency,
-  recipients: f.recipients.split(/[,;\s]+/).filter(Boolean),
-  parameters: { projectId: f.projectId || undefined, frameworkId: f.frameworkId || undefined },
-});
+const toRequest = (f: Form, addon: boolean, language: string) => {
+  const definitionId = f.type.startsWith('def:') ? f.type.slice(4) : null;
+  return {
+    name: f.name,
+    ...(definitionId ? { definitionId } : { type: f.type, definitionId: null }),
+    format: f.format,
+    frequency: f.frequency,
+    recipients: f.recipients.split(/[,;\s]+/).filter(Boolean),
+    parameters: { projectId: f.projectId || undefined, frameworkId: f.frameworkId || undefined, language: f.language || language },
+    ...(addon ? { attachFile: f.attachFile } : {}),
+  };
+};
 
-function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, onCancel }: {
+function ScheduleForm({ initial, options, definitions, language, saving, error, submitLabel, onSubmit, onCancel }: {
   initial: Form;
   options?: ReportOptions;
+  definitions: Definition[];
+  /** Used when the schedule has no language of its own yet. */
+  language: string;
   saving: boolean;
   error: string | null;
   submitLabel: string;
@@ -46,9 +58,19 @@ function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, 
   onCancel: () => void;
 }) {
   const t = useTranslations('reports');
+  const ta = useTranslations('reportsAdvanced');
   const [form, setForm] = useState<Form>(initial);
   const set = (key: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+  const addon = !!options?.addon;
+  const saved = form.type.startsWith('def:');
+  // A schedule that already sends something keeps it, even when it is not offered any more.
+  const kinds = [...new Set<string>([
+    ...REPORT_KINDS.filter((k) => options?.kinds.includes(k)),
+    ...(addon ? ADDON_KINDS.filter((k) => k !== 'AUDIT_REPORT' || options?.consolidated) : []),
+    ...(saved ? [] : [form.type]),
+  ])];
+  const kindName = (k: string) => (k === 'AUDIT_REPORT' ? t('consolidatedAudits') : t(`type.${k}`));
 
   return (
     <form className="bg-gray-50 rounded-xl p-4 space-y-3" onSubmit={(e) => { e.preventDefault(); onSubmit(form); }}>
@@ -60,8 +82,12 @@ function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, 
         <label className="block text-xs text-gray-500">
           {t('reportType')}
           <select className={cn(INPUT, 'mt-1')} value={form.type} onChange={set('type')}>
-            {/* A schedule created through the API can be of a type that is not offered here: it keeps it. */}
-            {[...new Set<string>([...REPORT_KINDS, form.type])].map((k) => <option key={k} value={k}>{t(`type.${k}`)}</option>)}
+            {kinds.map((k) => <option key={k} value={k}>{kindName(k)}</option>)}
+            {(addon || saved) && definitions.length > 0 && (
+              <optgroup label={ta('savedTitle')}>
+                {definitions.map((def) => <option key={def.id} value={`def:${def.id}`}>{def.name}</option>)}
+              </optgroup>
+            )}
           </select>
         </label>
         <label className="block text-xs text-gray-500">
@@ -76,6 +102,9 @@ function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, 
             {FREQUENCIES.map((f) => <option key={f} value={f}>{t(`freq.${f}`)}</option>)}
           </select>
         </label>
+        {/* A saved report carries its own filters. */}
+        {!saved && (
+          <>
         <label className="block text-xs text-gray-500">
           {t('project')}
           <select className={cn(INPUT, 'mt-1')} value={form.projectId} onChange={set('projectId')}>
@@ -90,10 +119,24 @@ function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, 
             {options?.frameworks.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </label>
+          </>
+        )}
+        <label className="block text-xs text-gray-500">
+          {t('documentLanguage')}
+          <select className={cn(INPUT, 'mt-1')} value={form.language || language} onChange={set('language')}>
+            {locales.map((l) => <option key={l} value={l}>{localeNames[l]}</option>)}
+          </select>
+        </label>
       </div>
       <label className="block text-xs text-gray-500">
         {t('recipients')}
         <input className={cn(INPUT, 'mt-1')} value={form.recipients} onChange={set('recipients')} placeholder={t('recipientsExample')} />
+      </label>
+      <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+        <input type="checkbox" checked={form.attachFile} disabled={!addon}
+          onChange={(e) => setForm((f) => ({ ...f, attachFile: e.target.checked }))} />
+        {ta('attachFile')}
+        {!addon && <span className="text-xs text-gray-400">({ta('addonOnly')})</span>}
       </label>
       <p className="text-xs text-gray-400">{t('schedulePeriodNote')}</p>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
@@ -110,8 +153,15 @@ function ScheduleForm({ initial, options, saving, error, submitLabel, onSubmit, 
   );
 }
 
-export function SchedulesPanel({ options, canWrite }: { options?: ReportOptions; canWrite: boolean }) {
+export function SchedulesPanel({ options, definitions, language, canWrite }: {
+  options?: ReportOptions;
+  definitions: Definition[];
+  language: string;
+  canWrite: boolean;
+}) {
   const t = useTranslations('reports');
+  const ta = useTranslations('reportsAdvanced');
+  const addon = !!options?.addon;
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Schedule | null>(null);
@@ -130,7 +180,10 @@ export function SchedulesPanel({ options, canWrite }: { options?: ReportOptions;
   const onActionError = async (e: unknown) => setNotice({ ok: false, text: (await errorMessage(e)) ?? t('actionFailed') });
 
   const save = useMutation({
-    mutationFn: (form: Form) => (editing ? reportsApi.updateSchedule(editing.id, toRequest(form)) : reportsApi.createSchedule(toRequest(form))),
+    mutationFn: (form: Form) => {
+      const request = toRequest(form, addon, language);
+      return editing ? reportsApi.updateSchedule(editing.id, request) : reportsApi.createSchedule(request);
+    },
     onSuccess: () => { refresh(); close(); },
     onError: onFormError,
   });
@@ -150,7 +203,8 @@ export function SchedulesPanel({ options, canWrite }: { options?: ReportOptions;
     onSuccess: (r: { status: string; recipients: number; sent: number; emailConfigured: boolean }) => {
       refresh();
       qc.invalidateQueries({ queryKey: ['reports', 'list'] });
-      if (r.status !== 'READY') setNotice({ ok: false, text: t('runFailed') });
+      if (r.status === 'SKIPPED') setNotice({ ok: false, text: t('runSkipped') });
+      else if (r.status !== 'READY') setNotice({ ok: false, text: t('runFailed') });
       else if (!r.recipients) setNotice({ ok: true, text: t('runNoRecipients') });
       else if (!r.emailConfigured) setNotice({ ok: false, text: t('runNoEmail') });
       else setNotice({ ok: r.sent === r.recipients, text: t('runSent', { sent: r.sent, total: r.recipients }) });
@@ -164,11 +218,18 @@ export function SchedulesPanel({ options, canWrite }: { options?: ReportOptions;
       options?.frameworks.find((f) => f.id === s.parameters?.frameworkId)?.name,
     ].filter(Boolean).join(' · ');
 
+  const contentOf = (s: Schedule) => {
+    if (s.definitionId) return definitions.find((def) => def.id === s.definitionId)?.name ?? ta('removedReport');
+    return s.type === 'AUDIT_REPORT' ? t('consolidatedAudits') : t(`type.${s.type}`);
+  };
+
   const form = (initial: Form, submitLabel: string) => (
     <ScheduleForm
       key={editing?.id ?? 'new'}
       initial={initial}
       options={options}
+      definitions={definitions}
+      language={language}
       saving={save.isPending}
       error={formError}
       submitLabel={submitLabel}
@@ -215,9 +276,10 @@ export function SchedulesPanel({ options, canWrite }: { options?: ReportOptions;
           {schedules.map((s) => editing?.id === s.id ? (
             <li key={s.id}>
               {form({
-                name: s.name, type: s.type, format: s.format, frequency: s.frequency,
+                name: s.name, type: s.definitionId ? `def:${s.definitionId}` : s.type, format: s.format, frequency: s.frequency,
                 recipients: s.recipients.join(', '),
                 projectId: s.parameters?.projectId ?? '', frameworkId: s.parameters?.frameworkId ?? '',
+                language: s.parameters?.language ?? '', attachFile: s.attachFile,
               }, t('saveChanges'))}
             </li>
           ) : (
@@ -225,8 +287,9 @@ export function SchedulesPanel({ options, canWrite }: { options?: ReportOptions;
               <div className="min-w-0">
                 <p className="text-sm font-medium text-gray-900">{s.name}</p>
                 <p className="text-xs text-gray-500">
-                  {t(`type.${s.type}`)} · {FORMAT_LABEL[s.format]} · {t(`freq.${s.frequency}`)}
+                  {contentOf(s)} · {FORMAT_LABEL[s.format]} · {t(`freq.${s.frequency}`)}
                   {scopeOf(s) && ` · ${scopeOf(s)}`}
+                  {s.attachFile && ` · ${ta('attached')}`}
                 </p>
                 <p className="text-xs text-gray-400">
                   {s.isActive ? t('nextRun', { date: formatDate(s.nextRunAt) }) : t('paused')}

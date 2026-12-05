@@ -33,7 +33,7 @@ export const PAGES: PageEntry[] = [
   { href: '/capa', title: 'CAPA — Ações corretivas e preventivas', group: 'Auditoria & Garantia', keywords: 'corretiva preventiva não conformidades causa raiz ações de melhoria corrective preventive' },
   { href: '/policies', title: 'Políticas', group: 'Políticas & Relatórios', keywords: 'policy procedimentos normas regulamentos documentos versões aprovação revisão anexos word manual' },
   { href: '/signatures', title: 'Assinaturas', group: 'Políticas & Relatórios', keywords: 'assinar aceitação política de IA evidência assinada comprovativo quem falta ISO 42001 signature acknowledgment' },
-  { href: '/reports', title: 'Relatórios', group: 'Políticas & Relatórios', keywords: 'reports exportar pdf excel board reports relatório de conformidade agendar histórico mapa de calor resumo executivo lacunas de evidência registo de riscos' },
+  { href: '/reports', title: 'Relatórios', group: 'Políticas & Relatórios', keywords: 'reports exportar pdf excel board reports relatório de conformidade agendar histórico mapa de calor resumo executivo lacunas de evidência registo de riscos board pack painel executivo declaração de aplicabilidade fornecedores políticas aceitações rgpd incidentes à medida' },
   { href: '/reports/time-report', title: 'Relatório de Tempo', group: 'Políticas & Relatórios', keywords: 'horas registo de tempo time tracking consultores faturação' },
   { href: '/unified-controls', title: 'Biblioteca Unificada de Controlos', group: 'Controlos Unificados', keywords: 'controlos unified controls mapeamento frameworks iso 27001 nis2 dora reutilização' },
   { href: '/governance/controls', title: 'Control Library', group: 'Controlos Unificados', keywords: 'biblioteca de controlos catálogo requisitos' },
