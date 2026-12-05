@@ -5005,15 +5005,15 @@
       "new": "New Meeting",
       "edit": "Edit Meeting",
       "types": {
-        "ORDINARIA": "Ordinary Meeting",
-        "EXTRAORDINARIA": "Extraordinary Meeting",
-        "COMISSAO": "Committee"
+        "ORDINARY": "Ordinary Meeting",
+        "EXTRAORDINARY": "Extraordinary Meeting",
+        "COMMITTEE": "Committee"
       },
       "statuses": {
-        "AGENDADA": "Scheduled",
-        "EM_CURSO": "In Progress",
-        "CONCLUIDA": "Completed",
-        "CANCELADA": "Cancelled"
+        "SCHEDULED": "Scheduled",
+        "IN_PROGRESS": "In Progress",
+        "COMPLETED": "Completed",
+        "CANCELLED": "Cancelled"
       },
       "agenda": "Agenda",
       "minutes": "Minutes",
@@ -5035,6 +5035,9 @@
       "saveChanges": "Save changes",
       "create": "Create meeting",
       "join": "Join meeting",
+      "markInProgress": "Mark as in progress",
+      "markCompleted": "Mark as completed",
+      "reopen": "Reopen meeting",
       "noAgenda": "No agenda items defined.",
       "agendaHint": "Click an item to mark it as discussed",
       "lastSaved": "Last saved: {date}",
@@ -5050,9 +5053,9 @@
       "quorumSummary": "{present} present of {invited, plural, one {# invitee} other {# invitees}} (minimum: {required})",
       "noInvitees": "No invitees recorded.",
       "attendanceStatus": {
-        "PRESENTE": "Present",
-        "REMOTO": "Remote",
-        "AUSENTE": "Absent"
+        "PRESENT": "Present",
+        "REMOTE": "Remote",
+        "ABSENT": "Absent"
       },
       "videoconference": "Video conference",
       "invitedLabel": "{count, plural, one {invitee} other {invitees}}",
@@ -5060,12 +5063,18 @@
       "noQuorum": "No quorum",
       "decisionsCount": "{count, plural, one {# decision} other {# decisions}}",
       "minutesAvailable": "Minutes available",
-      "viewDetail": "View details"
+      "viewDetail": "View details",
+      "confirmDelete": "Delete the meeting “{title}”, with its minutes, attendance and decisions? It will be gone for the whole organisation.",
+      "confirmDeleteDecision": "Delete this decision? It will be gone for the whole organisation.",
+      "minutesChanged": "Someone else saved the minutes in the meantime.",
+      "loadCurrentMinutes": "Load the current version",
+      "confirmLoadMinutes": "What you typed and did not save will be replaced by the current version. Continue?"
     },
     "decisionStatus": {
-      "PENDENTE": "Pending",
-      "EM_CURSO": "In progress",
-      "CONCLUIDA": "Completed"
+      "PENDING": "Pending",
+      "IN_PROGRESS": "In progress",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
     },
     "actionType": {
       "APPROVAL": "Approval",
@@ -5109,10 +5118,10 @@
       "addAction": "Add action / approval"
     },
     "meetings": {
-      "localData": "local data — meetings are stored in this browser",
       "emptyStatus": "No meetings with status \"{status}\"",
       "empty": "No scheduled meetings",
-      "createFirst": "Create first meeting"
+      "createFirst": "Create first meeting",
+      "loadError": "The meetings could not be loaded."
     },
     "memberForm": {
       "fullName": "Full name *",
@@ -5127,6 +5136,19 @@
       "type": "Action type",
       "titlePlaceholder": "E.g. Approval of the NIS2 security policy",
       "framework": "Framework"
+    },
+    "saveError": "It could not be saved. Please try again.",
+    "localImport": {
+      "title": "{count, plural, one {# meeting stored only in this browser} other {# meetings stored only in this browser}}",
+      "explanation": "Other users cannot see them. If they belong to the organisation “{organization}”, import them. A copy stays in this browser.",
+      "readOnly": "Other users cannot see them and your account cannot import them. Download a copy or ask for write access to governance.",
+      "decisions": "{count, plural, =0 {no decisions} one {# decision} other {# decisions}}",
+      "import": "Import",
+      "download": "Download a copy",
+      "confirm": "{count, plural, one {Import # meeting} other {Import # meetings}} into the organisation “{organization}”?",
+      "done": "{imported, plural, =0 {No new meeting imported.} one {# meeting imported.} other {# meetings imported.}}",
+      "existing": "{count, plural, one {# had already been imported.} other {# had already been imported.}}",
+      "failed": "{count, plural, one {# was not imported and is still stored in this browser:} other {# were not imported and are still stored in this browser:}}"
     }
   },
   "diagnostic": {

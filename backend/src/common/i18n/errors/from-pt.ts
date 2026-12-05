@@ -462,4 +462,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
   'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
   'Para o seu próprio 2FA use a página de Segurança': ['For your own 2FA use the Security page', 'Para su propio 2FA use la página de Seguridad', 'Pour votre propre 2FA, utilisez la page Sécurité'],
+  'Convidados deve ser uma lista': ['Invitees must be a list', 'Los invitados deben ser una lista', 'Les invités doivent être une liste'],
+  'Membro inválido (não pertence à organização)': ['Invalid member (does not belong to the organisation)', 'Miembro no válido (no pertenece a la organización)', 'Membre non valide (n’appartient pas à l’organisation)'],
+  'A ata foi alterada por outra pessoa. Carregue a versão atual antes de guardar.': ['Someone else changed the minutes. Load the current version before saving.', 'Otra persona ha modificado el acta. Cargue la versión actual antes de guardar.', 'Une autre personne a modifié le procès-verbal. Chargez la version actuelle avant d’enregistrer.'],
 };

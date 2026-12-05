@@ -156,6 +156,30 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.39',
+    date: '2026-12-04',
+    title: 'Órgão de Gestão: reuniões e decisões guardadas para toda a organização',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'As reuniões, atas, presenças e decisões ficam guardadas na plataforma: são as mesmas em qualquer computador e para todos os utilizadores da organização. Antes ficavam apenas no browser de quem as escrevia.',
+          'As reuniões que ainda estejam num browser aparecem na página Órgão de Gestão, com um botão para as importar e outro para descarregar uma cópia.',
+          'Editar uma reunião deixa de alterar a hora marcada.',
+          'No separador Membros, quem só pode consultar deixa de ver os botões de adicionar e reconhecer, e uma gravação que falhe passa a mostrar uma mensagem.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'As decisões podem ser editadas e eliminadas, e eliminar pede confirmação.',
+          'Se outra pessoa guardar a ata enquanto a está a escrever, é avisado antes de a substituir.',
+          'Cada reunião pode ser marcada como «Em curso» ou «Concluída», e reaberta; o quórum aparece nas reuniões concluídas.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.38',
     date: '2026-12-04',
     title: 'Descarga de evidências e anexos',

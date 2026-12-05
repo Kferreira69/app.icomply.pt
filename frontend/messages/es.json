@@ -5005,15 +5005,15 @@
       "new": "Nueva Reunión",
       "edit": "Editar Reunión",
       "types": {
-        "ORDINARIA": "Reunión Ordinaria",
-        "EXTRAORDINARIA": "Reunión Extraordinaria",
-        "COMISSAO": "Comité"
+        "ORDINARY": "Reunión Ordinaria",
+        "EXTRAORDINARY": "Reunión Extraordinaria",
+        "COMMITTEE": "Comité"
       },
       "statuses": {
-        "AGENDADA": "Programada",
-        "EM_CURSO": "En Curso",
-        "CONCLUIDA": "Completada",
-        "CANCELADA": "Cancelada"
+        "SCHEDULED": "Programada",
+        "IN_PROGRESS": "En Curso",
+        "COMPLETED": "Completada",
+        "CANCELLED": "Cancelada"
       },
       "agenda": "Agenda",
       "minutes": "Acta",
@@ -5035,6 +5035,9 @@
       "saveChanges": "Guardar cambios",
       "create": "Crear reunión",
       "join": "Entrar en la reunión",
+      "markInProgress": "Marcar en curso",
+      "markCompleted": "Marcar como completada",
+      "reopen": "Reabrir la reunión",
       "noAgenda": "No hay puntos del orden del día definidos.",
       "agendaHint": "Haga clic en un punto para marcarlo como tratado",
       "lastSaved": "Último guardado: {date}",
@@ -5050,9 +5053,9 @@
       "quorumSummary": "{present, plural, one {# presente} other {# presentes}} de {invited, plural, one {# convocado} other {# convocados}} (mínimo: {required})",
       "noInvitees": "No hay convocados registrados.",
       "attendanceStatus": {
-        "PRESENTE": "Presente",
-        "REMOTO": "Remoto",
-        "AUSENTE": "Ausente"
+        "PRESENT": "Presente",
+        "REMOTE": "Remoto",
+        "ABSENT": "Ausente"
       },
       "videoconference": "Videoconferencia",
       "invitedLabel": "{count, plural, one {convocado} other {convocados}}",
@@ -5060,12 +5063,18 @@
       "noQuorum": "Sin quórum",
       "decisionsCount": "{count, plural, one {# decisión} other {# decisiones}}",
       "minutesAvailable": "Acta disponible",
-      "viewDetail": "Ver detalle"
+      "viewDetail": "Ver detalle",
+      "confirmDelete": "¿Eliminar la reunión «{title}», con el acta, la asistencia y las decisiones? Dejará de existir para toda la organización.",
+      "confirmDeleteDecision": "¿Eliminar esta decisión? Dejará de existir para toda la organización.",
+      "minutesChanged": "Otra persona ha guardado el acta entretanto.",
+      "loadCurrentMinutes": "Cargar la versión actual",
+      "confirmLoadMinutes": "El texto que ha escrito y no ha guardado se sustituirá por la versión actual. ¿Continuar?"
     },
     "decisionStatus": {
-      "PENDENTE": "Pendiente",
-      "EM_CURSO": "En curso",
-      "CONCLUIDA": "Completada"
+      "PENDING": "Pendiente",
+      "IN_PROGRESS": "En curso",
+      "COMPLETED": "Completada",
+      "CANCELLED": "Cancelada"
     },
     "actionType": {
       "APPROVAL": "Aprobación",
@@ -5109,10 +5118,10 @@
       "addAction": "Añadir acción / aprobación"
     },
     "meetings": {
-      "localData": "datos locales — las reuniones se guardan en el navegador",
       "emptyStatus": "No hay reuniones con el estado \"{status}\"",
       "empty": "No hay reuniones programadas",
-      "createFirst": "Crear la primera reunión"
+      "createFirst": "Crear la primera reunión",
+      "loadError": "No se han podido cargar las reuniones."
     },
     "memberForm": {
       "fullName": "Nombre completo *",
@@ -5127,6 +5136,19 @@
       "type": "Tipo de acción",
       "titlePlaceholder": "Ej.: Aprobación de la política de seguridad NIS2",
       "framework": "Marco normativo"
+    },
+    "saveError": "No se ha podido guardar. Inténtelo de nuevo.",
+    "localImport": {
+      "title": "{count, plural, one {# reunión guardada solo en este navegador} other {# reuniones guardadas solo en este navegador}}",
+      "explanation": "Los demás usuarios no las ven. Si pertenecen a la organización «{organization}», impórtelas. Queda una copia en este navegador.",
+      "readOnly": "Los demás usuarios no las ven y su cuenta no permite importarlas. Descargue una copia o pida acceso de escritura a gobernanza.",
+      "decisions": "{count, plural, =0 {sin decisiones} one {# decisión} other {# decisiones}}",
+      "import": "Importar",
+      "download": "Descargar copia",
+      "confirm": "¿{count, plural, one {Importar # reunión} other {Importar # reuniones}} a la organización «{organization}»?",
+      "done": "{imported, plural, =0 {No se ha importado ninguna reunión nueva.} one {# reunión importada.} other {# reuniones importadas.}}",
+      "existing": "{count, plural, one {# ya se había importado.} other {# ya se habían importado.}}",
+      "failed": "{count, plural, one {# no se ha importado y sigue guardada en este navegador:} other {# no se han importado y siguen guardadas en este navegador:}}"
     }
   },
   "diagnostic": {

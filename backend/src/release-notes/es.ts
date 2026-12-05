@@ -75,6 +75,22 @@ export const RELEASES_ES: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.39': {
+    title: "Órgano de dirección: reuniones y decisiones guardadas para toda la organización",
+    items: [
+      [
+        "Las reuniones, actas, asistencia y decisiones se guardan en la plataforma: son las mismas en cualquier ordenador y para todos los usuarios de la organización. Antes quedaban solo en el navegador de quien las escribía.",
+        "Las reuniones que todavía estén en un navegador aparecen en la página Órgano de dirección, con un botón para importarlas y otro para descargar una copia.",
+        "Editar una reunión ya no cambia la hora fijada.",
+        "En la pestaña Miembros, quien solo puede consultar ya no ve los botones de añadir y confirmar, y un guardado que falla muestra ahora un mensaje.",
+      ],
+      [
+        "Las decisiones se pueden editar y eliminar, y al eliminar se pide confirmación.",
+        "Si otra persona guarda el acta mientras usted la escribe, se le avisa antes de sustituirla.",
+        "Cada reunión puede marcarse como en curso o completada, y reabrirse; el quórum aparece en las reuniones completadas.",
+      ],
+    ],
+  },
   '2026.12.38': {
     title: 'Descarga de evidencias y adjuntos',
     items: [
