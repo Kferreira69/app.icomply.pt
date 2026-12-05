@@ -51,12 +51,6 @@ function getDoraClassification(score: number): { labelKey: string; color: string
   return             { labelKey: 'level.insufficient', color: 'text-red-700',    bg: 'bg-red-50' };
 }
 
-function getIctRiskScore(openIncidents: number, majorIncidents: number, overdueTests: number): number {
-  // Higher = worse risk. Normalised 0-100.
-  const rawRisk = (majorIncidents * 20) + (openIncidents * 5) + (overdueTests * 10);
-  return Math.min(100, rawRisk);
-}
-
 function getRiskLabel(riskScore: number): { labelKey: string; color: string; bg: string } {
   if (riskScore === 0)  return { labelKey: 'riskBand.low',     color: 'text-green-700',  bg: 'bg-green-50' };
   if (riskScore < 20)  return { labelKey: 'riskBand.reduced', color: 'text-blue-700',   bg: 'bg-blue-50' };
@@ -65,27 +59,32 @@ function getRiskLabel(riskScore: number): { labelKey: string; color: string; bg:
   return                { labelKey: 'riskBand.critical', color: 'text-red-700',    bg: 'bg-red-50' };
 }
 
+// Card of an indicator there is nothing to base on (or that has not arrived yet).
+const NO_INDICATOR = { labelKey: null, color: 'text-gray-500', bg: 'bg-white' };
+
 // ── Score Ring ────────────────────────────────────────────────
 
-function ScoreRing({ score, label }: { score: number; label: string }) {
+function ScoreRing({ score, label }: { score: number | null; label: string }) {
   const r = 36;
   const circ = 2 * Math.PI * r;
-  const fill = (score / 100) * circ;
-  const color = score >= 80 ? '#22c55e' : score >= 60 ? '#f59e0b' : score >= 40 ? '#f97316' : '#ef4444';
+  const fill = ((score ?? 0) / 100) * circ;
+  const color = score === null ? '#9ca3af' : score >= 80 ? '#22c55e' : score >= 60 ? '#f59e0b' : score >= 40 ? '#f97316' : '#ef4444';
 
   return (
     <div className="flex flex-col items-center">
       <svg width="96" height="96" viewBox="0 0 96 96">
         <circle cx="48" cy="48" r={r} fill="none" stroke="#e5e7eb" strokeWidth="8" />
-        <circle
-          cx="48" cy="48" r={r}
-          fill="none" stroke={color} strokeWidth="8"
-          strokeDasharray={`${fill} ${circ - fill}`}
-          strokeLinecap="round"
-          transform="rotate(-90 48 48)"
-        />
+        {score !== null && (
+          <circle
+            cx="48" cy="48" r={r}
+            fill="none" stroke={color} strokeWidth="8"
+            strokeDasharray={`${fill} ${circ - fill}`}
+            strokeLinecap="round"
+            transform="rotate(-90 48 48)"
+          />
+        )}
         <text x="48" y="53" textAnchor="middle" fontSize="18" fontWeight="bold" fill={color}>
-          {score}
+          {score ?? '—'}
         </text>
       </svg>
       <span className="text-xs text-gray-500 mt-1">{label}</span>
@@ -432,6 +431,11 @@ export default function DoraPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['dora-tests'] }); qc.invalidateQueries({ queryKey: ['dora-dashboard'] }); setTestModal({ open: false }); },
   });
 
+  // null: the organisation has nothing to base the indicator on. While the answer has
+  // not arrived (or failed) the cards show a dash, never a number.
+  const complianceScore: number | null = dashboard?.complianceScore ?? null;
+  const ictRiskScore: number | null = dashboard?.ictRiskScore ?? null;
+
   const handleSaveIncident = (data: any) => {
     if (incidentModal.incident) updateIncident.mutate({ id: incidentModal.incident.id, data });
     else createIncident.mutate(data);
@@ -489,13 +493,13 @@ export default function DoraPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             <div className="md:col-span-1 bg-white rounded-xl border p-4 flex items-center justify-center">
-              <ScoreRing score={dashboard?.complianceScore ?? 0} label={t('complianceScore')} />
+              <ScoreRing score={complianceScore} label={t('complianceScore')} />
             </div>
             {[
-              { label: t('openIncidents'),   value: dashboard?.openIncidents ?? 0,       icon: AlertCircle, color: 'text-red-600',   bg: 'bg-red-50' },
-              { label: t('majorIncidents'),  value: dashboard?.majorIncidents ?? 0,      icon: Zap,         color: 'text-orange-600', bg: 'bg-orange-50' },
-              { label: t('upcomingTests'),   value: dashboard?.upcomingTestsCount ?? 0,  icon: Shield,      color: 'text-blue-600',   bg: 'bg-blue-50' },
-              { label: t('overdueTests'),    value: dashboard?.overdueTests ?? 0,        icon: Clock,       color: 'text-amber-600',  bg: 'bg-amber-50' },
+              { label: t('openIncidents'),   value: dashboard?.openIncidents ?? '—',       icon: AlertCircle, color: 'text-red-600',   bg: 'bg-red-50' },
+              { label: t('majorIncidents'),  value: dashboard?.majorIncidents ?? '—',      icon: Zap,         color: 'text-orange-600', bg: 'bg-orange-50' },
+              { label: t('upcomingTests'),   value: dashboard?.upcomingTestsCount ?? '—',  icon: Shield,      color: 'text-blue-600',   bg: 'bg-blue-50' },
+              { label: t('overdueTests'),    value: dashboard?.overdueTests ?? '—',        icon: Clock,       color: 'text-amber-600',  bg: 'bg-amber-50' },
             ].map(({ label, value, icon: Icon, color, bg }) => (
               <div key={label} className="bg-white rounded-xl border p-4">
                 <div className={cn('p-2 rounded-lg w-fit mb-3', bg)}>
@@ -511,8 +515,7 @@ export default function DoraPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* DORA Classification level */}
             {(() => {
-              const score = dashboard?.complianceScore ?? 0;
-              const cls = getDoraClassification(score);
+              const cls = complianceScore === null ? NO_INDICATOR : getDoraClassification(complianceScore);
               return (
                 <div className={`rounded-xl p-4 border flex items-center gap-4 ${cls.bg}`}>
                   <div className="p-2 bg-white/60 rounded-lg">
@@ -520,8 +523,12 @@ export default function DoraPage() {
                   </div>
                   <div>
                     <p className="text-xs text-gray-500 font-medium">{t('doraLevel')}</p>
-                    <p className={`text-lg font-bold ${cls.color}`}>{t(cls.labelKey)}</p>
-                    <p className="text-xs text-gray-500">{t('scoreOf100', { score })}</p>
+                    <p className={`text-lg font-bold ${cls.color}`}>
+                      {cls.labelKey ? t(cls.labelKey) : dashboard ? t('noData') : '—'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {complianceScore !== null ? t('scoreOf100', { score: complianceScore }) : dashboard && t('noScoreHint')}
+                    </p>
                   </div>
                 </div>
               );
@@ -529,12 +536,7 @@ export default function DoraPage() {
 
             {/* ICT Risk Score */}
             {(() => {
-              const riskScore = getIctRiskScore(
-                dashboard?.openIncidents ?? 0,
-                dashboard?.majorIncidents ?? 0,
-                dashboard?.overdueTests ?? 0,
-              );
-              const risk = getRiskLabel(riskScore);
+              const risk = ictRiskScore === null ? NO_INDICATOR : getRiskLabel(ictRiskScore);
               return (
                 <div className={`rounded-xl p-4 border flex items-center gap-4 ${risk.bg}`}>
                   <div className="p-2 bg-white/60 rounded-lg">
@@ -542,8 +544,12 @@ export default function DoraPage() {
                   </div>
                   <div>
                     <p className="text-xs text-gray-500 font-medium">{t('ictRisk')}</p>
-                    <p className={`text-lg font-bold ${risk.color}`}>{t(risk.labelKey)}</p>
-                    <p className="text-xs text-gray-500">{t('indexOf100', { score: riskScore })}</p>
+                    <p className={`text-lg font-bold ${risk.color}`}>
+                      {risk.labelKey ? t(risk.labelKey) : dashboard ? t('noData') : '—'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {ictRiskScore !== null ? t('indexOf100', { score: ictRiskScore }) : dashboard && t('noRiskHint')}
+                    </p>
                   </div>
                 </div>
               );
@@ -627,14 +633,13 @@ export default function DoraPage() {
             <h3 className="font-semibold text-gray-900 mb-3">{t('pillarsTitle')}</h3>
             <div className="grid md:grid-cols-5 gap-3">
               {[
-                { label: t('pillar1'), art: 'Art. 5-16', done: true }, // i18n-ignore
-                { label: t('pillar2'), art: 'Art. 17-23', done: true }, // i18n-ignore
-                { label: t('pillar3'), art: 'Art. 24-27', done: true }, // i18n-ignore
-                { label: t('pillar4'), art: 'Art. 28-44', done: false }, // i18n-ignore
-                { label: t('pillar5'), art: 'Art. 45-49', done: false }, // i18n-ignore
-              ].map(({ label, art, done }) => (
-                <div key={art} className={cn('rounded-lg p-3 border text-center', done ? 'bg-white border-green-200' : 'bg-white/50 border-gray-200')}>
-                  <CheckCircle className={cn('w-5 h-5 mx-auto mb-1', done ? 'text-green-500' : 'text-gray-300')} />
+                { label: t('pillar1'), art: 'Art. 5-16' }, // i18n-ignore
+                { label: t('pillar2'), art: 'Art. 17-23' }, // i18n-ignore
+                { label: t('pillar3'), art: 'Art. 24-27' }, // i18n-ignore
+                { label: t('pillar4'), art: 'Art. 28-44' }, // i18n-ignore
+                { label: t('pillar5'), art: 'Art. 45-49' }, // i18n-ignore
+              ].map(({ label, art }) => (
+                <div key={art} className="rounded-lg p-3 border border-purple-100 bg-white text-center">
                   <p className="text-xs font-medium text-gray-800">{label}</p>
                   <p className="text-xs text-gray-500">{art}</p>
                 </div>

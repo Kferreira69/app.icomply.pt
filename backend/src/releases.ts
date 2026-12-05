@@ -60,6 +60,21 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.46',
+    date: '2026-12-05',
+    title: 'DORA: sem registos, sem pontuação',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Sem testes de resiliência registados, o ecrã DORA deixa de mostrar uma pontuação e um nível: passa a indicar «Sem dados».',
+          'Sem incidentes nem testes registados, o risco TIC indica «Sem dados» em vez de «Baixo».',
+          'Os cinco pilares DORA deixam de aparecer com marcas de concluído, que eram iguais para todas as organizações.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.45',
     date: '2026-12-04',
     title: 'Regulamento de IA sem entradas repetidas',
