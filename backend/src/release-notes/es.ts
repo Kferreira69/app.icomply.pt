@@ -84,7 +84,7 @@ export const RELEASES_ES: ReleaseTexts = {
   '2026.12.33': {
     title: "Recepción de datos en iGuard",
     items: [
-      ["Los datos enviados a iGuard con el token de una sonda de red o de un dispositivo ya se admiten; antes siempre se rechazaban."],
+      ["Los datos enviados a iGuard con el token de una sonda de red o de un dispositivo ya se admiten; antes siempre se rechazaban.", "iGuard, Estadísticas: los porcentajes de las comprobaciones ya no pueden aparecer por encima del 100 %."],
       ["El token de una sonda de red ya solo se muestra a quien puede gestionar iGuard, y los datos recibidos se comprueban con más rigor."],
     ],
   },

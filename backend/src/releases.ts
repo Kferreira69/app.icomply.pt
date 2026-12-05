@@ -167,6 +167,7 @@ export const RELEASES: Release[] = [
         kind: 'corrigido',
         items: [
           'Os dados enviados ao iGuard com o token de uma sonda de rede ou de um dispositivo passam a ser aceites; antes eram sempre recusados.',
+          'iGuard, Estatísticas: as percentagens das verificações deixam de poder aparecer acima dos 100%.',
         ],
       },
       {

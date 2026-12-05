@@ -400,8 +400,6 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
     { label: t('kpiNonCompliant'), value: stats.nonCompliant, color: 'text-red-700', bg: 'bg-red-50 border-red-200' },
   ];
 
-  const totalForPct = stats.active || 1;
-
   return (
     <div className="space-y-6">
       {/* KPI cards */}
@@ -419,7 +417,8 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 space-y-4">
           <h3 className="font-semibold text-gray-900 text-sm">{t('complianceChecks')}</h3>
           {checks.map(c => {
-            const pct = Math.round(((stats.checkStats?.[c.key] ?? 0) / totalForPct) * 100);
+            // already the percentage of the active devices (IGuardService.getOrgStats)
+            const pct = stats.checkStats?.[c.key] ?? 0;
             return <ProgressBar key={c.key} label={c.label} pct={pct} />;
           })}
           <p className="text-xs text-gray-400 pt-1">

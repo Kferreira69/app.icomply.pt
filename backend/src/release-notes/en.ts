@@ -84,7 +84,7 @@ export const RELEASES_EN: ReleaseTexts = {
   '2026.12.33': {
     title: "Data received by iGuard",
     items: [
-      ["Data sent to iGuard with the token of a network probe or of a device is now accepted; before, it was always refused."],
+      ["Data sent to iGuard with the token of a network probe or of a device is now accepted; before, it was always refused.", "iGuard, Statistics: the percentages of the checks can no longer show above 100%."],
       ["The token of a network probe is now shown only to those who can manage iGuard, and the data received is checked more strictly."],
     ],
   },
