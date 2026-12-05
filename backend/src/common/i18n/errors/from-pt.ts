@@ -201,6 +201,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Conteúdo da avaliação inválido': ['Invalid assessment content', 'Contenido de la evaluación no válido', 'Contenu de l’analyse non valide'],
   'Após as medidas indique a probabilidade e a gravidade, ou nenhuma das duas': ['After the measures, provide both likelihood and severity, or neither', 'Después de las medidas, indique la probabilidad y la gravedad, o ninguna de las dos', 'Après les mesures, indiquez la probabilité et la gravité, ou aucune des deux'],
   'O fim da utilização não pode ser antes do início': ['The end of use cannot be before the start', 'El fin de la utilización no puede ser anterior al inicio', 'La fin d’utilisation ne peut pas précéder le début'],
+  'Este incidente já foi escalado para o DORA': ['This incident has already been escalated to DORA', 'Este incidente ya se ha escalado a DORA', 'Cet incident a déjà été escaladé vers DORA'],
   'Corpo do pedido inválido': ['Invalid request body', 'Cuerpo de la petición no válido', 'Corps de la requête non valide'],
   'Disponível com o add-on FRIA Engine.': ['Available with the FRIA Engine add-on.', 'Disponible con el add-on FRIA Engine.', 'Disponible avec le module FRIA Engine.'],
   'Avaliação não encontrada': ['Assessment not found', 'Evaluación no encontrada', 'Analyse introuvable'],

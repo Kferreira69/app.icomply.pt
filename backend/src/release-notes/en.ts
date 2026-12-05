@@ -58,6 +58,17 @@ export const RELEASES_EN: ReleaseTexts = {
       ['Stronger protection of access to stored files.'],
     ],
   },
+  '2026.12.37': {
+    title: "Escalating IT incidents to DORA",
+    items: [
+      [
+        "ITSM: every incident has an \"Escalate to DORA\" button, for those who can write in both the ITSM and DORA modules.",
+        "The DORA incident takes its severity from the priority (P1 and P2: Major; P3: Significant; P4: Minor), an initial category and the affected system. Check them in the DORA module.",
+        "The list shows which incidents were already escalated, and the same incident is not escalated twice.",
+      ],
+      ["API: escalating an IT incident to the DORA incident register no longer fails."],
+    ],
+  },
   '2026.12.34': {
     title: "Texts can be corrected without waiting for a new version",
     items: [

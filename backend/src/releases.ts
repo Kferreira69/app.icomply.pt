@@ -122,6 +122,25 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.37',
+    date: '2026-12-04',
+    title: 'Escalar incidentes de TI para o DORA',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'ITSM: cada incidente tem o botão «Escalar para DORA», para quem pode escrever nos módulos ITSM e DORA.',
+          'O incidente DORA recebe a severidade pela prioridade (P1 e P2: Major; P3: Significativo; P4: Menor), uma categoria inicial e o sistema afetado. Confirme-os no módulo DORA.',
+          'A lista mostra os incidentes já escalados e o mesmo incidente não é escalado duas vezes.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: ['API: a escalada de um incidente de TI para o registo de incidentes DORA deixa de falhar.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.34',
     date: '2026-12-04',
     title: 'Correção de textos sem esperar por uma nova versão',

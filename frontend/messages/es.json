@@ -3673,6 +3673,11 @@
     "loading": "Cargando..."
   },
   "itsm": {
+    "escalateToDora": "Escalar a DORA",
+    "inDora": "En DORA",
+    "escalateConfirm": "¿Escalar el incidente {id} al registro de incidentes DORA?",
+    "escalateSuccess": "Incidente {id} escalado a DORA. Confirme la severidad y la categoría.",
+    "openDora": "Abrir DORA",
     "title": "Gestión de Servicios TI",
     "subtitle": "Cambios · Incidentes · Problemas",
     "changeManagement": "Gestión de Cambios",

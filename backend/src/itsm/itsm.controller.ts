@@ -7,13 +7,17 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { ItsmService } from './itsm.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { PermissionsService } from '../permissions/permissions.service';
 
 @ApiTags('ITSM')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('itsm')
 export class ItsmController {
-  constructor(private readonly service: ItsmService) {}
+  constructor(
+    private readonly service: ItsmService,
+    private readonly permissions: PermissionsService,
+  ) {}
 
   @Get('dashboard')
   @RequireModule('itsm', 1)
@@ -88,7 +92,9 @@ export class ItsmController {
 
   @Post('incidents/:id/escalate-dora')
   @RequireModule('itsm', 2)
-  escalateToDora(@Param('id') id: string, @CurrentUser() user: any) {
+  async escalateToDora(@Param('id') id: string, @CurrentUser() user: any) {
+    // It writes in the DORA register too, so it also takes what creating an incident there takes.
+    await this.permissions.checkPermission(user.id, 'dora', 2);
     return this.service.escalateToDora(id, user.organizationId, user.id);
   }
 }
