@@ -171,6 +171,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Apenas o criador pode cancelar': ['Only the creator can cancel', 'Solo el creador puede cancelar', 'Seul le créateur peut annuler'],
   'Pedido já resolvido': ['Request already resolved', 'Solicitud ya resuelta', 'Demande déjà traitée'],
   'Projeto inválido': ['Invalid project', 'Proyecto no válido', 'Projet non valide'],
+  'A data de fim não pode ser anterior à data de início': ['The end date cannot be before the start date', 'La fecha de fin no puede ser anterior a la de inicio', 'La date de fin ne peut pas précéder la date de début'],
   'Controlo inválido': ['Invalid control', 'Control no válido', 'Mesure non valide'],
   'Código 2FA inválido': ['Invalid 2FA code', 'Código 2FA no válido', 'Code 2FA non valide'],
   '2FA não está activo': ['2FA is not enabled', 'La 2FA no está activada', 'La 2FA n’est pas activée'],

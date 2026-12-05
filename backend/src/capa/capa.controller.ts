@@ -35,6 +35,14 @@ export class CapaController {
     return this.service.findAll(orgId, status, overdue === 'true');
   }
 
+  // Fixed paths go before ':id'.
+  @Get('options')
+  @RequireModule('capa', 2)
+  @ApiOperation({ summary: 'People and findings for the CAPA forms' })
+  options(@CurrentUser('id') userId: string, @CurrentUser('organizationId') orgId: string) {
+    return this.service.options(userId, orgId);
+  }
+
   @Get(':id')
   @RequireModule('capa', 1)
   findOne(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {

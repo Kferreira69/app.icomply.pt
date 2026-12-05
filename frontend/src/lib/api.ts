@@ -282,6 +282,7 @@ export const auditsApi = {
 export const capaApi = {
   list: (params?: any) => api.get('/capa', { params }),
   get: (id: string) => api.get(`/capa/${id}`),
+  options: () => api.get('/capa/options'),
   create: (data: any) => api.post('/capa', data),
   update: (id: string, data: any) => api.patch(`/capa/${id}`, data),
 };

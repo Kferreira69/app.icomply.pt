@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { auditsApi, evidenceApi, reportsApi } from '@/lib/api';
-import { usePermissions } from '@/hooks/use-permissions';
+import { auditsApi, evidenceApi } from '@/lib/api';
 import { errorMessage, saveBlobResponse } from '@/lib/download';
 import {
   ArrowLeft, Plus, AlertTriangle, CheckCircle, Loader2, ClipboardList,
@@ -12,8 +11,13 @@ import {
   Activity,
 } from 'lucide-react';
 import { cn, formatDate, formatRelative } from '@/lib/utils';
+import { format } from 'date-fns';
 import { useForm } from 'react-hook-form';
 import Link from 'next/link';
+import { DocumentRequestDialog } from '@/components/audits/document-request-dialog';
+import { ModuleGuard } from '@/components/module-guard';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useAuditReport } from '@/components/audits/use-audit-report';
 import { useParams } from 'next/navigation';
 
 // ── Colour maps ──────────────────────────────────────────────────────────────
@@ -35,10 +39,11 @@ const FINDING_STATUS_COLORS: Record<string, string> = {
 
 // ── Progress tracker ─────────────────────────────────────────────────────────
 
-const AUDIT_STEPS = ['PLANNED', 'COLLECTING', 'IN_PROGRESS', 'REPORTING', 'COMPLETED'] as const;
+// One step per status: a step no status leads to would never light up.
+const AUDIT_STEPS = ['PLANNED', 'IN_PROGRESS', 'COMPLETED'] as const;
 
 function getStepIndex(status: string) {
-  const map: Record<string, number> = { PLANNED: 0, IN_PROGRESS: 2, COMPLETED: 4, CANCELLED: 4 };
+  const map: Record<string, number> = { PLANNED: 0, IN_PROGRESS: 1, COMPLETED: 2, CANCELLED: 2 };
   return map[status] ?? 0;
 }
 
@@ -54,10 +59,13 @@ function ProgressTracker({ status }: { status: string }) {
       </h3>
       <div className="relative flex items-start justify-between">
         {/* track */}
-        <div className="absolute top-4 left-6 right-6 h-0.5 bg-gray-200" />
         <div
-          className="absolute top-4 left-6 h-0.5 bg-blue-500 transition-all duration-500"
-          style={{ width: `calc(${(current / (AUDIT_STEPS.length - 1)) * 100}% - ${current === 0 ? 0 : current === AUDIT_STEPS.length - 1 ? 48 : 24}px)` }}
+          className="absolute top-4 h-0.5 bg-gray-200"
+          style={{ left: `${50 / AUDIT_STEPS.length}%`, right: `${50 / AUDIT_STEPS.length}%` }}
+        />
+        <div
+          className="absolute top-4 h-0.5 bg-blue-500 transition-all duration-500"
+          style={{ left: `${50 / AUDIT_STEPS.length}%`, width: `${(current / AUDIT_STEPS.length) * 100}%` }}
         />
         {AUDIT_STEPS.map((step, idx) => {
           const done = idx < current;
@@ -127,21 +135,26 @@ const EVIDENCE_STATUS_STYLES: Record<EvidenceStatus, string> = {
 
 type EvidenceFilter = 'ALL' | EvidenceStatus;
 
-function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: any[] }) {
-  const t = useTranslations('audits');
-  const tCommon = useTranslations('common');
-  const [filter, setFilter] = useState<EvidenceFilter>('ALL');
-  const [requesting, setRequesting] = useState<string | null>(null);
-
-  const controls = GENERIC_CONTROLS;
-
-  const items = controls.map(({ key, match: ctrl }) => {
+// The rows of the checklist, for the screen and for the exported file.
+function checklistItems(evidenceList: any[]) {
+  return GENERIC_CONTROLS.map(({ key, match: ctrl }) => {
     const ev = evidenceList.find((e: any) =>
       (e.title ?? '').toLowerCase().includes(ctrl.split(' ')[0].toLowerCase()) ||
       (e.controlCode ?? '').toLowerCase().includes(ctrl.split(' ')[0].toLowerCase()),
     );
     return { control: key, evidence: ev, status: mapEvidenceStatus(ev) };
   });
+}
+
+// Quoted, and never read as a formula by a spreadsheet.
+const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+
+function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: any[] }) {
+  const t = useTranslations('audits');
+  const [filter, setFilter] = useState<EvidenceFilter>('ALL');
+  const [requesting, setRequesting] = useState<string | null>(null);
+
+  const items = checklistItems(evidenceList);
 
   const available = items.filter(i => i.status === 'AVAILABLE').length;
   const pct = Math.round((available / items.length) * 100);
@@ -215,32 +228,13 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
         })}
       </div>
 
-      {/* Request evidence dialog */}
       {requesting && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <h3 className="text-base font-bold text-gray-900 mb-2">{t('requestEvidenceTitle')}</h3>
-            <p className="text-sm text-gray-500 mb-4">
-              {t.rich('requestEvidenceText', { control: t(`genericControls.${requesting}`), b: chunks => <strong>{chunks}</strong> })}
-            </p>
-            <textarea
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-4 resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-              rows={3}
-              placeholder={t('optionalMessage')}
-            />
-            <div className="flex gap-3">
-              <button onClick={() => setRequesting(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
-                {tCommon('cancel')}
-              </button>
-              <button
-                onClick={() => { alert(t('notificationSent')); setRequesting(null); }}
-                className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700"
-              >
-                {t('send')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DocumentRequestDialog
+          title={t('requestEvidenceTitle')}
+          auditTitle={audit.title}
+          initialDocs={t(`genericControls.${requesting}`)}
+          onClose={() => setRequesting(null)}
+        />
       )}
     </div>
   );
@@ -248,41 +242,34 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
 
 // ── Auditor actions panel ────────────────────────────────────────────────────
 
-function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (s: string) => void }) {
+function ActionsPanel({ audit, canWrite, onStatusChange }: { audit: any; canWrite: boolean; onStatusChange: (s: string) => void }) {
+  const { can } = usePermissions();
   const t = useTranslations('audits');
   const tCommon = useTranslations('common');
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   // Writing a report asks for write access to Reports: without it the button would only fail.
   const { can } = usePermissions();
+  const { generate: handleGenerateReport, isGenerating } = useAuditReport(audit.id);
 
-  const handleGenerateReport = async () => {
-    setIsGenerating(true);
+  const handleExportChecklist = async () => {
     try {
-      let { data: report } = await reportsApi.generate({ type: 'AUDIT_REPORT', format: 'PDF', parameters: { auditId: audit.id } });
-      // The file is written after the request returns: wait for it before downloading.
-      for (let i = 0; i < 30 && report.status === 'PENDING'; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        report = (await reportsApi.get(report.id)).data;
-      }
-      if (report.status === 'READY') saveBlobResponse(await reportsApi.download(report.id), `${report.name}.pdf`);
-      else if (report.status === 'PENDING') alert(t('reportPending'));
-      else alert(t('reportFailed'));
+      // Asked for here: the checklist section may never have been opened.
+      const { data } = await evidenceApi.list({ limit: 100 });
+      const rows = [
+        [t('csvControl'), t('csvStatus'), t('csvEvidence')],
+        ...checklistItems(data?.data ?? data ?? []).map(i => [
+          t(`genericControls.${i.control}`),
+          t(`evidenceStatus.${i.status}`).replace(/^[^\p{L}]+/u, ''), // without the screen's emoji
+          i.evidence?.title ?? '',
+        ]),
+      ];
+      // The BOM makes Excel read the accents.
+      const blob = new Blob(['\uFEFF', rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      saveBlobResponse({ data: blob, headers: {} } as any, `checklist-${audit.id}.csv`);
     } catch (e) {
-      alert((await errorMessage(e)) ?? t('reportFailed'));
-    } finally {
-      setIsGenerating(false);
+      alert((await errorMessage(e)) ?? t('checklistFailed'));
     }
-  };
-
-  const handleExportChecklist = () => {
-    const header = [t('csvControl'), t('csvStatus'), t('csvEvidence')].join(',');
-    const rows = [header, ...GENERIC_CONTROLS.map(c => `"${t(`genericControls.${c.key}`)}",${t('evidenceFilter.MISSING')},`)];
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `checklist-${audit.id}.csv`; a.click();
   };
 
   return (
@@ -318,7 +305,7 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
           <span>{t('requestDocs')}</span>
         </button>
 
-        {audit.status !== 'COMPLETED' && audit.status !== 'CANCELLED' && (
+        {canWrite && audit.status !== 'COMPLETED' && audit.status !== 'CANCELLED' && (
           <button
             onClick={() => setShowConfirmClose(true)}
             className="flex items-center gap-3 px-4 py-3 bg-gray-50 hover:bg-green-50 text-gray-600 hover:text-green-700 rounded-xl text-sm font-medium transition-colors text-left"
@@ -329,36 +316,8 @@ function ActionsPanel({ audit, onStatusChange }: { audit: any; onStatusChange: (
         )}
       </div>
 
-      {/* Request doc form */}
       {showRequestForm && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-gray-900">{t('requestDocsTitle')}</h3>
-              <button onClick={() => setShowRequestForm(false)} className="p-1 hover:bg-gray-100 rounded-lg">
-                <X className="w-4 h-4 text-gray-500" />
-              </button>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('recipient')} *</label>
-                <input className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" placeholder={t('recipientPlaceholder')} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('requestedDocs')} *</label>
-                <textarea className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" rows={4} placeholder={t('docsPlaceholder')} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{t('deadline')}</label>
-                <input type="date" className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
-              </div>
-            </div>
-            <div className="flex gap-3 mt-5">
-              <button onClick={() => setShowRequestForm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">{tCommon('cancel')}</button>
-              <button onClick={() => { alert(t('requestSent')); setShowRequestForm(false); }} className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700">{t('sendRequest')}</button>
-            </div>
-          </div>
-        </div>
+        <DocumentRequestDialog title={t('requestDocsTitle')} auditTitle={audit.title} onClose={() => setShowRequestForm(false)} />
       )}
 
       {/* Confirm close */}
@@ -400,7 +359,8 @@ function AuditTimeline({ audit }: { audit: any }) {
     events.push({ ts: audit.createdAt, icon: '📋', label: t('eventCreated'), detail: audit.type && typeLabel(audit.type), color: 'bg-blue-100' });
   }
   if (audit.startDate) {
-    events.push({ ts: audit.startDate, icon: '▶️', label: t('eventStarted'), color: 'bg-green-100' });
+    const toCome = audit.startDate.slice(0, 10) > format(new Date(), 'yyyy-MM-dd');
+    events.push({ ts: audit.startDate, icon: '▶️', label: t(toCome ? 'eventScheduled' : 'eventStarted'), color: 'bg-green-100' });
   }
 
   (audit.findings ?? []).forEach((f: any) => {
@@ -540,7 +500,17 @@ function NewFindingModal({ auditId, onClose }: { auditId: string; onClose: () =>
 type SectionKey = 'progress' | 'evidence' | 'actions' | 'timeline';
 
 export default function AuditDetailPage() {
+  return (
+    <ModuleGuard moduleKey="audits">
+      <AuditDetail />
+    </ModuleGuard>
+  );
+}
+
+function AuditDetail() {
   const t = useTranslations('audits');
+  const { can } = usePermissions();
+  const canWrite = can('audits', 2);
   const { id } = useParams<{ id: string }>();
   const [showNewFinding, setShowNewFinding] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Set<SectionKey>>(
@@ -548,7 +518,7 @@ export default function AuditDetailPage() {
   );
   const qc = useQueryClient();
 
-  const { data: audit, isLoading } = useQuery({
+  const { data: audit, isLoading, error } = useQuery({
     queryKey: ['audit', id],
     queryFn: () => auditsApi.getOne(id).then(r => r.data),
   });
@@ -588,7 +558,15 @@ export default function AuditDetailPage() {
     );
   }
 
-  if (!audit) return null;
+  if (!audit) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64 text-center gap-3">
+        <AlertTriangle className="w-8 h-8 text-gray-400" />
+        <p className="text-gray-600">{t((error as any)?.response?.status === 404 ? 'notFound' : 'loadError')}</p>
+        <Link href="/audits" className="text-sm text-primary hover:underline">{t('backToList')}</Link>
+      </div>
+    );
+  }
 
   const findings = audit.findings ?? [];
   const openFindings = findings.filter((f: any) => f.status === 'OPEN').length;
@@ -618,22 +596,28 @@ export default function AuditDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <select
-            value={audit.status}
-            onChange={e => updateStatusMutation.mutate(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-          >
-            <option value="PLANNED">{t('status.PLANNED')}</option>
-            <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
-            <option value="COMPLETED">{t('status.COMPLETED')}</option>
-            <option value="CANCELLED">{t('status.CANCELLED')}</option>
-          </select>
-          <button
-            onClick={() => setShowNewFinding(true)}
-            className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
-          >
-            <Plus className="w-4 h-4" /> {t('registerFinding')}
-          </button>
+          {canWrite ? (
+            <>
+              <select
+                value={audit.status}
+                onChange={e => updateStatusMutation.mutate(e.target.value)}
+                className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+              >
+                <option value="PLANNED">{t('status.PLANNED')}</option>
+                <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+                <option value="COMPLETED">{t('status.COMPLETED')}</option>
+                <option value="CANCELLED">{t('status.CANCELLED')}</option>
+              </select>
+              <button
+                onClick={() => setShowNewFinding(true)}
+                className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90"
+              >
+                <Plus className="w-4 h-4" /> {t('registerFinding')}
+              </button>
+            </>
+          ) : (
+            <span className="text-sm px-3 py-1 rounded-full bg-gray-100 text-gray-700">{t(`status.${audit.status}`)}</span>
+          )}
         </div>
       </div>
 
@@ -691,7 +675,7 @@ export default function AuditDetailPage() {
                 {key === 'progress' && <ProgressTracker status={audit.status} />}
                 {key === 'evidence' && <EvidenceChecklist audit={audit} evidenceList={evidenceList} />}
                 {key === 'actions' && (
-                  <ActionsPanel audit={audit} onStatusChange={s => updateStatusMutation.mutate(s)} />
+                  <ActionsPanel audit={audit} canWrite={canWrite} onStatusChange={s => updateStatusMutation.mutate(s)} />
                 )}
                 {key === 'timeline' && <AuditTimeline audit={audit} />}
               </div>
@@ -736,16 +720,22 @@ export default function AuditDetailPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <select
-                        value={f.status}
-                        onChange={e => updateFindingMutation.mutate({ findingId: f.id, status: e.target.value })}
-                        className={cn('text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer', FINDING_STATUS_COLORS[f.status])}
-                      >
-                        <option value="OPEN">{t('findingStatus.OPEN')}</option>
-                        <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
-                        <option value="RESOLVED">{t('findingStatus.RESOLVED')}</option>
-                        <option value="CLOSED">{t('findingStatus.CLOSED')}</option>
-                      </select>
+                      {canWrite ? (
+                        <select
+                          value={f.status}
+                          onChange={e => updateFindingMutation.mutate({ findingId: f.id, status: e.target.value })}
+                          className={cn('text-xs px-2 py-1 rounded-full font-medium border-0 cursor-pointer', FINDING_STATUS_COLORS[f.status])}
+                        >
+                          <option value="OPEN">{t('findingStatus.OPEN')}</option>
+                          <option value="IN_PROGRESS">{t('status.IN_PROGRESS')}</option>
+                          <option value="RESOLVED">{t('findingStatus.RESOLVED')}</option>
+                          <option value="CLOSED">{t('findingStatus.CLOSED')}</option>
+                        </select>
+                      ) : (
+                        <span className={cn('text-xs px-2 py-1 rounded-full font-medium', FINDING_STATUS_COLORS[f.status])}>
+                          {t.has(`findingStatus.${f.status}`) ? t(`findingStatus.${f.status}`) : f.status}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500">
                       {f.dueDate ? formatDate(f.dueDate) : '—'}

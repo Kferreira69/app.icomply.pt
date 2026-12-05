@@ -14,7 +14,7 @@ export class AuditorPortalService {
   async listSessions(organizationId: string, canManage = false) {
     const sessions = await (this.prisma as any).auditorSession.findMany({
       where: { organizationId },
-      include: { requests: { orderBy: { createdAt: 'desc' }, take: 3 } },
+      include: { requests: { orderBy: { createdAt: 'desc' } } },
       orderBy: { createdAt: 'desc' },
     });
     return canManage ? sessions : sessions.map(({ token: _token, ...session }: any) => session);

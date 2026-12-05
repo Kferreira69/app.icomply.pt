@@ -133,3 +133,38 @@ describe('AuditsService input handling', () => {
     });
   });
 });
+
+describe('AuditsService period', () => {
+  const stored = { id: 'a1', startDate: new Date('2026-03-10'), endDate: new Date('2026-03-12') };
+  const make = (existing: any = stored) => {
+    const prisma: any = {
+      audit: {
+        findFirst: jest.fn().mockResolvedValue(existing),
+        create: jest.fn().mockResolvedValue({ id: 'a2' }),
+        update: jest.fn().mockResolvedValue({ id: 'a1' }),
+      },
+    };
+    return { service: new AuditsService(prisma), prisma };
+  };
+
+  it('refuses a new audit that ends before it starts, and accepts a one-day audit', async () => {
+    const { service, prisma } = make();
+    await expect(service.create({ title: 'T', startDate: '2026-03-10', endDate: '2026-03-09' }, 'org-1')).rejects.toThrow('data de fim');
+    expect(prisma.audit.create).not.toHaveBeenCalled();
+    await service.create({ title: 'T', startDate: '2026-03-10', endDate: '2026-03-10' }, 'org-1');
+    expect(prisma.audit.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('compares a changed date with the stored one', async () => {
+    const { service, prisma } = make();
+    await expect(service.update('a1', { endDate: '2026-03-01' }, 'org-1')).rejects.toThrow('data de fim');
+    await expect(service.update('a1', { startDate: '2026-03-20' }, 'org-1')).rejects.toThrow('data de fim');
+    expect(prisma.audit.update).not.toHaveBeenCalled();
+  });
+
+  it('still edits other fields of an older audit with bad dates', async () => {
+    const { service, prisma } = make({ ...stored, endDate: new Date('2026-03-01') });
+    await service.update('a1', { title: 'Novo' }, 'org-1');
+    expect(prisma.audit.update).toHaveBeenCalledWith({ where: { id: 'a1' }, data: { title: 'Novo' } });
+  });
+});

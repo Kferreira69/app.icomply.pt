@@ -4,10 +4,44 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { capaApi } from '@/lib/api';
-import { Plus, AlertCircle, Loader2, Calendar, Pencil, Download } from 'lucide-react';
+import { Plus, AlertCircle, Loader2, Calendar, Pencil, Download, Eye } from 'lucide-react';
 import { usePdfExport } from '@/hooks/usePdfExport';
 import { cn, formatDate, getStatusColor, isOverdue, cleanFormData } from '@/lib/utils';
-import { useForm } from 'react-hook-form';
+import { useForm, type UseFormRegister } from 'react-hook-form';
+import { usePermissions } from '@/hooks/use-permissions';
+
+// Who is responsible and which finding the action answers.
+function CapaLinkFields({ register, capa, readOnly }: { register: UseFormRegister<any>; capa?: any; readOnly?: boolean }) {
+  const t = useTranslations('capa');
+  // The options are only for whoever can change the action.
+  const { data } = useQuery({ queryKey: ['capa', 'options'], queryFn: () => capaApi.options().then(r => r.data), enabled: !readOnly });
+  // The current choice is listed from the start, even before (or without) the options:
+  // a select that lacks its own value would save it as empty.
+  const withCurrent = (list: any[] = [], current?: any) =>
+    current ? [current, ...list.filter(o => o.id !== current.id)] : list;
+  const assignees = withCurrent(data?.assignees, capa?.assignee);
+  const findings = withCurrent(data?.findings, capa?.finding);
+  const field = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none';
+
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <div>
+        <label htmlFor="capa-assignee" className="block text-sm font-medium text-gray-700 mb-1">{t('colAssignee')}</label>
+        <select id="capa-assignee" {...register('assigneeId')} className={field}>
+          <option value="">{t('noAssignee')}</option>
+          {assignees.map(u => <option key={u.id} value={u.id}>{u.firstName} {u.lastName}</option>)}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="capa-finding" className="block text-sm font-medium text-gray-700 mb-1">{t('colFinding')}</label>
+        <select id="capa-finding" {...register('findingId')} className={field}>
+          <option value="">{t('noFinding')}</option>
+          {findings.map(f => <option key={f.id} value={f.id}>{f.audit?.title ? `${f.title} — ${f.audit.title}` : f.title}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
 
 function NewCapaModal({ onClose }: { onClose: () => void }) {
   const t = useTranslations('capa');
@@ -21,7 +55,7 @@ function NewCapaModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
         <h3 className="text-lg font-bold text-gray-900 mb-4">{t('newCapaFull')}</h3>
         <form onSubmit={handleSubmit(d => createMutation.mutate(d))} className="space-y-4">
           <div>
@@ -44,6 +78,7 @@ function NewCapaModal({ onClose }: { onClose: () => void }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('dueDate')}</label>
             <input {...register('dueDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
           </div>
+          <CapaLinkFields register={register} />
           {createMutation.isError && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
               {t('createError')}
@@ -62,7 +97,7 @@ function NewCapaModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function EditCapaModal({ capa, onClose }: { capa: any; onClose: () => void }) {
+function EditCapaModal({ capa, readOnly, onClose }: { capa: any; readOnly: boolean; onClose: () => void }) {
   const t = useTranslations('capa');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
@@ -75,6 +110,8 @@ function EditCapaModal({ capa, onClose }: { capa: any; onClose: () => void }) {
       preventiveAction: capa.preventiveAction || '',
       dueDate: capa.dueDate ? capa.dueDate.slice(0, 10) : '',
       status: capa.status,
+      assigneeId: capa.assignee?.id ?? '',
+      findingId: capa.finding?.id ?? '',
     },
   });
 
@@ -87,58 +124,65 @@ function EditCapaModal({ capa, onClose }: { capa: any; onClose: () => void }) {
   };
 
   const updateMutation = useMutation({
-    mutationFn: (data: any) => capaApi.update(capa.id, cleanFormData(data)),
+    // An emptied field goes as null: left out of the request, the old value would stay.
+    mutationFn: (data: any) =>
+      capaApi.update(capa.id, Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '' ? null : v]))),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['capa'] }); onClose(); },
   });
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
-        <h3 className="text-lg font-bold text-gray-900 mb-4">{t('editCapa')}</h3>
+        <h3 className="text-lg font-bold text-gray-900 mb-4">{t(readOnly ? 'viewCapa' : 'editCapa')}</h3>
         <form onSubmit={handleSubmit(d => updateMutation.mutate(d))} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('name')} *</label>
-            <input {...register('title', { required: true })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('description')} *</label>
-            <textarea {...register('description', { required: true })} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('rootCause')}</label>
-            <textarea {...register('rootCause')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('correctiveAction')}</label>
-            <textarea {...register('correctiveAction')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('preventiveAction')}</label>
-            <textarea {...register('preventiveAction')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+          <fieldset disabled={readOnly} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('status')}</label>
-              <select {...register('status')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
-                {Object.entries(CAPA_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('name')} *</label>
+              <input {...register('title', { required: true })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('dueDate')}</label>
-              <input {...register('dueDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
+              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('description')} *</label>
+              <textarea {...register('description', { required: true })} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
             </div>
-          </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('rootCause')}</label>
+              <textarea {...register('rootCause')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('correctiveAction')}</label>
+              <textarea {...register('correctiveAction')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('preventiveAction')}</label>
+              <textarea {...register('preventiveAction')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('status')}</label>
+                <select {...register('status')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
+                  {Object.entries(CAPA_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('dueDate')}</label>
+                <input {...register('dueDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
+              </div>
+            </div>
+            <CapaLinkFields register={register} capa={capa} readOnly={readOnly} />
+          </fieldset>
           {updateMutation.isError && (
             <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
               {t('saveError')}
             </p>
           )}
           <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
-            <button type="submit" disabled={updateMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
-              {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              {tCommon('save')}
-            </button>
+            <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon(readOnly ? 'close' : 'cancel')}</button>
+            {!readOnly && (
+              <button type="submit" disabled={updateMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
+                {updateMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {tCommon('save')}
+              </button>
+            )}
           </div>
         </form>
       </div>
@@ -163,9 +207,12 @@ export default function CapaPage() {
     OVERDUE: t('status.OVERDUE'),
   };
 
+  const { can } = usePermissions();
+  const canWrite = can('capa', 2);
+
   const { data, isLoading } = useQuery({
-    queryKey: ['capa', statusFilter],
-    queryFn: () => capaApi.list({ status: statusFilter || undefined }).then(r => r.data),
+    queryKey: ['capa', 'list'],
+    queryFn: () => capaApi.list().then(r => r.data),
   });
 
   const updateMutation = useMutation({
@@ -174,7 +221,8 @@ export default function CapaPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['capa'] }),
   });
 
-  const capas = data || [];
+  const allCapas: any[] = data || [];
+  const capas = statusFilter ? allCapas.filter(c => c.status === statusFilter) : allCapas;
 
   return (
     <div className="space-y-4">
@@ -192,9 +240,11 @@ export default function CapaPage() {
         <button onClick={() => exportCapas(capas)} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 bg-white transition-colors">
           <Download className="w-4 h-4" />PDF
         </button>
-        <button onClick={() => setShowNew(true)} className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90">
-          <Plus className="w-4 h-4" /> {t('newCapa')}
-        </button>
+        {canWrite && (
+          <button onClick={() => setShowNew(true)} className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90">
+            <Plus className="w-4 h-4" /> {t('newCapa')}
+          </button>
+        )}
       </div>
 
       {/* Summary */}
@@ -202,7 +252,7 @@ export default function CapaPage() {
         {Object.entries(CAPA_STATUS_LABELS).map(([status, label]) => (
           <div key={status} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 text-center">
             <p className="text-2xl font-bold text-gray-900">
-              {capas.filter((c: any) => c.status === status).length}
+              {allCapas.filter(c => c.status === status).length}
             </p>
             <p className="text-xs text-gray-500">{label}</p>
           </div>
@@ -256,7 +306,7 @@ export default function CapaPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
-                      {c.status !== 'CLOSED' && (
+                      {canWrite && c.status !== 'CLOSED' && (
                         <select
                           value={c.status}
                           onChange={e => updateMutation.mutate({ id: c.id, status: e.target.value })}
@@ -267,8 +317,8 @@ export default function CapaPage() {
                           ))}
                         </select>
                       )}
-                      <button onClick={() => setEditingCapa(c)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={tCommon('edit') as string}>
-                        <Pencil className="w-3.5 h-3.5" />
+                      <button onClick={() => setEditingCapa(c)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={canWrite ? tCommon('edit') as string : t('viewCapa')}>
+                        {canWrite ? <Pencil className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </td>
@@ -280,7 +330,7 @@ export default function CapaPage() {
       )}
 
       {showNew && <NewCapaModal onClose={() => setShowNew(false)} />}
-      {editingCapa && <EditCapaModal capa={editingCapa} onClose={() => setEditingCapa(null)} />}
+      {editingCapa && <EditCapaModal capa={editingCapa} readOnly={!canWrite} onClose={() => setEditingCapa(null)} />}
     </div>
   );
 }
