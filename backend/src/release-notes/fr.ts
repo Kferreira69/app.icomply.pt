@@ -135,6 +135,13 @@ export const RELEASES_FR: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.33': {
+    title: "Réception des données dans iGuard",
+    items: [
+      ["Les données envoyées à iGuard avec le jeton d’une sonde réseau ou d’un appareil sont désormais acceptées ; elles étaient auparavant toujours refusées.", "iGuard, Statistiques : les pourcentages des vérifications ne peuvent plus dépasser 100 %."],
+      ["Le jeton d’une sonde réseau n’est plus affiché qu’aux personnes qui peuvent gérer iGuard, et les données reçues sont vérifiées plus strictement."],
+    ],
+  },
   '2026.12.31': {
     title: "Dispositif d’alerte et formulaires ouverts aux personnes sans compte",
     items: [
