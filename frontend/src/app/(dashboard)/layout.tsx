@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { markBrowserSession } from '@/lib/browser-session';
 import { Sidebar } from '@/components/layout/sidebar';
 import { NavRail } from '@/components/layout/nav-rail';
+import { PlanGate } from '@/components/layout/plan-gate';
 import { AssistantPanel } from '@/components/assistant/assistant-panel';
 import { Topbar } from '@/components/layout/topbar';
 import { CommandPalette } from '@/components/ui/command-palette';
@@ -108,7 +109,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           />
           <LicenceBanner />
           <main className="flex-1 overflow-y-auto p-6">
-            {children}
+            <PlanGate>{children}</PlanGate>
           </main>
         </div>
 

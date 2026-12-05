@@ -4,7 +4,8 @@ import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { workforceApi, hrComplianceApi, usersApi } from '@/lib/api';
+import { workforceApi, hrComplianceApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/store/auth-store';
 import { cn, formatDate } from '@/lib/utils';
 import {
@@ -31,7 +32,7 @@ interface Training {
   trainingDate: string;
   durationHours?: number;
   _count?: { enrollments: number };
-  enrollments?: { id: string; status: string; userId?: string; completedAt?: string }[];
+  enrollments?: { id: string; status: string; userId?: string; completedAt?: string; user?: { firstName: string; lastName: string } }[];
 }
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -574,9 +575,13 @@ function FormacoesTab() {
     queryFn: () => hrComplianceApi.listTrainings().then(r => r.data),
   });
 
-  const { data: users } = useQuery({
-    queryKey: ['users-list'],
-    queryFn: () => usersApi.list().then(r => r.data),
+  // Enrolling is a write on HR compliance; the people list comes from the same module.
+  const { can } = usePermissions();
+  const canEnrol = can('hrCompliance', 2);
+  const { data: people } = useQuery<{ id: string; firstName: string; lastName: string }[]>({
+    queryKey: ['hr-enrollable-users'],
+    queryFn: () => hrComplianceApi.listEnrollable().then(r => r.data),
+    enabled: canEnrol,
   });
 
   const enrollMut = useMutation({
@@ -694,7 +699,7 @@ function FormacoesTab() {
                           <div className="flex items-center justify-between mb-2">
                             <p className="text-xs font-medium text-gray-700 uppercase tracking-wide">{t('participants.title')}</p>
                             {/* Enroll user button - shows dropdown of unenrolled users */}
-                            {users && (
+                            {canEnrol && people && (
                               <select
                                 className="text-xs border rounded px-2 py-1 bg-white focus:outline-none focus:ring-1 focus:ring-blue-300"
                                 defaultValue=""
@@ -706,7 +711,7 @@ function FormacoesTab() {
                                 }}
                               >
                                 <option value="">{t('participants.enrol')}</option>
-                                {(Array.isArray(users) ? users : users?.data ?? []).map((u: any) => (
+                                {people.filter(u => !tr.enrollments?.some(e => e.userId === u.id)).map(u => (
                                   <option key={u.id} value={u.id}>
                                     {u.firstName} {u.lastName}
                                   </option>
@@ -725,7 +730,7 @@ function FormacoesTab() {
                                     ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
                                     : <Clock className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
                                   }
-                                  <span className="flex-1">{e.userId ?? t('employee')}</span>
+                                  <span className="flex-1">{e.user ? `${e.user.firstName} ${e.user.lastName}` : t('employee')}</span>
                                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                     e.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                                   }`}>
@@ -769,6 +774,7 @@ function MeusCursosTab() {
   const categoryLabel = useCategoryLabel();
   const qc = useQueryClient();
   const user = useAuthStore(s => s.user);
+  const { can } = usePermissions();
 
   const { data: trainings, isLoading } = useQuery<Training[]>({
     queryKey: ['hr-trainings'],
@@ -858,7 +864,7 @@ function MeusCursosTab() {
                 </div>
 
                 {/* Action */}
-                {!done && myEnrollment && (
+                {!done && myEnrollment && can('hrCompliance', 2) && (
                   <button
                     onClick={() => completeMut.mutate(myEnrollment.id)}
                     disabled={completeMut.isPending}
@@ -896,11 +902,6 @@ function RelatorioTab() {
     queryFn: () => hrComplianceApi.listTrainings().then(r => r.data),
   });
 
-  const { data: users } = useQuery({
-    queryKey: ['users-list'],
-    queryFn: () => usersApi.list().then(r => r.data),
-  });
-
   if (isLoading) return <LoadingSpinner />;
 
   const trainingList: Training[] = trainings ?? [];
@@ -917,15 +918,17 @@ function RelatorioTab() {
     };
   });
 
-  // Per-user stats
-  const userList = Array.isArray(users) ? users : (users?.data ?? []);
-  const userStats = userList.map((u: any) => {
-    const assigned = trainingList.filter(tr => tr.enrollments?.some(e => e.userId === u.id));
-    const completed = trainingList.filter(tr => tr.enrollments?.some(e => e.userId === u.id && e.status === 'COMPLETED'));
-    const pending   = assigned.length - completed.length;
-    const pct       = assigned.length > 0 ? Math.round((completed.length / assigned.length) * 100) : null;
-    return { id: u.id, name: `${u.firstName} ${u.lastName}`, assigned: assigned.length, completed: completed.length, pending, pct };
-  }).filter((u: any) => u.assigned > 0);
+  // Per-user stats, from the enrolments themselves
+  const names = new Map<string, string>();
+  trainingList.forEach(tr => tr.enrollments?.forEach(e => {
+    if (e.userId && e.user) names.set(e.userId, `${e.user.firstName} ${e.user.lastName}`);
+  }));
+  const userStats = [...names].map(([id, name]) => {
+    const assigned = trainingList.filter(tr => tr.enrollments?.some(e => e.userId === id)).length;
+    const completed = trainingList.filter(tr => tr.enrollments?.some(e => e.userId === id && e.status === 'COMPLETED')).length;
+    const pct = assigned > 0 ? Math.round((completed / assigned) * 100) : null;
+    return { id, name, assigned, completed, pending: assigned - completed, pct };
+  }).sort((a, b) => a.name.localeCompare(b.name));
 
   const totalTrainings = trainingList.length;
   const totalEnrollments = trainingList.reduce((s, t) => s + (t._count?.enrollments ?? 0), 0);
@@ -1059,7 +1062,7 @@ function RelatorioTab() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {userStats.map((u: any) => (
+                    {userStats.map(u => (
                       <tr key={u.id} className="hover:bg-gray-50">
                         <td className="px-4 py-3 font-medium text-gray-900">{u.name}</td>
                         <td className="px-4 py-3 text-center text-gray-700">{u.assigned}</td>

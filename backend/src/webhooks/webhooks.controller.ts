@@ -5,13 +5,14 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { WebhooksService } from './webhooks.service';
+import { PermissionsService } from '../permissions/permissions.service';
 
 @ApiTags('Webhooks')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller('webhooks')
 export class WebhooksController {
-  constructor(private svc: WebhooksService) {}
+  constructor(private svc: WebhooksService, private permissions: PermissionsService) {}
 
   @Get('events')
   @RequireModule('settings', 1)
@@ -30,8 +31,9 @@ export class WebhooksController {
   @Get()
   @RequireModule('settings', 1)
   @ApiOperation({ summary: 'List webhooks for current org' })
-  list(@CurrentUser('organizationId') orgId: string) {
-    return this.svc.list(orgId);
+  async list(@CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    const levels = await this.permissions.getUserPermissions(userId);
+    return this.svc.list(orgId, (levels.settings ?? 0) >= 2);
   }
 
   @Post()

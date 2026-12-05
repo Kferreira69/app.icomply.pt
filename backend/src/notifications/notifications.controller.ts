@@ -1,8 +1,9 @@
 import {
   Controller, Get, Patch, Delete, Body,
   Param, Query, ParseBoolPipe,
-  ParseIntPipe, DefaultValuePipe, UseGuards,
+  ParseIntPipe, ParseEnumPipe, DefaultValuePipe, UseGuards,
 } from '@nestjs/common';
+import { NotificationCategory } from './notification-category';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -20,19 +21,21 @@ export class NotificationsController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'unreadOnly', required: false, type: Boolean })
+  @ApiQuery({ name: 'category', required: false, enum: NotificationCategory })
   findAll(
     @CurrentUser() user: any,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
     @Query('unreadOnly', new DefaultValuePipe(false), ParseBoolPipe) unreadOnly: boolean,
+    @Query('category', new ParseEnumPipe(NotificationCategory, { optional: true })) category?: NotificationCategory,
   ) {
-    return this.service.findAll(user.id, page, Math.min(limit, 50), unreadOnly);
+    return this.service.findAll(user.id, user.organizationId, page, Math.min(limit, 50), unreadOnly, category);
   }
 
   @Get('unread-count')
   @ApiOperation({ summary: 'Get unread notification count' })
   async getUnreadCount(@CurrentUser() user: any) {
-    const count = await this.service.getUnreadCount(user.id);
+    const count = await this.service.getUnreadCount(user.id, user.organizationId);
     return { count };
   }
 

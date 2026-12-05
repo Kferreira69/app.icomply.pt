@@ -1977,6 +1977,14 @@
     "titlePlaceholder": "ex : Politique de sécurité v2.1"
   },
   "audits": {
+    "project": "Projet",
+    "endBeforeStart": "La date de fin ne peut pas précéder la date de début.",
+    "eventScheduled": "Début prévu",
+    "notFound": "Audit introuvable.",
+    "viewFinding": "Voir la constatation",
+    "loadError": "Impossible de charger l’audit.",
+    "backToList": "Retour aux audits",
+    "checklistFailed": "Impossible d’exporter la liste de contrôle.",
     "title": "Audits",
     "newAudit": "Nouvel audit",
     "searchPlaceholder": "Rechercher des audits...",
@@ -2048,21 +2056,20 @@
     "requestShort": "Demander",
     "requestEvidence": "Demander une preuve",
     "requestEvidenceTitle": "Demander une preuve",
-    "requestEvidenceText": "Envoyer une notification au responsable de la preuve relative à <b>{control}</b>.",
-    "optionalMessage": "Message complémentaire (facultatif)...",
-    "send": "Envoyer",
-    "notificationSent": "Notification envoyée !",
     "generateReport": "Générer le rapport d’audit",
     "exportChecklist": "Exporter la liste de contrôle",
     "requestDocs": "Demander des documents complémentaires",
     "requestDocsTitle": "Demander des documents complémentaires",
     "recipient": "Destinataire",
     "recipientPlaceholder": "email@entreprise.com",
+    "requestByEmailHint": "iComply n’envoie pas la demande : il ouvre votre messagerie avec le message préparé.",
+    "prepareEmail": "Préparer l’e-mail",
+    "mailSubject": "Demande de documents : {title}",
+    "mailIntro": "Dans le cadre de l’audit « {title} », merci de fournir les documents suivants :",
+    "mailDeadline": "Échéance : {date}",
     "requestedDocs": "Documents demandés",
     "docsPlaceholder": "Décrivez les documents nécessaires...",
     "deadline": "Échéance",
-    "sendRequest": "Envoyer la demande",
-    "requestSent": "Demande envoyée !",
     "markCompleted": "Marquer comme terminé",
     "markCompletedTitle": "Marquer comme terminé ?",
     "confirmCloseText": "Cette action clôturera l’audit <b>{title}</b>. Confirmez-vous ?",
@@ -2152,6 +2159,9 @@
     "findingsTotal": "{count, plural, one {# constatation au total} other {# constatations au total}}"
   },
   "capa": {
+    "viewCapa": "Voir la CAPA",
+    "noAssignee": "Aucun responsable",
+    "noFinding": "Aucune constatation",
     "title": "CAPA",
     "newCapa": "Nouveau CAPA",
     "newCapaFull": "Nouvelle action corrective (CAPA)",
@@ -3218,6 +3228,7 @@
     }
   },
   "excelImport": {
+    "downloadFailed": "Impossible de télécharger le modèle.",
     "downloadTemplates": "Télécharger les modèles",
     "downloadTemplatesDesc": "Téléchargez le modèle Excel correspondant, remplissez-le et importez vos données.",
     "templateLabel": "Modèle",
@@ -7497,7 +7508,8 @@
       "colStart": "Début",
       "colEnd": "Fin",
       "colSalary": "Salaire",
-      "empty": "Aucun contrat enregistré"
+      "empty": "Aucun contrat enregistré",
+      "email": "E-mail"
     },
     "remoteStatus": {
       "ACTIVE": "Actif",
@@ -7552,7 +7564,8 @@
       "add": "Nouvelle formation",
       "colCompleted": "Terminée",
       "colExpires": "Expire",
-      "empty": "Aucune formation enregistrée"
+      "empty": "Aucune formation enregistrée",
+      "enrolledCount": "{count, plural, one {# inscrit} other {# inscrits}}"
     }
   },
   "identityVerification": {
@@ -7767,7 +7780,6 @@
     "tabEvidence": "Preuves",
     "tabActions": "Actions",
     "quickActions": "Actions rapides",
-    "closeWarning": "Cette action clôturera l’audit. Il ne sera pas facile de revenir en arrière.",
     "sessionCreated": "Session d’auditeur créée",
     "lastUpdate": "Dernière mise à jour",
     "expiresOn": "Expire le {date}",
@@ -7801,7 +7813,12 @@
     "expiry": "Expiration de l’accès",
     "notes": "Notes (facultatif)",
     "notesPlaceholder": "Périmètre, instructions particulières...",
-    "createAndInvite": "Créer + envoyer l’invitation"
+    "createAndInvite": "Créer + envoyer l’invitation",
+    "tabRequests": "Demandes",
+    "reply": "Répondre",
+    "replyPlaceholder": "Écrivez votre réponse à l’auditeur...",
+    "replyFailed": "Enregistrement impossible. Veuillez réessayer.",
+    "noLinkedAudit": "Aucun audit n’est lié à cet accès. Pour en lier un, indiquez « {name} » comme auditeur principal d’un seul audit en cours."
   },
   "auditTemplates": {
     "gdpr": "RGPD",

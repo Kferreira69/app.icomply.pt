@@ -9,6 +9,12 @@ export class ExcelImportService {
     private storage: StorageService,
   ) {}
 
+  // exceljs is CommonJS: this build has no `.default`, so the module itself is what comes back.
+  private async newWorkbook() {
+    const exceljs: any = await import('exceljs');
+    return new (exceljs.default ?? exceljs).Workbook();
+  }
+
   async importFile(
     file: Express.Multer.File,
     type: string,
@@ -67,8 +73,7 @@ export class ExcelImportService {
   }
 
   async downloadTemplate(type: string): Promise<Buffer> {
-    const ExcelJS = await import('exceljs');
-    const wb = new ExcelJS.default.Workbook();
+    const wb = await this.newWorkbook();
 
     if (type === 'GAP_ANALYSIS_ISO27001') {
       return this.buildGapIso27001Template(wb);
@@ -130,6 +135,13 @@ export class ExcelImportService {
     void colCount; // suppress unused warning
   }
 
+  /** Instructions go on their own sheet: every row of the first one is imported. */
+  private addNotes(wb: any, row: string[]) {
+    const ws = wb.addWorksheet('Notas');
+    ws.columns = [{ width: 34 }, { width: 100 }];
+    ws.addRow(row);
+  }
+
   private async buildRopaTemplate(wb: any): Promise<Buffer> {
     const ws = wb.addWorksheet('ROPA - Registo Tratamentos');
     ws.columns = [
@@ -172,9 +184,7 @@ export class ExcelImportService {
       'Pseudonimização; TLS',
       '',
     ]);
-    ws.addRow([]);
-    ws.addRow(['Valores válidos para Base Legal:', 'CONSENT | CONTRACT | LEGAL_OBLIGATION | VITAL_INTERESTS | PUBLIC_TASK | LEGITIMATE_INTERESTS']);
-    ws.getRow(4).font = { italic: true, color: { argb: 'FF666666' } };
+    this.addNotes(wb, ['Valores válidos para Base Legal:', 'CONSENT | CONTRACT | LEGAL_OBLIGATION | VITAL_INTERESTS | PUBLIC_TASK | LEGITIMATE_INTERESTS']);
     return Buffer.from(await wb.xlsx.writeBuffer() as any);
   }
 
@@ -256,9 +266,7 @@ export class ExcelImportService {
       'OPEN',
       '12000',
     ]);
-    ws.addRow([]);
-    ws.addRow(['Nota:', 'O campo "Risco Referência" é opcional. Se preenchido, o sistema tenta ligar ao risco existente.']);
-    ws.getRow(4).font = { italic: true, color: { argb: 'FF666666' } };
+    this.addNotes(wb, ['Nota:', 'O campo "Risco Referência" é opcional. Se preenchido, o sistema tenta ligar ao risco existente.']);
     return Buffer.from(await wb.xlsx.writeBuffer() as any);
   }
 
@@ -462,9 +470,7 @@ export class ExcelImportService {
     organizationId: string,
     creator: any,
   ) {
-    const ExcelJS = await import('exceljs');
-    const wb = new ExcelJS.default.Workbook();
-     
+    const wb = await this.newWorkbook();
     await wb.xlsx.load(buffer as any);
 
     let rowsTotal = 0;
@@ -589,9 +595,7 @@ export class ExcelImportService {
         return;
       }
 
-      const ExcelJS = await import('exceljs');
-      const wb = new ExcelJS.default.Workbook();
-       
+      const wb = await this.newWorkbook();
       await wb.xlsx.load(buffer as any);
       const ws = wb.worksheets[0];
 

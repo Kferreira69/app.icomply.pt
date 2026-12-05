@@ -2918,6 +2918,12 @@ model HrTraining {
   expiresAfterMonths Int?
   materialUrl     String?
   maxAttendees    Int?
+  // Individual training record (one employee, who may not be a platform user)
+  employeeName      String?
+  status            String?   // PENDING, IN_PROGRESS, COMPLETED, EXPIRED
+  completedAt       DateTime?
+  expiresAt         DateTime?
+  certificateNumber String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

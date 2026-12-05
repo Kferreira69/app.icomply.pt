@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { auditsApi, projectsApi } from '@/lib/api';
-import { Plus, Search, ClipboardList, Loader2, Calendar, ChevronRight, Pencil, Download } from 'lucide-react';
+import { Plus, Search, ClipboardList, Loader2, Calendar, ChevronRight, Pencil, Download, Eye } from 'lucide-react';
 import { usePdfExport } from '@/hooks/usePdfExport';
 import { cn, formatDate, getStatusColor, cleanFormData } from '@/lib/utils';
 import { addDays, format } from 'date-fns';
 import { useForm } from 'react-hook-form';
 import Link from 'next/link';
 import { ModuleGuard } from '@/components/module-guard';
+import { usePermissions } from '@/hooks/use-permissions';
 
 const STATUS_COLORS: Record<string, string> = {
   PLANNED: 'bg-blue-50 text-blue-700',
@@ -86,7 +87,7 @@ function NewAuditModal({ onClose }: { onClose: () => void }) {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('name')}</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('project')}</label>
               <select {...register('projectId')} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
                 <option value="">{t('noneProject')}</option>
                 {projects?.data?.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -100,7 +101,12 @@ function NewAuditModal({ onClose }: { onClose: () => void }) {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('endDate')}</label>
-              <input {...register('endDate')} type="date" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" />
+              <input
+                {...register('endDate', { validate: (end, form) => !end || !form.startDate || end >= form.startDate })}
+                type="date"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+              />
+              {errors.endDate && <p role="alert" className="text-xs text-red-600 mt-1">{t('endBeforeStart')}</p>}
             </div>
           </div>
           <div>
@@ -145,10 +151,11 @@ function NewAuditModal({ onClose }: { onClose: () => void }) {
 interface FindingModalProps {
   audits: any[];
   finding?: any;
+  readOnly?: boolean;
   onClose: () => void;
 }
 
-function FindingModal({ audits, finding, onClose }: FindingModalProps) {
+function FindingModal({ audits, finding, readOnly, onClose }: FindingModalProps) {
   const t = useTranslations('audits');
   const tCommon = useTranslations('common');
   const { severity: severityLabels, status: statusLabels } = findingLabels(t);
@@ -193,80 +200,82 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-4">
-            {isEdit ? t('editFindingTitle') : t('newFindingTitle')}
+            {readOnly ? t('viewFinding') : isEdit ? t('editFindingTitle') : t('newFindingTitle')}
           </h3>
           <form onSubmit={handleSubmit(d => mutation.mutate(d))} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldAudit')} *</label>
-              <select
-                {...register('auditId', { required: true })}
-                disabled={isEdit}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none disabled:bg-gray-50"
-              >
-                <option value="">{t('selectAudit')}</option>
-                {audits.map((a: any) => <option key={a.id} value={a.id}>{a.title}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldTitle')} *</label>
-              <input
-                {...register('title', { required: true })}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-                placeholder={t('findingExamplePlaceholder')}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDescription')}</label>
-              <textarea
-                {...register('description')}
-                rows={3}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
-                placeholder={t('findingDescPlaceholder')}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+            <fieldset disabled={readOnly} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldSeverity')}</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldAudit')} *</label>
                 <select
-                  {...register('severity')}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+                  {...register('auditId', { required: true })}
+                  disabled={isEdit}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none disabled:bg-gray-50"
                 >
-                  {Object.entries(severityLabels).map(([v, l]) => (
-                    <option key={v} value={v}>{l}</option>
-                  ))}
+                  <option value="">{t('selectAudit')}</option>
+                  {audits.map((a: any) => <option key={a.id} value={a.id}>{a.title}</option>)}
                 </select>
               </div>
-              {isEdit && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldTitle')} *</label>
+                <input
+                  {...register('title', { required: true })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+                  placeholder={t('findingExamplePlaceholder')}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDescription')}</label>
+                <textarea
+                  {...register('description')}
+                  rows={3}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
+                  placeholder={t('findingDescPlaceholder')}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('colStatus')}</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldSeverity')}</label>
                   <select
-                    {...register('status')}
+                    {...register('severity')}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
                   >
-                    {Object.entries(statusLabels).map(([v, l]) => (
+                    {Object.entries(severityLabels).map(([v, l]) => (
                       <option key={v} value={v}>{l}</option>
                     ))}
                   </select>
                 </div>
-              )}
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('recommendation')}</label>
-              <textarea
-                {...register('requirement')}
-                rows={2}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
-                placeholder={t('recommendationPlaceholder')}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDueDate')}</label>
-              <input
-                {...register('dueDate')}
-                type="date"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
-              />
-            </div>
+                {isEdit && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('colStatus')}</label>
+                    <select
+                      {...register('status')}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+                    >
+                      {Object.entries(statusLabels).map(([v, l]) => (
+                        <option key={v} value={v}>{l}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('recommendation')}</label>
+                <textarea
+                  {...register('requirement')}
+                  rows={2}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none"
+                  placeholder={t('recommendationPlaceholder')}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('fieldDueDate')}</label>
+                <input
+                  {...register('dueDate')}
+                  type="date"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+                />
+              </div>
+            </fieldset>
             {mutation.isError && (
               <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                 {t('saveFindingError')}
@@ -274,16 +283,18 @@ function FindingModal({ audits, finding, onClose }: FindingModalProps) {
             )}
             <div className="flex gap-3 pt-2">
               <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
-                {tCommon('cancel')}
+                {tCommon(readOnly ? 'close' : 'cancel')}
               </button>
-              <button
-                type="submit"
-                disabled={mutation.isPending}
-                className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
-              >
-                {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                {isEdit ? tCommon('save') : t('createFinding')}
-              </button>
+              {!readOnly && (
+                <button
+                  type="submit"
+                  disabled={mutation.isPending}
+                  className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isEdit ? tCommon('save') : t('createFinding')}
+                </button>
+              )}
             </div>
           </form>
         </div>
@@ -316,6 +327,8 @@ export default function AuditsPage() {
   const [showFindingModal, setShowFindingModal] = useState(false);
   const [editFinding, setEditFinding] = useState<any>(null);
   const { exportAudits } = usePdfExport();
+  const { can } = usePermissions();
+  const canWrite = can('audits', 2);
 
   const AUDIT_TYPE_LABELS: Record<string, string> = {
     INTERNAL: t('type.INTERNAL'),
@@ -454,15 +467,17 @@ export default function AuditsPage() {
               >
                 <Download className="w-4 h-4" />PDF
               </button>
-              <button
-                onClick={() => setShowNew(true)}
-                className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 whitespace-nowrap"
-              >
-                <Plus className="w-4 h-4" /> {t('newAudit')}
-              </button>
+              {canWrite && (
+                <button
+                  onClick={() => setShowNew(true)}
+                  className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" /> {t('newAudit')}
+                </button>
+              )}
             </>
           )}
-          {tab === 'findings' && (
+          {tab === 'findings' && canWrite && (
             <button
               onClick={() => { setEditFinding(null); setShowFindingModal(true); }}
               className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 whitespace-nowrap"
@@ -654,9 +669,10 @@ export default function AuditsPage() {
                       <td className="px-4 py-3">
                         <button
                           onClick={() => { setEditFinding(f); setShowFindingModal(true); }}
+                          title={canWrite ? tCommon('edit') as string : t('viewFinding')}
                           className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-gray-100 text-gray-400 hover:text-gray-700"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          {canWrite ? <Pencil className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
                       </td>
                     </tr>
@@ -677,6 +693,7 @@ export default function AuditsPage() {
         <FindingModal
           audits={allAudits}
           finding={editFinding}
+          readOnly={!canWrite}
           onClose={() => { setShowFindingModal(false); setEditFinding(null); }}
         />
       )}

@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 
 // ── Module list ───────────────────────────────────────────────
@@ -149,6 +149,13 @@ export class PermissionsService {
     }
 
     return result;
+  }
+
+  /** Permissions of someone of the same organisation; anyone else does not exist for the caller. */
+  async getColleaguePermissions(organizationId: string, userId: string): Promise<Record<string, number>> {
+    const colleague = await this.prisma.user.findFirst({ where: { id: userId, organizationId }, select: { id: true } });
+    if (!colleague) throw new NotFoundException('User not found');
+    return this.getUserPermissions(userId);
   }
 
   // ── Upsert permissions for a user ────────────────────────────

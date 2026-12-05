@@ -169,7 +169,8 @@ export class VendorQuestionnaireService {
     attachments: { select: ATTACHMENT_FIELDS, orderBy: { createdAt: 'asc' as const } },
   };
 
-  async list(vendorId: string, organizationId: string) {
+  /** The link that lets someone answer as the vendor goes only to who can send questionnaires. */
+  async list(vendorId: string, organizationId: string, canManage = false) {
     const vendor = await this.prisma.vendor.findFirst({ where: { id: vendorId, organizationId } });
     if (!vendor) throw new NotFoundException('Vendor not found');
     const rows = await this.db.vendorQuestionnaire.findMany({
@@ -177,7 +178,10 @@ export class VendorQuestionnaireService {
       include: this.include,
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map((q: any) => this.present(q));
+    return rows.map((q: any) => {
+      const presented = this.present(q);
+      return canManage ? presented : { ...presented, token: undefined };
+    });
   }
 
   private async ownQuestionnaire(id: string, organizationId: string) {

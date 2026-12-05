@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { CATEGORY_TYPES, NotificationCategory } from './notification-category';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { MailService } from '../common/mail/mail.service';
+import { escapeHtml, MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { NotificationType } from '../generated/prisma/client';
 
@@ -44,7 +45,8 @@ export class NotificationsService {
     if (dto.sendEmail) {
       const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
       if (user) {
-        await this.mail.sendNotification(user.email, dto.title, dto.message);
+        // The message is plain text that may carry what people typed (titles, names): the email is HTML.
+        await this.mail.sendNotification(user.email, dto.title, escapeHtml(dto.message ?? '').replace(/\n/g, '<br>'));
         await this.prisma.notification.update({
           where: { id: notification.id },
           data: { emailSent: true },
@@ -57,27 +59,37 @@ export class NotificationsService {
 
   // ── Read ──────────────────────────────────────────────────
 
-  async findAll(userId: string, page = 1, limit = 20, unreadOnly = false) {
+  async findAll(
+    userId: string,
+    organizationId: string,
+    page = 1,
+    limit = 20,
+    unreadOnly = false,
+    category?: NotificationCategory,
+  ) {
     const skip = (page - 1) * limit;
-    const where: any = { userId };
+    const mine = { userId, organizationId };
+    const where: any = { ...mine };
     if (unreadOnly) where.read = false;
+    if (category) where.type = { in: CATEGORY_TYPES[category] };
 
     const [items, total, unreadCount] = await Promise.all([
       this.prisma.notification.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        // Notifications created together share the date: without the id, pages could repeat or skip some
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
       }),
       this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { userId, read: false } }),
+      this.prisma.notification.count({ where: { ...mine, read: false } }),
     ]);
 
     return { items, total, unreadCount, page, limit };
   }
 
-  async getUnreadCount(userId: string): Promise<number> {
-    return this.prisma.notification.count({ where: { userId, read: false } });
+  async getUnreadCount(userId: string, organizationId: string): Promise<number> {
+    return this.prisma.notification.count({ where: { userId, organizationId, read: false } });
   }
 
   // ── Mark read ─────────────────────────────────────────────

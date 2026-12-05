@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { notificationsApi } from '@/lib/api';
 import {
@@ -42,7 +42,7 @@ interface Notification {
 }
 
 interface NotificationsResponse {
-  data: Notification[];
+  items: Notification[];
   total: number;
   unreadCount: number;
 }
@@ -106,6 +106,14 @@ const ENTITY_ROUTE: Record<string, string> = {
 type FilterTab = 'all' | 'unread' | 'TASK_DUE' | 'RISK_ALERT' | 'EVIDENCE_EXPIRING' | 'CAPA_OVERDUE';
 
 const TABS: FilterTab[] = ['all', 'unread', 'TASK_DUE', 'RISK_ALERT', 'EVIDENCE_EXPIRING', 'CAPA_OVERDUE'];
+
+/** What the server is asked for: a subject tab takes every type of its subject. */
+const TAB_CATEGORY = {
+  TASK_DUE: 'tasks',
+  RISK_ALERT: 'risks',
+  EVIDENCE_EXPIRING: 'evidence',
+  CAPA_OVERDUE: 'capa',
+} as const;
 
 const PAGE_LIMIT = 20;
 
@@ -190,27 +198,31 @@ export default function NotificationsPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const [tab, setTab] = useState<FilterTab>('all');
-  const [page, setPage] = useState(1);
 
-  // Build query params from current tab
-  const queryParams = {
-    page,
-    limit: PAGE_LIMIT,
-    ...(tab === 'unread' ? { unreadOnly: true } : {}),
-    ...(tab !== 'all' && tab !== 'unread' ? { type: tab } : {}),
-  };
+  const filter =
+    tab === 'unread' ? { unreadOnly: true }
+    : tab === 'all' ? {}
+    : { category: TAB_CATEGORY[tab] };
 
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: ['notifications', tab, page],
-    queryFn: () =>
-      notificationsApi.list(queryParams as any).then((r) => r.data as NotificationsResponse),
+  // One entry per page loaded: "load more" adds to the list, and a change refetches all of them
+  const { data, isLoading, isFetching, hasNextPage, fetchNextPage } = useInfiniteQuery({
+    queryKey: ['notifications', tab],
+    queryFn: ({ pageParam }) =>
+      notificationsApi
+        .list({ page: pageParam, limit: PAGE_LIMIT, ...filter })
+        .then((r) => r.data as NotificationsResponse),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (pages.length * PAGE_LIMIT < last.total ? pages.length + 1 : undefined),
     staleTime: 15_000,
   });
 
-  const notifications = data?.data ?? [];
-  const total = data?.total ?? 0;
-  const unreadCount = data?.unreadCount ?? 0;
-  const hasMore = page * PAGE_LIMIT < total;
+  // A notification that arrives between two pages pushes one into the next: show it once
+  const notifications = Array.from(
+    new Map((data?.pages.flatMap((p) => p.items) ?? []).map((n) => [n.id, n])).values(),
+  );
+  const latest = data?.pages[data.pages.length - 1];
+  const total = latest?.total ?? 0;
+  const unreadCount = latest?.unreadCount ?? 0;
 
   // Mark single as read
   const markReadMutation = useMutation({
@@ -249,11 +261,6 @@ export default function NotificationsPage() {
     }
   }
 
-  function handleTabChange(next: FilterTab) {
-    setTab(next);
-    setPage(1);
-  }
-
   return (
     <div className="max-w-3xl mx-auto space-y-4">
       {/* Header */}
@@ -284,7 +291,7 @@ export default function NotificationsPage() {
         {TABS.map((id) => (
           <button
             key={id}
-            onClick={() => handleTabChange(id)}
+            onClick={() => setTab(id)}
             className={cn(
               'px-3 py-1.5 rounded-lg text-sm font-medium transition-all',
               tab === id
@@ -328,9 +335,9 @@ export default function NotificationsPage() {
               <p className="text-xs text-gray-400">
                 {t('showing', { shown: notifications.length, total })}
               </p>
-              {hasMore && (
+              {hasNextPage && (
                 <button
-                  onClick={() => setPage((p) => p + 1)}
+                  onClick={() => fetchNextPage()}
                   disabled={isFetching}
                   className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-60"
                 >

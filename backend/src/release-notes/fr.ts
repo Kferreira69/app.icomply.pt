@@ -2,6 +2,22 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.54': {
+    title: "Audits, Ressources humaines, Notifications, import Excel et sessions",
+    items: [[
+      "Dans Audits, la liste de contrôle exportée correspond à l’écran et le PDF exporté porte la date du jour.",
+      "Dans les actions correctives (CAPA), on peut choisir le responsable et le constat, et les lecteurs consultent sans modifier.",
+      "Dans le Portail d’audit, les demandes de documents préparent un e-mail dans votre messagerie au lieu d’annoncer un envoi qui n’avait pas lieu, et les demandes de l’auditeur peuvent être lues et traitées.",
+      "Dans Ressources humaines, le bouton de nouveau contrat ouvre le formulaire et la formation conserve le collaborateur, l’état, l’achèvement, la validité et le certificat.",
+      "La page Notifications affiche à nouveau les notifications, avec des onglets par sujet et « Charger plus ».",
+      "Dans le Canal de signalement, le rapport annuel et la tendance mensuelle se chargent à nouveau.",
+      "Dans l’import Excel, les modèles se téléchargent et l’historique montre chaque import avec son état et le nombre de lignes.",
+      "L’ouverture par son adresse d’une page d’un forfait supérieur affiche désormais l’avis de forfait, comme le faisait déjà le menu.",
+    ], [
+      "Avec « Se souvenir de moi », la session dure les 30 jours indiqués à l’écran. La déconnexion et le changement de mot de passe mettent fin au renouvellement des sessions.",
+      "Protection renforcée des identifiants des intégrations, des e-mails et des zones réservées à la gestion de la plateforme.",
+    ]],
+  },
   '2026.12.53': {
     title: "Accès des auditeurs, clés des intégrations et code à deux facteurs",
     items: [[

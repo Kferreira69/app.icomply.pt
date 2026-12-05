@@ -2,9 +2,11 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useAuthStore } from '@/store/auth-store';
 import { useTranslations } from 'next-intl';
+import { format } from 'date-fns';
 
+/** The user's own calendar day (not UTC, which is another day around midnight). */
 function today(): string {
-  return '2026-06-18';
+  return format(new Date(), 'yyyy-MM-dd');
 }
 
 function makeHeader(doc: jsPDF, title: string, orgName: string, generatedOn: string): number {
@@ -43,6 +45,12 @@ export function usePdfExport() {
   const t = useTranslations('reports.pdf');
   const header = (doc: jsPDF, title: string) => makeHeader(doc, title, orgName, t('generatedOn', { date: today() }));
   const cols = (...keys: string[]) => keys.map(k => t(`col.${k}`));
+  const tAudits = useTranslations('audits');
+  const tCapa = useTranslations('capa');
+  const tRisks = useTranslations('risks');
+  // The stored code in the user's language; whatever has no text stays as it is.
+  const label = (tr: typeof tAudits, group: string, code?: string) =>
+    !code ? '—' : tr.has(`${group}.${code}`) ? tr(`${group}.${code}`) : code;
 
   function exportAudits(audits: any[]): void {
     const doc = new jsPDF({ orientation: 'landscape' });
@@ -54,8 +62,8 @@ export function usePdfExport() {
       body: audits.map((a: any) => [
         a.reference ?? a.id?.slice(0, 8) ?? '—',
         a.title ?? '—',
-        a.type ?? '—',
-        a.status ?? '—',
+        label(tAudits, 'type', a.type),
+        label(tAudits, 'status', a.status),
         a.leadAuditor ?? '—',
         a.startDate ? a.startDate.slice(0, 10) : '—',
         a.score ?? a.overallScore ?? '—',
@@ -78,10 +86,10 @@ export function usePdfExport() {
         r.id?.slice(0, 8) ?? '—',
         r.title ?? '—',
         r.category ?? '—',
-        r.likelihood ?? '—',
-        r.impact ?? '—',
+        label(tRisks, 'likelihood_values', r.likelihood),
+        label(tRisks, 'impact_values', r.impact),
         r.inherentScore ?? '—',
-        r.status ?? '—',
+        label(tRisks, 'status', r.status),
         r.owner ? `${r.owner.firstName} ${r.owner.lastName}` : r.treatmentOwnerName ?? '—',
       ]),
       styles: { fontSize: 8 },
@@ -103,7 +111,7 @@ export function usePdfExport() {
         c.title ?? '—',
         c.type ?? '—',
         c.priority ?? '—',
-        c.status ?? '—',
+        label(tCapa, 'status', c.status),
         c.assignee
           ? `${c.assignee.firstName ?? ''} ${c.assignee.lastName ?? ''}`.trim()
           : '—',

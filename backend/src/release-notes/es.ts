@@ -2,6 +2,22 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.54': {
+    title: "Auditorías, Recursos Humanos, Notificaciones, importación Excel y sesiones",
+    items: [[
+      "En Auditorías, la checklist exportada coincide con la pantalla y el PDF exportado lleva la fecha del día.",
+      "En las acciones correctivas (CAPA) se puede elegir el responsable y el hallazgo, y quien solo lee consulta sin modificar.",
+      "En el Portal de Auditoría, las solicitudes de documentación preparan un correo en su programa de correo en lugar de indicar un envío que no ocurría, y las solicitudes del auditor se pueden leer y responder.",
+      "En Recursos Humanos, el botón de nuevo contrato abre el formulario y la formación guarda colaborador, estado, finalización, validez y certificado.",
+      "La página de Notificaciones vuelve a mostrar las notificaciones, con pestañas por asunto y «Cargar más».",
+      "En el Canal de Denuncias, el informe anual y la tendencia mensual vuelven a cargarse.",
+      "En la importación Excel, las plantillas se descargan y el historial muestra cada importación con su estado y número de filas.",
+      "Al abrir por su dirección una página de un plan superior se muestra el aviso del plan, como ya ocurría en el menú.",
+    ], [
+      "Con «Recordarme», la sesión dura los 30 días indicados en pantalla. Cerrar sesión y cambiar la contraseña impiden renovar las sesiones.",
+      "Protección reforzada de las credenciales de las integraciones, de los correos y de las áreas reservadas a la gestión de la plataforma.",
+    ]],
+  },
   '2026.12.53': {
     title: "Accesos de auditores, claves de integraciones y código de dos factores",
     items: [[
