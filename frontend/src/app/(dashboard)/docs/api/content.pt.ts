@@ -425,6 +425,19 @@ export const apiDocsPt = {
         'DELETE /environment/obligations/:id': 'Eliminar requisito legal',
       },
     },
+    intake: {
+      tag: 'Formulários de recolha',
+      desc: 'Formulários partilhados por ligação e consulta das respostas',
+      endpoints: {
+        'GET /intake': 'Formulários da organização',
+        'POST /intake': 'title, description, fields (Administrador ou Gestor Compliance)',
+        'PATCH /intake/:id': 'Alterar título, descrição, campos ou estado (Administrador ou Gestor Compliance)',
+        'DELETE /intake/:id': 'Eliminar o formulário e as respostas (Administrador)',
+        'GET /intake/:id/submissions': 'Respostas, da mais recente para a mais antiga: page, limit (máx. 100); Administrador ou Gestor Compliance',
+        'GET /public/intake/:token': 'Sem sessão: o que a página pública mostra',
+        'POST /public/intake/:token/submit': 'Sem sessão: answers, submitterName, submitterEmail',
+      },
+    },
     qualityDocuments: {
       tag: 'Documentos da Qualidade (Gestão Documental)',
       desc: 'Documentos controlados por norma ISO, com versões (ficheiro real) e aprovação',

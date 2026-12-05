@@ -11,7 +11,11 @@ function make(existing: any = { id: 'f1', organizationId: ORG }) {
       create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'f1', ...data })),
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'f1', ...data })),
     },
-    intakeSubmission: { create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 's1', ...data })) },
+    intakeSubmission: {
+      create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 's1', ...data })),
+      findMany: jest.fn().mockResolvedValue([{ id: 's1' }]),
+      count: jest.fn().mockResolvedValue(45),
+    },
   };
   return { service: new IntakeService(prisma), prisma };
 }
@@ -109,6 +113,66 @@ describe('IntakeService', () => {
       }
       await expect(service.submitPublic('tok', { answers: { q1: 'x'.repeat(200_000) } })).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.intakeSubmission.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('retired file type', () => {
+    const upload = field({ id: 'doc', type: 'file', label: 'Certificado' });
+
+    it('cannot be added to a form, new or existing', async () => {
+      const { service, prisma } = make({ id: 'f1', organizationId: ORG, fields: [field()] });
+      await expect(service.create(ORG, 'u', { title: 'x', fields: [upload] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update('f1', ORG, { fields: [field(), upload] })).rejects.toBeInstanceOf(BadRequestException);
+      // Nor by turning another question of the form into it.
+      await expect(service.update('f1', ORG, { fields: [field({ type: 'file' })] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.intakeForm.create).not.toHaveBeenCalled();
+      expect(prisma.intakeForm.update).not.toHaveBeenCalled();
+    });
+
+    it('does not stop a form that already has it from being saved, and is no longer demanded', async () => {
+      const { service, prisma } = make({ id: 'f1', organizationId: ORG, fields: [field(), upload] });
+      await service.update('f1', ORG, { fields: [field(), upload] });
+      expect(prisma.intakeForm.update.mock.calls[0][0].data.fields[1]).toEqual(
+        { id: 'doc', type: 'file', label: 'Certificado', required: false },
+      );
+    });
+
+    it('is not shown to visitors, nor asked of them, nor recorded', async () => {
+      const { service, prisma } = open({ fields: [field(), upload] });
+      expect((await service.getPublicForm('tok')).fields).toEqual([field()]);
+      await service.submitPublic('tok', { answers: { q1: 'a', doc: 'C:\\fakepath\\x.pdf' } });
+      expect(prisma.intakeSubmission.create.mock.calls[0][0].data.answers).toEqual({ q1: 'a' });
+    });
+  });
+
+  describe('getSubmissions', () => {
+    it('is scoped to the organisation: another one learns nothing', async () => {
+      const { service, prisma } = make(null);
+      await expect(service.getSubmissions('f1', ORG)).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.intakeForm.findFirst.mock.calls[0][0].where).toEqual({ id: 'f1', organizationId: ORG });
+      expect(prisma.intakeSubmission.findMany).not.toHaveBeenCalled();
+      expect(prisma.intakeSubmission.count).not.toHaveBeenCalled();
+    });
+
+    it('pages the answers of that form, newest first, without the submitter address', async () => {
+      const { service, prisma } = make();
+      const res = await service.getSubmissions('f1', ORG, 3, 20);
+      expect(res).toEqual({ data: [{ id: 's1' }], total: 45, page: 3, limit: 20, totalPages: 3 });
+      const query = prisma.intakeSubmission.findMany.mock.calls[0][0];
+      expect(query).toMatchObject({ where: { intakeFormId: 'f1' }, skip: 40, take: 20 });
+      expect(query.orderBy[0]).toEqual({ createdAt: 'desc' });
+      expect(query.select).toEqual({ id: true, answers: true, submitterName: true, submitterEmail: true, createdAt: true });
+    });
+
+    it('keeps page and limit within bounds, whatever the query string says', async () => {
+      const { service, prisma } = make();
+      for (const [page, limit, skip, take] of [
+        [-3, 1000, 0, 100], [0, -5, 0, 1], [2.7, 10.9, 10, 10], [Infinity, 20, 1_999_980, 20],
+      ]) {
+        prisma.intakeSubmission.findMany.mockClear();
+        await service.getSubmissions('f1', ORG, page, limit);
+        expect(prisma.intakeSubmission.findMany.mock.calls[0][0]).toMatchObject({ skip, take });
+      }
     });
   });
 });

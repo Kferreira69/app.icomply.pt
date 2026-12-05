@@ -295,6 +295,30 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.32',
+    date: '2026-12-04',
+    title: 'Respostas dos formulários consultáveis na aplicação',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Em «Formulários de Recolha», «Ver respostas» mostra cada resposta com as perguntas, o nome, o email e a data, 20 por página.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Foi retirado o tipo de campo «ficheiro», que registava o nome sem enviar o ficheiro. Os formulários que o tinham deixam de fazer essa pergunta.',
+          'Nas perguntas de escolha (lista, escolha única e caixas de seleção) já é possível escrever várias opções.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Só quem gere os formulários pode consultar as respostas.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.31',
     date: '2026-12-04',
     title: 'Canal de denúncias e formulários abertos a quem não tem conta',

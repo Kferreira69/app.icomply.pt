@@ -426,6 +426,19 @@ export const apiDocsEn: ApiDocsContent = {
         'DELETE /environment/obligations/:id': 'Delete a legal requirement',
       },
     },
+    intake: {
+      tag: 'Intake forms',
+      desc: 'Forms shared by link and the reading of their responses',
+      endpoints: {
+        'GET /intake': 'The organisation’s forms',
+        'POST /intake': 'title, description, fields (Administrator or Compliance Manager)',
+        'PATCH /intake/:id': 'Change title, description, fields or status (Administrator or Compliance Manager)',
+        'DELETE /intake/:id': 'Delete the form and its responses (Administrator)',
+        'GET /intake/:id/submissions': 'Responses, newest first: page, limit (max. 100); Administrator or Compliance Manager',
+        'GET /public/intake/:token': 'No sign-in: what the public page shows',
+        'POST /public/intake/:token/submit': 'No sign-in: answers, submitterName, submitterEmail',
+      },
+    },
     qualityDocuments: {
       tag: 'Quality documents (document management)',
       desc: 'Controlled documents per ISO standard, with versions (actual file) and approval',

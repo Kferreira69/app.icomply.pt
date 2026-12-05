@@ -150,6 +150,21 @@ export const RELEASES_ES: ReleaseTexts = {
       ["El token de una sonda de red ya solo se muestra a quien puede gestionar iGuard, y los datos recibidos se comprueban con más rigor."],
     ],
   },
+  '2026.12.32': {
+    title: "Las respuestas de los formularios se consultan en la aplicación",
+    items: [
+      [
+        "En «Formularios de solicitud», «Ver respuestas» muestra cada respuesta con las preguntas, el nombre, el correo y la fecha, 20 por página.",
+      ],
+      [
+        "Se ha retirado el tipo de campo «archivo», que registraba el nombre sin enviar el archivo. Los formularios que lo tenían dejan de hacer esa pregunta.",
+        "En las preguntas de opciones (lista, elección única y casillas) ya se pueden escribir varias opciones.",
+      ],
+      [
+        "Solo quienes gestionan los formularios pueden consultar las respuestas.",
+      ],
+    ],
+  },
   '2026.12.31': {
     title: "Canal de denuncias y formularios abiertos a quien no tiene cuenta",
     items: [

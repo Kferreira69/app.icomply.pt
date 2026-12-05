@@ -43,6 +43,10 @@ const text: HelpKbText = {
       q: 'Où conserver le Manuel qualité et les procédures ?',
       a: 'Dans la Gestion documentaire (menu Gérer → Politiques et rapports) : choisissez la norme (par exemple, ISO 9001) et l’article, puis téléversez le fichier Word ou PDF. Chaque document dispose de versions et d’un circuit d’approbation.',
     },
+    {
+      q: 'Où voir les réponses aux formulaires que j’ai partagés ?',
+      a: 'Dans « Formulaires de collecte », cliquez sur « Voir les réponses » sur le formulaire : chaque réponse affiche les questions, le nom, l’e-mail et la date, 20 par page. Seules les personnes qui gèrent les formulaires peuvent les consulter (Administrateur, RSSI, Compliance Manager ou Juridique).',
+    },
   ],
   categories: {
     'primeiros-passos': {

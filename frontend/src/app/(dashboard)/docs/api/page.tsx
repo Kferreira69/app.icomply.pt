@@ -55,6 +55,7 @@ const ENDPOINT_GROUPS: { id: keyof ApiDocsContent['groups']; anchor: string; ico
   { id: 'reports', anchor: 'Reports', icon: BarChart3, color: 'text-pink-600 bg-pink-50 border-pink-100' }, // i18n-ignore
   { id: 'iguard', anchor: 'iGuard', icon: Shield, color: 'text-blue-700 bg-blue-50 border-blue-100' }, // i18n-ignore
   { id: 'audits', anchor: 'Audits', icon: ClipboardList, color: 'text-amber-600 bg-amber-50 border-amber-100' }, // i18n-ignore
+  { id: 'intake', anchor: 'Intake', icon: ClipboardList, color: 'text-indigo-600 bg-indigo-50 border-indigo-100' }, // i18n-ignore
   { id: 'supportTickets', anchor: 'Support Tickets', icon: Search, color: 'text-rose-700 bg-rose-50 border-rose-100' }, // i18n-ignore
   { id: 'identityVerification', anchor: 'Identity Verification (KYC)', icon: Search, color: 'text-violet-700 bg-violet-50 border-violet-100' }, // i18n-ignore
   { id: 'search', anchor: 'Search', icon: Search, color: 'text-sky-600 bg-sky-50 border-sky-100' }, // i18n-ignore

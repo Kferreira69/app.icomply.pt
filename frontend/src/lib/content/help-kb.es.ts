@@ -43,6 +43,10 @@ const text: HelpKbText = {
       q: '¿Dónde guardo el Manual de Calidad y los procedimientos?',
       a: 'En la Gestión Documental (menú Gestionar → Políticas e Informes): elija la norma (por ejemplo, ISO 9001) y la cláusula, y suba el archivo Word o PDF. Cada documento tiene versiones y flujo de aprobación.',
     },
+    {
+      q: '¿Dónde veo las respuestas a los formularios que he compartido?',
+      a: 'En «Formularios de solicitud», pulse «Ver respuestas» en el formulario: cada respuesta muestra las preguntas, el nombre, el correo y la fecha, 20 por página. Solo quienes gestionan los formularios pueden consultarlas (Administrador, CISO, Compliance Manager o Jurídico).',
+    },
   ],
   categories: {
     'primeiros-passos': {
