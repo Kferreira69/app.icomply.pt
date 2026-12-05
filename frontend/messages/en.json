@@ -2827,7 +2827,7 @@
       "owner": "Owner:",
       "noOwner": "No owner assigned",
       "resolutionNotes": "Resolution notes",
-      "adminsOnly": "(administrators only)",
+      "notesAudience": "(visible to those with access to the channel, not to the reporter)",
       "notesPlaceholder": "Add internal notes on the progress of the investigation...",
       "saveChanges": "Save changes"
     },

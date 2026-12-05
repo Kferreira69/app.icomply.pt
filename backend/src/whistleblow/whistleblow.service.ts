@@ -23,6 +23,52 @@ const MAX_ATTENDEES = 500;
 // Once concluded, the reporter reads the outcome; before that, whatever the manager is drafting stays internal.
 const WB_CLOSED = ['CONCLUDED', 'UNFOUNDED', 'ARCHIVED'];
 
+// What the management page shows, and nothing more: a column the page starts to use is added here.
+const WB_LIST_SELECT = {
+  id: true,
+  referenceCode: true,
+  status: true,
+  category: true,
+  isAnonymous: true,
+  createdAt: true,
+  ackDeadline: true,
+  resolutionDeadline: true,
+  acknowledgedAt: true,
+  concludedAt: true,
+  internalNotes: true,
+  assignedTo: { select: { firstName: true, lastName: true } },
+} as const;
+
+const WB_DETAIL_SELECT = {
+  id: true,
+  referenceCode: true,
+  status: true,
+  category: true,
+  isAnonymous: true,
+  createdAt: true,
+  resolutionDeadline: true,
+  deadlineExtended: true,
+  acknowledgedAt: true,
+  subject: true,
+  description: true,
+  incidentDate: true,
+  incidentLocation: true,
+  repeatOffense: true,
+  conclusionSummary: true,
+  conclusionType: true,
+  persons: { select: { id: true, role: true, name: true, jobTitle: true, department: true } },
+  timeline: {
+    select: {
+      id: true,
+      description: true,
+      createdAt: true,
+      actorRole: true,
+      actor: { select: { firstName: true, lastName: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
+} as const;
+
 // ── Reference code generator ──────────────────────────────────
 // Random, not a counter: the column is unique across every organisation (a per-organisation counter made the second
 // organisation collide with the first), and a counter tells an anonymous reporter how many reports there are.
@@ -162,7 +208,9 @@ export class WhistleblowService {
 
   // ── Public: Check Status by Token ────────────────────────────
 
-  async getStatusByToken(token: string) {
+  async getStatusByToken(token: unknown) {
+    // Only a plain text value ever reaches the query.
+    if (typeof token !== 'string' || !token) throw new NotFoundException('Denúncia não encontrada.');
     const report = await this.prisma.whistleblowReport.findUnique({
       where: { secureToken: token },
       select: {
@@ -194,10 +242,7 @@ export class WhistleblowService {
     const [reports, total] = await Promise.all([
       this.prisma.whistleblowReport.findMany({
         where,
-        include: {
-          assignedTo: { select: { id: true, firstName: true, lastName: true } },
-          _count: { select: { evidences: true, persons: true } },
-        },
+        select: WB_LIST_SELECT,
         orderBy: { createdAt: 'desc' },
       }),
       this.prisma.whistleblowReport.count({ where }),
@@ -221,17 +266,7 @@ export class WhistleblowService {
   async getReport(organizationId: string, id: string) {
     const report = await this.prisma.whistleblowReport.findFirst({
       where: { id, organizationId },
-      include: {
-        assignedTo: { select: { id: true, firstName: true, lastName: true, email: true } },
-        persons: true,
-        evidences: true,
-        timeline: {
-          include: {
-            actor: { select: { id: true, firstName: true, lastName: true } },
-          },
-          orderBy: { createdAt: 'asc' },
-        },
-      },
+      select: WB_DETAIL_SELECT,
     });
     if (!report) throw new NotFoundException('Denúncia não encontrada.');
     return report;
@@ -314,9 +349,11 @@ export class WhistleblowService {
       if (reason) data.extensionReason = reason;
     }
 
+    // The page reads the report again after saving.
     const updated = await this.prisma.whistleblowReport.update({
       where: { id },
       data,
+      select: { id: true, status: true },
     });
 
     // Add timeline entries (immutable)

@@ -551,8 +551,7 @@ export const whistleblowApi = {
   // Public (no auth)
   submit: (orgSlug: string, data: any) =>
     publicApi.post(`/whistleblow/submit/${encodeURIComponent(orgSlug)}`, data),
-  checkStatus: (token: string) =>
-    publicApi.get(`/whistleblow/status/${encodeURIComponent(token)}`),
+  checkStatus: (token: string) => publicApi.post('/whistleblow/status/check', { token }),
 
   // Protected
   dashboard: () => api.get('/whistleblow/dashboard'),

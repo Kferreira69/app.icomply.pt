@@ -48,7 +48,7 @@ const prisma: any = {
 };
 
 const PUBLIC = new Set([
-  'WhistleblowController.submit', 'WhistleblowController.checkStatus',
+  'WhistleblowController.submit', 'WhistleblowController.checkStatus', 'WhistleblowController.checkStatusByBody',
   'IntakePublicController.getForm', 'IntakePublicController.submit',
 ]);
 
@@ -122,6 +122,19 @@ describe('routes open to visitors without account', () => {
     expect(status.headers.get('cache-control')).toBe('no-store');
     expect((await call('GET', 'whistleblow/status/unknown')).status).toBe(404);
 
+    const checked = await call('POST', 'whistleblow/status/check', { token: 'good' });
+    expect(checked.status).toBe(200);
+    expect(checked.headers.get('cache-control')).toBe('no-store');
+    expect(await checked.json()).toEqual(await (await call('GET', 'whistleblow/status/good')).json());
+    expect((await call('POST', 'whistleblow/status/check', { token: 'unknown' })).status).toBe(404);
+
+    // only a text value is looked up
+    prisma.whistleblowReport.findUnique.mockClear();
+    for (const token of [undefined, '', 1, ['good'], { not: '' }]) {
+      expect((await call('POST', 'whistleblow/status/check', { token })).status).toBe(404);
+    }
+    expect(prisma.whistleblowReport.findUnique).not.toHaveBeenCalled();
+
     const form = await call('GET', 'public/intake/good');
     expect(form.status).toBe(200);
     expect(await form.json()).not.toHaveProperty('id');
@@ -145,6 +158,8 @@ describe('routes open to visitors without account', () => {
     await call('POST', 'Whistleblow/Submit/acme', report); // Express routes ignore case
     await call('GET', 'whistleblow/status/good');
     await call('GET', 'whistleblow/status/unknown');
+    await call('POST', 'whistleblow/status/check', { token: 'good' });
+    await call('POST', 'Whistleblow/Status/Check', { token: 'unknown' });
     await new Promise((r) => setTimeout(r, 20));
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
     expect(JSON.stringify([...log.mock.calls, ...error.mock.calls]).toLowerCase()).not.toContain('whistleblow');

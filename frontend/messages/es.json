@@ -2827,7 +2827,7 @@
       "owner": "Responsable:",
       "noOwner": "Sin responsable asignado",
       "resolutionNotes": "Notas de resolución",
-      "adminsOnly": "(solo administradores)",
+      "notesAudience": "(visibles para quien tiene acceso al canal, no para el denunciante)",
       "notesPlaceholder": "Añadir notas internas sobre el avance de la investigación...",
       "saveChanges": "Guardar cambios"
     },
