@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.48': {
+    title: "Renforcement de la sécurité",
+    items: [[
+      "Nous avons renforcé la vérification des données envoyées lors de l'enregistrement.",
+    ]],
+  },
   '2026.12.45': {
     title: "Règlement sur l’IA sans doublons",
     items: [[
