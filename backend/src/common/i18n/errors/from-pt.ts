@@ -278,6 +278,8 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'fields deve ser uma lista': ['fields must be a list', 'fields debe ser una lista', 'fields doit être une liste'],
   'answers inválido': ['answers is invalid', 'answers no es válido', 'answers n’est pas valide'],
   'Respostas demasiado grandes': ['Answers are too large', 'Las respuestas son demasiado grandes', 'Les réponses sont trop volumineuses'],
+  'Preencha todos os campos obrigatórios': ['Fill in all the required fields', 'Rellene todos los campos obligatorios', 'Remplissez tous les champs obligatoires'],
+  'Há uma resposta com um valor não aceite': ['One answer has a value that is not accepted', 'Una respuesta tiene un valor no admitido', 'Une réponse contient une valeur non acceptée'],
   'Responsável é obrigatório': ['An owner is required', 'El responsable es obligatorio', 'Le responsable est obligatoire'],
   'Idioma não suportado': ['Language not supported', 'Idioma no admitido', 'Langue non prise en charge'],
   'Chave de texto inválida': ['Invalid text key', 'Clave de texto no válida', 'Clé de texte non valide'],

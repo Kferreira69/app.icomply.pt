@@ -18,8 +18,9 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Routes that should NOT generate database audit entries
-const SKIP_PATHS = ['/auth/', '/health'];
+// Routes that should NOT generate database audit entries. The whistleblowing submission is one: the entry would
+// keep the reporter's IP address and browser next to the time of the report (Lei 93/2021: anonymity).
+const SKIP_PATHS = ['/auth/', '/health', '/whistleblow/submit/'];
 
 // Map HTTP method → audit action verb
 function methodToAction(method: string): string {
@@ -71,7 +72,7 @@ export class AuditInterceptor implements NestInterceptor {
     if (!WRITE_METHODS.has(method)) return next.handle();
 
     // Skip auth and health routes
-    if (SKIP_PATHS.some((p) => url.includes(p))) return next.handle();
+    if (SKIP_PATHS.some((p) => url.toLowerCase().includes(p))) return next.handle();
 
     return next.handle().pipe(
       tap((responseBody) => {

@@ -140,6 +140,26 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.31',
+    date: '2026-12-04',
+    title: 'Canal de denúncias e formulários abertos a quem não tem conta',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Quem não tem conta volta a poder submeter uma denúncia, consultar o estado dela e responder a um formulário partilhado por ligação.',
+          '«Copiar link público» passa a copiar a ligação do canal da sua organização. Se divulgou uma ligação copiada antes, substitua-a.',
+          'Uma denúncia que não fique registada deixa de ser dada como recebida.',
+          'As respostas aos formulários são verificadas: campos obrigatórios e opções previstas.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: ['Reforço da privacidade de quem denuncia, também nos novos códigos de referência, que deixam de ser sequenciais.'],
+      },
+    ],
+  },
+  {
     version: '2026.12.30',
     date: '2026-12-04',
     title: 'Centro de Confiança público: só os dados da sua organização',

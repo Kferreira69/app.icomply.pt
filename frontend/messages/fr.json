@@ -3210,7 +3210,10 @@
         "relationRequired": "Sélectionnez votre lien avec l'organisation",
         "submit": "Erreur lors de l'envoi du signalement.",
         "tokenRequired": "Saisissez le jeton sécurisé de votre signalement.",
-        "notFound": "Signalement introuvable. Vérifiez le jeton et réessayez."
+        "notFound": "Signalement introuvable. Vérifiez le jeton et réessayez.",
+        "orgNotFound": "Le dispositif de cette organisation est introuvable : votre signalement n’a pas été enregistré. Vérifiez le lien auprès de l’organisation.",
+        "tooMany": "Trop de demandes depuis cette adresse. Patientez quelques minutes puis réessayez.",
+        "status": "Impossible de consulter l’état. Veuillez réessayer."
       },
       "receivedTitle": "Signalement reçu",
       "receivedText": "Votre signalement a bien été enregistré. Conservez les informations ci-dessous.",
@@ -3271,7 +3274,9 @@
       "submittedOn": "Date d'envoi",
       "outcome": "Résultat de l'enquête",
       "rights": "En vertu de la loi 93/2021, vous avez droit à la confidentialité de votre identité, à la protection contre les représailles et au suivi du statut de votre signalement.",
-      "newReport": "← Soumettre un nouveau signalement"
+      "newReport": "← Soumettre un nouveau signalement",
+      "noOrgTitle": "Lien incomplet",
+      "noOrgText": "Ce lien n’indique pas à quelle organisation il s’adresse. Demandez à votre organisation le lien de son dispositif d’alerte."
     }
   },
   "esg": {
@@ -8471,7 +8476,8 @@
     "sending": "Envoi en cours...",
     "send": "Envoyer les réponses",
     "error": "Une erreur s'est produite. Réessayez.",
-    "footer": "Formulaire géré par iComply · Vos réponses sont confidentielles"
+    "footer": "Formulaire géré par iComply · Vos réponses sont confidentielles",
+    "tooMany": "Trop de demandes depuis cette adresse. Patientez quelques minutes puis réessayez."
   },
   "signPublic": {
     "tooMany": "Trop de requêtes consécutives. Patientez une minute puis réessayez.",

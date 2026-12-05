@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { IntakeService } from '../intake.service';
 
 const ORG = 'org-1';
@@ -56,15 +56,59 @@ describe('IntakeService', () => {
     });
   });
 
+  const publicForm = (over: any = {}) => ({
+    id: 'f1', title: 'Pedido', description: null, isActive: true, organization: { name: 'Acme', isActive: true },
+    fields: [
+      field(),
+      field({ id: 'q2', type: 'checkbox', required: false, options: ['a', 'b'] }),
+      field({ id: 'q3', type: 'select', required: false, options: ['x'] }),
+      field({ id: 'q4', type: 'radio', required: true, options: [] }), // cannot be answered on the page
+    ],
+    ...over,
+  });
+  const open = (over: any = {}) => {
+    const t = make();
+    t.prisma.intakeForm.findUnique.mockResolvedValue(publicForm(over));
+    return t;
+  };
+
+  describe('getPublicForm', () => {
+    it('returns only what the page draws', async () => {
+      const { service } = open();
+      const res = await service.getPublicForm('tok');
+      expect(Object.keys(res).sort()).toEqual(['description', 'fields', 'organization', 'title']);
+      expect(res.organization).toEqual({ name: 'Acme' });
+    });
+
+    it('is closed when the form or the organisation is inactive', async () => {
+      await expect(open({ isActive: false }).service.getPublicForm('tok')).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(open({ organization: { name: 'Acme', isActive: false } }).service.getPublicForm('tok')).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
   describe('submitPublic', () => {
-    it('stores only the known submission fields, size-capped', async () => {
-      const { service, prisma } = make();
-      await service.submitPublic('tok', { answers: { q1: 'a' }, submitterName: 'Ana', intakeFormId: 'other', id: 'z' } as any);
+    it('stores only the known submission fields and answers, and returns only the id', async () => {
+      const { service, prisma } = open();
+      const res = await service.submitPublic('tok', {
+        answers: { q1: 'a', q2: ['b'], q3: 'x', other: 'dropped' }, submitterName: 'Ana', ipAddress: '1.2.3.4', intakeFormId: 'other', id: 'z',
+      } as any);
       const data = prisma.intakeSubmission.create.mock.calls[0][0].data;
       expect(data.intakeFormId).toBe('f1');
       expect(data).not.toHaveProperty('id');
-      await expect(service.submitPublic('tok', { answers: 'x' as any })).rejects.toBeInstanceOf(BadRequestException);
-      await expect(service.submitPublic('tok', { answers: { a: 'x'.repeat(200_000) } })).rejects.toBeInstanceOf(BadRequestException);
+      expect(data.answers).toEqual({ q1: 'a', q2: ['b'], q3: 'x' });
+      expect(res).toEqual({ id: 's1' });
+    });
+
+    it('refuses missing required answers and values the form does not offer', async () => {
+      const { service, prisma } = open();
+      for (const answers of [
+        {}, { q1: '   ' }, { q1: ['a'] }, { q1: { nested: true } }, { q1: 'a', q2: 'b' }, { q1: 'a', q2: ['c'] },
+        { q1: 'a', q3: 'y' }, { q1: 'x'.repeat(10_001) }, 'x', ['a'],
+      ]) {
+        await expect(service.submitPublic('tok', { answers: answers as any })).rejects.toBeInstanceOf(BadRequestException);
+      }
+      await expect(service.submitPublic('tok', { answers: { q1: 'x'.repeat(200_000) } })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.intakeSubmission.create).not.toHaveBeenCalled();
     });
   });
 });

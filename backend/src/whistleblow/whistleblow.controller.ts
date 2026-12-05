@@ -11,7 +11,10 @@ import {
   Ip,
   HttpCode,
   HttpStatus,
+  Header,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { Public } from '../common/decorators/public.decorator';
 import { WhistleblowService } from './whistleblow.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
@@ -25,25 +28,24 @@ import { RequireModule } from '../permissions/require-module.decorator';
 export class WhistleblowController {
   constructor(private readonly svc: WhistleblowService) {}
 
+  // @Public() is what lifts the global login guard. Neither route is request-logged or audited (see the two
+  // interceptors): an IP address next to the time of a report would undo the anonymity of the channel.
+
   // POST /whistleblow/submit/:orgSlug — public
+  @Public()
+  @Throttle({ short: { limit: 10, ttl: 600_000 } }) // 10 reports / 10 min per address
   @Post('submit/:orgSlug')
   @HttpCode(HttpStatus.CREATED)
-  async submit(
-    @Param('orgSlug') orgSlug: string,
-    @Body() body: any,
-  ) {
-    // Resolve orgSlug → organizationId
-    const org = await (this.svc as any).prisma.organization.findUnique({
-      where: { slug: orgSlug },
-      select: { id: true },
-    });
-    if (!org) return { error: 'Organização não encontrada.' };
-    return this.svc.submitReport(org.id, body);
+  submit(@Param('orgSlug') orgSlug: string, @Body() body: any) {
+    return this.svc.submitBySlug(orgSlug, body);
   }
 
   // GET /whistleblow/status/:token — public (reporter checks status)
+  @Public()
+  @Throttle({ short: { limit: 30, ttl: 60_000 } })
+  @Header('Cache-Control', 'no-store')
   @Get('status/:token')
-  async checkStatus(@Param('token') token: string) {
+  checkStatus(@Param('token') token: string) {
     return this.svc.getStatusByToken(token);
   }
 
