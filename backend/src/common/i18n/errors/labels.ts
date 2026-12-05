@@ -389,4 +389,10 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Módulo': ['Module', 'Módulo', 'Module'],
   // idem
   'Nome da organização': ['Organisation name', 'Nombre de la organización', 'Nom de l’organisation'],
+  'Identificador': ['Identifier', 'Identificador', 'Identifiant'],
+  'Agenda': ['Agenda', 'Orden del día', 'Ordre du jour'],
+  'Convidados': ['Invitees', 'Invitados', 'Invités'],
+  'Decisões': ['Decisions', 'Decisiones', 'Décisions'],
+  'Nome do convidado': ['Invitee name', 'Nombre del invitado', 'Nom de l’invité'],
+  'Data da ata': ['Minutes date', 'Fecha del acta', 'Date du procès-verbal'],
 };

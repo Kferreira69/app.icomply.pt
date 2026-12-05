@@ -603,4 +603,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Escolha a pessoa a atribuir': ['Choose the person to assign', 'Elija la persona que se va a asignar', 'Choisissez la personne à attribuer'],
   'Esta funcionalidade está desativada.': ['This feature is switched off.', 'Esta funcionalidad está desactivada.', 'Cette fonctionnalité est désactivée.'],
   'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.': ['This feature is not included in the plan of the organisation. Contact iComply to activate it.', 'Esta funcionalidad no está incluida en el plan de la organización. Hable con iComply para activarla.', 'Cette fonctionnalité n’est pas incluse dans le plan de l’organisation. Contactez iComply pour l’activer.'],
+  'Convidados deve ser uma lista': ['Invitees must be a list', 'Los invitados deben ser una lista', 'Les invités doivent être une liste'],
+  'Membro inválido (não pertence à organização)': ['Invalid member (does not belong to the organisation)', 'Miembro no válido (no pertenece a la organización)', 'Membre non valide (n’appartient pas à l’organisation)'],
+  'A ata foi alterada por outra pessoa. Carregue a versão atual antes de guardar.': ['Someone else changed the minutes. Load the current version before saving.', 'Otra persona ha modificado el acta. Cargue la versión actual antes de guardar.', 'Une autre personne a modifié le procès-verbal. Chargez la version actuelle avant d’enregistrer.'],
 };
