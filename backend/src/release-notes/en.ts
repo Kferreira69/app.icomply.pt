@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.59': {
+    title: "Read-only access, counters and RACI",
+    items: [[
+      "Read-only users no longer see buttons they cannot use in Evidence, IT Service Management and Vendors.",
+      "The Evidence counters show the total per status even when the list is filtered, and the RACI summary counts every kind of record.",
+      "In DORA, the detection date of a recorded incident is shown as read-only, and Management Body meetings keep their time when saved again.",
+      "In the menu, the Recent list follows the chosen language, and an auditor request without a subject is refused with a clear message.",
+    ]],
+  },
   '2026.12.58': {
     title: "Incident times and names in the RACI matrix",
     items: [[
