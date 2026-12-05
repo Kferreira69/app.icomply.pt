@@ -6,7 +6,7 @@ const baseURL = process.env.BASE_URL || 'http://localhost:3000';
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /(session-reload|audits-list|intake-options)\.spec\.ts/,
+  testMatch: /(session-reload|audits-list|intake-options|plan-gate)\.spec\.ts/,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   workers: 1,
