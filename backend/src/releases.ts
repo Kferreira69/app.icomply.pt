@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.49',
+    date: '2026-12-05',
+    title: 'Reforço de segurança nos acessos',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'Reforçámos a separação entre organizações e o controlo de acessos em várias áreas.',
+          'Integrações de evidências: os segredos guardados deixam de ser mostrados; ao editar, deixar o campo como está mantém o valor.',
+          'Suspender um utilizador anula os convites e as ligações de redefinição de palavra-passe pendentes.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.48',
     date: '2026-12-05',
     title: 'Reforço de segurança',

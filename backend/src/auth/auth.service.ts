@@ -21,6 +21,9 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
+// A reset link or an old invitation must not bring back an account that an administrator closed.
+const CLOSED_ACCOUNT = ['SUSPENDED', 'DELETED'];
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -123,7 +126,10 @@ export class AuthService {
       },
     );
 
-    const { passwordHash, inviteToken, passwordResetToken, ...safeUser } = user;
+    const {
+      passwordHash, totpSecret, inviteToken, inviteExpiresAt, passwordResetToken, passwordResetExpiresAt,
+      ...safeUser
+    } = user;
 
     return { accessToken, refreshToken, user: safeUser };
   }
@@ -169,7 +175,7 @@ export class AuthService {
       where: { email: dto.email.toLowerCase() },
     });
 
-    if (!user) return { message: 'If the email exists, a reset link was sent' };
+    if (!user || CLOSED_ACCOUNT.includes(user.status)) return { message: 'If the email exists, a reset link was sent' };
 
     const token = uuid();
     const expiresAt = new Date(Date.now() + 3600 * 1000);
@@ -192,7 +198,7 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new BadRequestException('Invalid or expired reset token');
+    if (!user || CLOSED_ACCOUNT.includes(user.status)) throw new BadRequestException('Invalid or expired reset token');
 
     const hash = await this.hashPassword(dto.password);
 
@@ -240,7 +246,7 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new BadRequestException('Invalid or expired invite token');
+    if (!user || CLOSED_ACCOUNT.includes(user.status)) throw new BadRequestException('Invalid or expired invite token');
 
     const hash = await this.hashPassword(password);
 

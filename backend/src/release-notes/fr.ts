@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.49': {
+    title: "Sécurité des accès renforcée",
+    items: [[
+      "Nous avons renforcé la séparation entre organisations et le contrôle des accès dans plusieurs domaines.",
+      "Intégrations de preuves : les secrets enregistrés ne sont plus affichés ; à la modification, laisser le champ tel quel conserve la valeur.",
+      "La suspension d’un utilisateur annule les invitations et les liens de réinitialisation du mot de passe en attente.",
+    ]],
+  },
   '2026.12.48': {
     title: "Renforcement de la sécurité",
     items: [[
