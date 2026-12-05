@@ -163,7 +163,14 @@ export class UsersService {
     this.assertCanManage(target, requesterRole);
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { status: 'SUSPENDED' },
+      // Pending reset and invitation links stop working together with the account.
+      data: {
+        status: 'SUSPENDED',
+        inviteToken: null,
+        inviteExpiresAt: null,
+        passwordResetToken: null,
+        passwordResetExpiresAt: null,
+      },
       select: this.safeSelect(),
     });
 

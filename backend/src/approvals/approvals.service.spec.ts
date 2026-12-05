@@ -50,3 +50,20 @@ describe('ApprovalsService.create', () => {
     expect(prisma.approvalRequest.create).not.toHaveBeenCalled();
   });
 });
+
+describe('ApprovalsService.create values', () => {
+  const ok = { entityType: 'POLICY', entityId: 'p1', title: 't', approverIds: ['u2'] };
+
+  it.each([
+    ['entityType', 'OTHER'],
+    ['entityId', ''],
+    ['title', '   '],
+    ['threshold', 0],
+    ['threshold', 1000],
+    ['dueDate', 'amanhã'],
+  ])('refuses %s = %p', async (field, value) => {
+    const { prisma, service } = setup();
+    await expect(service.create('org1', 'u1', { ...ok, [field]: value } as any)).rejects.toThrow(BadRequestException);
+    expect(prisma.approvalRequest.create).not.toHaveBeenCalled();
+  });
+});

@@ -326,4 +326,6 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Data de execução': ['Execution date', 'Fecha de ejecución', 'Date d’exécution'],
   'Prazo de correção': ['Remediation deadline', 'Plazo de corrección', 'Échéance de correction'],
   'Papel': ['Role', 'Papel', 'Rôle'],
+  'Registo': ['Record', 'Registro', 'Enregistrement'],
+  'Mínimo de aprovações': ['Minimum approvals', 'Mínimo de aprobaciones', 'Nombre minimal d’approbations'],
 };

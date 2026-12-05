@@ -81,3 +81,15 @@ describe('UsersService', () => {
     });
   });
 });
+
+describe('UsersService suspend', () => {
+  it('closes the pending reset and invitation links with the account', async () => {
+    const { service, prisma } = make();
+    prisma.user.update.mockResolvedValue({ email: 'a@example.com' });
+    await service.suspend('u2', ORG, 'admin-1', 'ADMIN' as any);
+    expect(prisma.user.update.mock.calls[0][0].data).toEqual({
+      status: 'SUSPENDED', inviteToken: null, inviteExpiresAt: null,
+      passwordResetToken: null, passwordResetExpiresAt: null,
+    });
+  });
+});
