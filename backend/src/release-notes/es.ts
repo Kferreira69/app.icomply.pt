@@ -83,6 +83,15 @@ export const RELEASES_ES: ReleaseTexts = {
       ["API: el escalado de un incidente de TI al registro de incidentes DORA deja de fallar."],
     ],
   },
+  '2026.12.36': {
+    title: 'Las auditorías vuelven a aparecer',
+    items: [[
+      'La página de Auditorías mostraba cero registros: vuelven a aparecer la lista, los contadores y el filtro por estado.',
+      'La pestaña de hallazgos vuelve a mostrar los hallazgos registrados.',
+      'Las próximas auditorías muestran solo las planificadas o en curso en los 90 días siguientes, empezando por la más cercana.',
+      'Ya se puede registrar un hallazgo sin rellenar la descripción.',
+    ]],
+  },
   '2026.12.34': {
     title: "Los textos se corrigen sin esperar a una nueva versión",
     items: [

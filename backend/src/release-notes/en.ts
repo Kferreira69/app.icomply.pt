@@ -83,6 +83,15 @@ export const RELEASES_EN: ReleaseTexts = {
       ["API: escalating an IT incident to the DORA incident register no longer fails."],
     ],
   },
+  '2026.12.36': {
+    title: 'Audits show up again',
+    items: [[
+      'The Audits page showed zero records: the list, the counters and the status filter are back.',
+      'The Findings tab lists the recorded findings again.',
+      'Upcoming audits now show only those planned or in progress in the next 90 days, nearest first.',
+      'A finding can now be recorded without filling in the description.',
+    ]],
+  },
   '2026.12.34': {
     title: "Texts can be corrected without waiting for a new version",
     items: [
