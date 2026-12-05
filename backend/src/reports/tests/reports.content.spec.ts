@@ -10,7 +10,7 @@ import { translator } from '../report-i18n';
 import { gdprStatus, incidentReport } from '../report-privacy-incidents';
 import { finalReportDue } from '../../nis2-incidents/nis2-deadlines';
 import { buildAuditReport } from '../report-audit';
-import { printable } from '../report-pdf';
+import { printable, printableBlocks } from '../report-pdf';
 import { pair } from '../report-i18n';
 import { isBasicKind } from '../report-builders';
 
@@ -258,5 +258,21 @@ describe('text written in the PDF', () => {
     // flag, joined emoji with skin tone and keycap: nothing of the sequence is left behind
     expect(printable('a\u{1F1F5}\u{1F1F9}b\u{1F469}\u{1F3FD}‍\u{1F4BB}c1️⃣d')).toBe('abc1d');
     expect(printable('© ® ™')).toBe('© ® ™');
+  });
+});
+
+describe('sections without data', () => {
+  const bars = { kind: 'bars' as const, title: 'By severity', bars: [], empty: 'No breaches.' };
+  const table = { kind: 'table' as const, columns: [], rows: [], empty: 'No breaches.' };
+
+  it('says only once that there is nothing', () => {
+    expect(printableBlocks([bars, table])).toEqual([table]);
+  });
+
+  it('keeps a chart with data, or one without a table that says the same', () => {
+    const filled = { ...bars, bars: [{ label: 'High', value: 1 }] };
+    const filledTable = { ...table, rows: [['High']] };
+    expect(printableBlocks([filled, filledTable])).toEqual([filled, filledTable]);
+    expect(printableBlocks([bars])).toEqual([bars]);
   });
 });

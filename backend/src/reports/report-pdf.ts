@@ -37,6 +37,14 @@ export const printable = <T>(value: T): T => {
   return value;
 };
 
+/** An empty chart above an empty table would print the same sentence twice: the table alone says it. */
+export const printableBlocks = (blocks: Block[]) =>
+  blocks.filter((block) => {
+    if (block.kind !== 'bars') return true;
+    const empty = !block.bars.length || (block.max === undefined && block.bars.every((b) => !b.value));
+    return !(empty && blocks.some((t) => t.kind === 'table' && !t.rows.length && t.empty === block.empty));
+  });
+
 export async function reportPdf(source: ReportDoc): Promise<Buffer> {
   const report = printable(source);
   const tr = translator(report.lang);
@@ -304,8 +312,9 @@ export async function reportPdf(source: ReportDoc): Promise<Buffer> {
   };
 
   for (const section of report.sections) {
-    heading(section.title, 45 + startOf(section.blocks[0]));
-    for (const block of section.blocks) {
+    const blocks = printableBlocks(section.blocks);
+    heading(section.title, 45 + startOf(blocks[0]));
+    for (const block of blocks) {
       if (block.kind === 'text') text(block.text, 9.5);
       else if (block.kind === 'bars') bars(block);
       else if (block.kind === 'matrix') matrix(block);
