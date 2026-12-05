@@ -11,7 +11,7 @@ export class AuditorPortalService {
   // ── Management (authenticated) ────────────────────────────────
 
   /** The token is the access itself: only who can manage accesses gets it back. */
-  async listSessions(organizationId: string, canManage: boolean) {
+  async listSessions(organizationId: string, canManage = false) {
     const sessions = await (this.prisma as any).auditorSession.findMany({
       where: { organizationId },
       include: { requests: { orderBy: { createdAt: 'desc' }, take: 3 } },
