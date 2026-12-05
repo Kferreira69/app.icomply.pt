@@ -146,7 +146,7 @@ export default function BillingPage() {
 
       {/* ── Plan card ─────────────────────────────────────────── */}
       <div className={cn('rounded-xl p-6 text-white bg-gradient-to-br', PLAN_GRADIENT[license.plan] ?? 'from-primary to-primary/80')}>
-        <div className="flex items-start justify-between mb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
             <p className="text-white/60 text-xs uppercase tracking-widest mb-1">{t('subscription')}</p>
             <p className="text-3xl font-bold tracking-tight">{license.plan}</p>
@@ -310,6 +310,7 @@ export default function BillingPage() {
         {invoices.length === 0 ? (
           <div className="px-6 py-8 text-center text-sm text-gray-400">{t('noInvoicesShort')}</div>
         ) : (
+          <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
@@ -341,6 +342,7 @@ export default function BillingPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

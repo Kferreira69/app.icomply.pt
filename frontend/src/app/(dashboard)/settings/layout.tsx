@@ -38,9 +38,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   }, [user, pathname, router]);
 
   return (
-    <div className="flex gap-6">
+    <div className="flex flex-col lg:flex-row gap-6">
       {/* Sidebar nav */}
-      <nav className="w-48 flex-shrink-0">
+      <nav className="w-full lg:w-48 flex-shrink-0">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
           {SETTINGS_TABS.map(tab => {
             const active = pathname?.includes(tab.href) ?? false;
