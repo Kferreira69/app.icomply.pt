@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.58': {
+    title: "Incident times and names in the RACI matrix",
+    items: [[
+      "In DORA, NIS2 and the Whistleblowing Channel training sessions, the time typed in the form is the time recorded, including during summer time.",
+      "In the RACI matrix and in My role, each record now appears by its name instead of a code.",
+    ]],
+  },
   '2026.12.57': {
     title: "Approvals, RACI matrix, roles and whistleblowing",
     items: [[

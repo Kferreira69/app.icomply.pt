@@ -11,7 +11,7 @@ import {
   XCircle, Copy, Check, ExternalLink, MessageSquare, PieChart,
   TrendingUp, BarChart2,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, instantOf } from '@/lib/utils';
 
 // ── Status colors only (labels via t()) ───────────────────────
 
@@ -1362,7 +1362,7 @@ function TrainingTab() {
           </div>
           <div className="flex gap-3">
             <button
-              onClick={() => createMutation.mutate(form)}
+              onClick={() => createMutation.mutate({ ...form, trainingDate: instantOf(form.trainingDate) })}
               disabled={createMutation.isPending}
               className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium"
             >

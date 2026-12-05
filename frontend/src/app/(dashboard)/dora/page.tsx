@@ -9,7 +9,7 @@ import {
   Activity, AlertTriangle, CheckCircle, Clock, Plus,
   Shield, Zap, AlertCircle, BarChart2, X, Building2, TrendingUp,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, instantOf, localDateTime } from '@/lib/utils';
 import { ModuleGuard } from '@/components/module-guard';
 
 // ── Types ─────────────────────────────────────────────────────
@@ -105,8 +105,8 @@ function IncidentModal({ incident, onClose, onSave }: {
     category: incident?.category ?? 'AVAILABILITY',
     status: incident?.status ?? 'OPEN',
     affectedSystems: incident?.affectedSystems?.join(', ') ?? '',
-    detectedAt: incident?.detectedAt ? incident.detectedAt.slice(0, 16) : new Date().toISOString().slice(0, 16),
-    resolvedAt: incident?.resolvedAt ? incident.resolvedAt.slice(0, 16) : '',
+    detectedAt: localDateTime(incident?.detectedAt),
+    resolvedAt: incident?.resolvedAt ? localDateTime(incident.resolvedAt) : '',
     rootCause: incident?.rootCause ?? '',
     impact: incident?.impact ?? '',
     estimatedLoss: incident?.estimatedLoss ?? '',
@@ -122,7 +122,8 @@ function IncidentModal({ incident, onClose, onSave }: {
       affectedSystems: form.affectedSystems.split(',').map((s: string) => s.trim()).filter(Boolean),
       // An emptied optional field goes as null: leaving it out would keep the old value.
       estimatedLoss: form.estimatedLoss === '' ? null : Number(form.estimatedLoss),
-      resolvedAt: form.resolvedAt || null,
+      detectedAt: instantOf(form.detectedAt),
+      resolvedAt: instantOf(form.resolvedAt) || null,
       rootCause: form.rootCause || null,
       regulatoryRef: form.regulatoryRef || null,
     });

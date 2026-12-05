@@ -92,15 +92,64 @@ export class RaciService {
     return this.getForEntity(entityType, entityId, organizationId);
   }
 
+  /** The names of the records, by "type:id". A record of another organisation stays without one. */
+  private async entityNames(organizationId: string, refs: Array<{ entityType: RaciEntityType; entityId: string }>) {
+    const idsByType = new Map<RaciEntityType, Set<string>>();
+    for (const ref of refs) {
+      idsByType.set(ref.entityType, (idsByType.get(ref.entityType) ?? new Set()).add(ref.entityId));
+    }
+
+    const names = new Map<string, string>();
+    await Promise.all([...idsByType].map(async ([type, ids]) => {
+      for (const record of await this.records(type, [...ids], organizationId)) {
+        names.set(`${type}:${record.id}`, record.title ?? record.name);
+      }
+    }));
+    return names;
+  }
+
+  private async records(type: RaciEntityType, ids: string[], organizationId: string): Promise<Array<{ id: string; title?: string; name?: string }>> {
+    const id = { in: ids };
+    const titled = { where: { id, organizationId }, select: { id: true, title: true } };
+    const named = { where: { id, organizationId }, select: { id: true, name: true } };
+    switch (type) {
+      case 'RISK': return this.prisma.risk.findMany(titled);
+      case 'POLICY': return this.prisma.policy.findMany(titled);
+      case 'AUDIT': return this.prisma.audit.findMany(titled);
+      case 'BOARD_REPORT': return this.prisma.boardReport.findMany(titled);
+      case 'VENDOR': return this.prisma.vendor.findMany(named);
+      case 'PROJECT': return this.prisma.project.findMany(named);
+      case 'PROCESS': return this.prisma.dataProcessingActivity.findMany(named);
+      case 'CAPA':
+        return this.prisma.capa.findMany({ where: { id, createdBy: { organizationId } }, select: { id: true, title: true } });
+      case 'TASK':
+        return this.prisma.task.findMany({ where: { id, project: { organizationId } }, select: { id: true, title: true } });
+      case 'INCIDENT':
+        return [
+          ...(await this.prisma.itsmIncident.findMany(titled)),
+          ...(await this.prisma.nis2IncidentNotification.findMany(titled)),
+        ];
+      case 'CONTROL':
+        return [
+          ...(await this.prisma.unifiedControl.findMany(titled)),
+          // Framework controls are the catalogue every organisation shares.
+          ...(await this.prisma.control.findMany({ where: { id }, select: { id: true, title: true } })),
+        ];
+      default: return [];
+    }
+  }
+
   /** Get all entities where a user has a RACI role ("O meu papel") */
   async getForUser(userId: string, organizationId: string, entityType?: RaciEntityType) {
     const where: any = { userId, organizationId };
     if (entityType) where.entityType = entityType;
 
-    return this.prisma.raciAssignment.findMany({
+    const assignments = await this.prisma.raciAssignment.findMany({
       where,
       orderBy: [{ entityType: 'asc' }, { role: 'asc' }],
     });
+    const names = await this.entityNames(organizationId, assignments);
+    return assignments.map(a => ({ ...a, entityName: names.get(`${a.entityType}:${a.entityId}`) }));
   }
 
   /** Get matrix: all assignments for a given entityType in the org */
@@ -124,8 +173,10 @@ export class RaciService {
     const userMap = new Map<string, (typeof assignments[0]['user'])>();
     for (const a of assignments) userMap.set(a.user.id, a.user);
 
+    const names = await this.entityNames(organizationId, assignments);
+
     return {
-      matrix: Array.from(rowMap.values()),
+      matrix: Array.from(rowMap.values()).map(row => ({ ...row, entityName: names.get(`${entityType}:${row.entityId}`) })),
       users: Array.from(userMap.values()),
     };
   }
