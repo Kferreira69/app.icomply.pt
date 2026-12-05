@@ -11,6 +11,7 @@ import { HelpButton } from '@/components/help/HelpButton';
 import { cn, formatDate, formatBytes, formatRelative, getStatusColor } from '@/lib/utils';
 import { ModuleGuard } from '@/components/module-guard';
 import { saveBlobResponse } from '@/lib/download';
+import { usePermissions } from '@/hooks/use-permissions';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 function StatusIcon({ status }: { status: string }) {
@@ -116,6 +117,8 @@ function UploadModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+const STATUS_KEYS = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] as const;
+
 export default function EvidencePage() {
   const t = useTranslations('evidence');
   const tCommon = useTranslations('common');
@@ -132,6 +135,17 @@ export default function EvidencePage() {
   });
 
   const evidences = data?.data || [];
+
+  const { can } = usePermissions();
+  const canWrite = can('evidence', 2);
+
+  // The counters are of every evidence, whatever the filter and the page of the list.
+  const { data: counts } = useQuery({
+    queryKey: ['evidence', 'counts'],
+    queryFn: async () => Object.fromEntries(await Promise.all(
+      STATUS_KEYS.map(async s => [s, (await evidenceApi.list({ status: s, limit: 1 })).data.total as number] as const),
+    )),
+  });
 
   const handleBulkStatus = async (status: string) => {
     if (!selected.size) return;
@@ -156,8 +170,6 @@ export default function EvidencePage() {
   const selectAll = () => setSelected(new Set(evidences.map((e: any) => e.id)));
   const clearSelection = () => setSelected(new Set());
 
-  const STATUS_KEYS = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'] as const;
-
   return (
     <ModuleGuard moduleKey="evidence">
     <div className="space-y-4">
@@ -172,12 +184,14 @@ export default function EvidencePage() {
             <option key={s} value={s}>{t(`status.${s}`)}</option>
           ))}
         </select>
-        <button
-          onClick={() => setShowUpload(true)}
-          className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90"
-        >
-          <Upload className="w-4 h-4" /> {t('uploadEvidence')}
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => setShowUpload(true)}
+            className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90"
+          >
+            <Upload className="w-4 h-4" /> {t('uploadEvidence')}
+          </button>
+        )}
       </div>
 
       {/* Stats */}
@@ -185,7 +199,7 @@ export default function EvidencePage() {
         {STATUS_KEYS.map(s => (
           <div key={s} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 text-center">
             <p className="text-2xl font-bold text-gray-900">
-              {evidences.filter((e: any) => e.status === s).length}
+              {counts?.[s] ?? '—'}
             </p>
             <p className="text-xs text-gray-500 mt-0.5">{t(`status.${s}`)}</p>
           </div>
@@ -193,7 +207,7 @@ export default function EvidencePage() {
       </div>
 
       {/* Bulk action toolbar */}
-      {evidences.length > 0 && (
+      {canWrite && evidences.length > 0 && (
         <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl px-4 py-2.5 shadow-sm">
           <button onClick={selected.size === evidences.length ? clearSelection : selectAll} className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-700">
             {selected.size === evidences.length ? <CheckCheck className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
@@ -225,7 +239,7 @@ export default function EvidencePage() {
           title={t('emptyTitle')}
           description={t('emptyDesc')}
           actionLabel={t('uploadEvidence') as string}
-          onAction={() => setShowUpload(true)}
+          onAction={canWrite ? () => setShowUpload(true) : undefined}
         />
       ) : (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -243,9 +257,11 @@ export default function EvidencePage() {
               {evidences.map((e: any) => (
                 <tr key={e.id} className={cn('border-b border-gray-100 hover:bg-gray-50 transition-colors', selected.has(e.id) && 'bg-blue-50')}>
                   <td className="px-4 py-3">
-                    <button onClick={() => toggleSelect(e.id)} className="p-0.5">
-                      {selected.has(e.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-gray-300" />}
-                    </button>
+                    {canWrite && (
+                      <button onClick={() => toggleSelect(e.id)} className="p-0.5">
+                        {selected.has(e.id) ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4 text-gray-300" />}
+                      </button>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">

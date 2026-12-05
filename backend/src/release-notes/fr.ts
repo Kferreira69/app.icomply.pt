@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.59': {
+    title: "Accès en lecture, compteurs et RACI",
+    items: [[
+      "Les utilisateurs en lecture seule ne voient plus de boutons inutilisables dans les Preuves, la Gestion des services informatiques et les Fournisseurs.",
+      "Les compteurs des Preuves indiquent le total par statut même lorsque la liste est filtrée, et le résumé RACI compte tous les types de fiches.",
+      "Dans DORA, la date de détection d’un incident déjà enregistré est affichée en lecture seule, et les réunions de l’organe de direction conservent leur heure lors d’un nouvel enregistrement.",
+      "Dans le menu, la liste Récent suit la langue choisie, et une demande de l’auditeur sans objet est refusée avec un message clair.",
+    ]],
+  },
   '2026.12.58': {
     title: "Heures des incidents et noms dans la matrice RACI",
     items: [[

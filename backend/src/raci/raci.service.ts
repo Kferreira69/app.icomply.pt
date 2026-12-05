@@ -43,6 +43,7 @@ export class RaciService {
     // Verify user belongs to org
     const user = await this.prisma.user.findFirst({ where: { id: userId, organizationId } });
     if (!user) throw new NotFoundException('User not found in this organization');
+    await this.assertRecord(organizationId, entityType, entityId);
 
     return this.prisma.raciAssignment.upsert({
       where: { entityType_entityId_userId_role: { entityType, entityId, userId, role } },
@@ -83,6 +84,7 @@ export class RaciService {
     if (userIds.length) {
       const found = await this.prisma.user.count({ where: { id: { in: userIds }, organizationId } });
       if (found !== userIds.length) throw new NotFoundException('User not found in this organization');
+      await this.assertRecord(organizationId, entityType, entityId);
     }
 
     await this.prisma.raciAssignment.deleteMany({ where: { organizationId, entityType, entityId } });
@@ -90,6 +92,13 @@ export class RaciService {
 
     await this.prisma.raciAssignment.createMany({ data: rows, skipDuplicates: true });
     return this.getForEntity(entityType, entityId, organizationId);
+  }
+
+  private async assertRecord(organizationId: string, entityType: RaciEntityType, entityId: string) {
+    const known = Object.values(RaciEntityType).includes(entityType) && !!text(entityId, 100);
+    if (!known || !(await this.records(entityType, [entityId], organizationId)).length) {
+      throw new NotFoundException('Registo não encontrado');
+    }
   }
 
   /** The names of the records, by "type:id". A record of another organisation stays without one. */
@@ -183,7 +192,7 @@ export class RaciService {
 
   /** Summary stats for dashboard */
   async getSummary(organizationId: string) {
-    const [total, byEntityType, allUsers, accountableEntityIds] = await Promise.all([
+    const [total, byEntityType, allUsers, roles] = await Promise.all([
       this.prisma.raciAssignment.count({ where: { organizationId } }),
       this.prisma.raciAssignment.groupBy({
         by: ['entityType'],
@@ -196,25 +205,15 @@ export class RaciService {
         distinct: ['userId'],
       }),
       this.prisma.raciAssignment.findMany({
-        where: { organizationId, entityType: 'CONTROL', role: 'A' },
-        select: { entityId: true },
-        distinct: ['entityId'],
+        where: { organizationId },
+        select: { entityType: true, entityId: true, role: true },
       }),
     ]);
 
-    const allEntityIds = await this.prisma.raciAssignment.findMany({
-      where: { organizationId, entityType: 'CONTROL' },
-      select: { entityId: true },
-      distinct: ['entityId'],
-    });
-
-    const accountableSet = new Set(accountableEntityIds.map(r => r.entityId));
-    const entitiesWithoutAccountable = allEntityIds.filter(r => !accountableSet.has(r.entityId)).length;
-    const entitiesCovered = await this.prisma.raciAssignment.findMany({
-      where: { organizationId },
-      select: { entityId: true },
-      distinct: ['entityId'],
-    }).then(r => r.length);
+    // Records of every kind, not only controls.
+    const record = (r: { entityType: string; entityId: string }) => `${r.entityType}:${r.entityId}`;
+    const entitiesCovered = new Set(roles.map(record)).size;
+    const entitiesWithoutAccountable = entitiesCovered - new Set(roles.filter(r => r.role === 'A').map(record)).size;
 
     return {
       total,

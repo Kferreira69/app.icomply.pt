@@ -349,6 +349,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Já existe um role personalizado com esse nome': ['A custom role with that name already exists', 'Ya existe un rol personalizado con ese nombre', 'Un rôle personnalisé portant ce nom existe déjà'],
   'Role personalizado não encontrado': ['Custom role not found', 'Rol personalizado no encontrado', 'Rôle personnalisé introuvable'],
   'Nível de permissão inválido': ['Invalid permission level', 'Nivel de permiso no válido', 'Niveau d’autorisation non valide'],
+  'Registo não encontrado': ['Record not found', 'Registro no encontrado', 'Fiche introuvable'],
   'Não pode alterar as suas próprias permissões': ['You cannot change your own permissions', 'No puede modificar sus propios permisos', 'Vous ne pouvez pas modifier vos propres autorisations'],
   'Framework inválida': ['Invalid framework', 'Marco no válido', 'Référentiel non valide'],
   'O criador da política não pode aprovar a sua própria política (separação de funções)': ['The creator of the policy cannot approve their own policy (segregation of duties)', 'El creador de la política no puede aprobar su propia política (segregación de funciones)', 'Le créateur de la politique ne peut pas approuver sa propre politique (séparation des tâches)'],

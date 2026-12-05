@@ -16,6 +16,7 @@ import { TemplatesTab } from '@/components/vendors/TemplatesTab';
 import { useVendorAddon } from '@/components/vendors/VendorAddon';
 import { HelpButton } from '@/components/help/HelpButton';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -474,6 +475,7 @@ function VendorAssessmentModal({
 // ── Assessments Tab ───────────────────────────────────────────────
 
 function AssessmentsTab({ vendors }: { vendors: any[] }) {
+  const canWrite = usePermissions().can('vendors', 2);
   const t = useTranslations('vendors');
   const locale = intlLocale(useLocale());
   const tCommon = useTranslations('common');
@@ -528,12 +530,14 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
             <option value="LOW">{t('riskLevels.LOW')}</option>
           </select>
         </div>
-        <button
-          onClick={() => { setEditAssessment(null); setShowModal(true); }}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
-        >
-          <Plus className="w-4 h-4" /> {t('newAssessment')}
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => { setEditAssessment(null); setShowModal(true); }}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+          >
+            <Plus className="w-4 h-4" /> {t('newAssessment')}
+          </button>
+        )}
       </div>
 
       {/* Table */}
@@ -592,12 +596,14 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
                     <td className="px-4 py-3 text-gray-500 max-w-xs truncate">{a.findings ?? '—'}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => { setEditAssessment(a); setShowModal(true); }}
-                          className="p-1.5 text-gray-400 hover:text-blue-600 rounded hover:bg-blue-50"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canWrite && (
+                          <button
+                            onClick={() => { setEditAssessment(a); setShowModal(true); }}
+                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded hover:bg-blue-50"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -624,6 +630,7 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
 function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
   vendor: any; onClose: () => void; onEdit: () => void; onAssess: () => void;
 }) {
+  const canWrite = usePermissions().can('vendors', 2);
   const t = useTranslations('vendors');
   const categoryLabel = useCategoryLabel();
   const locale = intlLocale(useLocale());
@@ -646,9 +653,11 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
           </div>
           <div className="flex items-center gap-2">
             <RecordGovernanceButton entityId={v.id} entityName={v.name} raciType="VENDOR" />
-            <button onClick={onEdit} className="p-2 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-blue-50">
-              <Edit2 className="w-4 h-4" />
-            </button>
+            {canWrite && (
+              <button onClick={onEdit} className="p-2 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-blue-50">
+                <Edit2 className="w-4 h-4" />
+              </button>
+            )}
             <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
               <X className="w-5 h-5" />
             </button>
@@ -762,12 +771,14 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
             </div>
           )}
         </div>
-        <div className="p-4 border-t space-y-2">
-          <button onClick={onAssess}
-            className="w-full py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
-            + {t('addAssessment')}
-          </button>
-        </div>
+        {canWrite && (
+          <div className="p-4 border-t space-y-2">
+            <button onClick={onAssess}
+              className="w-full py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+              + {t('addAssessment')}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -815,6 +826,7 @@ function exportCsv(
 type Tab = 'vendors' | 'assessments' | 'templates';
 
 export default function VendorsPage() {
+  const canWrite = usePermissions().can('vendors', 2);
   const t = useTranslations('vendors');
   const categoryLabel = useCategoryLabel();
   const locale = intlLocale(useLocale());
@@ -892,10 +904,12 @@ export default function VendorsPage() {
                 <Download className="w-4 h-4" />
                 {t('exportCsv')}
               </button>
-              <button onClick={() => { setEditVendor(null); setShowModal(true); }}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
-                <Plus className="w-4 h-4" /> {t('addVendor')}
-              </button>
+              {canWrite && (
+                <button onClick={() => { setEditVendor(null); setShowModal(true); }}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium">
+                  <Plus className="w-4 h-4" /> {t('addVendor')}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -998,7 +1012,7 @@ export default function VendorsPage() {
               title={t('noneRegistered')}
               description={t('noneRegisteredHint')}
               actionLabel={t('addVendorAction')}
-              onAction={() => { setEditVendor(null); setShowModal(true); }}
+              onAction={canWrite ? () => { setEditVendor(null); setShowModal(true); } : undefined}
             />
           ) : (
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -1072,19 +1086,25 @@ export default function VendorsPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity"
                           onClick={e => e.stopPropagation()}>
-                          <button onClick={() => { setEditVendor(v); setShowModal(true); }}
-                            className="p-1.5 text-gray-400 hover:text-blue-600 rounded hover:bg-blue-50">
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button onClick={() => setAssessVendor(v)}
-                            className="p-1.5 text-gray-400 hover:text-green-600 rounded hover:bg-green-50"
-                            title={t('addAssessment')}>
-                            <Star className="w-3.5 h-3.5" />
-                          </button>
-                          <button onClick={() => { if (confirm(t('deleteConfirm'))) deleteMutation.mutate(v.id); }}
-                            className="p-1.5 text-gray-400 hover:text-red-600 rounded hover:bg-red-50">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canWrite && (
+                            <button onClick={() => { setEditVendor(v); setShowModal(true); }}
+                              className="p-1.5 text-gray-400 hover:text-blue-600 rounded hover:bg-blue-50">
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canWrite && (
+                            <button onClick={() => setAssessVendor(v)}
+                              className="p-1.5 text-gray-400 hover:text-green-600 rounded hover:bg-green-50"
+                              title={t('addAssessment')}>
+                              <Star className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {canWrite && (
+                            <button onClick={() => { if (confirm(t('deleteConfirm'))) deleteMutation.mutate(v.id); }}
+                              className="p-1.5 text-gray-400 hover:text-red-600 rounded hover:bg-red-50">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
                         </div>
                       </td>

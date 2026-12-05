@@ -11,7 +11,7 @@ import {
   Video, MapPin, Trash2, ChevronLeft, ChevronRight, Filter, RefreshCw,
   Circle, CheckSquare, AlertCircle,
 } from 'lucide-react';
-import { cn, formatDate } from '@/lib/utils';
+import { cn, formatDate, localDateTime } from '@/lib/utils';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -165,7 +165,7 @@ function MeetingFormModal({ initial, members, onSave, onClose }: MeetingFormProp
   const tc = useTranslations('common');
   const [form, setForm] = useState({
     title: initial?.title ?? '',
-    date: initial?.date ? initial.date.slice(0, 16) : '',
+    date: initial?.date ? localDateTime(initial.date) : '',
     type: (initial?.type ?? 'ORDINARIA') as MeetingType,
     location: initial?.location ?? '',
     videoUrl: initial?.videoUrl ?? '',
