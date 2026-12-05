@@ -2,6 +2,19 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.55': {
+    title: "Uso de IA, tareas, Gobernanza y módulos",
+    items: [[
+      "La página Uso de IA muestra ahora las peticiones realizadas y los tokens consumidos, por funcionalidad, contados a partir de esta versión.",
+      "Una funcionalidad desactivada deja de aparecer en el menú, y su página indica que no está disponible.",
+      "En Tareas se puede elegir el responsable y reasignar varias a la vez, y vuelven a mostrarse el cronómetro, las entradas de tiempo y los totales.",
+      "El responsable en CIS se guarda, los requisitos TISAX muestran su título, los tiempos de las pruebas de continuidad se guardan correctamente y las tarjetas de Integraciones abren una integración nueva.",
+      "El análisis de brechas ya no indica que no hay brechas cuando todavía no hay controles o los datos no se cargan.",
+      "El Horizonte Regulatorio muestra todas las obligaciones, con las de impacto crítico primero, y avisa cuando un cambio de estado no se guarda.",
+    ], [
+      "En la Biblioteca de controles ya es posible seleccionar controles uno a uno.",
+    ]],
+  },
   '2026.12.54': {
     title: "Auditorías, Recursos Humanos, Notificaciones, importación Excel y sesiones",
     items: [[

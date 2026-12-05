@@ -2,6 +2,19 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.55': {
+    title: "AI usage, tasks, Governance and modules",
+    items: [[
+      "The AI usage page now shows the requests made and the tokens consumed, per feature, counted from this version on.",
+      "A feature that is switched off no longer appears in the menu, and its page says it is unavailable.",
+      "In Tasks you can choose the owner and reassign several at once, and the timer, time entries and totals are shown again.",
+      "The CIS owner is saved, TISAX requirements show their title, continuity test times are saved correctly and the Integrations cards open a new integration.",
+      "The gap analysis no longer says there are no gaps when there are no controls yet or the data fails to load.",
+      "The Regulatory Horizon shows every obligation, critical impact first, and tells you when a status change is not saved.",
+    ], [
+      "In the Control library you can now select controls one by one.",
+    ]],
+  },
   '2026.12.54': {
     title: "Audits, Human Resources, Notifications, Excel import and sessions",
     items: [[
