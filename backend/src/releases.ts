@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.50',
+    date: '2026-12-05',
+    title: 'Código de dois fatores ao iniciar sessão',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'Com a autenticação de dois fatores ativa, ao iniciar sessão passa a ser pedido o código da aplicação de autenticação.',
+          'Quem perder a aplicação de autenticação pode pedir ao Administrador que reponha a autenticação de dois fatores em Utilizadores.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.49',
     date: '2026-12-05',
     title: 'Reforço de segurança nos acessos',
