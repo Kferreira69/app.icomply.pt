@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Note de modification (qu’est-ce qui a changé ?)",
     "uploadVersion": "Téléverser la version",
     "downloadVersion": "Télécharger cette version",
-    "revertWarning": "Cette politique est en révision ou approuvée. Modifier les pièces jointes la repasse en brouillon et elle devra être approuvée à nouveau. Continuer ?"
+    "revertWarning": "Cette politique est en révision ou approuvée. Modifier les pièces jointes la repasse en brouillon et elle devra être approuvée à nouveau. Continuer ?",
+    "revertWarningContent": "Modifier le texte repasse la politique en brouillon et elle devra être approuvée à nouveau. Continuer ?"
   },
   "projects": {
     "title": "Projets",
@@ -1810,6 +1811,9 @@
     "newBreach": "Signaler une violation de données",
     "breachTitlePlaceholder": "Ex : Exposition non autorisée de données clients",
     "discoveredAt": "Date de découverte",
+    "authorityNotifiedAt": "Notification à l’autorité de contrôle",
+    "authorityReference": "Référence donnée par l’autorité",
+    "subjectsNotifiedAt": "Communication aux personnes concernées",
     "severityLabel": "Gravité",
     "affectedSubjectsLabel": "Nb de personnes concernées",
     "affectedCategoriesLabel": "Catégories concernées (virgule)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Mesures de confinement",
     "rootCause": "Cause profonde",
     "registerBreach": "Enregistrer la violation",
+    "breachSaveError": "Impossible d’enregistrer la violation de données.",
     "deleteBreachConfirm": "Supprimer cet enregistrement ?",
     "colName": "Nom",
     "colLegalBasis": "Base légale",

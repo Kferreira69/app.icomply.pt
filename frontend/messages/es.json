@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Nota de cambio (¿qué ha cambiado?)",
     "uploadVersion": "Subir versión",
     "downloadVersion": "Descargar esta versión",
-    "revertWarning": "Esta política está en revisión o aprobada. Al cambiar los anexos vuelve a borrador y tendrá que aprobarse de nuevo. ¿Continuar?"
+    "revertWarning": "Esta política está en revisión o aprobada. Al cambiar los anexos vuelve a borrador y tendrá que aprobarse de nuevo. ¿Continuar?",
+    "revertWarningContent": "Al cambiar el texto, la política vuelve a borrador y tendrá que aprobarse de nuevo. ¿Continuar?"
   },
   "projects": {
     "title": "Proyectos",
@@ -1810,6 +1811,9 @@
     "newBreach": "Registrar violación de datos",
     "breachTitlePlaceholder": "Ej: Exposición indebida de datos de clientes",
     "discoveredAt": "Fecha de descubrimiento",
+    "authorityNotifiedAt": "Notificación a la autoridad de control",
+    "authorityReference": "Referencia dada por la autoridad",
+    "subjectsNotifiedAt": "Comunicación a los interesados",
     "severityLabel": "Gravedad",
     "affectedSubjectsLabel": "Nº de interesados afectados",
     "affectedCategoriesLabel": "Categorías afectadas (coma)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Medidas de contención",
     "rootCause": "Causa raíz",
     "registerBreach": "Registrar violación",
+    "breachSaveError": "No se ha podido guardar la violación de datos.",
     "deleteBreachConfirm": "¿Eliminar este registro?",
     "colName": "Nombre",
     "colLegalBasis": "Base legal",

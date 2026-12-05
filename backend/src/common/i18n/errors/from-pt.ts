@@ -28,6 +28,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   '{label} não pertence à organização': ['{label} does not belong to the organisation', '«{label}» no pertenece a la organización', '« {label} » n’appartient pas à l’organisation'],
   '{label} fora do intervalo permitido': ['{label} is outside the allowed range', '«{label}» está fuera del intervalo permitido', '« {label} » est hors de l’intervalle autorisé'],
   '{label} não pode ser no futuro': ['{label} cannot be in the future', '«{label}» no puede ser una fecha futura', '« {label} » ne peut pas être dans le futur'],
+  '{label} não pode ser anterior à data de deteção': ['{label} cannot be earlier than the detection date', '«{label}» no puede ser anterior a la fecha de detección', '« {label} » ne peut pas être antérieure à la date de détection'],
   '{label} demasiado grande': ['{label} is too large', '«{label}» es demasiado grande', '« {label} » est trop volumineux'],
   'Texto demasiado longo (máximo {max} caracteres)': ['Text is too long (maximum {max} characters)', 'Texto demasiado largo (máximo {max} caracteres)', 'Texte trop long (maximum {max} caractères)'],
   'Campo {n} inválido': ['Field {n} is invalid', 'El campo {n} no es válido', 'Le champ {n} n’est pas valide'],

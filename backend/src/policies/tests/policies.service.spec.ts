@@ -80,7 +80,8 @@ describe('PoliciesService input handling', () => {
         policyId: 'p1', version: '1.1', content: 'new text', changedById: 'me', changeNote: 'revisão',
       });
       const data = prisma.policy.update.mock.calls[0][0].data;
-      expect(data).toEqual({ content: 'new text', version: '1.1' });
+      // the approval did not cover the new text, so the policy is a draft again
+      expect(data).toEqual({ content: 'new text', version: '1.1', status: 'DRAFT', approverId: null, approvedAt: null });
     });
 
     it('rejects invalid category / date / unknown framework / empty content', async () => {

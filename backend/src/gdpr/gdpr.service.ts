@@ -334,8 +334,30 @@ export class GdprService {
     return data;
   }
 
+  /** Nobody can be told of a breach before it is detected, nor at a time that has not come yet. */
+  private assertNoticeDates(data: any, current?: { discoveredAt: Date; supervisoryAuthorityNotifiedAt: Date | null; dataSubjectsNotifiedAt: Date | null }) {
+    // the form works to the minute
+    const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+    const discoveredAt: Date | undefined = data.discoveredAt ?? current?.discoveredAt;
+    const notices = [
+      ['supervisoryAuthorityNotifiedAt', 'Data de notificação à autoridade'],
+      ['dataSubjectsNotifiedAt', 'Data de notificação aos titulares'],
+    ] as const;
+    for (const [key, label] of notices) {
+      // only what this request changes: an older record stays editable elsewhere
+      if (data[key] === undefined && data.discoveredAt === undefined) continue;
+      const notifiedAt: Date | null | undefined = data[key] === undefined ? current?.[key] : data[key];
+      if (!notifiedAt) continue;
+      if (notifiedAt.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException(`${label} não pode ser no futuro`);
+      if (discoveredAt && minute(notifiedAt) < minute(discoveredAt)) {
+        throw new BadRequestException(`${label} não pode ser anterior à data de deteção`);
+      }
+    }
+  }
+
   async createBreach(dto: any, ownerId: string, organizationId: string) {
     const data = this.breachFields(dto, true);
+    this.assertNoticeDates(data);
     const breach = await this.prisma.breachNotification.create({
       data: { ...data, ownerId, organizationId, status: 'IDENTIFIED' },
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
@@ -367,6 +389,7 @@ export class GdprService {
     const breach = await this.prisma.breachNotification.findFirst({ where: { id, organizationId } });
     if (!breach) throw new NotFoundException('Breach notification not found');
     const data = this.breachFields(dto, false);
+    this.assertNoticeDates(data, breach);
     if (has(dto, 'status')) data.status = withAlias(dto.status, BREACH_STATUSES, BREACH_STATUS_ALIASES, 'Estado');
     if (has(dto, 'ownerId')) data.ownerId = await this.assertUser(organizationId, dto.ownerId, 'Responsável');
     return this.prisma.breachNotification.update({ where: { id }, data });

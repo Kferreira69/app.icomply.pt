@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Change note (what changed?)",
     "uploadVersion": "Upload version",
     "downloadVersion": "Download this version",
-    "revertWarning": "This policy is in review or approved. Changing the attachments sends it back to draft and it will have to be approved again. Continue?"
+    "revertWarning": "This policy is in review or approved. Changing the attachments sends it back to draft and it will have to be approved again. Continue?",
+    "revertWarningContent": "Changing the text sends the policy back to draft and it will have to be approved again. Continue?"
   },
   "projects": {
     "title": "Projects",
@@ -1810,6 +1811,9 @@
     "newBreach": "Report Data Breach",
     "breachTitlePlaceholder": "e.g.: Unauthorised exposure of customer data",
     "discoveredAt": "Discovery Date",
+    "authorityNotifiedAt": "Notified to the supervisory authority",
+    "authorityReference": "Reference given by the authority",
+    "subjectsNotifiedAt": "Communicated to data subjects",
     "severityLabel": "Severity",
     "affectedSubjectsLabel": "No. of Affected Data Subjects",
     "affectedCategoriesLabel": "Affected Categories (comma)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Containment Measures",
     "rootCause": "Root Cause",
     "registerBreach": "Register Breach",
+    "breachSaveError": "The data breach could not be saved.",
     "deleteBreachConfirm": "Delete this record?",
     "colName": "Name",
     "colLegalBasis": "Legal Basis",
