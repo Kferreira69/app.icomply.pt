@@ -2034,8 +2034,9 @@ model DoraIncident {
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  reportedBy   User         @relation("DoraIncidentReporter", fields: [reportedById], references: [id])
+  organization  Organization   @relation(fields: [organizationId], references: [id])
+  reportedBy    User           @relation("DoraIncidentReporter", fields: [reportedById], references: [id])
+  itsmIncidents ItsmIncident[]
 
   @@index([organizationId, status])
   @@index([organizationId, severity])
@@ -3505,12 +3506,15 @@ model ItsmIncident {
   resolution     String?
   rootCause      String?
   slaBreached    Boolean  @default(false)
+  // Set when escalated to the DORA register; cleared if that DORA incident is deleted.
+  doraIncidentId String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   organization   Organization @relation(fields: [organizationId], references: [id])
   reporter       User         @relation("IncidentReporter", fields: [reporterId], references: [id])
   assignee       User?        @relation("IncidentAssignee", fields: [assigneeId], references: [id])
+  doraIncident   DoraIncident? @relation(fields: [doraIncidentId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, status])
   @@map("itsm_incidents")

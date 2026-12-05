@@ -58,6 +58,17 @@ export const RELEASES_FR: ReleaseTexts = {
       ['Protection renforcée de l’accès aux fichiers enregistrés.'],
     ],
   },
+  '2026.12.37': {
+    title: "Escalader les incidents informatiques vers DORA",
+    items: [
+      [
+        "ITSM : chaque incident dispose du bouton « Escalader vers DORA », pour les personnes pouvant écrire dans les modules ITSM et DORA.",
+        "L’incident DORA reçoit sa gravité selon la priorité (P1 et P2 : Majeur ; P3 : Significatif ; P4 : Mineur), une catégorie initiale et le système concerné. Vérifiez-les dans le module DORA.",
+        "La liste indique les incidents déjà escaladés, et un même incident n’est pas escaladé deux fois.",
+      ],
+      ["API : l’escalade d’un incident informatique vers le registre des incidents DORA n’échoue plus."],
+    ],
+  },
   '2026.12.34': {
     title: "Corriger un texte sans attendre une nouvelle version",
     items: [
