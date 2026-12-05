@@ -47,6 +47,9 @@ export function addMonths(from: Date, months: number): Date {
   return d;
 }
 
+/** The deadline a request gets unless another one is given: 30 days from its reception. */
+export const dsarDefaultDue = (receivedAt: Date): Date => new Date(receivedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+
 export const endOfDay = (d: Date): Date => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
 export const startOfDay = (d: Date): Date => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 

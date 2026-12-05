@@ -123,8 +123,15 @@ export class CapaService {
   async update(id: string, organizationId: string, body: any) {
     const before = await this.findOne(id, organizationId);
     const updateData = await this.fields(organizationId, body, false);
-    if (updateData.status === 'CLOSED') updateData.closedAt = new Date();
-    if (updateData.status === 'PENDING_VERIFICATION') updateData.verifiedAt = new Date();
+    // The form sends the status on every save: only entering a state dates it, and a reopened CAPA is not closed.
+    if (updateData.status === 'CLOSED') {
+      if (before.status !== 'CLOSED' || !before.closedAt) updateData.closedAt = new Date();
+    } else if (updateData.status) {
+      updateData.closedAt = null;
+    }
+    if (updateData.status === 'PENDING_VERIFICATION' && (before.status !== 'PENDING_VERIFICATION' || !before.verifiedAt)) {
+      updateData.verifiedAt = new Date();
+    }
 
     const updated = await this.prisma.capa.update({
       where: { id },

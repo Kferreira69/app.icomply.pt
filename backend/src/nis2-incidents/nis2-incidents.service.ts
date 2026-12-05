@@ -153,7 +153,7 @@ export class Nis2IncidentsService {
       where: { id },
       data: {
         [field]: now,
-        status: NIS2_STAGES[reached[reached.length - 1]].status,
+        status: incident.status === 'CLOSED' ? 'CLOSED' : NIS2_STAGES[reached[reached.length - 1]].status,
         submittedAt: type === 'FINAL_REPORT' ? now : undefined,
       },
     });

@@ -13,22 +13,32 @@ import { CLOSED, DSAR_STATUSES, DSAR_TYPES, STATUS_STYLES, TYPE_STYLES, referenc
 
 const input = 'w-full border rounded-lg px-3 py-2 text-sm';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+/** The same rule as the API: 30 days from the reception of the request. */
+const defaultDue = (received: string) => isoDay(new Date(new Date(received).getTime() + 30 * 24 * 60 * 60 * 1000));
 
 // ── Create / edit ─────────────────────────────────────────────
 function DsarModal({ onClose, onSave, initial, error }: { onClose: () => void; onSave: (d: any) => void; initial?: any; error?: string | null }) {
   const t = useTranslations('dsar');
-  const defaultDueAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const today = isoDay(new Date());
   const [missing, setMissing] = useState(false);
   const [form, setForm] = useState({
     requestType: initial?.requestType ?? 'ACCESS',
     subjectName: initial?.subjectName ?? '',
     subjectEmail: initial?.subjectEmail ?? '',
     description: initial?.description ?? '',
-    dueAt: initial?.dueAt ? initial.dueAt.slice(0, 10) : defaultDueAt,
+    receivedAt: initial?.receivedAt ? initial.receivedAt.slice(0, 10) : today,
+    dueAt: initial?.dueAt ? initial.dueAt.slice(0, 10) : defaultDue(today),
     status: initial?.status ?? 'RECEIVED',
     responseNotes: initial?.responseNotes ?? '',
   });
   const set = (k: string, v: string) => setForm((p) => ({ ...p, [k]: v }));
+  // The deadline follows the date of reception until someone chooses another one.
+  const [dueFollows, setDueFollows] = useState(
+    () => !initial || (!initial.extendedAt && !!initial.receivedAt && initial.dueAt?.slice(0, 10) === defaultDue(initial.receivedAt.slice(0, 10))),
+  );
+  const setReceived = (v: string) => setForm((p) => ({ ...p, receivedAt: v, dueAt: dueFollows && v ? defaultDue(v) : p.dueAt }));
+  const setDue = (v: string) => { setDueFollows(false); set('dueAt', v); };
 
   function save() {
     if (!form.subjectName.trim() || !form.subjectEmail.trim()) { setMissing(true); return; }
@@ -37,7 +47,8 @@ function DsarModal({ onClose, onSave, initial, error }: { onClose: () => void; o
       subjectName: form.subjectName,
       subjectEmail: form.subjectEmail,
       description: form.description || undefined,
-      dueAt: new Date(form.dueAt).toISOString(),
+      receivedAt: form.receivedAt || undefined,
+      dueAt: form.dueAt ? new Date(form.dueAt).toISOString() : undefined,
       ...(initial && { status: form.status, responseNotes: form.responseNotes || undefined }),
     });
   }
@@ -71,9 +82,15 @@ function DsarModal({ onClose, onSave, initial, error }: { onClose: () => void; o
             <label className={label} htmlFor="dsar-description">{t('description')}</label>
             <textarea id="dsar-description" className={input} rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} placeholder={t('describe')} />
           </div>
-          <div>
-            <label className={label} htmlFor="dsar-due">{t('dueAt')}</label>
-            <input id="dsar-due" type="date" className={input} value={form.dueAt} onChange={(e) => set('dueAt', e.target.value)} />
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className={label} htmlFor="dsar-received">{t('receivedDate')}</label>
+              <input id="dsar-received" type="date" className={input} max={today} value={form.receivedAt} onChange={(e) => setReceived(e.target.value)} />
+            </div>
+            <div>
+              <label className={label} htmlFor="dsar-due">{t('dueAt')}</label>
+              <input id="dsar-due" type="date" className={input} value={form.dueAt} onChange={(e) => setDue(e.target.value)} />
+            </div>
           </div>
           {initial && (
             <>
