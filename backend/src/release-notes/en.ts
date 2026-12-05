@@ -150,6 +150,21 @@ export const RELEASES_EN: ReleaseTexts = {
       ["The token of a network probe is now shown only to those who can manage iGuard, and the data received is checked more strictly."],
     ],
   },
+  '2026.12.32': {
+    title: "Form responses can be read in the application",
+    items: [
+      [
+        "In “Intake forms”, “View responses” shows each response with the questions, name, email and date, 20 per page.",
+      ],
+      [
+        "The “file” field type, which recorded the name without sending the file, has been removed. Forms that had it no longer ask that question.",
+        "In choice questions (list, single choice and checkboxes) you can now write several options.",
+      ],
+      [
+        "Only the people who manage the forms can read the responses.",
+      ],
+    ],
+  },
   '2026.12.31': {
     title: "Whistleblowing channel and forms open to people without an account",
     items: [

@@ -1123,15 +1123,31 @@ export const regulatoryChangeApi = {
 
 // ── Intake Forms ──────────────────────────────────────────────
 
-export type IntakeFieldType = 'text' | 'textarea' | 'email' | 'phone' | 'number' | 'select' | 'radio' | 'checkbox' | 'date' | 'file';
+export type IntakeFieldType = 'text' | 'textarea' | 'email' | 'phone' | 'number' | 'select' | 'radio' | 'checkbox' | 'date';
 
 export interface IntakeField {
   id: string;
-  type: IntakeFieldType;
+  type: IntakeFieldType | 'file'; // 'file' is retired: only in forms saved before, never asked
   label: string;
   required: boolean;
   placeholder?: string;
   options?: string[];
+}
+
+export interface IntakeSubmission {
+  id: string;
+  answers: Record<string, unknown> | null; // { fieldId: value }
+  submitterName: string | null;
+  submitterEmail: string | null;
+  createdAt: string;
+}
+
+export interface IntakeSubmissionPage {
+  data: IntakeSubmission[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export const intakeApi = {

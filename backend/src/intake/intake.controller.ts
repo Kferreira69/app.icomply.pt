@@ -38,7 +38,9 @@ export class IntakeController {
     return this.service.findOne(id, req.user.organizationId);
   }
 
-  @UseGuards(JwtAuthGuard)
+  // The answers carry names, emails and whatever was typed: same people who manage the forms, not any session.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN', 'SUPER_ADMIN', 'COMPLIANCE_MANAGER')
   @Get(':id/submissions')
   getSubmissions(
     @Req() req: any,

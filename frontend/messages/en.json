@@ -5952,6 +5952,8 @@
     "fieldsCount": "{count, plural, one {# field} other {# fields}}",
     "responsesCount": "{count, plural, one {# response} other {# responses}}",
     "confirmDelete": "Delete the form and all its responses?",
+    "retiredType": "File (retired)",
+    "retiredTypeHint": "This type has been retired: respondents no longer see the question. Change its type or delete it.",
     "fieldType": {
       "text": "Short text",
       "textarea": "Long text",
@@ -5962,6 +5964,22 @@
       "radio": "Single choice",
       "checkbox": "Checkboxes",
       "date": "Date"
+    },
+    "responses": {
+      "view": "View responses",
+      "title": "Responses: {title}",
+      "total": "{count, plural, one {# response} other {# responses}}",
+      "empty": "This form has no responses yet.",
+      "error": "The responses could not be loaded.",
+      "forbidden": "You do not have permission to see form responses.",
+      "tryAgain": "Try again",
+      "email": "Email",
+      "notGiven": "Not given",
+      "noAnswer": "No answer",
+      "removedQuestion": "Question no longer in the form",
+      "untitledQuestion": "Question without text",
+      "fileNotSent": "Only the name was recorded: the file was not sent.",
+      "page": "Page {page} of {totalPages}"
     }
   },
   "portfolio": {

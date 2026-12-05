@@ -3,27 +3,40 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { boolStrict, oneOf, required, text } from '../common/utils/input';
 import { v4 as uuid } from 'uuid';
 
-const INTAKE_FIELD_TYPES = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date', 'file'] as const;
+const INTAKE_FIELD_TYPES = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date'] as const;
+// 'file' was offered by the API but never sent any file. Forms saved with it keep the question, so that old answers
+// keep their wording; nobody is asked it any more.
+const RETIRED_TYPE = 'file';
 const MAX_FIELDS = 100;
 const MAX_OPTIONS = 100;
 const MAX_ANSWER = 10_000;
+const MAX_PAGE_SIZE = 100;
+const MAX_PAGE = 100_000;
 const CHOICE_TYPES = ['select', 'radio', 'checkbox'];
+
+const asked = (fields: unknown): any[] =>
+  (Array.isArray(fields) ? (fields as any[]) : []).filter(f => f?.type !== RETIRED_TYPE);
 
 @Injectable()
 export class IntakeService {
   constructor(private prisma: PrismaService) {}
 
   // The form definition is stored as JSON and rendered on a public page: rebuild every field from known keys.
-  private parseFields(v: unknown) {
+  private parseFields(v: unknown, stored?: unknown) {
     if (!Array.isArray(v)) throw new BadRequestException('fields deve ser uma lista');
     if (v.length > MAX_FIELDS) throw new BadRequestException(`No máximo ${MAX_FIELDS} campos`);
+    const retired = new Set((Array.isArray(stored) ? (stored as any[]) : [])
+      .filter(f => f?.type === RETIRED_TYPE).map(f => f.id));
     return v.map((f: any, i: number) => {
       if (!f || typeof f !== 'object' || Array.isArray(f)) throw new BadRequestException(`Campo ${i + 1} inválido`);
+      const id = required(f.id, `Id do campo ${i + 1}`, 100);
+      // Saving a form that already had the question must not fail, nor demand an answer nobody can give.
+      const kept = f.type === RETIRED_TYPE && retired.has(id);
       const field: Record<string, any> = {
-        id: required(f.id, `Id do campo ${i + 1}`, 100),
-        type: oneOf(f.type, INTAKE_FIELD_TYPES, `Tipo do campo ${i + 1}`),
+        id,
+        type: kept ? RETIRED_TYPE : oneOf(f.type, INTAKE_FIELD_TYPES, `Tipo do campo ${i + 1}`),
         label: text(f.label, 500) ?? '', // the builder lets it be blank
-        required: f.required === true,
+        required: !kept && f.required === true,
       };
       const placeholder = text(f.placeholder, 300);
       if (placeholder) field.placeholder = placeholder;
@@ -39,11 +52,11 @@ export class IntakeService {
 
   // Only title / description / fields / isActive can be written from a request. organizationId, createdById,
   // publicToken and the rest of the body are ignored.
-  private changes(dto: any, creating: boolean) {
+  private changes(dto: any, creating: boolean, storedFields?: unknown) {
     const data: any = {};
     if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
     if (dto?.description !== undefined) data.description = text(dto.description, 4000);
-    if (creating || dto?.fields !== undefined) data.fields = this.parseFields(dto?.fields);
+    if (creating || dto?.fields !== undefined) data.fields = this.parseFields(dto?.fields, storedFields);
     if (dto?.isActive !== undefined) data.isActive = boolStrict(dto.isActive, 'isActive');
     return data;
   }
@@ -99,14 +112,14 @@ export class IntakeService {
   /** What an anonymous visitor gets: what the page draws, no internal ids. */
   async getPublicForm(token: string) {
     const { title, description, fields, organization } = await this.findByToken(token);
-    return { title, description, fields, organization: { name: organization?.name } };
+    return { title, description, fields: asked(fields), organization: { name: organization?.name } };
   }
 
   // Keeps the answers to the questions of the form (anything else in the body is dropped), as text or, for
   // checkboxes, a list of the offered options.
   private parseAnswers(fields: unknown, answers: Record<string, any>) {
     const kept: [string, string | string[]][] = [];
-    for (const field of Array.isArray(fields) ? (fields as any[]) : []) {
+    for (const field of asked(fields)) {
       const value = Object.prototype.hasOwnProperty.call(answers, field.id) ? answers[field.id] : undefined;
       const options: string[] = CHOICE_TYPES.includes(field.type) && Array.isArray(field.options) ? field.options : [];
       const empty = value === undefined || value === null || (typeof value === 'string' && !value.trim())
@@ -132,10 +145,10 @@ export class IntakeService {
   }
 
   async update(id: string, organizationId: string, dto: any) {
-    await this.findOne(id, organizationId);
+    const form = await this.findOne(id, organizationId);
     return this.prisma.intakeForm.update({
       where: { id },
-      data: this.changes(dto, false),
+      data: this.changes(dto, false, form.fields),
     });
   }
 
@@ -172,17 +185,21 @@ export class IntakeService {
 
   async getSubmissions(id: string, organizationId: string, page = 1, limit = 20) {
     await this.findOne(id, organizationId);
-    const skip = (page - 1) * limit;
+    // Both come from the query string.
+    const size = Math.min(Math.max(Math.trunc(limit) || 20, 1), MAX_PAGE_SIZE);
+    const current = Math.min(Math.max(Math.trunc(page) || 1, 1), MAX_PAGE);
     const [data, total] = await Promise.all([
       this.prisma.intakeSubmission.findMany({
         where: { intakeFormId: id },
-        orderBy: { createdAt: 'desc' },
-        skip,
-        take: limit,
+        // The address noted on submission stays on the server: reading the answers does not need it.
+        select: { id: true, answers: true, submitterName: true, submitterEmail: true, createdAt: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (current - 1) * size,
+        take: size,
       }),
       this.prisma.intakeSubmission.count({ where: { intakeFormId: id } }),
     ]);
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data, total, page: current, limit: size, totalPages: Math.ceil(total / size) };
   }
 
   async getSummary(organizationId: string) {

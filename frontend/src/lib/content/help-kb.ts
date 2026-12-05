@@ -50,6 +50,10 @@ export const FAQ = [
     q: 'Onde guardo o Manual da Qualidade e os procedimentos?',
     a: 'Na Gestão Documental (menu Gerir → Políticas & Relatórios): escolhe a norma (por exemplo, ISO 9001), a cláusula e carrega o ficheiro Word ou PDF. Cada documento tem versões e fluxo de aprovação.',
   },
+  {
+    q: 'Onde vejo as respostas aos formulários que partilhei?',
+    a: 'Em «Formulários de Recolha», carrega em «Ver respostas» no formulário: cada resposta mostra as perguntas, o nome, o email e a data, 20 por página. Só quem gere os formulários as pode consultar (Administrador, CISO, Compliance Manager ou Jurídico).',
+  },
 ];
 
 // ── Knowledge Base ────────────────────────────────────────────
