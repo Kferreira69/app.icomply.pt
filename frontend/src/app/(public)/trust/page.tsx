@@ -290,7 +290,9 @@ async function fetchTrustData(slug: string, locale: string): Promise<TrustResult
     const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
     const res = await fetch(`${baseUrl}/trust-center/public/${encodeURIComponent(slug)}`, {
       headers: { 'Accept-Language': locale },
-      next: { revalidate: 300 }, // ISR: revalidate every 5 min
+      // Never cached: Next keeps the last 200 when a later answer is 404, so a page taken off the
+      // public would go on showing the organisation's data.
+      cache: 'no-store',
     });
     if (res.status === 404) return { error: 'unavailable' };
     if (!res.ok) return { error: 'failed' };
