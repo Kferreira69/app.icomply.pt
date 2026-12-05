@@ -1,7 +1,15 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateOrgRoleDto } from './dto/create-org-role.dto';
 import { UpdateOrgRoleDto } from './dto/update-org-role.dto';
+
+const PERMISSION_LEVELS: unknown[] = ['none', 'read', 'write'];
+
+function assertLevels(permissions?: Record<string, unknown> | null) {
+  if (Object.values(permissions ?? {}).some((level) => !PERMISSION_LEVELS.includes(level))) {
+    throw new BadRequestException('Nível de permissão inválido');
+  }
+}
 
 @Injectable()
 export class OrgRolesService {
@@ -15,6 +23,7 @@ export class OrgRolesService {
   }
 
   async create(organizationId: string, dto: CreateOrgRoleDto) {
+    assertLevels(dto.permissions);
     const exists = await this.prisma.orgRole.findFirst({
       where: { organizationId, name: dto.name },
     });
@@ -33,6 +42,7 @@ export class OrgRolesService {
   async update(id: string, organizationId: string, dto: UpdateOrgRoleDto) {
     const role = await this.prisma.orgRole.findFirst({ where: { id, organizationId } });
     if (!role) throw new NotFoundException('Role personalizado não encontrado');
+    assertLevels(dto.permissions);
 
     if (dto.name !== undefined && dto.name !== role.name) {
       const exists = await this.prisma.orgRole.findFirst({ where: { organizationId, name: dto.name } });
@@ -44,7 +54,7 @@ export class OrgRolesService {
       data: {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.description !== undefined && { description: dto.description }),
-        ...(dto.permissions !== undefined && { permissions: dto.permissions }),
+        ...(dto.permissions != null && { permissions: dto.permissions }),
       },
     });
   }
