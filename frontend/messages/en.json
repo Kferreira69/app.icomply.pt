@@ -6531,7 +6531,8 @@
     "saved": "Saved!",
     "save": "Save",
     "baseNote": "<strong>Note:</strong> Custom roles complement the base roles (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Use them to create fine-grained permissions per governance domain.",
-    "cycleNote": "<strong>Permission cycle:</strong> No access (—) → Read (R) → Read+Write (RW) → No access"
+    "cycleNote": "<strong>Permission cycle:</strong> No access (—) → Read (R) → Read+Write (RW) → No access",
+    "saveError": "Could not save. Please try again."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6645,9 @@
     "sendTime": "Sending time",
     "saved": "Saved!",
     "save": "Save preferences",
-    "smtpNote": "<strong>Note:</strong> Email notifications require SMTP to be configured on the server. In-app notifications are always delivered, whatever the email preferences."
+    "smtpNote": "<strong>Note:</strong> Email notifications require SMTP to be configured on the server. In-app notifications are always delivered, whatever the email preferences.",
+    "saveError": "Could not save. Please try again.",
+    "loadError": "Could not load your preferences. Reload the page."
   },
   "userPermissions": {
     "group": {

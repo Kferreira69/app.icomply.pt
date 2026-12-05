@@ -6531,7 +6531,8 @@
     "saved": "Enregistré !",
     "save": "Enregistrer",
     "baseNote": "<strong>Remarque :</strong> les rôles personnalisés complètent les rôles de base (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Utilisez-les pour créer des autorisations précises par domaine de gouvernance.",
-    "cycleNote": "<strong>Cycle des autorisations :</strong> Aucun accès (—) → Lecture (R) → Lecture+Écriture (RW) → Aucun accès"
+    "cycleNote": "<strong>Cycle des autorisations :</strong> Aucun accès (—) → Lecture (R) → Lecture+Écriture (RW) → Aucun accès",
+    "saveError": "Impossible d'enregistrer. Veuillez réessayer."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6645,9 @@
     "sendTime": "Heure d’envoi",
     "saved": "Enregistré !",
     "save": "Enregistrer les préférences",
-    "smtpNote": "<strong>Remarque :</strong> les notifications par e-mail nécessitent la configuration du SMTP sur le serveur. Les notifications dans l’application sont toujours délivrées, quelles que soient les préférences d’e-mail."
+    "smtpNote": "<strong>Remarque :</strong> les notifications par e-mail nécessitent la configuration du SMTP sur le serveur. Les notifications dans l’application sont toujours délivrées, quelles que soient les préférences d’e-mail.",
+    "saveError": "Impossible d'enregistrer. Veuillez réessayer.",
+    "loadError": "Impossible de charger vos préférences. Rechargez la page."
   },
   "userPermissions": {
     "group": {

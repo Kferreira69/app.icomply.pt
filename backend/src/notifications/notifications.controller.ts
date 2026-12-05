@@ -8,6 +8,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger'
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { NotificationsService } from './notifications.service';
+import { NotificationSettingsDto, UpdatePreferencesDto } from './dto/preferences.dto';
 
 @ApiTags('Notifications')
 @ApiBearerAuth('JWT')
@@ -65,10 +66,19 @@ export class NotificationsController {
 
   @Patch('preferences')
   @ApiOperation({ summary: 'Update notification preferences' })
-  updatePreferences(
-    @CurrentUser() user: any,
-    @Body() body: { preferences: Array<{ type: string; inApp: boolean; email: boolean }> },
-  ) {
+  updatePreferences(@CurrentUser() user: any, @Body() body: UpdatePreferencesDto) {
     return this.service.updatePreferences(user.id, body.preferences);
+  }
+
+  @Get('settings')
+  @ApiOperation({ summary: 'Get my email, frequency and digest settings' })
+  getSettings(@CurrentUser() user: any) {
+    return this.service.getSettings(user.id);
+  }
+
+  @Patch('settings')
+  @ApiOperation({ summary: 'Save my email, frequency and digest settings' })
+  updateSettings(@CurrentUser() user: any, @Body() dto: NotificationSettingsDto) {
+    return this.service.updateSettings(user.id, dto);
   }
 }

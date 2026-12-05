@@ -34,6 +34,11 @@ export class OrgRolesService {
     const role = await this.prisma.orgRole.findFirst({ where: { id, organizationId } });
     if (!role) throw new NotFoundException('Role personalizado não encontrado');
 
+    if (dto.name !== undefined && dto.name !== role.name) {
+      const exists = await this.prisma.orgRole.findFirst({ where: { organizationId, name: dto.name } });
+      if (exists) throw new ConflictException('Já existe um role personalizado com esse nome');
+    }
+
     return this.prisma.orgRole.update({
       where: { id },
       data: {

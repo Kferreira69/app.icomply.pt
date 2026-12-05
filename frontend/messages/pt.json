@@ -6531,7 +6531,8 @@
     "saved": "Guardado!",
     "save": "Guardar",
     "baseNote": "<strong>Nota:</strong> Os roles personalizados complementam os roles base (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Utilize-os para criar permissões granulares por domínio de governance.",
-    "cycleNote": "<strong>Ciclo de permissão:</strong> Sem Acesso (—) → Leitura (R) → Leitura+Escrita (RW) → Sem Acesso"
+    "cycleNote": "<strong>Ciclo de permissão:</strong> Sem Acesso (—) → Leitura (R) → Leitura+Escrita (RW) → Sem Acesso",
+    "saveError": "Não foi possível guardar. Tente novamente."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6645,9 @@
     "sendTime": "Hora de envio",
     "saved": "Guardado!",
     "save": "Guardar preferências",
-    "smtpNote": "<strong>Nota:</strong> As notificações por email requerem que o SMTP esteja configurado no servidor. As notificações in-app são sempre entregues independentemente das preferências de email."
+    "smtpNote": "<strong>Nota:</strong> As notificações por email requerem que o SMTP esteja configurado no servidor. As notificações in-app são sempre entregues independentemente das preferências de email.",
+    "saveError": "Não foi possível guardar. Tente novamente.",
+    "loadError": "Não foi possível carregar as suas preferências. Recarregue a página."
   },
   "userPermissions": {
     "group": {
