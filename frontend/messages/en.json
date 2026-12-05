@@ -1944,7 +1944,9 @@
       "HIGH": "High",
       "CRITICAL": "Critical"
     },
-    "selectedCount": "{count, plural, one {# task selected} other {# tasks selected}}"
+    "selectedCount": "{count, plural, one {# task selected} other {# tasks selected}}",
+    "noAssignee": "No assignee",
+    "chooseAssignee": "Choose an assignee…"
   },
   "evidence": {
     "title": "Evidence",
@@ -6228,7 +6230,8 @@
     "start": "Start",
     "end": "End",
     "today": "Today",
-    "recentEntries": "Recent entries"
+    "recentEntries": "Recent entries",
+    "actionError": "The time could not be recorded. Please try again."
   },
   "settingsNav": {
     "organization": "Organisation",

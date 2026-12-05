@@ -6,6 +6,7 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TaskStatus, TaskPriority, NotificationType } from '../generated/prisma/client';
 import { date, num, oneOf, required, text, textList } from '../common/utils/input';
+import { activePeople } from '../common/utils/people';
 
 const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'] as const;
 const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
@@ -216,9 +217,7 @@ export class TasksService {
 
   async bulkUpdateStatus(ids: string[], status: TaskStatus, organizationId: string) {
     const newStatus = oneOf(status, TASK_STATUSES, 'Estado') as TaskStatus;
-    if (!Array.isArray(ids) || ids.length === 0) throw new BadRequestException('Sem tarefas para atualizar');
-    if (ids.length > MAX_BULK_TASKS) throw new BadRequestException(`No máximo ${MAX_BULK_TASKS} tarefas por pedido`);
-    const safeIds = ids.map(id => required(id, 'Id da tarefa', 100));
+    const safeIds = this.bulkIds(ids);
     const completedAt = newStatus === TaskStatus.DONE ? new Date() : null;
     const finishing = newStatus === TaskStatus.DONE
       ? await this.prisma.task.findMany({
@@ -235,6 +234,26 @@ export class TasksService {
     });
     for (const task of finishing ?? []) emitDomainEvent(organizationId, 'task.completed', { ...task, completedAt });
     return result;
+  }
+
+  assignees(organizationId: string) {
+    return activePeople(this.prisma, organizationId);
+  }
+
+  // One request for the whole selection: one call per task would hit the request rate limit.
+  async bulkAssign(ids: string[], assigneeId: unknown, organizationId: string) {
+    const safeIds = this.bulkIds(ids);
+    const data = await this.taskChanges({ assigneeId: assigneeId ?? null } as any, organizationId, false);
+    return this.prisma.task.updateMany({
+      where: { id: { in: safeIds }, project: { organizationId } },
+      data: { assigneeId: data.assigneeId },
+    });
+  }
+
+  private bulkIds(ids: string[]) {
+    if (!Array.isArray(ids) || ids.length === 0) throw new BadRequestException('Sem tarefas para atualizar');
+    if (ids.length > MAX_BULK_TASKS) throw new BadRequestException(`No máximo ${MAX_BULK_TASKS} tarefas por pedido`);
+    return ids.map(id => required(id, 'Id da tarefa', 100));
   }
 
   // ─── Dependencies ────────────────────────────────────────────

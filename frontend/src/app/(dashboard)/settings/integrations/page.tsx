@@ -419,8 +419,10 @@ function ProviderConfigFields({ provider, config, onChange }: {
   }
 }
 
-function IntegrationModal({ initial, onClose, onSuccess }: {
+function IntegrationModal({ initial, provider, onClose, onSuccess }: {
   initial?: EvidenceIntegration;
+  // Provider chosen on one of the source cards: a new integration, not an edit
+  provider?: Provider;
   onClose: () => void;
   onSuccess: (msg: string) => void;
 }) {
@@ -430,7 +432,7 @@ function IntegrationModal({ initial, onClose, onSuccess }: {
   const [form, setForm] = useState<FormData>(() =>
     initial
       ? { name: initial.name, description: initial.description || '', provider: initial.provider, isActive: initial.isActive, config: { ...initial.config } }
-      : DEFAULT_FORM,
+      : { ...DEFAULT_FORM, provider: provider ?? DEFAULT_FORM.provider },
   );
 
   const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
@@ -878,7 +880,8 @@ export default function EvidenceIntegrationsPage() {
       {/* Modal */}
       {modalOpen && (
         <IntegrationModal
-          initial={editing || (preselectedProvider ? ({ provider: preselectedProvider } as any) : undefined)}
+          initial={editing ?? undefined}
+          provider={preselectedProvider ?? undefined}
           onClose={closeModal}
           onSuccess={msg => addToast(msg, 'success')}
         />

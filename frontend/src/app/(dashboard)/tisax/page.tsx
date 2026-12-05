@@ -89,7 +89,7 @@ function ControlEditModal({
         <div className="p-5 border-b flex items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="text-xs font-mono text-gray-400">{control.requirementId}</span>
-            <h2 className="text-sm font-semibold text-gray-900 mt-0.5">{control.title}</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mt-0.5">{control.requirement}</h2>
           </div>
           <button onClick={onClose} className="flex-shrink-0 p-1 hover:bg-gray-100 rounded">
             <X className="w-4 h-4 text-gray-400" />
@@ -516,7 +516,7 @@ export default function TisaxPage() {
 
                               {/* Title + evidence */}
                               <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-900 truncate">{ctrl.title}</p>
+                                <p className="text-sm font-medium text-gray-900 truncate">{ctrl.requirement}</p>
                                 {ctrl.evidence && (
                                   <p className="text-xs text-gray-500 truncate">
                                     <CheckCircle2 className="inline w-3 h-3 mr-0.5 text-green-500" />

@@ -6,6 +6,9 @@ import { TaskStatus, TaskPriority } from '../../generated/prisma/client';
 const emptyToUndefined = ({ value }: { value: any }) =>
   value === '' || value === null ? undefined : value;
 
+// For a field that can be cleared: "no value" has to reach the service, or the old one stays.
+const emptyToNull = ({ value }: { value: any }) => (value === '' ? null : value);
+
 export class CreateTaskDto {
   @ApiProperty()
   @IsUUID()
@@ -34,9 +37,9 @@ export class CreateTaskDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @Transform(emptyToUndefined)
+  @Transform(emptyToNull)
   @IsUUID()
-  assigneeId?: string;
+  assigneeId?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()

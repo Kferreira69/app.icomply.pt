@@ -1944,7 +1944,9 @@
       "HIGH": "Haute",
       "CRITICAL": "Critique"
     },
-    "selectedCount": "{count, plural, one {# tâche sélectionnée} other {# tâches sélectionnées}}"
+    "selectedCount": "{count, plural, one {# tâche sélectionnée} other {# tâches sélectionnées}}",
+    "noAssignee": "Sans responsable",
+    "chooseAssignee": "Choisir un responsable…"
   },
   "evidence": {
     "title": "Preuves",
@@ -6228,7 +6230,8 @@
     "start": "Début",
     "end": "Fin",
     "today": "Aujourd’hui",
-    "recentEntries": "Saisies récentes"
+    "recentEntries": "Saisies récentes",
+    "actionError": "Impossible d’enregistrer le temps. Veuillez réessayer."
   },
   "settingsNav": {
     "organization": "Organisation",

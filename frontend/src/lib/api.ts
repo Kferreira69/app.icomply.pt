@@ -226,6 +226,9 @@ export const tasksApi = {
     api.post(`/tasks/${id}/comments`, { content }),
   bulkUpdateStatus: (ids: string[], status: string) =>
     api.patch('/tasks/bulk/status', { ids, status }),
+  assignees: () => api.get('/tasks/assignees'),
+  bulkAssign: (ids: string[], assigneeId: string | null) =>
+    api.patch('/tasks/bulk/assignee', { ids, assigneeId }),
   addDependency: (id: string, blockingTaskId: string) =>
     api.post(`/tasks/${id}/dependencies`, { blockingTaskId }),
   removeDependency: (id: string, blockingTaskId: string) =>
@@ -1078,6 +1081,7 @@ export const soc2Api = {
 
 export const cisApi = {
   dashboard:     ()                          => api.get('/cis/dashboard'),
+  assignees:     ()                          => api.get('/cis/assignees'),
   updateControl: (id: string, data: any)     => api.patch(`/cis/${id}`, data),
   bulkUpdate:    (updates: any[])            => api.patch('/cis/bulk/update', { updates }),
 };
