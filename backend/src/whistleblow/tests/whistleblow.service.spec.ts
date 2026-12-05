@@ -48,9 +48,9 @@ describe('WhistleblowService', () => {
   describe('submitReport (public)', () => {
     it('keeps reporter identity out of anonymous reports (also when the flag is missing)', async () => {
       const { service, prisma } = make();
-      await service.submitReport(ORG, report({ reporterName: 'Ana', reporterEmail: 'a@x.pt', reporterPhone: '1', reporterDept: 'IT' }));
+      await service.submitReport(ORG, report({ reporterName: 'Ana', reporterEmail: 'a@x.pt', reporterPhone: '1', reporterDept: 'IT', reporterRelation: 'EMPLOYEE' }));
       const data = prisma.whistleblowReport.create.mock.calls[0][0].data;
-      expect(data).toMatchObject({ organizationId: ORG, isAnonymous: true, reporterName: null, reporterEmail: null, reporterPhone: null, reporterDept: null });
+      expect(data).toMatchObject({ organizationId: ORG, isAnonymous: true, reporterName: null, reporterEmail: null, reporterPhone: null, reporterDept: null, reporterRelation: null });
     });
 
     it('stores identity only for identified reports, and ignores protected columns', async () => {
@@ -61,7 +61,7 @@ describe('WhistleblowService', () => {
       }));
       const data = prisma.whistleblowReport.create.mock.calls[0][0].data;
       expect(data).toMatchObject({ organizationId: ORG, isAnonymous: false, reporterName: 'Ana', reporterEmail: 'a@x.pt' });
-      expect(data.referenceCode).toMatch(/^DEN-\d{4}-0001$/);
+      expect(data.referenceCode).toMatch(/^DEN-\d{4}-[2-9A-HJ-NP-Z]{6}$/);
       expect(data.secureToken).not.toBe('mine');
       for (const k of ['status', 'assignedToId']) expect(data).not.toHaveProperty(k);
     });
@@ -83,6 +83,57 @@ describe('WhistleblowService', () => {
       await expect(service.submitReport(ORG, report({ persons: [{ role: 'BOSS' }] }))).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.submitReport(ORG, report({ persons: 'x' }))).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.submitReport(ORG, report({ persons: Array(21).fill({ role: 'WITNESS' }) }))).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('submitBySlug (anonymous channel)', () => {
+    const withOrg = (org: any) => {
+      const t = make();
+      t.prisma.organization = { findFirst: jest.fn().mockResolvedValue(org) };
+      return t;
+    };
+
+    it('records the report in the active organisation of the slug', async () => {
+      const { service, prisma } = withOrg({ id: ORG });
+      const res = await service.submitBySlug('acme', report({ organizationId: 'org-2' }));
+      expect(prisma.organization.findFirst.mock.calls[0][0].where).toEqual({ slug: 'acme', isActive: true });
+      expect(prisma.whistleblowReport.create.mock.calls[0][0].data.organizationId).toBe(ORG);
+      expect(Object.keys(res).sort()).toEqual(['ackDeadline', 'message', 'referenceCode', 'secureToken']);
+    });
+
+    it('is a 404, not a 2xx with an error inside, when there is no such organisation', async () => {
+      const { service, prisma } = withOrg(null);
+      await expect(service.submitBySlug('nope', report())).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.whistleblowReport.create).not.toHaveBeenCalled();
+    });
+
+    it('does not look the slug up for an invalid report', async () => {
+      const { service, prisma } = withOrg({ id: ORG });
+      await expect(service.submitBySlug('acme', {})).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.submitBySlug('acme', undefined)).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.organization.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getStatusByToken', () => {
+    const stored = { referenceCode: 'DEN-2026-ABCDEF', status: 'UNDER_INVESTIGATION', conclusionSummary: 'rascunho', conclusionType: 'SUBSTANTIATED' };
+
+    it('never selects identity, internal notes or ids, and keeps a draft outcome internal', async () => {
+      const { service, prisma } = make();
+      prisma.whistleblowReport.findUnique = jest.fn().mockResolvedValue(stored);
+      expect(await service.getStatusByToken('tok')).toMatchObject({ conclusionSummary: null, conclusionType: null });
+      expect(Object.keys(prisma.whistleblowReport.findUnique.mock.calls[0][0].select).sort()).toEqual([
+        'acknowledgedAt', 'ackDeadline', 'category', 'concludedAt', 'conclusionSummary', 'conclusionType',
+        'createdAt', 'referenceCode', 'resolutionDeadline', 'status', 'subject',
+      ].sort());
+    });
+
+    it('shows the outcome once the report is closed', async () => {
+      const { service, prisma } = make();
+      prisma.whistleblowReport.findUnique = jest.fn().mockResolvedValue({ ...stored, status: 'CONCLUDED' });
+      expect(await service.getStatusByToken('tok')).toMatchObject({ conclusionSummary: 'rascunho', conclusionType: 'SUBSTANTIATED' });
+      prisma.whistleblowReport.findUnique.mockResolvedValue(null);
+      await expect(service.getStatusByToken('tok')).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

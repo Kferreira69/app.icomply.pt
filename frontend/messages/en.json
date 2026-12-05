@@ -3210,7 +3210,10 @@
         "relationRequired": "Select your relationship with the organisation",
         "submit": "The report could not be submitted.",
         "tokenRequired": "Enter the secure token of your report.",
-        "notFound": "Report not found. Check the token and try again."
+        "notFound": "Report not found. Check the token and try again.",
+        "orgNotFound": "We could not find this organisation’s channel, so your report was not recorded. Check the link with the organisation.",
+        "tooMany": "Too many requests from this address. Wait a few minutes and try again.",
+        "status": "The status could not be checked. Please try again."
       },
       "receivedTitle": "Report received",
       "receivedText": "Your report has been recorded. Keep the details below.",
@@ -3271,7 +3274,9 @@
       "submittedOn": "Date submitted",
       "outcome": "Outcome of the investigation",
       "rights": "Under Law 93/2021, you are entitled to confidentiality of your identity, protection against retaliation and follow-up on the status of your report.",
-      "newReport": "← Submit a new report"
+      "newReport": "← Submit a new report",
+      "noOrgTitle": "Incomplete link",
+      "noOrgText": "This link does not say which organisation it is for. Ask your organisation for the link to its whistleblowing channel."
     }
   },
   "esg": {
@@ -8471,7 +8476,8 @@
     "sending": "Sending...",
     "send": "Send answers",
     "error": "An error occurred. Try again.",
-    "footer": "Form managed by iComply · Your answers are confidential"
+    "footer": "Form managed by iComply · Your answers are confidential",
+    "tooMany": "Too many requests from this address. Wait a few minutes and try again."
   },
   "signPublic": {
     "tooMany": "Too many requests in a row. Wait a minute and try again.",

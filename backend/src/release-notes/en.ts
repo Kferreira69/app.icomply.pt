@@ -70,6 +70,20 @@ export const RELEASES_EN: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.31': {
+    title: "Whistleblowing channel and forms open to people without an account",
+    items: [
+      [
+        "People without an account can again submit a report, check its status and answer a form shared by link.",
+        "“Copy public link” now copies the link to your organisation’s own channel. If you shared a link copied before, replace it.",
+        "A report that is not recorded is no longer presented as received.",
+        "Form answers are now checked: required fields and offered options.",
+      ],
+      [
+        "Stronger privacy for reporters, including new reference codes, which are no longer sequential.",
+      ],
+    ],
+  },
   '2026.12.30': {
     title: "Public Trust Center: only your organisation’s data",
     items: [

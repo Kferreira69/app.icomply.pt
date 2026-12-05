@@ -3210,7 +3210,10 @@
         "relationRequired": "Seleccione su relación con la organización",
         "submit": "Error al presentar la denuncia.",
         "tokenRequired": "Introduzca el token seguro de su denuncia.",
-        "notFound": "Denuncia no encontrada. Revise el token e inténtelo de nuevo."
+        "notFound": "Denuncia no encontrada. Revise el token e inténtelo de nuevo.",
+        "orgNotFound": "No hemos encontrado el canal de esta organización, por lo que la denuncia no se ha registrado. Confirme el enlace con la organización.",
+        "tooMany": "Demasiadas solicitudes desde esta dirección. Espere unos minutos e inténtelo de nuevo.",
+        "status": "No se ha podido consultar el estado. Inténtelo de nuevo."
       },
       "receivedTitle": "Denuncia recibida",
       "receivedText": "Su denuncia se ha registrado correctamente. Guarde los datos siguientes.",
@@ -3271,7 +3274,9 @@
       "submittedOn": "Fecha de presentación",
       "outcome": "Resultado de la investigación",
       "rights": "En virtud de la Ley 93/2021, tiene derecho a la confidencialidad de su identidad, a la protección contra represalias y al seguimiento del estado de la denuncia.",
-      "newReport": "← Presentar una nueva denuncia"
+      "newReport": "← Presentar una nueva denuncia",
+      "noOrgTitle": "Enlace incompleto",
+      "noOrgText": "Este enlace no indica a qué organización se dirige. Pida a su organización el enlace de su canal de denuncias."
     }
   },
   "esg": {
@@ -8471,7 +8476,8 @@
     "sending": "Enviando...",
     "send": "Enviar respuestas",
     "error": "Se ha producido un error. Inténtelo de nuevo.",
-    "footer": "Formulario gestionado por iComply · Sus respuestas son confidenciales"
+    "footer": "Formulario gestionado por iComply · Sus respuestas son confidenciales",
+    "tooMany": "Demasiadas solicitudes desde esta dirección. Espere unos minutos e inténtelo de nuevo."
   },
   "signPublic": {
     "tooMany": "Demasiadas solicitudes seguidas. Espere un minuto e inténtelo de nuevo.",

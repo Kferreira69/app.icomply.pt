@@ -29,11 +29,14 @@ export default function CheckStatusPage() {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState('');
+  const [org, setOrg] = useState('');
 
   // Pre-fill token from URL query param
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const fromUrl = new URLSearchParams(window.location.search).get('token');
+      const params = new URLSearchParams(window.location.search);
+      setOrg(params.get('org') ?? '');
+      const fromUrl = params.get('token');
       if (fromUrl) {
         setToken(fromUrl);
         // Auto-search
@@ -54,8 +57,9 @@ export default function CheckStatusPage() {
     try {
       const res = await whistleblowApi.checkStatus(tokenToUse.trim());
       setData(res.data);
-    } catch {
-      setError(t('public.error.notFound'));
+    } catch (err: any) {
+      const status = err.response?.status;
+      setError(t(status === 404 ? 'public.error.notFound' : status === 429 ? 'public.error.tooMany' : 'public.error.status'));
     }
     setLoading(false);
   };
@@ -197,14 +201,17 @@ export default function CheckStatusPage() {
           )}
         </div>
 
-        <div className="mt-6 text-center">
-          <a
-            href="/denuncias/submeter"
-            className="text-white/60 hover:text-white text-sm transition-colors"
-          >
-            {t('public.newReport')}
-          </a>
-        </div>
+        {/* A new report needs to know the organisation; without it the link would lead nowhere. */}
+        {org && (
+          <div className="mt-6 text-center">
+            <a
+              href={`/denuncias/submeter?org=${encodeURIComponent(org)}`}
+              className="text-white/60 hover:text-white text-sm transition-colors"
+            >
+              {t('public.newReport')}
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

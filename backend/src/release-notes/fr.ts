@@ -70,6 +70,20 @@ export const RELEASES_FR: ReleaseTexts = {
       ],
     ],
   },
+  '2026.12.31': {
+    title: "Dispositif d’alerte et formulaires ouverts aux personnes sans compte",
+    items: [
+      [
+        "Les personnes sans compte peuvent de nouveau déposer un signalement, consulter son état et répondre à un formulaire partagé par lien.",
+        "« Copier le lien public » copie désormais le lien du dispositif de votre organisation. Si vous avez diffusé un lien copié auparavant, remplacez-le.",
+        "Un signalement qui n’est pas enregistré n’est plus présenté comme reçu.",
+        "Les réponses aux formulaires sont vérifiées : champs obligatoires et options prévues.",
+      ],
+      [
+        "Confidentialité renforcée pour les lanceurs d’alerte, notamment avec de nouveaux codes de référence qui ne sont plus séquentiels.",
+      ],
+    ],
+  },
   '2026.12.30': {
     title: "Trust Center public : uniquement les données de votre organisation",
     items: [
