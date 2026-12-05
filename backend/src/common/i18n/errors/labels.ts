@@ -332,4 +332,10 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Papel': ['Role', 'Papel', 'Rôle'],
   'Registo': ['Record', 'Registro', 'Enregistrement'],
   'Mínimo de aprovações': ['Minimum approvals', 'Mínimo de aprobaciones', 'Nombre minimal d’approbations'],
+  'País': ['Country', 'País', 'Pays'],
+  'Destinatário': ['Recipient', 'Destinatario', 'Destinataire'],
+  'Mecanismo': ['Mechanism', 'Mecanismo', 'Mécanisme'],
+  'Serviço': ['Service', 'Servicio', 'Service'],
+  'Contrato DPA': ['DPA contract', 'Contrato DPA', 'Contrat DPA'],
+  'Data da auditoria': ['Audit date', 'Fecha de auditoría', 'Date de l’audit'],
 };

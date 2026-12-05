@@ -4349,7 +4349,20 @@
     "noSubsHint": "Record the sub-processors that process personal data on behalf of the organisation.",
     "addSub": "Add Sub-processor",
     "subName": "Sub-processor name",
-    "dpaContract": "DPA contract"
+    "dpaContract": "DPA contract",
+    "saveError": "It could not be saved. Please try again.",
+    "loadError": "The records could not be loaded. Reload the page.",
+    "confirmDelete": "Delete \"{name}\"? It will no longer appear to any user of the organisation.",
+    "localImport": {
+      "title": "{count, plural, one {# old record kept only in this browser} other {# old records kept only in this browser}}",
+      "explanation": "These records do not say which organisation they belong to. Only view and import them if they belong to this organisation.",
+      "statement": "I confirm these records belong to the organisation {organization}.",
+      "import": "Import",
+      "download": "Download a copy",
+      "confirm": "{count, plural, one {Import # record into the organisation {organization}?} other {Import # records into the organisation {organization}?}}",
+      "done": "{imported, plural, =0 {No record imported} one {# record imported} other {# records imported}}",
+      "failed": "{count, plural, one {# record could not be imported and is still in this browser:} other {# records could not be imported and are still in this browser:}}"
+    }
   },
   "soc2": {
     "title": "SOC 2 Trust Service Criteria",

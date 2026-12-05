@@ -4349,7 +4349,20 @@
     "noSubsHint": "Registe os sub-processadores que tratam dados pessoais em nome da organização.",
     "addSub": "Adicionar Sub-processador",
     "subName": "Nome Sub-processador",
-    "dpaContract": "Contrato DPA"
+    "dpaContract": "Contrato DPA",
+    "saveError": "Não foi possível guardar. Tente novamente.",
+    "loadError": "Não foi possível carregar os registos. Recarregue a página.",
+    "confirmDelete": "Eliminar «{name}»? Deixa de aparecer a todos os utilizadores da organização.",
+    "localImport": {
+      "title": "{count, plural, one {# registo antigo guardado apenas neste browser} other {# registos antigos guardados apenas neste browser}}",
+      "explanation": "Estes registos não indicam a que organização pertencem. Só os veja e importe se forem desta organização.",
+      "statement": "Confirmo que estes registos são da organização {organization}.",
+      "import": "Importar",
+      "download": "Descarregar cópia",
+      "confirm": "{count, plural, one {Importar # registo para a organização {organization}?} other {Importar # registos para a organização {organization}?}}",
+      "done": "{imported, plural, =0 {Nenhum registo importado} one {# registo importado} other {# registos importados}}",
+      "failed": "{count, plural, one {# registo não pôde ser importado e continua neste browser:} other {# registos não puderam ser importados e continuam neste browser:}}"
+    }
   },
   "soc2": {
     "title": "SOC 2 Trust Service Criteria",
