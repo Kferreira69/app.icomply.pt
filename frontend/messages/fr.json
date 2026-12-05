@@ -1534,6 +1534,7 @@
       "empty": "Aucun prestataire enregistré",
       "emptyHint": "Ajoutez vos prestataires tiers de services TIC",
       "addFirst": "Ajouter le premier prestataire",
+      "deleteConfirm": "Supprimer le prestataire « {name} » du registre ? Cette action est irréversible.",
       "colProvider": "Prestataire",
       "colType": "Type",
       "colCountry": "Pays",

@@ -1534,6 +1534,7 @@
       "empty": "Sem fornecedores registados",
       "emptyHint": "Adicione os fornecedores de serviços ICT de terceiros",
       "addFirst": "Adicionar primeiro fornecedor",
+      "deleteConfirm": "Eliminar o prestador «{name}» do registo? Não é possível anular.",
       "colProvider": "Fornecedor",
       "colType": "Tipo",
       "colCountry": "País",

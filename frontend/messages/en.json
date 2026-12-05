@@ -1534,6 +1534,7 @@
       "empty": "No providers registered",
       "emptyHint": "Add your third-party ICT service providers",
       "addFirst": "Add first provider",
+      "deleteConfirm": "Delete the provider \"{name}\" from the register? This cannot be undone.",
       "colProvider": "Provider",
       "colType": "Type",
       "colCountry": "Country",

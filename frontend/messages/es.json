@@ -1534,6 +1534,7 @@
       "empty": "No hay proveedores registrados",
       "emptyHint": "Añada los proveedores terceros de servicios de TIC",
       "addFirst": "Añadir el primer proveedor",
+      "deleteConfirm": "¿Eliminar el proveedor «{name}» del registro? No se puede deshacer.",
       "colProvider": "Proveedor",
       "colType": "Tipo",
       "colCountry": "País",
