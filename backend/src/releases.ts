@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.53',
+    date: '2026-12-05',
+    title: 'Acessos de auditores, chaves de integrações e código de dois fatores',
+    changes: [
+      {
+        kind: 'seguranca',
+        items: [
+          'No Portal de Auditoria, as ligações de acesso dos auditores passam a estar disponíveis apenas a quem pode gerir Auditorias.',
+          'Reforçada a proteção das chaves das integrações de evidências.',
+          'O código de dois fatores passa a aceitar uma pequena diferença de relógio entre o telemóvel e o servidor.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.52',
     date: '2026-12-05',
     title: 'Repor e alterar a palavra-passe',

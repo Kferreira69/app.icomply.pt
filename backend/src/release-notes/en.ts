@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.53': {
+    title: "Auditor access, integration keys and two-factor code",
+    items: [[
+      "In the Audit Portal, the auditor access links are now available only to people who can manage Audits.",
+      "Stronger protection for the keys of the evidence integrations.",
+      "The two-factor code now accepts a small clock difference between your phone and the server.",
+    ]],
+  },
   '2026.12.52': {
     title: "Resetting and changing your password",
     items: [[
