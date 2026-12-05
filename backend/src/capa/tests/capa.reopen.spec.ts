@@ -14,19 +14,19 @@ function make(model: string, current: any) {
 describe('closing date of a CAPA', () => {
   it('is removed when the CAPA is reopened', async () => {
     const { prisma, written } = make('capa', { id: 'c1', status: 'CLOSED', closedAt: EARLIER });
-    await new CapaService(prisma).update('c1', ORG, { status: 'IN_PROGRESS' });
+    await new CapaService(prisma, {} as any).update('c1', ORG, { status: 'IN_PROGRESS' });
     expect(written()).toMatchObject({ status: 'IN_PROGRESS', closedAt: null });
   });
 
   it('stays when a closed CAPA is saved again', async () => {
     const { prisma, written } = make('capa', { id: 'c1', status: 'CLOSED', closedAt: EARLIER });
-    await new CapaService(prisma).update('c1', ORG, { status: 'CLOSED', rootCause: 'causa' });
+    await new CapaService(prisma, {} as any).update('c1', ORG, { status: 'CLOSED', rootCause: 'causa' });
     expect(written()).not.toHaveProperty('closedAt');
   });
 
   it('is not touched by a change that says nothing about the status', async () => {
     const { prisma, written } = make('capa', { id: 'c1', status: 'CLOSED', closedAt: EARLIER });
-    await new CapaService(prisma).update('c1', ORG, { rootCause: 'causa' });
+    await new CapaService(prisma, {} as any).update('c1', ORG, { rootCause: 'causa' });
     expect(written()).not.toHaveProperty('closedAt');
   });
 
