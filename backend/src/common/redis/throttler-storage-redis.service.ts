@@ -18,6 +18,15 @@ import { REDIS_CLIENT } from './redis.module';
 export class ThrottlerStorageRedisService implements ThrottlerStorage {
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
+  /** Takes one hit back from a counter that is still running; never creates or revives one. */
+  async giveBack(key: string, throttlerName: string): Promise<void> {
+    await this.redis.eval(
+      "if redis.call('exists', KEYS[1]) == 1 then return redis.call('decr', KEYS[1]) end return 0",
+      1,
+      `throttler:${throttlerName}:${key}`,
+    );
+  }
+
   async increment(
     key: string,
     ttl: number,

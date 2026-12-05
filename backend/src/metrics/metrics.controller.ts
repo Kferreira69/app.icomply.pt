@@ -1,12 +1,13 @@
-import { Controller, Get, Res } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Req, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { Public } from '../common/decorators/public.decorator';
+import { mayReadMetrics } from '../common/security/docs-and-metrics';
 
 /**
  * Prometheus-compatible /metrics endpoint.
  * Uses prom-client if available, falls back to basic JSON.
- * Secured in production by VPS firewall — not exposed externally.
+ * On a server it asks for `Authorization: Bearer <METRICS_TOKEN>`: the API is reachable from outside.
  */
 @ApiTags('Metrics')
 @Controller('metrics')
@@ -15,7 +16,8 @@ export class MetricsController {
   @Public()
   @Get()
   @ApiOperation({ summary: 'Prometheus metrics endpoint' })
-  async getMetrics(@Res() res: Response) {
+  async getMetrics(@Req() req: Request, @Res() res: Response) {
+    if (!mayReadMetrics(req.headers.authorization)) throw new NotFoundException();
     try {
       const client = require('prom-client') as typeof import('prom-client');
       client.collectDefaultMetrics({ prefix: 'icomply_' });

@@ -11,6 +11,7 @@ import { AppModule } from './app.module';
 import { useBodyParsers } from './common/body-parsers';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
+import { docsNeedSession, onServer } from './common/security/docs-and-metrics';
 
 // ── Sentry (initialise before anything else if DSN is set) ────
 if (process.env.SENTRY_DSN) {
@@ -159,6 +160,8 @@ async function bootstrap() {
       .addTag('Audit Logs', 'System audit trail')
       .build();
 
+    // Before setup(), so that it runs ahead of the documentation routes.
+    if (onServer(nodeEnv)) app.use(['/api/docs', '/api/docs-json', '/api/docs-yaml'], docsNeedSession);
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('api/docs', app, document, {
       swaggerOptions: { persistAuthorization: true },

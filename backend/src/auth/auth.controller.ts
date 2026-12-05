@@ -3,7 +3,8 @@ import {
   HttpCode, HttpStatus, Request, Response,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { InjectThrottlerStorage, Throttle } from '@nestjs/throttler';
+import { ThrottlerStorageRedisService } from '../common/redis/throttler-storage-redis.service';
 import { Response as Res, Request as Req } from 'express';
 import { AuthService, REMEMBER_ME_DAYS } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -31,7 +32,10 @@ const REFRESH_COOKIE_OPTIONS = {
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    @InjectThrottlerStorage() private limits: ThrottlerStorageRedisService,
+  ) {}
 
   @Public()
   @Throttle({ short: { limit: 5, ttl: 60000 } })   // 5 attempts / 60s per IP
@@ -46,7 +50,13 @@ export class AuthController {
     const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? req.ip;
     const ua = req.headers['user-agent'];
     const result = await this.authService.login(dto, ip, ua);
-    if ('mfaRequired' in result) return result;
+    if ('mfaRequired' in result) {
+      // The right password with the code still to come is half of one sign-in: it does not use up an attempt.
+      // A wrong password or a wrong code never gets here, so guessing is limited as before.
+      const key: string | undefined = (req as any).rateLimitKeys?.short;
+      if (key) await this.limits.giveBack(key, 'short').catch(() => undefined);
+      return result;
+    }
 
     // Set tokens in HttpOnly cookies (SPA can also use the returned tokens)
     res.cookie('access_token', result.accessToken, COOKIE_OPTIONS);

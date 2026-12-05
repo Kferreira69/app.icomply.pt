@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import {
@@ -12,7 +12,8 @@ import {
 import { IntegrationApiGuide } from '@/components/docs/IntegrationApiGuide';
 import { apiDocsContent, type ApiDocsContent } from './content';
 
-const SWAGGER_URL = 'https://api.icomply.pt/api/docs';
+// The documentation of the API this application talks to: a server may have it switched off.
+const SWAGGER_URL = `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1').replace(/\/api\/v1\/?$/, '')}/api/docs`;
 const BASE = 'https://api.icomply.pt/api/v1';
 
 function CopyCode({ text }: { text: string }) {
@@ -75,6 +76,13 @@ const METHOD_COLOR: Record<string, string> = {
 
 export default function ApiDocsPage() {
   const [filter, setFilter] = useState('');
+  // The links are shown only when that documentation answers for this person.
+  const [swagger, setSwagger] = useState(false);
+  useEffect(() => {
+    fetch(`${SWAGGER_URL}-json`, { method: 'HEAD', credentials: 'include' })
+      .then((r) => setSwagger(r.ok))
+      .catch(() => setSwagger(false));
+  }, []);
   const content = apiDocsContent(useLocale());
   const c = content.chrome;
 
@@ -121,15 +129,17 @@ export default function ApiDocsPage() {
               <code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono">{BASE}</code>
             </p>
           </div>
-          <a
-            href={SWAGGER_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 inline-flex items-center gap-2 bg-blue-600 text-white font-semibold text-sm px-4 py-2.5 rounded-xl hover:bg-blue-700 transition-colors"
-          >
-            <Zap className="w-4 h-4" /> Swagger UI
-            <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-          </a>
+          {swagger && (
+            <a
+              href={SWAGGER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 inline-flex items-center gap-2 bg-blue-600 text-white font-semibold text-sm px-4 py-2.5 rounded-xl hover:bg-blue-700 transition-colors"
+            >
+              <Zap className="w-4 h-4" /> Swagger UI
+              <ExternalLink className="w-3.5 h-3.5 opacity-70" />
+            </a>
+          )}
         </div>
       </div>
 
@@ -220,14 +230,16 @@ export default function ApiDocsPage() {
                   <span className="font-semibold text-gray-900 text-sm">{group.tag}</span>
                   <span className="text-xs text-gray-400 ml-2">{group.desc}</span>
                 </div>
-                <a
-                  href={`${SWAGGER_URL}#tag/${group.anchor}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-auto text-xs text-blue-600 hover:underline flex items-center gap-1"
-                >
-                  Swagger <ExternalLink className="w-3 h-3" />
-                </a>
+                {swagger && (
+                  <a
+                    href={`${SWAGGER_URL}#tag/${group.anchor}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto text-xs text-blue-600 hover:underline flex items-center gap-1"
+                  >
+                    Swagger <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
               <div className="divide-y divide-gray-50">
                 {group.endpoints.map(ep => (
@@ -246,7 +258,7 @@ export default function ApiDocsPage() {
       </div>
 
       {/* Swagger CTA */}
-      <div className="bg-gradient-to-r from-indigo-600 to-blue-700 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+      {swagger && <div className="bg-gradient-to-r from-indigo-600 to-blue-700 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="text-white">
           <p className="font-semibold text-lg">{c.ctaTitle}</p>
           <p className="text-blue-100 text-sm mt-1">
@@ -262,7 +274,7 @@ export default function ApiDocsPage() {
           <Zap className="w-4 h-4" /> {c.ctaButton}
           <ExternalLink className="w-3.5 h-3.5 opacity-70" />
         </a>
-      </div>
+      </div>}
     </div>
   );
 }
