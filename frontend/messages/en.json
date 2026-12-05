@@ -3218,6 +3218,7 @@
     }
   },
   "excelImport": {
+    "downloadFailed": "The template could not be downloaded.",
     "downloadTemplates": "Download Templates",
     "downloadTemplatesDesc": "Download the corresponding Excel template, fill it in and import your data.",
     "templateLabel": "Template",

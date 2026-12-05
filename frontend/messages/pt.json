@@ -3218,6 +3218,7 @@
     }
   },
   "excelImport": {
+    "downloadFailed": "Não foi possível descarregar o template.",
     "downloadTemplates": "Transferir Templates",
     "downloadTemplatesDesc": "Descarregue o template Excel correspondente, preencha e importe os dados.",
     "templateLabel": "Template",

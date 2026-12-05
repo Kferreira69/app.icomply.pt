@@ -3218,6 +3218,7 @@
     }
   },
   "excelImport": {
+    "downloadFailed": "No se pudo descargar la plantilla.",
     "downloadTemplates": "Descargar plantillas",
     "downloadTemplatesDesc": "Descarga las plantillas Excel y rellena los datos para importar tareas o riesgos",
     "templateLabel": "Plantilla",

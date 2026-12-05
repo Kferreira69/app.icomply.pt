@@ -3218,6 +3218,7 @@
     }
   },
   "excelImport": {
+    "downloadFailed": "Impossible de télécharger le modèle.",
     "downloadTemplates": "Télécharger les modèles",
     "downloadTemplatesDesc": "Téléchargez le modèle Excel correspondant, remplissez-le et importez vos données.",
     "templateLabel": "Modèle",
