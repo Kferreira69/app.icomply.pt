@@ -125,7 +125,11 @@ export class QualityService {
     const capa = await (this.prisma as any).capaRecord.findFirst({ where: { id, organizationId } });
     if (!capa) throw new NotFoundException('CAPA not found');
     const data = await this.capaFields(organizationId, dto, false);
-    if (data.status === 'CLOSED' && !capa.closedAt) data.closedAt = new Date();
+    if (data.status === 'CLOSED') {
+      if (capa.status !== 'CLOSED' || !capa.closedAt) data.closedAt = new Date();
+    } else if (data.status) {
+      data.closedAt = null; // reopened
+    }
     if (data.status === 'PENDING_VERIFICATION' && !capa.verifiedAt) data.verifiedAt = null;
     const updated = await (this.prisma as any).capaRecord.update({ where: { id }, data });
     if (data.status === 'CLOSED' && capa.status !== 'CLOSED') {

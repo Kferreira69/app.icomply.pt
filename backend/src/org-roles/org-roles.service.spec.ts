@@ -1,0 +1,39 @@
+import { ConflictException, ValidationPipe } from '@nestjs/common';
+import { OrgRolesService } from './org-roles.service';
+import { UpdateOrgRoleDto } from './dto/update-org-role.dto';
+
+const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+const ROLE = { id: 'r1', organizationId: 'o1', name: 'Consulta', description: null, permissions: {} };
+
+function build(sameName: unknown = null) {
+  const prisma: any = {
+    orgRole: {
+      findFirst: jest.fn(async ({ where }: any) => (where.id ? ROLE : sameName)),
+      update: jest.fn(async ({ data }: any) => ({ ...ROLE, ...data })),
+    },
+  };
+  return { prisma, service: new OrgRolesService(prisma) };
+}
+
+describe('editing a custom role', () => {
+  it('accepts the fields the screen sends', async () => {
+    const body = { name: 'Consulta', description: '', permissions: { risks: 'read' } };
+    await expect(pipe.transform(body, { type: 'body', metatype: UpdateOrgRoleDto })).resolves.toMatchObject(body);
+  });
+
+  it('saves name, description and levels', async () => {
+    const { service, prisma } = build();
+    await service.update('r1', 'o1', { name: 'Consulta externa', description: 'x', permissions: { risks: 'write' } });
+
+    expect(prisma.orgRole.update).toHaveBeenCalledWith({
+      where: { id: 'r1' },
+      data: { name: 'Consulta externa', description: 'x', permissions: { risks: 'write' } },
+    });
+  });
+
+  it('refuses the name of another role of the organisation', async () => {
+    const { service, prisma } = build({ id: 'r2' });
+    await expect(service.update('r1', 'o1', { name: 'Outro' })).rejects.toThrow(ConflictException);
+    expect(prisma.orgRole.update).not.toHaveBeenCalled();
+  });
+});

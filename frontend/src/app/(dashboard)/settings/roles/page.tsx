@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { orgRolesApi } from '@/lib/api';
+import { errorMessage } from '@/lib/download';
 import { ShieldCheck, Plus, Trash2, Edit2, Loader2, CheckCircle, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +27,7 @@ export default function CustomRolesPage() {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', description: '', permissions: {} as Record<string, string> });
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const { data: roles = [], isLoading } = useQuery({
     queryKey: ['org-roles'],
@@ -40,6 +42,7 @@ export default function CustomRolesPage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, ...d }: any) => orgRolesApi.update(id, d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['org-roles'] }); setEditing(null); setSaved(true); setTimeout(() => setSaved(false), 2000); },
+    onError: async (error: unknown) => setSaveError((await errorMessage(error)) ?? t('saveError')),
   });
 
   const removeMutation = useMutation({
@@ -124,7 +127,7 @@ export default function CustomRolesPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
-                    <button onClick={() => setEditing(editing?.id === role.id ? null : { ...role, permissions: role.permissions || {} })}
+                    <button onClick={() => { setSaveError(''); setEditing(editing?.id === role.id ? null : { ...role, permissions: role.permissions || {} }); }}
                       title={t('edit')} aria-label={t('edit')}
                       className="p-1.5 hover:bg-gray-50 rounded-lg text-gray-400 hover:text-gray-700">
                       <Edit2 className="w-3.5 h-3.5" />
@@ -142,9 +145,16 @@ export default function CustomRolesPage() {
                     <input className={inp} value={editing.name} onChange={e => setEditing((p: any) => ({ ...p, name: e.target.value }))} />
                     <input className={inp} value={editing.description || ''} onChange={e => setEditing((p: any) => ({ ...p, description: e.target.value }))} placeholder={t('description')} />
                     <PermGrid perms={editing.permissions} onToggle={togglePermission} />
+                    {saveError && <p role="alert" className="text-xs text-red-600">{saveError}</p>}
                     <div className="flex gap-2 pt-1">
                       <button onClick={() => setEditing(null)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-100">{t('cancel')}</button>
-                      <button onClick={() => updateMutation.mutate(editing)} disabled={updateMutation.isPending}
+                      {/* Only the editable fields: the server refuses the rest of the record. */}
+                      <button
+                        onClick={() => {
+                          setSaveError('');
+                          updateMutation.mutate({ id: editing.id, name: editing.name, description: editing.description ?? '', permissions: editing.permissions });
+                        }}
+                        disabled={!editing.name || updateMutation.isPending}
                         className="flex-1 py-2 bg-primary text-white rounded-lg text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-1.5">
                         {updateMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : saved ? <CheckCircle className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
                         {saved ? t('saved') : t('save')}

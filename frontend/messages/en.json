@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Change note (what changed?)",
     "uploadVersion": "Upload version",
     "downloadVersion": "Download this version",
-    "revertWarning": "This policy is in review or approved. Changing the attachments sends it back to draft and it will have to be approved again. Continue?"
+    "revertWarning": "This policy is in review or approved. Changing the attachments sends it back to draft and it will have to be approved again. Continue?",
+    "revertWarningContent": "Changing the text sends the policy back to draft and it will have to be approved again. Continue?"
   },
   "projects": {
     "title": "Projects",
@@ -1810,6 +1811,9 @@
     "newBreach": "Report Data Breach",
     "breachTitlePlaceholder": "e.g.: Unauthorised exposure of customer data",
     "discoveredAt": "Discovery Date",
+    "authorityNotifiedAt": "Notified to the supervisory authority",
+    "authorityReference": "Reference given by the authority",
+    "subjectsNotifiedAt": "Communicated to data subjects",
     "severityLabel": "Severity",
     "affectedSubjectsLabel": "No. of Affected Data Subjects",
     "affectedCategoriesLabel": "Affected Categories (comma)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Containment Measures",
     "rootCause": "Root Cause",
     "registerBreach": "Register Breach",
+    "breachSaveError": "The data breach could not be saved.",
     "deleteBreachConfirm": "Delete this record?",
     "colName": "Name",
     "colLegalBasis": "Legal Basis",
@@ -2309,7 +2314,10 @@
       "noActive": "No active incidents with running deadlines.",
       "archive": "Archive — {count, plural, one {# closed incident} other {# closed incidents}}",
       "closed": "Closed",
-      "finalSent": "Final report sent"
+      "finalSent": "Final report sent",
+      "confirmRegister": "Record “{stage}” as sent? This record cannot be undone.",
+      "confirmFinal": "Record “{stage}” as sent? The incident moves to the archive and this record cannot be undone.",
+      "previousFirst": "Record the previous stage first."
     },
     "tabCompliance": "Compliance",
     "tabDeadlines": "Deadlines / Notifications"
@@ -3617,6 +3625,7 @@
     "subjectName": "Subject Name",
     "subjectEmail": "Subject Email",
     "receivedAt": "Received",
+    "receivedDate": "Date received",
     "dueAt": "Due Date",
     "status": "Status",
     "description": "Description",
@@ -3731,6 +3740,7 @@
     "historyTitle": "History",
     "historyEmpty": "No entries.",
     "event_CREATED": "Request recorded",
+    "event_RECEIVED_CHANGED": "Date received changed",
     "event_STATUS_CHANGED": "Status changed",
     "event_DUE_CHANGED": "Deadline changed",
     "event_HANDLER_CHANGED": "Owner changed",
@@ -6531,7 +6541,8 @@
     "saved": "Saved!",
     "save": "Save",
     "baseNote": "<strong>Note:</strong> Custom roles complement the base roles (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Use them to create fine-grained permissions per governance domain.",
-    "cycleNote": "<strong>Permission cycle:</strong> No access (—) → Read (R) → Read+Write (RW) → No access"
+    "cycleNote": "<strong>Permission cycle:</strong> No access (—) → Read (R) → Read+Write (RW) → No access",
+    "saveError": "Could not save. Please try again."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6655,9 @@
     "sendTime": "Sending time",
     "saved": "Saved!",
     "save": "Save preferences",
-    "smtpNote": "<strong>Note:</strong> Email notifications require SMTP to be configured on the server. In-app notifications are always delivered, whatever the email preferences."
+    "smtpNote": "<strong>Note:</strong> Email notifications require SMTP to be configured on the server. In-app notifications are always delivered, whatever the email preferences.",
+    "saveError": "Could not save. Please try again.",
+    "loadError": "Could not load your preferences. Reload the page."
   },
   "userPermissions": {
     "group": {

@@ -121,9 +121,11 @@ export class PoliciesService {
     const policyData = await this.policyChanges(data, false);
     const changeNote = text(data?.changeNote, 500);
 
-    // If content changed, bump version and save snapshot
+    // If content changed, bump version and save snapshot. A browser sends the text back with its own line endings.
+    const lines = (s: string) => s.replace(/\r\n?/g, '\n');
+    const contentChanged = !!policyData.content && lines(policyData.content) !== lines(policy.content);
     let newVersion = policy.version;
-    if (policyData.content && policyData.content !== policy.content) {
+    if (contentChanged) {
       const parts = policy.version.split('.');
       const minor = parseInt(parts[1] ?? '0') + 1;
       newVersion = `${parts[0]}.${minor}`;
@@ -139,9 +141,16 @@ export class PoliciesService {
       });
     }
 
+    // The approval (or the review under way) was of the previous text: same rule as for the attached files.
+    const backToDraft = contentChanged && (policy.status === PolicyStatus.APPROVED || policy.status === PolicyStatus.IN_REVIEW);
+
     return this.prisma.policy.update({
       where: { id },
-      data: { ...policyData, version: newVersion },
+      data: {
+        ...policyData,
+        version: newVersion,
+        ...(backToDraft && { status: PolicyStatus.DRAFT, approverId: null, approvedAt: null }),
+      },
       include: this.defaultInclude(),
     });
   }

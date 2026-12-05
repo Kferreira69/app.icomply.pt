@@ -92,7 +92,18 @@ export default function Nis2IncidentsPage() {
   const submitMutation = useMutation({
     mutationFn: ({ id, type }: { id: string; type: string }) => nis2IncidentsApi.submit(id, type),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['nis2-incidents'] }); qc.invalidateQueries({ queryKey: ['nis2-incident', selected?.id] }); },
+    onError: (e: any) => {
+      alert(e?.response?.data?.message || tCommon('error'));
+      qc.invalidateQueries({ queryKey: ['nis2-incidents'] });
+      qc.invalidateQueries({ queryKey: ['nis2-incident', selected?.id] });
+    },
   });
+
+  // A recorded notification cannot be undone.
+  const register = (id: string, type: string) => {
+    const question = type === 'FINAL_REPORT' ? 'deadlines.confirmFinal' : 'deadlines.confirmRegister';
+    if (confirm(t(question, { stage: t(`deadlines.stage.${type}`) }))) submitMutation.mutate({ id, type });
+  };
 
   const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition-all';
 
@@ -176,16 +187,21 @@ export default function Nis2IncidentsPage() {
               </div>
               {/* Progress stepper */}
               <div className="flex items-center mt-4 gap-1">
-                {STATUS_STEPS.slice(0, 4).map((step, i) => (
-                  <div key={step.key} className="flex items-center gap-1 flex-1">
-                    <div className={cn('w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 transition-all',
-                      currentStep > i ? 'bg-green-500 text-white' : currentStep === i ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-500')}>
-                      {currentStep > i ? '✓' : i + 1}
+                {STATUS_STEPS.slice(0, 4).map((step, i) => {
+                  // A notification step is only ticked when that notification is on record.
+                  const field = [null, 'earlyWarningAt', 'initialReportAt', 'finalReportAt'][i];
+                  const done = currentStep > i && (!field || !!detail[field]);
+                  return (
+                    <div key={step.key} className="flex items-center gap-1 flex-1">
+                      <div className={cn('w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 transition-all',
+                        done ? 'bg-green-500 text-white' : currentStep === i ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-500')}>
+                        {done ? '✓' : i + 1}
+                      </div>
+                      <p className={cn('text-[10px] flex-1', done || currentStep === i ? 'text-gray-700 font-medium' : 'text-gray-400')}>{t(step.label)}</p>
+                      {i < 3 && <div className={cn('h-0.5 w-4 flex-shrink-0', done ? 'bg-green-400' : 'bg-gray-200')} />}
                     </div>
-                    <p className={cn('text-[10px] flex-1', currentStep >= i ? 'text-gray-700 font-medium' : 'text-gray-400')}>{t(step.label)}</p>
-                    {i < 3 && <div className={cn('h-0.5 w-4 flex-shrink-0', currentStep > i ? 'bg-green-400' : 'bg-gray-200')} />}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -225,7 +241,7 @@ export default function Nis2IncidentsPage() {
                   { type: 'FINAL_REPORT',   label: t('notifications.submitFinal'),   sent: !!detail.finalReportAt,   disabled: !detail.initialReportAt || !!detail.finalReportAt },
                 ].map(action => (
                   <button key={action.type}
-                    onClick={() => !action.disabled && !action.sent && submitMutation.mutate({ id: detail.id, type: action.type })}
+                    onClick={() => !action.disabled && !action.sent && register(detail.id, action.type)}
                     disabled={action.disabled || submitMutation.isPending}
                     className={cn('w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-medium transition-all',
                       action.sent ? 'bg-green-50 border-green-200 text-green-700 cursor-default' :

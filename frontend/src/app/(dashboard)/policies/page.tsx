@@ -51,6 +51,10 @@ function PolicyModal({
 
   function handleSave() {
     if (!form.title || !form.content) return;
+    // A new text sends an approved policy (or one under review) back to draft: say so before saving.
+    const lines = (s: string) => s.replace(/\r\n?/g, '\n');
+    const reverts = ['APPROVED', 'IN_REVIEW'].includes(initial?.status) && lines(form.content) !== lines(initial.content ?? '');
+    if (reverts && !confirm(t('revertWarningContent'))) return;
     // An emptied date is sent as '' so that saving clears it.
     const d: any = { ...form };
     if (!d.changeNote) delete d.changeNote;

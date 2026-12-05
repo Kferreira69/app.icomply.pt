@@ -5,6 +5,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { escapeHtml, MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { NotificationType } from '../generated/prisma/client';
+import { NotificationSettingsDto } from './dto/preferences.dto';
 
 interface CreateNotificationDto {
   organizationId: string;
@@ -16,6 +17,30 @@ interface CreateNotificationDto {
   entityId?: string;
   sendEmail?: boolean;
 }
+
+// Every type offered by the notifications screen, with the value used while the person has not chosen.
+const PREFERENCE_DEFAULTS: Array<{ type: string; email: boolean }> = [
+  { type: 'TASK_DUE_SOON', email: false },
+  { type: 'TASK_OVERDUE', email: true },
+  { type: 'RISK_HIGH', email: true },
+  { type: 'CAPA_DUE_SOON', email: false },
+  { type: 'CAPA_OVERDUE', email: true },
+  { type: 'EVIDENCE_EXPIRING', email: false },
+  { type: 'POLICY_REVIEW', email: false },
+  { type: 'VENDOR_EXPIRY', email: false },
+  { type: 'RISK_NO_TREATMENT', email: false },
+  { type: 'AUDIT_FINDING', email: false },
+  { type: 'AUDIT_SCHEDULED', email: true },
+  { type: 'USER_INVITED', email: true },
+  { type: 'REPORT_READY', email: true },
+];
+
+const DEFAULT_SETTINGS: NotificationSettingsDto = {
+  emailEnabled: true,
+  frequency: 'immediately',
+  days: ['mon'],
+  time: '09:00',
+};
 
 @Injectable()
 export class NotificationsService {
@@ -118,15 +143,11 @@ export class NotificationsService {
 
   async getPreferences(userId: string) {
     const prefs = await (this.prisma as any).notificationPreference.findMany({ where: { userId } });
-    const defaultTypes = [
-      'TASK_DUE_SOON', 'TASK_OVERDUE', 'RISK_HIGH', 'CAPA_DUE_SOON', 'CAPA_OVERDUE',
-      'EVIDENCE_EXPIRING', 'POLICY_REVIEW', 'VENDOR_EXPIRY', 'RISK_NO_TREATMENT', 'AUDIT_FINDING',
-    ];
     const prefMap = Object.fromEntries((prefs as any[]).map((p: any) => [p.type, p]));
-    return defaultTypes.map(type => ({
+    return PREFERENCE_DEFAULTS.map(({ type, email }) => ({
       type,
       inApp: (prefMap as any)[type]?.inApp ?? true,
-      email: (prefMap as any)[type]?.email ?? (type.includes('OVERDUE') || type.includes('HIGH')),
+      email: (prefMap as any)[type]?.email ?? email,
     }));
   }
 
@@ -139,6 +160,23 @@ export class NotificationsService {
       });
     }
     return this.getPreferences(userId);
+  }
+
+  async getSettings(userId: string): Promise<NotificationSettingsDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { notificationSettings: true },
+    });
+    return { ...DEFAULT_SETTINGS, ...((user?.notificationSettings as object | null) ?? {}) };
+  }
+
+  async updateSettings(userId: string, dto: NotificationSettingsDto): Promise<NotificationSettingsDto> {
+    const { emailEnabled, frequency, days, time } = dto;
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { notificationSettings: { emailEnabled, frequency, days, time } },
+    });
+    return this.getSettings(userId);
   }
 
   // ── Cron: weekly digest (Monday 7:30 AM) ────────────────────

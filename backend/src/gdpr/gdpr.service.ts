@@ -6,7 +6,7 @@ import { CreateProcessingActivityDto } from './dto/create-processing-activity.dt
 import { LicensingService } from '../licensing/licensing.service';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
 import {
-  Actor, CLOSED_STATUSES, DSAR_STATUSES, DSAR_TYPES, EMAIL_RE, assertDsarAddon, recordDsarEvent,
+  Actor, CLOSED_STATUSES, DSAR_STATUSES, DSAR_TYPES, EMAIL_RE, assertDsarAddon, dsarDefaultDue, endOfDay, recordDsarEvent,
 } from './dsar-common';
 import {
   Prisma, ProcessingActivityStatus, DpiaStatus, DpiaOutcome, BreachStatus, BreachSeverity, LegalBasis,
@@ -25,6 +25,10 @@ const BREACH_SEVERITIES = Object.values(BreachSeverity);
 const DPIA_STATUS_ALIASES: Record<string, DpiaStatus> = { IN_PROGRESS: 'IN_REVIEW', APPROVED: 'COMPLETED' };
 const BREACH_STATUS_ALIASES: Record<string, BreachStatus> = { NOTIFIED: 'NOTIFYING' };
 const MAX_LIST = 100;
+
+const assertReceived = (receivedAt: Date) => {
+  if (receivedAt > endOfDay(new Date())) throw new BadRequestException('Data de receção não pode ser no futuro');
+};
 
 /** Each field of the body is picked and checked here. */
 const asBody = (dto: unknown): Record<string, any> => {
@@ -334,8 +338,30 @@ export class GdprService {
     return data;
   }
 
+  /** Nobody can be told of a breach before it is detected, nor at a time that has not come yet. */
+  private assertNoticeDates(data: any, current?: { discoveredAt: Date; supervisoryAuthorityNotifiedAt: Date | null; dataSubjectsNotifiedAt: Date | null }) {
+    // the form works to the minute
+    const minute = (d: Date) => Math.floor(d.getTime() / 60_000);
+    const discoveredAt: Date | undefined = data.discoveredAt ?? current?.discoveredAt;
+    const notices = [
+      ['supervisoryAuthorityNotifiedAt', 'Data de notificação à autoridade'],
+      ['dataSubjectsNotifiedAt', 'Data de notificação aos titulares'],
+    ] as const;
+    for (const [key, label] of notices) {
+      // only what this request changes: an older record stays editable elsewhere
+      if (data[key] === undefined && data.discoveredAt === undefined) continue;
+      const notifiedAt: Date | null | undefined = data[key] === undefined ? current?.[key] : data[key];
+      if (!notifiedAt) continue;
+      if (notifiedAt.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException(`${label} não pode ser no futuro`);
+      if (discoveredAt && minute(notifiedAt) < minute(discoveredAt)) {
+        throw new BadRequestException(`${label} não pode ser anterior à data de deteção`);
+      }
+    }
+  }
+
   async createBreach(dto: any, ownerId: string, organizationId: string) {
     const data = this.breachFields(dto, true);
+    this.assertNoticeDates(data);
     const breach = await this.prisma.breachNotification.create({
       data: { ...data, ownerId, organizationId, status: 'IDENTIFIED' },
       include: { owner: { select: { id: true, firstName: true, lastName: true } } },
@@ -367,6 +393,7 @@ export class GdprService {
     const breach = await this.prisma.breachNotification.findFirst({ where: { id, organizationId } });
     if (!breach) throw new NotFoundException('Breach notification not found');
     const data = this.breachFields(dto, false);
+    this.assertNoticeDates(data, breach);
     if (has(dto, 'status')) data.status = withAlias(dto.status, BREACH_STATUSES, BREACH_STATUS_ALIASES, 'Estado');
     if (has(dto, 'ownerId')) data.ownerId = await this.assertUser(organizationId, dto.ownerId, 'Responsável');
     return this.prisma.breachNotification.update({ where: { id }, data });
@@ -434,13 +461,15 @@ export class GdprService {
 
   async createDsar(dto: any, organizationId: string, user?: Actor) {
     const data = await this.dsarFields(organizationId, dto, null);
-    // Default: 30 days (Art. 12 GDPR)
+    const receivedAt: Date = data.receivedAt ?? new Date();
+    assertReceived(receivedAt);
     const created = await this.prisma.dataSubjectRequest.create({
       data: {
         ...data,
         organizationId,
-        dueAt: data.dueAt ?? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        receivedAt: data.receivedAt ?? new Date(),
+        // the time to answer runs from the reception of the request, not from its registration here
+        dueAt: data.dueAt ?? dsarDefaultDue(receivedAt),
+        receivedAt,
       },
       include: { handler: { select: { id: true, firstName: true, lastName: true } } },
     });
@@ -470,10 +499,25 @@ export class GdprService {
     const dsar = await this.prisma.dataSubjectRequest.findFirst({ where: { id, organizationId } });
     if (!dsar) throw new NotFoundException('DSAR not found');
     const data = await this.dsarFields(organizationId, dto, dsar);
-    // The response date is set by the server when the request is completed.
-    if (data.status === 'COMPLETED' && !dsar.respondedAt) data.respondedAt = new Date();
+    // The response date is set by the server when the request is closed: a refusal is also an answer (Art. 12(4)).
+    if (data.status && data.status !== dsar.status && CLOSED_STATUSES.includes(data.status) && !dsar.respondedAt) {
+      data.respondedAt = new Date();
+    }
     // the form sends the day only: saving it again is not a change of deadline
     const day = (d: Date) => d.toISOString().slice(0, 10);
+    const receivedChanged = !!data.receivedAt && day(dsar.receivedAt) !== day(data.receivedAt);
+    if (receivedChanged) {
+      assertReceived(data.receivedAt);
+      const answeredAt: Date | null | undefined = data.respondedAt ?? dsar.respondedAt;
+      if (answeredAt && day(data.receivedAt) > day(answeredAt)) {
+        throw new BadRequestException('A data de receção não pode ser posterior à data de resposta');
+      }
+      // a deadline that was still the default one follows the date of reception; one chosen or extended stays
+      const followsReception = !dsar.extendedAt && !!dsar.dueAt && day(dsar.dueAt) === day(dsarDefaultDue(dsar.receivedAt));
+      if (followsReception && (!data.dueAt || day(data.dueAt) === day(dsar.dueAt))) data.dueAt = dsarDefaultDue(data.receivedAt);
+    } else {
+      delete data.receivedAt;
+    }
     const dueChanged = !!data.dueAt && (!dsar.dueAt || day(dsar.dueAt) !== day(data.dueAt));
     if (dueChanged) data.reminderStage = null;
     else delete data.dueAt;
@@ -486,6 +530,9 @@ export class GdprService {
 
     if (data.status && data.status !== dsar.status) {
       await recordDsarEvent(this.prisma, id, 'STATUS_CHANGED', user, `${dsar.status} → ${data.status}`);
+    }
+    if (receivedChanged) {
+      await recordDsarEvent(this.prisma, id, 'RECEIVED_CHANGED', user, `${day(dsar.receivedAt)} → ${day(data.receivedAt)}`);
     }
     if (dueChanged) {
       await recordDsarEvent(this.prisma, id, 'DUE_CHANGED', user, `${dsar.dueAt ? day(dsar.dueAt) : '—'} → ${day(data.dueAt)}`);
@@ -655,7 +702,7 @@ export class GdprService {
         description:    text(dto.description, 5000),
         status:         'RECEIVED' as any,
         receivedAt:     new Date(),
-        dueAt:          new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days (Art. 12 GDPR)
+        dueAt:          dsarDefaultDue(new Date()),
       },
     });
     await recordDsarEvent(this.prisma, dsar.id, 'CREATED', null, 'Recebido pelo formulário público');

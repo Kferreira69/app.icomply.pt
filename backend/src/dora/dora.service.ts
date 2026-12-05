@@ -20,6 +20,14 @@ export interface CreateDoraIncidentDto {
   detectedAt: string;
   impact?: string;
   estimatedLoss?: number;
+  status?: DoraIncidentStatus;
+  resolvedAt?: string | null;
+  rootCause?: string;
+  reportedToRegulator?: boolean;
+  initialReportAt?: string | null;
+  intermediaryReportAt?: string | null;
+  finalReportAt?: string | null;
+  regulatoryRef?: string;
 }
 
 export interface UpdateDoraIncidentDto {
@@ -47,6 +55,13 @@ export interface CreateDoraTestDto {
   provider?: string;
   plannedDate: string;
   findings?: string;
+  status?: DoraTestStatus;
+  executedDate?: string | null;
+  nextTestDate?: string | null;
+  criticalFindings?: number;
+  highFindings?: number;
+  remediationDeadline?: string | null;
+  remediationStatus?: string;
 }
 
 export interface UpdateDoraTestDto {
@@ -67,7 +82,16 @@ export interface UpdateDoraTestDto {
 }
 
 // The interfaces above only describe the request: the data written is built here, field by field.
-// An empty date leaves the stored one as it is.
+// Creating and editing go through the same checks. An optional date sent as an empty string leaves
+// the stored one as it is; null clears it.
+
+const sent = (v: unknown) => v !== undefined && v !== '';
+
+function requiredDate(v: unknown, label: string): Date {
+  const value = date(v, label);
+  if (!value) throw new BadRequestException(`${label} é obrigatória`);
+  return value;
+}
 
 function incidentChanges(dto: any) {
   const data: any = {};
@@ -82,10 +106,10 @@ function incidentChanges(dto: any) {
   if (dto?.estimatedLoss !== undefined) data.estimatedLoss = num(dto.estimatedLoss, 'Perda estimada');
   if (dto?.reportedToRegulator !== undefined) data.reportedToRegulator = boolStrict(dto.reportedToRegulator, 'Comunicado ao regulador');
   if (dto?.regulatoryRef !== undefined) data.regulatoryRef = text(dto.regulatoryRef, 500);
-  if (dto?.resolvedAt) data.resolvedAt = date(dto.resolvedAt, 'Data de resolução');
-  if (dto?.initialReportAt) data.initialReportAt = date(dto.initialReportAt, 'Data do relatório inicial');
-  if (dto?.intermediaryReportAt) data.intermediaryReportAt = date(dto.intermediaryReportAt, 'Data do relatório intermédio');
-  if (dto?.finalReportAt) data.finalReportAt = date(dto.finalReportAt, 'Data do relatório final');
+  if (sent(dto?.resolvedAt)) data.resolvedAt = date(dto.resolvedAt, 'Data de resolução');
+  if (sent(dto?.initialReportAt)) data.initialReportAt = date(dto.initialReportAt, 'Data do relatório inicial');
+  if (sent(dto?.intermediaryReportAt)) data.intermediaryReportAt = date(dto.intermediaryReportAt, 'Data do relatório intermédio');
+  if (sent(dto?.finalReportAt)) data.finalReportAt = date(dto.finalReportAt, 'Data do relatório final');
   return data;
 }
 
@@ -101,9 +125,9 @@ function testChanges(dto: any) {
   if (dto?.highFindings !== undefined) data.highFindings = intBetween(dto.highFindings, 0, 1_000_000, 'Constatações altas');
   if (dto?.remediationStatus !== undefined) data.remediationStatus = text(dto.remediationStatus, 500);
   if (dto?.plannedDate) data.plannedDate = date(dto.plannedDate, 'Data planeada');
-  if (dto?.executedDate) data.executedDate = date(dto.executedDate, 'Data de execução');
-  if (dto?.nextTestDate) data.nextTestDate = date(dto.nextTestDate, 'Data do próximo teste');
-  if (dto?.remediationDeadline) data.remediationDeadline = date(dto.remediationDeadline, 'Prazo de correção');
+  if (sent(dto?.executedDate)) data.executedDate = date(dto.executedDate, 'Data de execução');
+  if (sent(dto?.nextTestDate)) data.nextTestDate = date(dto.nextTestDate, 'Data do próximo teste');
+  if (sent(dto?.remediationDeadline)) data.remediationDeadline = date(dto.remediationDeadline, 'Prazo de correção');
   return data;
 }
 
@@ -234,18 +258,17 @@ export class DoraService {
   }
 
   async createIncident(organizationId: string, userId: string, data: CreateDoraIncidentDto) {
+    const fields = incidentChanges(data);
     return this.prisma.doraIncident.create({
       data: {
+        ...fields,
         organizationId,
         reportedById: userId,
-        title: data.title,
-        description: data.description,
-        severity: data.severity,
-        category: data.category,
-        affectedSystems: data.affectedSystems ?? [],
-        detectedAt: new Date(data.detectedAt),
-        impact: data.impact,
-        estimatedLoss: data.estimatedLoss,
+        title: required(data?.title, 'Título'),
+        description: fields.description ?? '',
+        severity: oneOf(data?.severity, Object.values(DoraIncidentSeverity), 'Gravidade'),
+        category: oneOf(data?.category, Object.values(DoraIncidentCategory), 'Categoria'),
+        detectedAt: requiredDate(data?.detectedAt, 'Data de deteção'),
       },
       include: { reportedBy: { select: { id: true, firstName: true, lastName: true } } },
     });
@@ -294,14 +317,12 @@ export class DoraService {
   async createTest(organizationId: string, userId: string, data: CreateDoraTestDto) {
     return this.prisma.doraTest.create({
       data: {
+        ...testChanges(data),
         organizationId,
         conductedById: userId,
-        title: data.title,
-        testType: data.testType,
-        scope: data.scope,
-        provider: data.provider,
-        plannedDate: new Date(data.plannedDate),
-        findings: data.findings,
+        title: required(data?.title, 'Título'),
+        testType: oneOf(data?.testType, Object.values(DoraTestType), 'Tipo de teste'),
+        plannedDate: requiredDate(data?.plannedDate, 'Data planeada'),
       },
       include: { conductedBy: { select: { id: true, firstName: true, lastName: true } } },
     });

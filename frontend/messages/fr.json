@@ -1650,7 +1650,8 @@
     "changeNoteShortPlaceholder": "Note de modification (qu’est-ce qui a changé ?)",
     "uploadVersion": "Téléverser la version",
     "downloadVersion": "Télécharger cette version",
-    "revertWarning": "Cette politique est en révision ou approuvée. Modifier les pièces jointes la repasse en brouillon et elle devra être approuvée à nouveau. Continuer ?"
+    "revertWarning": "Cette politique est en révision ou approuvée. Modifier les pièces jointes la repasse en brouillon et elle devra être approuvée à nouveau. Continuer ?",
+    "revertWarningContent": "Modifier le texte repasse la politique en brouillon et elle devra être approuvée à nouveau. Continuer ?"
   },
   "projects": {
     "title": "Projets",
@@ -1810,6 +1811,9 @@
     "newBreach": "Signaler une violation de données",
     "breachTitlePlaceholder": "Ex : Exposition non autorisée de données clients",
     "discoveredAt": "Date de découverte",
+    "authorityNotifiedAt": "Notification à l’autorité de contrôle",
+    "authorityReference": "Référence donnée par l’autorité",
+    "subjectsNotifiedAt": "Communication aux personnes concernées",
     "severityLabel": "Gravité",
     "affectedSubjectsLabel": "Nb de personnes concernées",
     "affectedCategoriesLabel": "Catégories concernées (virgule)",
@@ -1817,6 +1821,7 @@
     "containmentMeasures": "Mesures de confinement",
     "rootCause": "Cause profonde",
     "registerBreach": "Enregistrer la violation",
+    "breachSaveError": "Impossible d’enregistrer la violation de données.",
     "deleteBreachConfirm": "Supprimer cet enregistrement ?",
     "colName": "Nom",
     "colLegalBasis": "Base légale",
@@ -2309,7 +2314,10 @@
       "noActive": "Aucun incident actif avec des délais en cours.",
       "archive": "Archives — {count, plural, one {# incident clos} other {# incidents clos}}",
       "closed": "Clos",
-      "finalSent": "Rapport final envoyé"
+      "finalSent": "Rapport final envoyé",
+      "confirmRegister": "Enregistrer « {stage} » comme envoyé ? Cet enregistrement ne peut pas être annulé.",
+      "confirmFinal": "Enregistrer « {stage} » comme envoyé ? L’incident passe aux archives et cet enregistrement ne peut pas être annulé.",
+      "previousFirst": "Enregistrez d’abord l’étape précédente."
     },
     "tabCompliance": "Conformité",
     "tabDeadlines": "Délais / Notifications"
@@ -3617,6 +3625,7 @@
     "subjectName": "Nom",
     "subjectEmail": "Email",
     "receivedAt": "Reçu",
+    "receivedDate": "Date de réception",
     "dueAt": "Échéance",
     "status": "Statut",
     "description": "Description",
@@ -3731,6 +3740,7 @@
     "historyTitle": "Historique",
     "historyEmpty": "Aucune entrée.",
     "event_CREATED": "Demande enregistrée",
+    "event_RECEIVED_CHANGED": "Date de réception modifiée",
     "event_STATUS_CHANGED": "Statut modifié",
     "event_DUE_CHANGED": "Échéance modifiée",
     "event_HANDLER_CHANGED": "Responsable modifié",
@@ -6531,7 +6541,8 @@
     "saved": "Enregistré !",
     "save": "Enregistrer",
     "baseNote": "<strong>Remarque :</strong> les rôles personnalisés complètent les rôles de base (SUPER_ADMIN, ADMIN, COMPLIANCE_MANAGER, CONSULTANT, VIEWER). Utilisez-les pour créer des autorisations précises par domaine de gouvernance.",
-    "cycleNote": "<strong>Cycle des autorisations :</strong> Aucun accès (—) → Lecture (R) → Lecture+Écriture (RW) → Aucun accès"
+    "cycleNote": "<strong>Cycle des autorisations :</strong> Aucun accès (—) → Lecture (R) → Lecture+Écriture (RW) → Aucun accès",
+    "saveError": "Impossible d'enregistrer. Veuillez réessayer."
   },
   "profilePage": {
     "strength": {
@@ -6644,7 +6655,9 @@
     "sendTime": "Heure d’envoi",
     "saved": "Enregistré !",
     "save": "Enregistrer les préférences",
-    "smtpNote": "<strong>Remarque :</strong> les notifications par e-mail nécessitent la configuration du SMTP sur le serveur. Les notifications dans l’application sont toujours délivrées, quelles que soient les préférences d’e-mail."
+    "smtpNote": "<strong>Remarque :</strong> les notifications par e-mail nécessitent la configuration du SMTP sur le serveur. Les notifications dans l’application sont toujours délivrées, quelles que soient les préférences d’e-mail.",
+    "saveError": "Impossible d'enregistrer. Veuillez réessayer.",
+    "loadError": "Impossible de charger vos préférences. Rechargez la page."
   },
   "userPermissions": {
     "group": {

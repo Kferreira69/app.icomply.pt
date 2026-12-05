@@ -352,6 +352,9 @@ export const notificationsApi = {
   getPreferences:    ()              => api.get('/notifications/preferences'),
   updatePreferences: (preferences: Array<{ type: string; inApp: boolean; email: boolean }>) =>
     api.patch('/notifications/preferences', { preferences }),
+  getSettings:       ()              => api.get('/notifications/settings'),
+  updateSettings:    (settings: { emailEnabled: boolean; frequency: string; days: string[]; time: string }) =>
+    api.patch('/notifications/settings', settings),
 };
 
 // ── Vendor Questionnaires ─────────────────────────────────────

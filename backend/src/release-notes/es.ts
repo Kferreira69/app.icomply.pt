@@ -2,6 +2,17 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.56': {
+    title: "Perfiles, NIS2, DORA, políticas y RGPD",
+    items: [[
+      "Ya se puede modificar un perfil propio, y las preferencias de notificación quedan guardadas en su cuenta.",
+      "En DORA, al registrar un incidente o una prueba se guardan todos los campos del formulario, y un campo opcional se puede vaciar.",
+      "En NIS2, las notificaciones se registran en orden, una vez cada una y con confirmación, y los retrasos cuentan solo lo que falta enviar.",
+      "Al cambiar el texto de una política aprobada o en revisión vuelve a borrador, con aviso, y quien solo lee puede confirmar que la ha leído.",
+      "En el RGPD, la violación de datos tiene las fechas de notificación y la referencia de la autoridad, la solicitud de un interesado tiene fecha de recepción, y las horas ya no se desplazan al volver a guardar.",
+      "Al reabrir una auditoría o una acción correctiva se retira la fecha de finalización.",
+    ]],
+  },
   '2026.12.55': {
     title: "Uso de IA, tareas, Gobernanza y módulos",
     items: [[

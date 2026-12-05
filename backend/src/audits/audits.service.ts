@@ -143,7 +143,10 @@ export class AuditsService {
         status: newStatus,
         ...(newSummary && { summary: newSummary }),
         ...(newScore !== undefined && { score: newScore }),
-        ...(newStatus === 'COMPLETED' && { completedAt: new Date() }),
+        // A reopened audit is not completed; saving a completed one again keeps its date.
+        ...(newStatus !== 'COMPLETED'
+          ? { completedAt: null }
+          : (before.status !== 'COMPLETED' || !before.completedAt) && { completedAt: new Date() }),
       },
     });
     const event = newStatus === 'IN_PROGRESS' ? 'audit.started' : newStatus === 'COMPLETED' ? 'audit.completed' : null;
