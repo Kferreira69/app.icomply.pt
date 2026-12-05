@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { nis2IncidentsApi } from '@/lib/api';
 import { AlertTriangle, Plus, Clock, CheckCircle, Send, FileText, Loader2, X, ChevronRight, Bell } from 'lucide-react';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime, instantOf } from '@/lib/utils';
 
 // Countdown timer component for NIS2 deadlines
 function DeadlineTimer({ deadline, label, sent }: { deadline: Date; label: string; sent: boolean }) {
@@ -320,7 +320,7 @@ export default function Nis2IncidentsPage() {
               </div>
               <div className="flex gap-3 pt-2">
                 <button onClick={() => setShowNew(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tCommon('cancel')}</button>
-                <button onClick={() => createMutation.mutate({ ...newForm, affectedSystems: newForm.affectedSystems.split(',').map(s => s.trim()).filter(Boolean), affectedServices: newForm.affectedServices.split(',').map(s => s.trim()).filter(Boolean) })}
+                <button onClick={() => createMutation.mutate({ ...newForm, incidentDate: instantOf(newForm.incidentDate), detectionDate: instantOf(newForm.detectionDate), affectedSystems: newForm.affectedSystems.split(',').map(s => s.trim()).filter(Boolean), affectedServices: newForm.affectedServices.split(',').map(s => s.trim()).filter(Boolean) })}
                   disabled={!newForm.title || !newForm.incidentDate || !newForm.detectionDate || createMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 bg-red-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-red-700 disabled:opacity-50">
                   {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertTriangle className="w-4 h-4" />}

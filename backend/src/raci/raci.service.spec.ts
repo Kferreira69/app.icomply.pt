@@ -53,3 +53,43 @@ describe('RaciService.bulkSet', () => {
     expect(prisma.raciAssignment.deleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe('names of the records in the matrix', () => {
+  const user = { id: 'u1', firstName: 'A', lastName: 'B' };
+
+  it('names each row from the records of the organisation, and leaves the others unnamed', async () => {
+    const prisma: any = {
+      raciAssignment: {
+        findMany: jest.fn().mockResolvedValue([
+          { entityType: 'RISK', entityId: 'r1', role: 'A', user },
+          { entityType: 'RISK', entityId: 'r2', role: 'R', user },
+        ]),
+      },
+      risk: { findMany: jest.fn().mockResolvedValue([{ id: 'r1', title: 'Fuga de dados' }]) },
+    };
+
+    const { matrix } = await new RaciService(prisma).getMatrix('org1', 'RISK');
+
+    expect(prisma.risk.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['r1', 'r2'] }, organizationId: 'org1' });
+    expect(matrix.map(row => [row.entityId, row.entityName])).toEqual([['r1', 'Fuga de dados'], ['r2', undefined]]);
+  });
+
+  it('does the same in the assignments of one person, across kinds of record', async () => {
+    const prisma: any = {
+      raciAssignment: {
+        findMany: jest.fn().mockResolvedValue([
+          { entityType: 'PROJECT', entityId: 'p1', role: 'A' },
+          { entityType: 'CAPA', entityId: 'c1', role: 'R' },
+        ]),
+      },
+      project: { findMany: jest.fn().mockResolvedValue([{ id: 'p1', name: 'ISO 27001' }]) },
+      capa: { findMany: jest.fn().mockResolvedValue([{ id: 'c1', title: 'Corrigir acessos' }]) },
+    };
+
+    const mine = await new RaciService(prisma).getForUser('u1', 'org1');
+
+    expect(prisma.capa.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['c1'] }, createdBy: { organizationId: 'org1' } });
+    expect(mine.map(a => a.entityName)).toEqual(['ISO 27001', 'Corrigir acessos']);
+  });
+});
+

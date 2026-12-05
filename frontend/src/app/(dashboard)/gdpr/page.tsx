@@ -15,6 +15,7 @@ import { ModuleGuard } from '@/components/module-guard';
 import { DpiaTab } from '@/components/gdpr/DpiaTab';
 import { DsarTab } from '@/components/gdpr/DsarTab';
 import { HelpButton } from '@/components/help/HelpButton';
+import { localDateTime } from '@/lib/utils';
 
 // ── Dashboard stats panel ─────────────────────────────────────
 function GdprDashboard({ stats }: { stats: any }) {
@@ -170,12 +171,6 @@ function ActivityModal({ onClose, onSave, initial }: { onClose: () => void; onSa
 }
 
 // ── Modal: Breach Notification ────────────────────────────────
-/** The value of a datetime-local field is the local time of the browser, not UTC. */
-function localDateTime(value?: string | null): string {
-  const d = value ? new Date(value) : new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
 function BreachModal({ onClose, onSave, initial, error }: { onClose: () => void; onSave: (d: any) => void; initial?: any; error?: string | null }) {
   const t = useTranslations('gdpr');
   const tCommon = useTranslations('common');

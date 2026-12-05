@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.58': {
+    title: "Heures des incidents et noms dans la matrice RACI",
+    items: [[
+      "Dans DORA, NIS2 et les formations du canal d’alerte, l’heure saisie dans le formulaire est celle enregistrée, y compris à l’heure d’été.",
+      "Dans la matrice RACI et dans Mon rôle, chaque fiche apparaît par son nom au lieu d’un code.",
+    ]],
+  },
   '2026.12.57': {
     title: "Approbations, matrice RACI, profils et alertes",
     items: [[
