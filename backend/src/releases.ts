@@ -18,6 +18,24 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.56',
+    date: '2026-12-05',
+    title: 'Perfis, NIS2, DORA, políticas e RGPD',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Já é possível alterar um perfil próprio, e as preferências de notificação ficam guardadas na sua conta.',
+          'Em DORA, registar um incidente ou um teste guarda todos os campos do formulário, e um campo opcional pode ser limpo.',
+          'Em NIS2, as notificações registam-se por ordem, uma vez cada e com confirmação, e os atrasos contam só o que falta enviar.',
+          'Alterar o texto de uma política aprovada ou em revisão devolve-a a rascunho, com aviso, e quem só tem leitura pode confirmar que a leu.',
+          'No RGPD, a violação de dados tem as datas de notificação e a referência da autoridade, o pedido de um titular tem data de receção, e as horas deixam de se deslocar ao voltar a guardar.',
+          'Reabrir uma auditoria ou uma ação corretiva retira a data de conclusão.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.55',
     date: '2026-12-05',
     title: 'Utilização de IA, tarefas, Governação e módulos',

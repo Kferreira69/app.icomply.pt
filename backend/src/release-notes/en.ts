@@ -2,6 +2,17 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.56': {
+    title: "Roles, NIS2, DORA, policies and GDPR",
+    items: [[
+      "You can now edit a custom role, and your notification preferences are saved to your account.",
+      "In DORA, recording an incident or a test saves every field of the form, and an optional field can be cleared.",
+      "In NIS2, notices are recorded in order, once each and with confirmation, and delays count only what is still to be sent.",
+      "Changing the text of an approved or in-review policy returns it to draft, with a warning, and read-only users can confirm they have read it.",
+      "In GDPR, a data breach has the notification dates and the authority reference, a data subject request has a reception date, and times no longer shift when saved again.",
+      "Reopening an audit or a corrective action removes its completion date.",
+    ]],
+  },
   '2026.12.55': {
     title: "AI usage, tasks, Governance and modules",
     items: [[
