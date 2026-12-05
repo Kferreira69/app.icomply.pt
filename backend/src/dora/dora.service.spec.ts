@@ -226,11 +226,30 @@ describe('DoraService.getDashboard', () => {
     expect(dashboard.ictRiskScore).toBe(25);
   });
 
-  it('scores the completed tests and subtracts ten points per major incident', async () => {
-    const tests = [test('COMPLETED', -30), test('COMPLETED', -20), test('COMPLETED', -10), test('PLANNED')];
+  const fourTests = () => [test('COMPLETED', -30), test('COMPLETED', -20), test('COMPLETED', -10), test('PLANNED')];
 
-    expect((await serviceWith([], tests).getDashboard('org-1')).complianceScore).toBe(75);
-    expect((await serviceWith([incident('MAJOR', 'CLOSED')], tests).getDashboard('org-1')).complianceScore).toBe(65);
+  it('scores the completed tests', async () => {
+    expect((await serviceWith([], fourTests()).getDashboard('org-1')).complianceScore).toBe(75);
+  });
+
+  it.each(['OPEN', 'INVESTIGATING'])('subtracts ten points for a major incident that is %s', async (status) => {
+    const dashboard = await serviceWith([incident('MAJOR', status)], fourTests()).getDashboard('org-1');
+    expect(dashboard.complianceScore).toBe(65);
+  });
+
+  it.each(['RESOLVED', 'CLOSED'])('no longer subtracts for a major incident that is %s', async (status) => {
+    const dashboard = await serviceWith([incident('MAJOR', status)], fourTests()).getDashboard('org-1');
+    expect(dashboard.complianceScore).toBe(75);
+    // The counter of major incidents stays the whole register.
+    expect(dashboard.majorIncidents).toBe(1);
+  });
+
+  it('subtracts only for the open ones when there are both, and only for major ones', async () => {
+    const dashboard = await serviceWith(
+      [incident('MAJOR', 'OPEN'), incident('MAJOR', 'CLOSED'), incident('SIGNIFICANT', 'OPEN'), incident('MAJOR', 'OPEN', 'org-2')],
+      fourTests(),
+    ).getDashboard('org-1');
+    expect(dashboard.complianceScore).toBe(65);
   });
 
   it('keeps a real zero when there are tests and none is completed', async () => {
