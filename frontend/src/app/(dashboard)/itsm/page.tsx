@@ -247,7 +247,7 @@ function ProblemModal({ initial, onClose, onSave }: { initial?: any; onClose: ()
 
 // ── Row components ────────────────────────────────────────────
 
-function ChangeRow({ item, onEdit }: { item: any; onEdit: () => void }) {
+function ChangeRow({ item, onEdit }: { item: any; onEdit?: () => void }) {
   const t = useTranslations('itsm');
   const st = CHANGE_STATUS[item.status] || CHANGE_STATUS.DRAFT;
   return (
@@ -256,13 +256,13 @@ function ChangeRow({ item, onEdit }: { item: any; onEdit: () => void }) {
       <td className="px-4 py-3"><p className="text-sm font-medium text-gray-900">{item.title}</p><p className="text-xs text-gray-500">{CHANGE_TYPES[item.changeType as keyof typeof CHANGE_TYPES] ? t(CHANGE_TYPES[item.changeType as keyof typeof CHANGE_TYPES]) : item.changeType}</p></td>
       <td className="px-4 py-3 text-xs text-gray-500">{item.scheduledAt ? format(new Date(item.scheduledAt), 'dd/MM/yyyy') : '—'}</td>
       <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(st.label)}</span></td>
-      <td className="px-4 py-3 text-right"><button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+      <td className="px-4 py-3 text-right">{onEdit && <button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}</td>
     </tr>
   );
 }
 
 function IncidentRow({ item, onEdit, onEscalate, escalating, canOpenDora }: {
-  item: any; onEdit: () => void; onEscalate?: () => void; escalating: boolean; canOpenDora: boolean;
+  item: any; onEdit?: () => void; onEscalate?: () => void; escalating: boolean; canOpenDora: boolean;
 }) {
   const t = useTranslations('itsm');
   const inDora = 'inline-block mr-2 text-xs px-2 py-1 rounded-full font-medium bg-indigo-100 text-indigo-700';
@@ -286,13 +286,13 @@ function IncidentRow({ item, onEdit, onEscalate, escalating, canOpenDora }: {
           </button>
         )}
         <RecordGovernanceButton entityId={item.id} entityName={item.title} raciType="INCIDENT" />
-        <button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 align-middle"><Pencil className="w-3.5 h-3.5" /></button>
+        {onEdit && <button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 align-middle"><Pencil className="w-3.5 h-3.5" /></button>}
       </td>
     </tr>
   );
 }
 
-function ProblemRow({ item, onEdit }: { item: any; onEdit: () => void }) {
+function ProblemRow({ item, onEdit }: { item: any; onEdit?: () => void }) {
   const t = useTranslations('itsm');
   const pr = PROBLEM_PRIORITY[item.priority] || PROBLEM_PRIORITY.MEDIUM;
   const st = PROBLEM_STATUS[item.status] || PROBLEM_STATUS.NEW;
@@ -309,7 +309,7 @@ function ProblemRow({ item, onEdit }: { item: any; onEdit: () => void }) {
           ? <Check className="w-4 h-4 text-green-500" />
           : <Minus className="w-4 h-4 text-gray-300" />}
       </td>
-      <td className="px-4 py-3 text-right"><button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+      <td className="px-4 py-3 text-right">{onEdit && <button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}</td>
     </tr>
   );
 }
@@ -380,10 +380,12 @@ export default function ItsmPage() {
           <div className="w-10 h-10 bg-sky-600 rounded-xl flex items-center justify-center"><Settings className="w-5 h-5 text-white" /></div>
           <div><h1 className="text-2xl font-bold text-gray-900">{tr('title')}</h1><p className="text-sm text-gray-500">{tr('headerSubtitle')}</p></div>
         </div>
-        <Button onClick={() => setShowModal(tab)}>
-          <Plus className="w-4 h-4 mr-1.5" />
-          {tab === 'changes' ? tr('buttonNewChange') : tab === 'incidents' ? tr('buttonNewIncident') : tr('buttonNewProblem')}
-        </Button>
+        {can('itsm', 2) && (
+          <Button onClick={() => setShowModal(tab)}>
+            <Plus className="w-4 h-4 mr-1.5" />
+            {tab === 'changes' ? tr('buttonNewChange') : tab === 'incidents' ? tr('buttonNewIncident') : tr('buttonNewProblem')}
+          </Button>
+        )}
       </div>
 
       {/* Stats */}
@@ -415,7 +417,7 @@ export default function ItsmPage() {
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
               {['ID',tr('colTitleType'),tr('colScheduled'),tCommon('status'),''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
-              {(changes as any[]).map((item: any) => <ChangeRow key={item.id} item={item} onEdit={() => setEditItem({ type: 'change', item })} />)}
+              {(changes as any[]).map((item: any) => <ChangeRow key={item.id} item={item} onEdit={can('itsm', 2) ? () => setEditItem({ type: 'change', item }) : undefined} />)}
             </tbody></table>
           )}
         </div>
@@ -437,7 +439,7 @@ export default function ItsmPage() {
             <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
               {['ID',tr('colTitleSystem'),tr('fieldPriority'),tCommon('status'),tCommon('created'),''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>)}
             </tr></thead><tbody className="divide-y divide-gray-100">
-              {(incidents as any[]).map((item: any) => <IncidentRow key={item.id} item={item} onEdit={() => setEditItem({ type: 'incident', item })} onEscalate={canEscalate ? () => escalate(item) : undefined} escalating={escalateMut.isPending} canOpenDora={can('dora', 1)} />)}
+              {(incidents as any[]).map((item: any) => <IncidentRow key={item.id} item={item} onEdit={can('itsm', 2) ? () => setEditItem({ type: 'incident', item }) : undefined} onEscalate={canEscalate ? () => escalate(item) : undefined} escalating={escalateMut.isPending} canOpenDora={can('dora', 1)} />)}
             </tbody></table>
           )}
         </div>
@@ -469,7 +471,7 @@ export default function ItsmPage() {
               <table className="w-full"><thead className="bg-gray-50 border-b"><tr>
                 {['ID',tr('colTitleServices'),tr('fieldCategory'),tr('fieldPriority'),tCommon('status'),tr('colWorkaround'),''].map(h => <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>)}
               </tr></thead><tbody className="divide-y divide-gray-100">
-                {problemsArr.map((item: any) => <ProblemRow key={item.id} item={item} onEdit={() => setEditItem({ type: 'problem', item })} />)}
+                {problemsArr.map((item: any) => <ProblemRow key={item.id} item={item} onEdit={can('itsm', 2) ? () => setEditItem({ type: 'problem', item }) : undefined} />)}
               </tbody></table>
             )}
           </div>

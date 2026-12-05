@@ -18,6 +18,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.59',
+    date: '2026-12-05',
+    title: 'Acertos para quem só tem leitura, contadores e RACI',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Quem só tem leitura deixa de ver botões que não pode usar em Evidências, Gestão de Serviços de TI e Fornecedores.',
+          'Os contadores das Evidências mostram o total por estado, mesmo com a lista filtrada, e o resumo da matriz RACI conta todos os tipos de registo.',
+          'Em DORA, a data de deteção de um incidente já registado aparece apenas para consulta, e as reuniões do Órgão de Gestão mantêm a hora ao voltar a guardar.',
+          'No menu, a lista Recente segue o idioma escolhido, e um pedido do auditor sem assunto é recusado com uma mensagem clara.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.58',
     date: '2026-12-05',
     title: 'Horas dos incidentes e nomes na matriz RACI',

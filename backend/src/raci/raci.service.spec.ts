@@ -4,6 +4,7 @@ import { RaciService } from './raci.service';
 const setup = () => {
   const prisma = {
     user: { count: jest.fn().mockResolvedValue(1) },
+    risk: { findMany: jest.fn().mockResolvedValue([{ id: 'r1', title: 'Risco' }]) },
     raciAssignment: {
       deleteMany: jest.fn().mockResolvedValue({}),
       createMany: jest.fn().mockResolvedValue({}),
@@ -93,3 +94,28 @@ describe('names of the records in the matrix', () => {
   });
 });
 
+describe('a record of another organisation', () => {
+  it('cannot be given roles', async () => {
+    const { prisma, service } = setup();
+    prisma.risk.findMany.mockResolvedValue([]);
+    await expect(service.bulkSet('org1', 'RISK', 'r9', [{ userId: 'u2', role: 'R' }])).rejects.toThrow('Registo não encontrado');
+    expect(prisma.raciAssignment.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('RACI summary', () => {
+  it('counts the records of every kind and those with nobody accountable', async () => {
+    const prisma: any = {
+      raciAssignment: {
+        count: jest.fn().mockResolvedValue(3),
+        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: jest.fn().mockImplementation(async ({ distinct }: any) => (distinct ? [{ userId: 'u1' }] : [
+          { entityType: 'RISK', entityId: 'x', role: 'A' },
+          { entityType: 'RISK', entityId: 'x', role: 'R' },
+          { entityType: 'POLICY', entityId: 'x', role: 'R' },
+        ])),
+      },
+    };
+    await expect(new RaciService(prisma).getSummary('org1')).resolves.toMatchObject({ entitiesCovered: 2, entitiesWithoutAccountable: 1 });
+  });
+});

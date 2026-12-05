@@ -886,7 +886,7 @@ export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryR
                     className={cn('flex items-center gap-3 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
                       isActive ? 'bg-blue-600 text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200')}>
                     <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="truncate">{r.label}</span>
+                    <span className="truncate">{match.label}</span>
                   </Link>
                 );
               })}

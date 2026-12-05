@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.59': {
+    title: "Acceso de lectura, contadores y RACI",
+    items: [[
+      "Quien solo tiene lectura deja de ver botones que no puede usar en Evidencias, Gestión de Servicios de TI y Proveedores.",
+      "Los contadores de Evidencias muestran el total por estado aunque la lista esté filtrada, y el resumen RACI cuenta todos los tipos de registro.",
+      "En DORA, la fecha de detección de un incidente ya registrado se muestra solo para consulta, y las reuniones del Órgano de Gestión conservan la hora al volver a guardar.",
+      "En el menú, la lista Reciente sigue el idioma elegido, y una solicitud del auditor sin asunto se rechaza con un mensaje claro.",
+    ]],
+  },
   '2026.12.58': {
     title: "Horas de los incidentes y nombres en la matriz RACI",
     items: [[

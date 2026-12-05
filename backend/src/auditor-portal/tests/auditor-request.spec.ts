@@ -33,3 +33,11 @@ describe('AuditorPortalService.createRequest', () => {
     expect(prisma.auditorRequest.create).not.toHaveBeenCalled();
   });
 });
+
+describe('a request without a subject', () => {
+  it('is refused and nothing is written', async () => {
+    const { prisma, service } = setup({ id: 's1', isActive: true, expiresAt: new Date(Date.now() + DAY) });
+    await expect(service.createRequest('tk', { message: 'sem assunto' })).rejects.toThrow('Assunto é obrigatório');
+    expect(prisma.auditorRequest.create).not.toHaveBeenCalled();
+  });
+});
