@@ -6662,7 +6662,7 @@
     "immediately": "Immédiatement",
     "immediatelyDesc": "Dès que cela se produit",
     "daily": "Récapitulatif quotidien",
-    "dailyDesc": "Une fois par jour",
+    "dailyDesc": "Une fois par jour, à 09h30 (heure de Lisbonne)",
     "weekly": "Récapitulatif hebdomadaire",
     "weeklyDesc": "Une fois par semaine",
     "typesTitle": "Types de notification",

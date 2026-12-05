@@ -50,17 +50,17 @@ describe('GET /notifications', () => {
   it('lists the notifications of the person signed in, in their organisation', async () => {
     const res = await fetch(`${url}/notifications`);
     expect(await res.json()).toEqual({ items: [{ id: 'n1' }], total: 1, unreadCount: 1, page: 1, limit: 20 });
-    expect(asked().where).toEqual({ userId: 'u1', organizationId: 'o1' });
+    expect(asked().where).toEqual({ userId: 'u1', organizationId: 'o1', inApp: true });
     expect(notification.count.mock.calls.map((c) => c[0].where)).toEqual([
-      { userId: 'u1', organizationId: 'o1' },
-      { userId: 'u1', organizationId: 'o1', read: false },
+      { userId: 'u1', organizationId: 'o1', inApp: true },
+      { userId: 'u1', organizationId: 'o1', inApp: true, read: false },
     ]);
   });
 
   it.each(Object.values(NotificationCategory))('"%s" keeps only its own types, still of the same person', async (category) => {
     const res = await fetch(`${url}/notifications?category=${category}`);
     expect(res.status).toBe(200);
-    expect(asked().where).toEqual({ userId: 'u1', organizationId: 'o1', type: { in: CATEGORY_TYPES[category] } });
+    expect(asked().where).toEqual({ userId: 'u1', organizationId: 'o1', inApp: true, type: { in: CATEGORY_TYPES[category] } });
     // The total follows the filter, so that "load more" ends where the tab ends
     expect(notification.count.mock.calls[0][0].where).toEqual(asked().where);
   });
@@ -68,7 +68,7 @@ describe('GET /notifications', () => {
   it('combines the filter with unread only and with the page', async () => {
     await fetch(`${url}/notifications?category=capa&unreadOnly=true&page=3&limit=20`);
     expect(asked()).toMatchObject({
-      where: { userId: 'u1', organizationId: 'o1', read: false, type: { in: CATEGORY_TYPES.capa } },
+      where: { userId: 'u1', organizationId: 'o1', inApp: true, read: false, type: { in: CATEGORY_TYPES.capa } },
       skip: 40,
       take: 20,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -77,7 +77,7 @@ describe('GET /notifications', () => {
 
   it('takes the owner from the session, not from the address', async () => {
     await fetch(`${url}/notifications?userId=u2&organizationId=o2`);
-    expect(asked().where).toEqual({ userId: 'u1', organizationId: 'o1' });
+    expect(asked().where).toEqual({ userId: 'u1', organizationId: 'o1', inApp: true });
   });
 
   it('refuses a tab that does not exist', async () => {
@@ -89,7 +89,7 @@ describe('GET /notifications', () => {
   it('counts the unread ones of the same person and organisation', async () => {
     const res = await fetch(`${url}/notifications/unread-count`);
     expect(await res.json()).toEqual({ count: 1 });
-    expect(notification.count).toHaveBeenCalledWith({ where: { userId: 'u1', organizationId: 'o1', read: false } });
+    expect(notification.count).toHaveBeenCalledWith({ where: { userId: 'u1', organizationId: 'o1', inApp: true, read: false } });
   });
 
   it('puts every task, risk, evidence and CAPA type under its tab', () => {

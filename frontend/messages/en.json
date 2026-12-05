@@ -6662,7 +6662,7 @@
     "immediately": "Immediately",
     "immediatelyDesc": "As soon as it happens",
     "daily": "Daily digest",
-    "dailyDesc": "Once a day",
+    "dailyDesc": "Once a day, at 09:30 (Lisbon time)",
     "weekly": "Weekly digest",
     "weeklyDesc": "Once a week",
     "typesTitle": "Notification types",

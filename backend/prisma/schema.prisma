@@ -1208,6 +1208,8 @@ model Notification {
   read           Boolean          @default(false)
   readAt         DateTime?
   emailSent      Boolean          @default(false)
+  inApp          Boolean          @default(true)  // false: the recipient switched this type off in the app
+  emailPending   Boolean          @default(false) // waiting for the daily or weekly summary
   createdAt      DateTime         @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -1215,6 +1217,7 @@ model Notification {
 
   @@index([userId, read, createdAt])
   @@index([organizationId, createdAt])
+  @@index([emailPending])
   @@map("notifications")
 }
 
