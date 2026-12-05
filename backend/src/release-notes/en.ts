@@ -131,6 +131,26 @@ export const RELEASES_EN: ReleaseTexts = {
       'A finding can now be recorded without filling in the description.',
     ]],
   },
+  '2026.12.35': {
+    title: 'New reports, four languages and the Board Pack as PDF',
+    items: [
+      [
+        'New reports: status by standard and statement of applicability, vendors, policies and acknowledgements, GDPR, and incidents (NIS2, DORA and IT operations).',
+        'PDF, Excel and JSON files come out in Portuguese, English, Spanish or French, as you choose.',
+        'The Board Pack has its own PDF. When approval is requested the content is frozen and signatories with an account are told by email, where sending is configured; you can send again or withdraw the request.',
+        'Advanced Reporting add-on (€59/month): executive dashboard, consolidated audits, findings and CAPA, custom reports, change against the previous period and the file attached to scheduled sending.',
+      ],
+      [
+        'Overdue items, closing dates and corrective actions are counted the same way in every report.',
+        'The report of an audit shows the evidence, the overdue dates and what was done in each action.',
+        'Each person generates and sees the reports of the modules they have access to.',
+      ],
+      [
+        'The deadline of the NIS2 final report is now one month after the notification.',
+        'Filters that do not apply to a report are ignored, and the file says so.',
+      ],
+    ],
+  },
   '2026.12.34': {
     title: "Texts can be corrected without waiting for a new version",
     items: [

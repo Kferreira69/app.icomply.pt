@@ -3,6 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { Block, Column, ReportDoc, Tone } from './report-model';
+import { pair, register, translator } from './report-i18n';
 
 const FONT_DIR = path.join(process.cwd(), 'assets', 'fonts');
 const INK = '#0F172A';
@@ -21,7 +22,32 @@ const FOOTER = 52;
 // Without ligatures "fi" stays two letters when the text of the PDF is searched or copied
 const PLAIN: any = { features: { liga: false, clig: false } };
 
-export async function reportPdf(report: ReportDoc): Promise<Buffer> {
+const NOT_IN_FONT = /(?![©®™])(?:[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}]|\u{FE0F}|\u{200D}|\u{20E3})/gu;
+
+// French writes thousands with a narrow space the font does not have either.
+const THIN_SPACE = /[\u2007\u2009\u202F]/g;
+
+/** The font has no emojis: they would be drawn as empty boxes. The other formats keep them. */
+export const printable = <T>(value: T): T => {
+  if (typeof value === 'string') return value.replace(NOT_IN_FONT, '').replace(THIN_SPACE, '\u00A0') as T;
+  if (Array.isArray(value)) return value.map(printable) as T;
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, printable(v)])) as T;
+  }
+  return value;
+};
+
+/** An empty chart above an empty table would print the same sentence twice: the table alone says it. */
+export const printableBlocks = (blocks: Block[]) =>
+  blocks.filter((block) => {
+    if (block.kind !== 'bars') return true;
+    const empty = !block.bars.length || (block.max === undefined && block.bars.every((b) => !b.value));
+    return !(empty && blocks.some((t) => t.kind === 'table' && !t.rows.length && t.empty === block.empty));
+  });
+
+export async function reportPdf(source: ReportDoc): Promise<Buffer> {
+  const report = printable(source);
+  const tr = translator(report.lang);
   const pdfkit = await import('pdfkit');
   const PDFDocument = (pdfkit as any).default ?? pdfkit;
   const doc = new PDFDocument({
@@ -63,19 +89,22 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
     doc.text(fit(value, w), x, y, { width: w, align, lineBreak: false, ...PLAIN });
 
   // ── Cover band ──
-  const issued = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'long', timeStyle: 'short' })
-    .format(new Date(report.generatedAt));
-  doc.rect(0, 0, doc.page.width, 104).fill(BRAND);
+  // The title is written whole: a long one gets smaller letters and as many lines as it needs.
+  doc.font(B).fontSize(20);
+  const titleSize = doc.widthOfString(report.title, PLAIN) > width ? 15 : 20;
+  doc.fontSize(titleSize);
+  const more = Math.max(0, Math.ceil(doc.heightOfString(report.title, { width, ...PLAIN }) - doc.currentLineHeight()));
+  doc.rect(0, 0, doc.page.width, 104 + more).fill(BRAND);
   doc.font(B).fontSize(9).fillColor('#BFDBFE');
   oneLine('iComply', MARGIN, 22, width);
-  doc.font(B).fontSize(20).fillColor('#FFFFFF');
-  oneLine(report.title, MARGIN, 40, width);
+  doc.font(B).fontSize(titleSize).fillColor('#FFFFFF');
+  doc.text(report.title, MARGIN, 40, { width, ...PLAIN });
   doc.font(R).fontSize(9).fillColor('#DBEAFE');
-  oneLine(report.organization, MARGIN, 70, width);
-  oneLine(`Emitido em ${issued} (hora de Lisboa)`, MARGIN, 84, width);
+  oneLine(report.organization, MARGIN, 70 + more, width);
+  oneLine(tr('Emitido em {when} (hora de Lisboa)', { when: tr.moment(report.generatedAt) }), MARGIN, 84 + more, width);
   doc.x = MARGIN;
-  doc.y = 118;
-  text(report.filters.map((f) => `${f.label}: ${f.value}`).join('   ·   '), 8.5, R, MUTED);
+  doc.y = 118 + more;
+  text(report.filters.map((f) => pair(tr.lang, f.label, f.value)).join('   ·   '), 8.5, R, MUTED);
 
   const heading = (value: string, space = 70) => {
     room(space);
@@ -93,7 +122,7 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
   };
 
   // ── Executive summary and indicators ──
-  heading('Resumo executivo');
+  heading(tr('Resumo executivo'));
   for (const line of report.summary) {
     text(line, 10, R, INK, { lineGap: 2 });
     doc.y += 3;
@@ -102,20 +131,25 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
   const perRow = 3;
   const gap = 8;
   const boxW = (width - gap * (perRow - 1)) / perRow;
+  const boxH = report.kpis.some((k) => k.note) ? 60 : 48;
   doc.y += 6;
   for (let i = 0; i < report.kpis.length; i += perRow) {
-    room(54);
+    room(boxH + 6);
     const y = doc.y;
     report.kpis.slice(i, i + perRow).forEach((kpi, j) => {
       const x = MARGIN + j * (boxW + gap);
-      doc.roundedRect(x, y, boxW, 48, 4).fill(PANEL);
-      doc.rect(x, y, 3, 48).fill(TONE[kpi.tone ?? 'neutral']);
+      doc.roundedRect(x, y, boxW, boxH, 4).fill(PANEL);
+      doc.rect(x, y, 3, boxH).fill(TONE[kpi.tone ?? 'neutral']);
       doc.font(B).fontSize(18).fillColor(INK);
       oneLine(String(kpi.value), x + 12, y + 8, boxW - 20);
       doc.font(R).fontSize(8).fillColor(MUTED);
       oneLine(kpi.label, x + 12, y + 32, boxW - 20);
+      if (kpi.note) {
+        doc.font(R).fontSize(7).fillColor(TONE[kpi.tone ?? 'neutral']);
+        oneLine(kpi.note, x + 12, y + 45, boxW - 20);
+      }
     });
-    doc.y = y + 48 + gap;
+    doc.y = y + boxH + gap;
   }
 
   // ── Blocks ──
@@ -145,7 +179,9 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
   };
 
   const matrix = (block: Extract<Block, { kind: 'matrix' }>) => {
-    const labelW = 96;
+    // Room for the heading of the first column, which is the longest label in some languages.
+    doc.font(B).fontSize(7.5);
+    const labelW = Math.min(150, Math.max(96, doc.widthOfString(`${block.rowAxis} / ${block.colAxis}`) + 8));
     const cellW = (width - labelW) / block.cols.length;
     const cellH = 24;
     const height = 30 + cellH * block.rows.length;
@@ -199,7 +235,7 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
       text(empty, 9, R, MUTED);
       return;
     }
-    const cut = (v: string) => (v.length > 420 ? `${v.slice(0, 419)}…` : v);
+    const cut = (v: string) => (v.length > 420 ? `${v.slice(0, 380)}… (${tr('texto completo no ficheiro Excel')})` : v);
     const all = rows.map((r) => r.map((c) => cut(String(c === '' || c === null || c === undefined ? '—' : c))));
     const widths = columnWidths(columns, all);
     const height = (cells: string[], font: string) => {
@@ -232,27 +268,64 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
     }
   };
 
+  /** Evolution of one number over the recorded days. */
+  const line = (block: Extract<Block, { kind: 'line' }>) => {
+    const plotH = 70;
+    if (block.title) subheading(block.title, plotH + 50);
+    else room(plotH + 24);
+    if (block.points.length < 2) {
+      text(block.empty, 9, R, MUTED);
+      return;
+    }
+    const values = block.points.map((p) => p.value);
+    const max = Math.max(...values, block.suffix === '%' ? 100 : 1);
+    const min = Math.min(...values, 0);
+    const top = doc.y;
+    const left = MARGIN + 34;
+    const plotW = width - 34 - 6;
+    const px = (i: number) => left + (i / (block.points.length - 1)) * plotW;
+    const py = (v: number) => top + plotH - ((v - min) / (max - min || 1)) * (plotH - 6);
+    doc.font(R).fontSize(7).fillColor(MUTED);
+    oneLine(`${max}${block.suffix ?? ''}`, MARGIN, py(max) - 3, 30, 'right');
+    oneLine(`${min}${block.suffix ?? ''}`, MARGIN, py(min) - 6, 30, 'right');
+    doc.moveTo(left, top + plotH).lineTo(left + plotW, top + plotH).lineWidth(0.6).strokeColor(LINE).stroke();
+    doc.moveTo(px(0), py(values[0]));
+    values.slice(1).forEach((v, i) => doc.lineTo(px(i + 1), py(v)));
+    doc.lineWidth(1.4).strokeColor(SERIES).stroke();
+    doc.circle(px(values.length - 1), py(values[values.length - 1]), 2.2).fill(SERIES);
+    const first = block.points[0];
+    const last = block.points[block.points.length - 1];
+    doc.font(R).fontSize(7.5).fillColor(INK);
+    oneLine(pair(tr.lang, first.label, `${first.value}${block.suffix ?? ''}`), left, top + plotH + 5, plotW / 2);
+    oneLine(pair(tr.lang, last.label, `${last.value}${block.suffix ?? ''}`), left + plotW / 2, top + plotH + 5, plotW / 2, 'right');
+    doc.x = MARGIN;
+    doc.y = top + plotH + 18;
+  };
+
   const startOf = (block: Block | undefined) => {
     if (!block || block.kind === 'text') return 60;
     const title = block.title ? 24 : 0;
+    if (block.kind === 'line') return title + 100;
     if (block.kind === 'matrix') return title + 60 + block.rows.length * 24;
     if (block.kind === 'bars') return title + 20 + Math.min(block.bars.length || 1, 6) * 17;
     return title + 70;
   };
 
   for (const section of report.sections) {
-    heading(section.title, 45 + startOf(section.blocks[0]));
-    for (const block of section.blocks) {
+    const blocks = printableBlocks(section.blocks);
+    heading(section.title, 45 + startOf(blocks[0]));
+    for (const block of blocks) {
       if (block.kind === 'text') text(block.text, 9.5);
       else if (block.kind === 'bars') bars(block);
       else if (block.kind === 'matrix') matrix(block);
+      else if (block.kind === 'line') line(block);
       else table(block.columns, block.rows, block.empty, block.title);
       doc.y += 6;
     }
   }
 
   if (report.notes.length) {
-    heading('Como ler este relatório');
+    heading(tr('Como ler este relatório'));
     for (const note of report.notes) text(note, 8, R, MUTED, { lineGap: 1 });
   }
 
@@ -264,10 +337,19 @@ export async function reportPdf(report: ReportDoc): Promise<Buffer> {
     const y = doc.page.height - 30;
     doc.moveTo(MARGIN, y - 8).lineTo(MARGIN + width, y - 8).lineWidth(0.4).strokeColor(LINE).stroke();
     doc.font(R).fontSize(7.5).fillColor(MUTED);
-    oneLine(`${report.organization} · ${report.title} · Confidencial`, MARGIN, y, width - 80);
-    oneLine(`Página ${i + 1} de ${pages.count}`, MARGIN + width - 80, y, 80, 'right');
+    oneLine(`${report.organization} · ${report.title} · ${tr('Confidencial')}`, MARGIN, y, width - 90);
+    oneLine(tr('Página {page} de {pages}', { page: i + 1, pages: pages.count }), MARGIN + width - 90, y, 90, 'right');
   }
 
   doc.end();
   return done;
 }
+
+register({
+  'Emitido em {when} (hora de Lisboa)': ['Issued on {when} (Lisbon time)', 'Emitido el {when} (hora de Lisboa)', 'Émis le {when} (heure de Lisbonne)'],
+  'texto completo no ficheiro Excel': ['full text in the Excel file', 'texto completo en el archivo Excel', 'texte complet dans le fichier Excel'],
+  'Resumo executivo': ['Executive summary', 'Resumen ejecutivo', 'Synthèse'],
+  'Como ler este relatório': ['How to read this report', 'Cómo leer este informe', 'Comment lire ce rapport'],
+  'Confidencial': ['Confidential', 'Confidencial', 'Confidentiel'],
+  'Página {page} de {pages}': ['Page {page} of {pages}', 'Página {page} de {pages}', 'Page {page} sur {pages}'],
+});

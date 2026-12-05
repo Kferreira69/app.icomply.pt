@@ -39,7 +39,7 @@ const text: PagesText = {
     '/capa': ['CAPA — Acciones correctivas y preventivas', 'correctiva preventiva no conformidades causa raíz acciones de mejora'],
     '/policies': ['Políticas', 'política procedimientos normas reglamentos documentos versiones aprobación revisión adjuntos word manual'],
     '/signatures': ['Firmas', 'firmar aceptación política de IA evidencia firmada justificante quién falta ISO 42001 acuse de recibo'],
-    '/reports': ['Informes', 'exportar pdf excel informes para el consejo informe de cumplimiento programar historial mapa de calor resumen ejecutivo brechas de evidencias registro de riesgos'],
+    '/reports': ['Informes', 'exportar pdf excel informes para el consejo informe de cumplimiento programar historial mapa de calor resumen ejecutivo brechas de evidencias registro de riesgos board pack panel ejecutivo declaración de aplicabilidad proveedores políticas aceptaciones rgpd incidentes a medida'],
     '/reports/time-report': ['Informe de tiempo', 'horas registro de tiempo consultores facturación'],
     '/unified-controls': ['Biblioteca unificada de controles', 'controles mapeo marcos iso 27001 nis2 dora reutilización'],
     '/governance/controls': ['Biblioteca de controles', 'control library catálogo requisitos'],

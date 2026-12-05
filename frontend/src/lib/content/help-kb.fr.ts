@@ -17,7 +17,7 @@ const text: HelpKbText = {
     },
     {
       q: 'Comment exporter des rapports pour la direction ?',
-      a: 'Dans Rapports, choisissez le type, les filtres (projet, norme, période) et le format : PDF, Excel ou JSON. Dans Board Reports, vous préparez le board pack à faire approuver par l’organe de direction ; pour le conserver en PDF, utilisez « Imprimer ».',
+      a: 'Dans Rapports, choisissez le type, les filtres, la langue du document et le format : PDF, Excel ou JSON. Dans Board Reports, vous préparez le board pack, demandez l’approbation de l’organe de direction et téléchargez le PDF du pack.',
     },
     {
       q: 'Mes données sont-elles en sécurité ?',
@@ -290,15 +290,23 @@ const text: HelpKbText = {
       articles: [
         {
           title: 'Comment générer un Board Report pour la direction',
-          body: 'Dans Rapports → Board Reports, cliquez sur « Nouveau rapport », indiquez le titre et la période et enregistrez. Dans l’onglet « Board Packs », ouvrez le pack, ajoutez les signataires (nom, e-mail et fonction) et cliquez sur « Demander l’approbation ». Aucun e-mail n’est envoyé : chaque signataire se connecte, ouvre le pack et clique sur « Signer ». Les chiffres sont ceux du moment pour l’organisation (conformité, risques, CAPA, preuves et audits). Pour le conserver en PDF, utilisez « Imprimer ».',
+          body: 'Dans Rapports → Board Reports, cliquez sur « Nouveau rapport », indiquez le titre, la période et les sections et enregistrez. Dans l’onglet « Board Packs », ouvrez le pack, ajoutez les signataires (nom, e-mail et fonction) et cliquez sur « Demander l’approbation » : le contenu est figé à ce moment. Les signataires disposant d’un compte reçoivent un e-mail lorsque l’envoi est configuré ; vous pouvez le renvoyer à ceux qui manquent ou retirer la demande (le pack revient en brouillon et les signatures sont retirées). Chaque signataire se connecte avec son e-mail, ouvre le pack et clique sur « Signer ». C’est une approbation enregistrée dans l’application (qui et quand), pas une signature électronique qualifiée. « Télécharger le PDF » produit le document dans la langue choisie.',
         },
         {
           title: 'Comment programmer des rapports automatiques',
-          body: 'Dans Rapports → Rapports planifiés, cliquez sur « Nouvelle planification » et définissez le nom, le type, le format (PDF, Excel ou JSON), la fréquence (quotidienne, hebdomadaire, mensuelle ou trimestrielle), les destinataires et, si vous le souhaitez, le projet et la norme. Chaque envoi reflète la situation du jour de génération. « Générer maintenant » permet d’essayer sans attendre. Si l’e-mail n’est pas configuré dans l’environnement, l’écran le signale et le rapport reste seulement dans l’historique.',
+          body: 'Dans Rapports → Rapports planifiés, cliquez sur « Nouvelle planification » et définissez le nom, le type, le format (PDF, Excel ou JSON), la langue, la fréquence (quotidienne, hebdomadaire, mensuelle ou trimestrielle), les destinataires et, lorsqu’ils s’appliquent, le projet et la norme. Chaque envoi reflète la situation du jour de génération. « Générer maintenant » permet d’essayer sans attendre. Si l’e-mail n’est pas configuré dans l’environnement, l’écran le signale et le rapport reste seulement dans l’historique. Avec le module Advanced Reporting, le fichier peut être joint.',
         },
         {
           title: 'Où voir l’historique des rapports générés ?',
-          body: 'Dans Rapports → Historique des rapports, vous voyez les rapports générés avec le type, le format, la date et les filtres utilisés. Vous pouvez filtrer par type, télécharger et supprimer. Les noms de fichier commencent par la date (AAAAMMJJ) et les documents sont rédigés en portugais.',
+          body: 'Dans Rapports → Historique des rapports, vous voyez les rapports générés avec le type, le format, la date et les filtres utilisés. Vous pouvez filtrer par type, télécharger et supprimer. Vous ne voyez que les rapports des modules auxquels vous avez accès. Les noms de fichier commencent par la date (AAAAMMJJ).',
+        },
+        {
+          title: 'Quels rapports existent et qui peut les générer ?',
+          body: 'Synthèse de conformité, Registre des risques, État des tâches, Écarts de preuves, État par norme et SoA, Fournisseurs et risque lié aux tiers, Politiques et acceptations, Protection des données (RGPD) et Incidents ; le rapport d’un audit se génère sur la page de l’audit. Pour générer, il faut un accès en écriture aux Rapports et l’accès au module concerné. Le rapport Incidents montre les registres (NIS2, DORA, exploitation informatique) auxquels vous avez accès et indique ce qui a été laissé de côté. Les documents sont produits en portugais, anglais, espagnol ou français.',
+        },
+        {
+          title: 'Qu’apporte le module Advanced Reporting ?',
+          body: 'Tableau de bord exécutif, rapport consolidé des audits, constats et CAPA, onglet « Sur mesure » pour composer et enregistrer des rapports, onglet « Évolution » avec la variation par rapport à la période précédente et fichier joint aux rapports planifiés. Il coûte 59 €/mois (hors TVA). Sans le module, les rapports enregistrés restent lisibles et le tableau de bord exécutif et les audits consolidés produisent la synthèse de conformité.',
         },
         {
           title: 'Comment utiliser le point de terminaison GET /reports/kpis',

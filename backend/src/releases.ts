@@ -259,6 +259,37 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.35',
+    date: '2026-12-04',
+    title: 'Novos relatórios, quatro idiomas e Board Pack em PDF',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Novos relatórios: estado por norma e declaração de aplicabilidade, fornecedores, políticas e aceitações, RGPD e incidentes (NIS2, DORA e operação de TI).',
+          'Os ficheiros PDF, Excel e JSON saem em português, inglês, espanhol ou francês, à sua escolha.',
+          'O Board Pack tem PDF próprio. Ao pedir a aprovação o conteúdo fica fixado e os signatários com conta são avisados por email, quando o envio está configurado; pode reenviar ou retirar o pedido.',
+          'Add-on Advanced Reporting (59 €/mês): painel executivo, auditorias, constatações e CAPA consolidados, relatórios à medida, evolução face ao período anterior e ficheiro em anexo nos envios agendados.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Atrasos, datas de fecho e ações corretivas contam-se da mesma forma em todos os relatórios.',
+          'O relatório de uma auditoria mostra a evidência, os prazos em atraso e o que foi feito em cada ação.',
+          'Cada pessoa gera e vê os relatórios dos módulos a que tem acesso.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'O prazo do relatório final NIS2 passa a ser de um mês após a notificação.',
+          'Os filtros que não se aplicam a um relatório são ignorados, com essa indicação no ficheiro.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.34',
     date: '2026-12-04',
     title: 'Correção de textos sem esperar por uma nova versão',

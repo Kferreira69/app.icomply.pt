@@ -1,6 +1,7 @@
 // The Excel file of a ReportDoc: a summary sheet (filters, executive summary, indicators, chart numbers) and one
 // sheet per table, with filters and a frozen header, so the data can be worked on.
 import type { Block, ReportDoc, Tone } from './report-model';
+import { pair, register, translator } from './report-i18n';
 
 const FONT = 'Montserrat';
 const BRAND = 'FF1E3A8A';
@@ -26,13 +27,14 @@ function sheetName(wanted: string, used: Set<string>): string {
 }
 
 export async function reportWorkbook(report: ReportDoc): Promise<Buffer> {
+  const tr = translator(report.lang);
   const exceljs = await import('exceljs');
   const ExcelJS = (exceljs as any).default ?? exceljs;
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'iComply';
   const used = new Set<string>();
 
-  const summary = workbook.addWorksheet(sheetName('Resumo', used));
+  const summary = workbook.addWorksheet(sheetName(tr('Resumo'), used));
   summary.columns = [{ width: 44 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 14 }, { width: 16 }];
   const line = (values: any[], style: any = {}) => {
     const row = summary.addRow(values);
@@ -52,23 +54,27 @@ export async function reportWorkbook(report: ReportDoc): Promise<Buffer> {
   };
 
   line([report.title], { bold: true, size: 16, color: { argb: BRAND } });
-  line([`Organização: ${report.organization}`]);
-  line([`Emitido em: ${new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' }).format(new Date(report.generatedAt))}`]);
-  for (const f of report.filters) line([`${f.label}: ${f.value}`]);
+  line([pair(tr.lang, tr('Organização'), report.organization)]);
+  line([pair(tr.lang, tr('Emitido em'), tr.moment(report.generatedAt))]);
+  for (const f of report.filters) line([pair(tr.lang, f.label, f.value)]);
 
-  section('Resumo executivo');
+  section(tr('Resumo executivo'));
   report.summary.forEach((s) => paragraph(s));
 
-  section('Indicadores');
-  header(summary.addRow(['Indicador', 'Valor']));
+  section(tr('Indicadores'));
+  const noted = report.kpis.some((k) => k.note);
+  header(summary.addRow([tr('Indicador'), tr('Valor'), ...(noted ? [tr('Variação')] : [])]));
   for (const kpi of report.kpis) {
-    const row = line([kpi.label, kpi.value]);
+    const row = line(noted ? [kpi.label, kpi.value, kpi.note ?? ''] : [kpi.label, kpi.value]);
     if (kpi.tone && kpi.tone !== 'neutral') row.getCell(2).fill = solid(TINT[kpi.tone]);
   }
 
-  const chart = (block: Extract<Block, { kind: 'bars' | 'matrix' }>, title: string) => {
+  const chart = (block: Extract<Block, { kind: 'bars' | 'matrix' | 'line' }>, title: string) => {
     section(title);
-    if (block.kind === 'matrix') {
+    if (block.kind === 'line') {
+      header(summary.addRow([tr('Data'), tr('Valor')]));
+      for (const point of block.points) line([point.label, point.value]);
+    } else if (block.kind === 'matrix') {
       header(summary.addRow([`${block.rowAxis} / ${block.colAxis}`, ...block.cols]));
       block.rows.forEach((name, r) => {
         const row = line([name, ...block.cells[r].map((c) => c.value)]);
@@ -77,7 +83,7 @@ export async function reportWorkbook(report: ReportDoc): Promise<Buffer> {
     } else if (!block.bars.length) {
       line([block.empty], { italic: true });
     } else {
-      header(summary.addRow(['Item', block.suffix === '%' ? 'Percentagem' : 'Número']));
+      header(summary.addRow([tr('Item'), tr(block.suffix === '%' ? 'Percentagem' : 'Número')]));
       for (const bar of block.bars) line([bar.label, bar.value]);
     }
   };
@@ -109,9 +115,23 @@ export async function reportWorkbook(report: ReportDoc): Promise<Buffer> {
   }
 
   if (report.notes.length) {
-    section('Como ler este relatório');
+    section(tr('Como ler este relatório'));
     report.notes.forEach((n) => paragraph(n, { size: 9, color: { argb: 'FF64748B' } }));
   }
 
   return Buffer.from((await workbook.xlsx.writeBuffer()) as any);
 }
+
+register({
+  'Resumo': ['Summary', 'Resumen', 'Synthèse'],
+  'Organização': ['Organisation', 'Organización', 'Organisation'],
+  'Emitido em': ['Issued on', 'Emitido el', 'Émis le'],
+  'Indicadores': ['Indicators', 'Indicadores', 'Indicateurs'],
+  'Indicador': ['Indicator', 'Indicador', 'Indicateur'],
+  'Valor': ['Value', 'Valor', 'Valeur'],
+  'Variação': ['Change', 'Variación', 'Variation'],
+  'Data': ['Date', 'Fecha', 'Date'],
+  'Item': ['Item', 'Elemento', 'Élément'],
+  'Percentagem': ['Percentage', 'Porcentaje', 'Pourcentage'],
+  'Número': ['Number', 'Número', 'Nombre'],
+});

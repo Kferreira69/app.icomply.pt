@@ -7,7 +7,8 @@ import { BadRequestException } from '@nestjs/common';
 // Over the limit is a 400, never a silent cut: what a person typed is not thrown away.
 export const text = (v: unknown, max = 20_000): string | null => {
   if (v === undefined || v === null) return null;
-  const s = String(v).trim();
+  // The database does not store the NUL character.
+  const s = String(v).replace(/\u0000/g, '').trim();
   if (s.length > max) throw new BadRequestException(`Texto demasiado longo (máximo ${max} caracteres)`);
   return s || null;
 };

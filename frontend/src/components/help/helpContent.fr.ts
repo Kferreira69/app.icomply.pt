@@ -138,26 +138,30 @@ const content: Record<string, HelpContent> = {
   reports: {
     title: 'Rapports',
     description:
-      'Rapports de conformité en PDF, Excel ou JSON, avec les indicateurs à l’écran, des filtres, un historique et un envoi planifié.',
+      'Rapports de conformité en PDF, Excel ou JSON, en quatre langues, avec des indicateurs à l’écran, des filtres, un historique et un envoi planifié.',
     sections: [
       {
         heading: 'Filtres et indicateurs',
-        text: 'Choisissez le projet, la norme et la période : ils s’appliquent aux indicateurs, aux graphiques et aux fichiers générés.',
+        text: 'Choisissez le projet, la norme et la période : ils s’appliquent aux indicateurs, aux graphiques et aux fichiers générés. Un filtre qui ne s’applique pas à un rapport est ignoré et le fichier l’indique.',
       },
       {
         heading: 'Générer et télécharger',
-        text: 'Synthèse de conformité, Registre des risques, État des tâches et Écarts de preuves. Le fichier se télécharge dès qu’il est prêt et reste dans l’historique. Le rapport d’un audit se génère sur la page de l’audit.',
+        text: 'Choisissez la langue du document et le format. Il existe des rapports sur la conformité, les risques, les tâches, les preuves, les normes et la SoA, les fournisseurs, les politiques, le RGPD et les incidents. Le rapport d’un audit se génère sur la page de l’audit.',
       },
       {
         heading: 'Rapports planifiés',
         text: 'Fréquence quotidienne, hebdomadaire, mensuelle ou trimestrielle, avec des destinataires par e-mail. « Générer maintenant » permet d’essayer une planification sans attendre.',
+      },
+      {
+        heading: 'Advanced Reporting (module)',
+        text: 'Tableau de bord exécutif, audits consolidés, rapports sur mesure, évolution par rapport à la période précédente et fichier joint aux envois.',
       },
     ],
     tips: [
       'Planifiez une Synthèse de conformité mensuelle pour la direction générale.',
       'Le rapport Écarts de preuves montre les tâches sans preuve et les preuves expirées ou bientôt expirées.',
       'Utilisez Excel pour travailler les données et le PDF pour les présenter.',
-      'Les documents sont rédigés en portugais.',
+      'Chaque personne ne voit que les rapports des modules auxquels elle a accès.',
     ],
   },
 

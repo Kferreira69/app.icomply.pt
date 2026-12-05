@@ -300,6 +300,16 @@ export const reportsApi = {
   updateSchedule:  (id: string, data: any)      => api.put(`/reports/schedules/${id}`, data),
   removeSchedule:  (id: string)                 => api.delete(`/reports/schedules/${id}`),
   runSchedule:     (id: string)                 => api.post(`/reports/schedules/${id}/run`),
+  // Advanced Reporting add-on: saved reports and comparison between periods.
+  features:         ()                          => api.get('/reports/advanced/features'),
+  advancedOverview: (compare: string)           => api.get('/reports/advanced/overview', { params: { compare } }),
+  definitions:      ()                          => api.get('/reports/advanced/definitions'),
+  createDefinition: (data: any)                 => api.post('/reports/advanced/definitions', data),
+  updateDefinition: (id: string, data: any)     => api.patch(`/reports/advanced/definitions/${id}`, data),
+  removeDefinition: (id: string)                => api.delete(`/reports/advanced/definitions/${id}`),
+  previewDefinition: (config: any)              => api.post('/reports/advanced/preview', { config }),
+  generateDefinition: (id: string, format: string, language?: string) =>
+    api.post(`/reports/advanced/definitions/${id}/generate`, { format, language }),
 };
 
 export const excelImportApi = {
@@ -759,6 +769,9 @@ export const boardReportsApi = {
   update:         (id: string, data: any)         => api.put(`/board-reports/${id}`, data),
   requestSignoff: (id: string, signers: any[])    => api.post(`/board-reports/${id}/request-signoff`, { signers }),
   sign:           (id: string)                    => api.post(`/board-reports/${id}/sign`),
+  resend:         (id: string)                    => api.post(`/board-reports/${id}/resend`),
+  withdraw:       (id: string)                    => api.post(`/board-reports/${id}/withdraw`),
+  pdf:            (id: string)                    => api.get(`/board-reports/${id}/pdf`, { responseType: 'blob' }),
 };
 
 // ── Regulatory Intelligence Feed ──────────────────────────────

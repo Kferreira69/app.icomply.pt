@@ -461,5 +461,20 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
   'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
   'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
+  // saved reports (Advanced Reporting add-on)
+  'Disponível com o add-on Advanced Reporting.': ['Available with the Advanced Reporting add-on.', 'Disponible con el add-on Advanced Reporting.', 'Disponible avec le module Advanced Reporting.'],
+  'Não tem acesso a um dos módulos deste relatório.': ['You do not have access to one of the modules of this report.', 'No tiene acceso a uno de los módulos de este informe.', 'Vous n’avez pas accès à l’un des modules de ce rapport.'],
+  'Escolha o relatório guardado': ['Choose the saved report', 'Elija el informe guardado', 'Choisissez le rapport enregistré'],
+  'Configuração inválida': ['Invalid configuration', 'Configuración no válida', 'Configuration non valide'],
+  'Cada lista só pode entrar uma vez': ['Each list can only be added once', 'Cada lista solo puede incluirse una vez', 'Chaque liste ne peut être ajoutée qu’une fois'],
+  'O número de linhas vai de 1 a {max}': ['The number of rows goes from 1 to {max}', 'El número de filas va de 1 a {max}', 'Le nombre de lignes va de 1 à {max}'],
+  'Escolha pelo menos um indicador ou uma lista': ['Choose at least one indicator or one list', 'Elija al menos un indicador o una lista', 'Choisissez au moins un indicateur ou une liste'],
+  // board reports
+  'Só é possível alterar um relatório em rascunho': ['Only a draft report can be changed', 'Solo se puede modificar un informe en borrador', 'Seul un rapport à l’état de brouillon peut être modifié'],
+  'A aprovação deste relatório já foi pedida': ['Approval of this report has already been requested', 'La aprobación de este informe ya se ha solicitado', 'L’approbation de ce rapport a déjà été demandée'],
+  'Este relatório não está a aguardar assinaturas': ['This report is not waiting for signatures', 'Este informe no está pendiente de firmas', 'Ce rapport n’est pas en attente de signatures'],
+  'Há signatários com o mesmo email': ['Some signatories have the same email', 'Hay firmantes con el mismo correo', 'Plusieurs signataires ont le même e-mail'],
+  'O pedido acabou de ser enviado. Aguarde uns minutos antes de reenviar.': ['The request has just been sent. Wait a few minutes before sending it again.', 'La solicitud acaba de enviarse. Espere unos minutos antes de reenviarla.', 'La demande vient d’être envoyée. Patientez quelques minutes avant de la renvoyer.'],
+  'No máximo {max} relatórios guardados': ['At most {max} saved reports', 'Máximo {max} informes guardados', '{max} rapports enregistrés au maximum'],
   'Para o seu próprio 2FA use a página de Segurança': ['For your own 2FA use the Security page', 'Para su propio 2FA use la página de Seguridad', 'Pour votre propre 2FA, utilisez la page Sécurité'],
 };

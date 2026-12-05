@@ -30,7 +30,9 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 | Signed policy acceptance (frozen copy, account or personal-link signature, receipt PDF, ISO 42001 control coverage; `backend/src/signatures`) — add-on `signed_evidence` | ✅ |
 | Document Control — controlled documents per ISO standard | ✅ |
 | Global Search (accent/typo tolerant, ranked: exact / partial / related) | ✅ |
-| Reports (PDF/Excel/JSON): executive summary, risk heat map, filters by project / standard / period, audit report, schedules and history (`backend/src/reports`) | ✅ |
+| Reports (PDF/Excel/JSON, PT/EN/ES/FR): compliance, risks, tasks, evidence, standards/SoA, vendors, policies, GDPR, incidents, audits; filters, schedules, history (`backend/src/reports`) | ✅ |
+| Advanced Reporting add-on: executive dashboard, consolidated audits, custom reports, trend, attachments (`backend/src/reports/advanced`) | ✅ |
+| Board Pack with own PDF, signature requests and in-app approval (`backend/src/board-reports`) | ✅ |
 | Excel Import | ✅ |
 | Audit Log | ✅ |
 | Two-column menu, one area per governance (opt-in per user) | ✅ |

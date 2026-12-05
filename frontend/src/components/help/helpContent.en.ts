@@ -138,26 +138,30 @@ const content: Record<string, HelpContent> = {
   reports: {
     title: 'Reports',
     description:
-      'Compliance reports in PDF, Excel or JSON, with the indicators on screen, filters, history and scheduled sending.',
+      'Compliance reports in PDF, Excel or JSON, in four languages, with indicators on screen, filters, history and scheduled sending.',
     sections: [
       {
         heading: 'Filters and indicators',
-        text: 'Choose the project, the standard and the period: they apply to the indicators, the charts and the files you generate.',
+        text: 'Choose the project, the standard and the period: they apply to the indicators, the charts and the files you generate. A filter that does not apply to a report is ignored and the file says so.',
       },
       {
         heading: 'Generate and download',
-        text: 'Compliance Summary, Risk Register, Task Status and Evidence Gaps. The file downloads when ready and stays in the history. The report of an audit is generated on the audit’s page.',
+        text: 'Choose the language of the document and the format. There are reports on compliance, risks, tasks, evidence, standards and SoA, vendors, policies, GDPR and incidents. The report of an audit is generated on the audit’s page.',
       },
       {
         heading: 'Scheduled reports',
         text: 'Daily, weekly, monthly or quarterly, with email recipients. “Generate now” lets you try a schedule without waiting.',
+      },
+      {
+        heading: 'Advanced Reporting (add-on)',
+        text: 'Executive dashboard, consolidated audits, custom reports, change against the previous period and the file attached to the sending.',
       },
     ],
     tips: [
       'Schedule a monthly Compliance Summary for top management.',
       'The Evidence Gaps report shows tasks without evidence and evidence that is expired or about to expire.',
       'Use Excel to work with the data and PDF to present it.',
-      'The documents are written in Portuguese.',
+      'Each person only sees the reports of the modules they have access to.',
     ],
   },
 
