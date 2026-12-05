@@ -8148,7 +8148,10 @@
     "overdueObligations": "Overdue obligations",
     "impactSummary": "{gaps, plural, one {# gap} other {# gaps}} affecting {frameworks, plural, one {# framework} other {# frameworks}}",
     "gapCount": "{count, plural, one {# gap} other {# gaps}}",
-    "fieldTitle": "Title *"
+    "fieldTitle": "Title *",
+    "loadFailed": "The data could not be loaded.",
+    "gapsNoControls": "There are no controls to analyse yet",
+    "gapsNoControlsDesc": "Add the controls to the library first."
   },
   "standardPage": {
     "status": {
@@ -8396,7 +8399,13 @@
     "clear": "Clear",
     "gapCount": "{count, plural, one {# gap} other {# gaps}}",
     "controlsWithGaps": "Controls with Gaps ({count})",
-    "controlsWithGapsShown": "Controls with Gaps ({count} of {total} shown)"
+    "controlsWithGapsShown": "Controls with Gaps ({count} of {total} shown)",
+    "loadFailed": "The data could not be loaded.",
+    "tryAgain": "Try again",
+    "gapsNoControls": "There are no controls to analyse yet",
+    "gapsNoControlsDesc": "Import the controls in the Control library first.",
+    "openLibrary": "Open the Control library",
+    "selectControl": "Select {title}"
   },
   "rag": {
     "setRag": "Set RAG",

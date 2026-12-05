@@ -402,6 +402,7 @@ function BibliotecaTab() {
     mutationFn: (data: any) => unifiedControlsApi.create(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unified-controls-list'] });
+      qc.invalidateQueries({ queryKey: ['unified-controls-gaps'] });
       setShowModal(false);
     },
   });
@@ -410,13 +411,18 @@ function BibliotecaTab() {
     mutationFn: ({ id, data }: { id: string; data: any }) => unifiedControlsApi.update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['unified-controls-list'] });
+      qc.invalidateQueries({ queryKey: ['unified-controls-gaps'] });
       setEditControl(null);
     },
   });
 
   const seedMut = useMutation({
     mutationFn: () => unifiedControlsApi.seed(['SECURITY', 'PRIVACY', 'AI_GOVERNANCE']),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['unified-controls-list'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['unified-controls-list'] });
+      // The gaps tab keeps its answer for a minute: "no controls" must not outlive the import.
+      qc.invalidateQueries({ queryKey: ['unified-controls-gaps'] });
+    },
   });
 
   const filtered = (controls as any[]).filter(c => {
@@ -763,8 +769,19 @@ function GapsTab() {
 
   if (isLoading) return <div className="text-center py-16 text-gray-400">{t('loading')}</div>;
 
-  const gaps: any[] = gapData?.gaps ?? [];
-  const frameworkImpact: any[] = gapData?.frameworkImpact ?? [];
+  // A failed request, or an organisation without controls, must not read as "no gaps".
+  if (!gapData || gapData.totalControls === 0) {
+    return (
+      <div className="text-center py-16">
+        <AlertTriangle className={`w-12 h-12 mx-auto mb-3 ${gapData ? 'text-gray-300' : 'text-red-400'}`} />
+        <p className="text-gray-700 font-semibold text-lg">{gapData ? t('gapsNoControls') : t('loadFailed')}</p>
+        {gapData && <p className="text-gray-400 text-sm mt-1">{t('gapsNoControlsDesc')}</p>}
+      </div>
+    );
+  }
+
+  const gaps: any[] = gapData.gaps ?? [];
+  const frameworkImpact: any[] = gapData.frameworkImpact ?? [];
 
   if (gaps.length === 0) {
     return (

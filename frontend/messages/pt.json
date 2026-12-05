@@ -8148,7 +8148,10 @@
     "overdueObligations": "Obrigações em Atraso",
     "impactSummary": "{gaps} gap(s) com impacto em {frameworks} framework(s)",
     "gapCount": "{count} gap(s)",
-    "fieldTitle": "Título *"
+    "fieldTitle": "Título *",
+    "loadFailed": "Não foi possível carregar os dados.",
+    "gapsNoControls": "Ainda não há controlos para analisar",
+    "gapsNoControlsDesc": "Adicione primeiro os controlos na biblioteca."
   },
   "standardPage": {
     "status": {
@@ -8396,7 +8399,13 @@
     "clear": "Limpar",
     "gapCount": "{count, plural, =0 {# lacunas} one {# lacuna} other {# lacunas}}",
     "controlsWithGaps": "Controlos com lacunas ({count})",
-    "controlsWithGapsShown": "Controlos com lacunas ({count} de {total} apresentados)"
+    "controlsWithGapsShown": "Controlos com lacunas ({count} de {total} apresentados)",
+    "loadFailed": "Não foi possível carregar os dados.",
+    "tryAgain": "Tentar novamente",
+    "gapsNoControls": "Ainda não há controlos para analisar",
+    "gapsNoControlsDesc": "Importe primeiro os controlos na Biblioteca de controlos.",
+    "openLibrary": "Abrir a Biblioteca de controlos",
+    "selectControl": "Seleccionar {title}"
   },
   "rag": {
     "setRag": "Definir RAG",

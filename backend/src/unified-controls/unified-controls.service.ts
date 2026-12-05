@@ -23,6 +23,7 @@ const withCanonicalMappings = <T extends { frameworkMappings: string[] }>(contro
 // A control often maps several clauses of one framework; it still counts as one control there.
 const frameworksOf = (mappings: string[]) => new Set(mappings.map((m) => canonicalMapping(m).split(':')[0]));
 const MAX_BULK = 200;
+const priorityRank = (priority: string) => (OBLIGATION_PRIORITIES as readonly string[]).indexOf(priority);
 const MAX_SEED_DOMAINS = 20;
 
 /** Optional enum: empty/null clears the column, anything else must be one of the allowed values. */
@@ -445,17 +446,20 @@ export class UnifiedControlsService {
     const priority = qs(query.priority);
     const page = qint(query.page, 1, 100000);
     const limit = qint(query.limit, 30, 500);
-    return this.prisma.regulatoryObligation.findMany({
+    const rows = await this.prisma.regulatoryObligation.findMany({
       where: {
         organizationId: orgId,
         ...(domain ? { domain: domain as any } : {}),
         ...(status ? { status } : {}),
         ...(priority ? { priority } : {}),
       },
-      orderBy: [{ priority: 'desc' }, { complianceDate: 'asc' }],
-      skip: (page - 1) * limit,
-      take: limit,
+      orderBy: [{ complianceDate: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
+    // The priority is stored as text, so the database would order it by name (CRITICAL last).
+    // The sort is stable: within one priority the order above is kept.
+    return rows
+      .sort((a, b) => priorityRank(b.priority) - priorityRank(a.priority))
+      .slice((page - 1) * limit, page * limit);
   }
 
   /** Only these fields can be written; organisation and audit columns cannot. */
@@ -503,6 +507,8 @@ export class UnifiedControlsService {
   // ── Impact analysis: what frameworks does a control gap affect? ─
 
   async getGapImpact(orgId: string) {
+    // Without any control there is nothing to analyse, which is not the same as having no gaps.
+    const totalControls = await this.prisma.unifiedControl.count({ where: { organizationId: orgId } });
     const stored = await this.prisma.unifiedControl.findMany({
       where: {
         organizationId: orgId,
@@ -523,6 +529,7 @@ export class UnifiedControlsService {
     }
 
     return {
+      totalControls,
       totalGaps: gaps.length,
       // Only the first 20 are listed: the ones someone marked as a gap come first.
       gaps: [...gaps].sort((a, b) => Number(b.status === 'GAP') - Number(a.status === 'GAP')).slice(0, 20),

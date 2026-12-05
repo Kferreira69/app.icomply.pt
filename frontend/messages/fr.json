@@ -8148,7 +8148,10 @@
     "overdueObligations": "Obligations en retard",
     "impactSummary": "{gaps, plural, one {# écart} other {# écarts}} touchant {frameworks, plural, one {# référentiel} other {# référentiels}}",
     "gapCount": "{count, plural, one {# écart} other {# écarts}}",
-    "fieldTitle": "Titre *"
+    "fieldTitle": "Titre *",
+    "loadFailed": "Impossible de charger les données.",
+    "gapsNoControls": "Aucun contrôle à analyser pour le moment",
+    "gapsNoControlsDesc": "Ajoutez d’abord les contrôles à la bibliothèque."
   },
   "standardPage": {
     "status": {
@@ -8396,7 +8399,13 @@
     "clear": "Effacer",
     "gapCount": "{count, plural, one {# écart} other {# écarts}}",
     "controlsWithGaps": "Contrôles présentant des écarts ({count})",
-    "controlsWithGapsShown": "Contrôles présentant des écarts ({count} sur {total} affichés)"
+    "controlsWithGapsShown": "Contrôles présentant des écarts ({count} sur {total} affichés)",
+    "loadFailed": "Impossible de charger les données.",
+    "tryAgain": "Réessayer",
+    "gapsNoControls": "Aucun contrôle à analyser pour le moment",
+    "gapsNoControlsDesc": "Importez d’abord les contrôles dans la Bibliothèque de contrôles.",
+    "openLibrary": "Ouvrir la Bibliothèque de contrôles",
+    "selectControl": "Sélectionner {title}"
   },
   "rag": {
     "setRag": "Définir le RAG",
