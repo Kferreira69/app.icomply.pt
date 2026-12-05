@@ -7,9 +7,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-
-const TEST_EMAIL = process.env.TEST_EMAIL || 'admin@icomply.pt';
-const TEST_PASSWORD = process.env.TEST_PASSWORD || 'password123';
+import { TEST_EMAIL, TEST_PASSWORD } from './fixtures/accounts';
 
 // Ensure we have no session for this suite
 test.use({ storageState: { cookies: [], origins: [] } });

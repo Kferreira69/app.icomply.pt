@@ -9,8 +9,11 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
+import pt from '../messages/pt.json';
 
 test.use({ storageState: { cookies: [], origins: [] } });
+
+const T = pt.dashboard.exec;
 
 const WRITER = { risks: 2, audits: 2, capa: 2, evidence: 2 };
 const READER = { risks: 1, audits: 1, capa: 1, evidence: 1 };
@@ -21,6 +24,10 @@ interface Stub {
   permissions?: Record<string, number>;
   risks?: object[];
   incidents?: object;
+  domainScores?: object[];
+  scoreTrend?: object[];
+  /** answer the reports summary with 403, as for a role without access to reports */
+  noReports?: boolean;
 }
 
 async function openSignedIn(page: Page, path: string, stub: Stub = {}) {
@@ -37,14 +44,16 @@ async function openSignedIn(page: Page, path: string, stub: Stub = {}) {
         risks: { open: risks.filter((r: any) => r.status !== 'CLOSED').length },
         capa: { open: 0 },
         incidents: stub.incidents ?? NO_INCIDENTS,
-        domainScores: [],
+        domainScores: stub.domainScores ?? [],
+        scoreTrend: stub.scoreTrend,
       };
     }
     else if (is('/reports/summary')) body = { complianceScore: 64 };
     else if (is('/api/v1/risks')) body = { data: risks, total: risks.length };
     else if (is('/api/v1/tasks') || is('/api/v1/audit-logs') || is('/api/v1/evidence')) body = { data: [], total: 0 };
+    const forbidden = stub.noReports && is('/reports/summary');
     await route.fulfill({
-      status: request.method() === 'OPTIONS' ? 204 : 200,
+      status: request.method() === 'OPTIONS' ? 204 : forbidden ? 403 : 200,
       headers: {
         'access-control-allow-origin': request.headers().origin ?? '*',
         'access-control-allow-credentials': 'true',
@@ -147,4 +156,54 @@ test('who can only read gets no shortcuts and no form from the address', async (
   await expect(page.locator('main').getByRole('button', { name: 'Nova CAPA' })).toHaveCount(0);
   await page.waitForTimeout(1000); // time for a form to open, if it wrongly did
   await expect(page.getByRole('heading', { name: 'Nova Ação Corretiva (CAPA)' })).toHaveCount(0);
+});
+
+test('the cards, the frameworks and the shortcuts show what the API answered', async ({ page }) => {
+  test.slow();
+  await openSignedIn(page, '/dashboard', { domainScores: [{ domain: 'GDPR', score: 85 }] });
+
+  const main = page.locator('main');
+  const score = main.locator('a[href="/reports"]').filter({ hasText: T.complianceScore });
+  await expect(score.getByText('64%', { exact: true })).toBeVisible();
+  for (const title of [T.complianceScore, pt.dashboard.kpi.openRisks, T.activeAudits, T.pendingCapas, T.upcoming30, T.criticalIncidents]) {
+    await expect(main.getByTitle(title, { exact: true })).toBeVisible();
+  }
+  await expect(main.getByRole('heading', { name: T.frameworkCoverage })).toBeVisible();
+  await expect(main.getByText('85%', { exact: true })).toBeVisible();
+  await expect(main.getByText('ISO 27001', { exact: true })).toBeVisible();
+
+  for (const label of [T.newRisk, T.newAudit, T.newCapa, T.newEvidence]) {
+    const link = main.getByRole('link', { name: label });
+    await expect(link).toHaveText(label);
+    // the label already starts with "+": a plus icon as well would show it twice
+    await expect(link.locator('svg.lucide-plus')).toHaveCount(0);
+  }
+});
+
+test('the trend chart draws the history when there is one', async ({ page }) => {
+  test.slow();
+  await openSignedIn(page, '/dashboard', { scoreTrend: [{ month: 'Out', score: 60 }, { month: 'Nov', score: 78 }] });
+
+  await expect(page.locator('main .recharts-line-curve')).toBeVisible();
+});
+
+test('without access to reports the compliance score is not shown as 0%', async ({ page }) => {
+  test.slow();
+  await openSignedIn(page, '/dashboard', { noReports: true });
+
+  const card = page.locator('main a[href="/reports"]').filter({ hasText: T.complianceScore });
+  await expect(card).toContainText('—');
+  await expect(card).toContainText(T.noData);
+  await expect(card).not.toContainText('%');
+});
+
+test('the dashboard renders on a phone-sized screen', async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openSignedIn(page, '/dashboard');
+
+  await expect(page.locator('main').getByTitle(T.complianceScore, { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });
