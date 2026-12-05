@@ -15,6 +15,17 @@ export function formatDate(date: string | Date | null | undefined): string {
   return format(new Date(date), 'dd/MM/yyyy');
 }
 
+/** The value of a datetime-local field is the local time of the browser, not UTC. */
+export function localDateTime(value?: string | null): string {
+  const d = value ? new Date(value) : new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** The instant to send for what such a field holds; an empty field stays empty. */
+export function instantOf(value: string): string {
+  return value ? new Date(value).toISOString() : '';
+}
+
 export function formatDateTime(date: string | Date | null | undefined): string {
   if (!date) return '—';
   return format(new Date(date), 'dd/MM/yyyy HH:mm');
