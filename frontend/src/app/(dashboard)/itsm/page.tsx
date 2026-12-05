@@ -13,6 +13,7 @@ import {
   GitMerge, ArrowUpCircle, Check, Minus,
 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // ── Config ────────────────────────────────────────────────────
 
@@ -284,6 +285,7 @@ function IncidentRow({ item, onEdit, onEscalate, escalating, canOpenDora }: {
             <ArrowUpCircle className="w-3.5 h-3.5" />{t('escalateToDora')}
           </button>
         )}
+        <RecordGovernanceButton entityId={item.id} entityName={item.title} raciType="INCIDENT" />
         <button onClick={onEdit} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 align-middle"><Pencil className="w-3.5 h-3.5" /></button>
       </td>
     </tr>

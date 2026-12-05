@@ -84,7 +84,7 @@ function MyRolesView() {
 
   if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-gray-300" /></div>;
 
-  const assignments = data?.assignments ?? [];
+  const assignments: any[] = Array.isArray(data) ? data : [];
   if (assignments.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">

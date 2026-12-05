@@ -6008,6 +6008,9 @@
     }
   },
   "approvals": {
+    "recordTitle": "Aprovações e RACI",
+    "dueDateOptional": "Prazo (opcional)",
+    "actionError": "Não foi possível concluir a operação.",
     "newRequest": "Novo pedido de aprovação",
     "requestTitlePlaceholder": "Título do pedido",
     "requestDescriptionPlaceholder": "Descrição / contexto (opcional)",
@@ -6185,6 +6188,8 @@
     "activatedBy": "Ativado por {name}"
   },
   "raci": {
+    "actionError": "Não foi possível concluir a operação.",
+    "removeAssignment": "Retirar atribuição",
     "assignRole": "Atribuir papel RACI",
     "noUsers": "Sem utilizadores disponíveis",
     "notDefined": "Sem RACI definido",
@@ -6200,7 +6205,7 @@
     "noAssignments": "Sem atribuições RACI",
     "noAssignmentsHint": "Ainda não tens nenhum papel atribuído em nenhuma entidade.",
     "noModuleAssignments": "Sem atribuições RACI para este módulo",
-    "noModuleAssignmentsHint": "Abre qualquer registo deste módulo e atribui papéis RACI no painel lateral.",
+    "noModuleAssignmentsHint": "Abra um registo deste módulo, ou a sua linha na lista, e use o botão com o ícone de pessoas.",
     "entity": "Entidade",
     "pageHint": "Atribui papéis RACI abrindo qualquer registo nos módulos abaixo",
     "myRole": "O meu papel",

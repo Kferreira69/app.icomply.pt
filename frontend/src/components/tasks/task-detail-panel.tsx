@@ -17,6 +17,7 @@ import { pt, enGB, es, fr } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
 import { useLocale, useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/auth-store';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 const PRIORITY_STYLES: Record<string, { color: string }> = {
   LOW:      { color: 'text-gray-500' },
@@ -149,6 +150,7 @@ export function TaskDetailPanel({ taskId, onClose, onStatusChange }: TaskDetailP
             </div>
             <h2 className="text-base font-semibold text-gray-900 leading-snug">{task.title}</h2>
           </div>
+          <RecordGovernanceButton entityId={task.id} entityName={task.title} raciType="TASK" />
           <button onClick={onClose} className="shrink-0 p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600 transition-colors">
             <X className="w-4 h-4" />
           </button>

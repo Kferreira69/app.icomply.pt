@@ -36,6 +36,14 @@ export class ApprovalsController {
     return this.service.create(orgId, userId, body);
   }
 
+  /** GET /approvals/people — who can be chosen as an approver */
+  @Get('people')
+  @RequireModule('approvals', 2)
+  @ApiOperation({ summary: 'People who can be chosen as approvers' })
+  listPeople(@CurrentUser('organizationId') orgId: string) {
+    return this.service.listPeople(orgId);
+  }
+
   /** GET /approvals/entity/:type/:id — requests for a specific entity */
   @Get('entity/:entityType/:entityId')
   @RequireModule('approvals', 1)

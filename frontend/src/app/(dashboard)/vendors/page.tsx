@@ -15,6 +15,7 @@ import { QuestionnaireSection } from '@/components/vendors/QuestionnaireSection'
 import { TemplatesTab } from '@/components/vendors/TemplatesTab';
 import { useVendorAddon } from '@/components/vendors/VendorAddon';
 import { HelpButton } from '@/components/help/HelpButton';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -644,6 +645,7 @@ function VendorPanel({ vendor, onClose, onEdit, onAssess }: {
             <p className="text-sm text-gray-500">{categoryLabel(v.category)}</p>
           </div>
           <div className="flex items-center gap-2">
+            <RecordGovernanceButton entityId={v.id} entityName={v.name} raciType="VENDOR" />
             <button onClick={onEdit} className="p-2 text-gray-400 hover:text-blue-600 rounded-lg hover:bg-blue-50">
               <Edit2 className="w-4 h-4" />
             </button>

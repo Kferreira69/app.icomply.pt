@@ -1,11 +1,17 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
+import { organizationPeople } from '../common/utils/people';
 import { ApprovalEntityType, ApprovalDecision, ApprovalStatus } from '../generated/prisma/client';
 
 @Injectable()
 export class ApprovalsService {
   constructor(private prisma: PrismaService) {}
+
+  /** Who can be chosen as an approver */
+  listPeople(organizationId: string) {
+    return organizationPeople(this.prisma, organizationId);
+  }
 
   /** Create a new approval request with specified approvers */
   async create(
@@ -31,6 +37,10 @@ export class ApprovalsService {
     });
     if (users.length !== approverIds.length) throw new BadRequestException('Um ou mais aprovadores inválidos');
 
+    // more approvals than approvers could never be reached
+    const minimum = threshold === undefined || threshold === null ? 1 : intBetween(threshold, 1, 100, 'Mínimo de aprovações');
+    if (minimum > approverIds.length) throw new BadRequestException('O mínimo de aprovações não pode ser superior ao número de aprovadores');
+
     return this.prisma.approvalRequest.create({
       data: {
         entityType: oneOf(data.entityType, Object.values(ApprovalEntityType), 'Tipo'),
@@ -39,7 +49,7 @@ export class ApprovalsService {
         description: text(data.description),
         organizationId,
         requestedById,
-        threshold: threshold === undefined || threshold === null ? 1 : intBetween(threshold, 1, 100, 'Mínimo de aprovações'),
+        threshold: minimum,
         dueDate: date(data.dueDate, 'Data limite') ?? undefined,
         votes: {
           create: approverIds.map(approverId => ({ approverId })),

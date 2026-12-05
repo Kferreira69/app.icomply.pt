@@ -13,6 +13,14 @@ import { UserRole, RaciEntityType, RaciRole } from '../generated/prisma/client';
 export class RaciController {
   constructor(private service: RaciService) {}
 
+  /** GET /raci/people — who can be given a role */
+  @Get('people')
+  @Roles(UserRole.COMPLIANCE_MANAGER)
+  @ApiOperation({ summary: 'People who can be given a RACI role' })
+  listPeople(@CurrentUser('organizationId') orgId: string) {
+    return this.service.listPeople(orgId);
+  }
+
   /** GET /raci/entity/:type/:id — assignments for a specific entity */
   @Get('entity/:entityType/:entityId')
   @ApiOperation({ summary: 'Get RACI assignments for an entity' })

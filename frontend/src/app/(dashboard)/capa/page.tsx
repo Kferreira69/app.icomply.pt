@@ -9,6 +9,7 @@ import { usePdfExport } from '@/hooks/usePdfExport';
 import { cn, formatDate, getStatusColor, isOverdue, cleanFormData } from '@/lib/utils';
 import { useForm, type UseFormRegister } from 'react-hook-form';
 import { usePermissions } from '@/hooks/use-permissions';
+import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // Who is responsible and which finding the action answers.
 function CapaLinkFields({ register, capa, readOnly }: { register: UseFormRegister<any>; capa?: any; readOnly?: boolean }) {
@@ -317,6 +318,7 @@ export default function CapaPage() {
                           ))}
                         </select>
                       )}
+                      <RecordGovernanceButton entityId={c.id} entityName={c.title} approvalType="CAPA" raciType="CAPA" />
                       <button onClick={() => setEditingCapa(c)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={canWrite ? tCommon('edit') as string : t('viewCapa')}>
                         {canWrite ? <Pencil className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
