@@ -142,8 +142,8 @@ publicApi.interceptors.request.use((config) => {
 // ── Typed API helpers ────────────────────────────────────────
 
 export const authApi = {
-  login: (email: string, password: string) =>
-    api.post('/auth/login', { email, password }),
+  login: (email: string, password: string, totpCode?: string) =>
+    api.post('/auth/login', { email, password, ...(totpCode && { totpCode }) }),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
@@ -180,6 +180,7 @@ export const usersApi = {
   setPassword: (id: string, password: string) => api.post(`/users/${id}/set-password`, { password }),
   changePassword: (currentPassword: string, newPassword: string) => api.post('/users/me/change-password', { currentPassword, newPassword }),
   resendInvite: (id: string) => api.post(`/users/${id}/resend-invite`),
+  reset2FA: (id: string) => api.patch(`/users/${id}/reset-2fa`),
   uploadAvatar: (file: File) => {
     const form = new FormData();
     form.append('file', file);
