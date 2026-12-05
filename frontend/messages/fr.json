@@ -1983,7 +1983,8 @@
     "clear": "Effacer",
     "emptyTitle": "Aucune preuve enregistrée",
     "emptyDesc": "Ajoutez des preuves à l’appui de vos contrôles de conformité.",
-    "titlePlaceholder": "ex : Politique de sécurité v2.1"
+    "titlePlaceholder": "ex : Politique de sécurité v2.1",
+    "bulkFailed": "Impossible de modifier le statut des preuves sélectionnées."
   },
   "audits": {
     "project": "Projet",

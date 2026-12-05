@@ -474,6 +474,8 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Data inválida (use AAAA-MM-DD)': ['Invalid date (use YYYY-MM-DD)', 'Fecha no válida (use AAAA-MM-DD)', 'Date non valide (utilisez AAAA-MM-JJ)'],
   'O início do período é posterior ao fim': ['The period starts after it ends', 'El inicio del periodo es posterior al final', 'Le début de la période est postérieur à la fin'],
   'Agendamento não encontrado': ['Schedule not found', 'Programación no encontrada', 'Planification introuvable'],
+  'Selecione pelo menos uma evidência': ['Select at least one piece of evidence', 'Seleccione al menos una evidencia', 'Sélectionnez au moins une preuve'],
+  'Estado de evidência inválido': ['Invalid evidence status', 'Estado de evidencia no válido', 'Statut de preuve non valide'],
   // saved reports (Advanced Reporting add-on)
   'Disponível com o add-on Advanced Reporting.': ['Available with the Advanced Reporting add-on.', 'Disponible con el add-on Advanced Reporting.', 'Disponible avec le module Advanced Reporting.'],
   'Não tem acesso a um dos módulos deste relatório.': ['You do not have access to one of the modules of this report.', 'No tiene acceso a uno de los módulos de este informe.', 'Vous n’avez pas accès à l’un des modules de ce rapport.'],

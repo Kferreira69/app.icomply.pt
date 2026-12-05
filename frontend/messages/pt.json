@@ -1983,7 +1983,8 @@
     "clear": "Limpar",
     "emptyTitle": "Nenhuma evidência registada",
     "emptyDesc": "Adicione evidências para suportar os seus controlos de conformidade.",
-    "titlePlaceholder": "ex: Política de Segurança v2.1"
+    "titlePlaceholder": "ex: Política de Segurança v2.1",
+    "bulkFailed": "Não foi possível alterar o estado das evidências selecionadas."
   },
   "audits": {
     "project": "Projeto",
