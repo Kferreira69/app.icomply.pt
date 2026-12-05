@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.48': {
+    title: "Security hardening",
+    items: [[
+      "We have tightened the checks on the data sent when records are saved.",
+    ]],
+  },
   '2026.12.45': {
     title: "AI Act without repeated entries",
     items: [[
