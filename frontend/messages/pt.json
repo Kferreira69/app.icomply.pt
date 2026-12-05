@@ -8184,6 +8184,7 @@
     "gapCount": "{count} gap(s)",
     "fieldTitle": "Título *",
     "loadFailed": "Não foi possível carregar os dados.",
+    "tryAgain": "Tentar novamente",
     "gapsNoControls": "Ainda não há controlos para analisar",
     "gapsNoControlsDesc": "Adicione primeiro os controlos na biblioteca."
   },

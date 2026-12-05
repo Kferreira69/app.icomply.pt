@@ -8184,6 +8184,7 @@
     "gapCount": "{count, plural, one {# brecha} other {# brechas}}",
     "fieldTitle": "Título *",
     "loadFailed": "No se han podido cargar los datos.",
+    "tryAgain": "Volver a intentar",
     "gapsNoControls": "Todavía no hay controles que analizar",
     "gapsNoControlsDesc": "Añada primero los controles a la biblioteca."
   },

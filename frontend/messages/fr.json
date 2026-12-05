@@ -8184,6 +8184,7 @@
     "gapCount": "{count, plural, one {# écart} other {# écarts}}",
     "fieldTitle": "Titre *",
     "loadFailed": "Impossible de charger les données.",
+    "tryAgain": "Réessayer",
     "gapsNoControls": "Aucun contrôle à analyser pour le moment",
     "gapsNoControlsDesc": "Ajoutez d’abord les contrôles à la bibliothèque."
   },
