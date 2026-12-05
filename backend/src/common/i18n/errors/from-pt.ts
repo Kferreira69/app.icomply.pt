@@ -224,6 +224,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Disponível com o add-on DPIA Wizard.': ['Available with the DPIA Wizard add-on.', 'Disponible con el add-on DPIA Wizard.', 'Disponible avec le module DPIA Wizard.'],
   'Questionário de obrigatoriedade inválido': ['Invalid screening questionnaire', 'Cuestionario de obligatoriedad no válido', 'Questionnaire d’obligation non valide'],
   'Riscos: lista inválida': ['Risks: invalid list', 'Riesgos: lista no válida', 'Risques : liste non valide'],
+  'Mensagens: lista inválida': ['Messages: invalid list', 'Mensajes: lista no válida', 'Messages : liste non valide'],
   'Risco inválido': ['Invalid risk', 'Riesgo no válido', 'Risque non valide'],
   'Tarefa inválida': ['Invalid task', 'Tarea no válida', 'Tâche non valide'],
   'Disponível com o add-on DSAR Workflows.': ['Available with the DSAR Workflows add-on.', 'Disponible con el add-on DSAR Workflows.', 'Disponible avec le module DSAR Workflows.'],

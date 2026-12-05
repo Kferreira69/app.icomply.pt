@@ -9,6 +9,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { AiAssistantService } from './ai-assistant.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { chatMessages } from './chat-input';
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string; }
 interface ChatDto { messages: ChatMessage[]; currentModule?: string; }
@@ -47,7 +48,7 @@ export class AiAssistantController {
   @Post('chat')
   @RequireModule('aiAssistant', 2)
   async chat(@Request() req: any, @Body() body: ChatDto) {
-    const reply = await this.service.chat(req.user.organizationId, body.messages, body.currentModule);
+    const reply = await this.service.chat(req.user.organizationId, chatMessages(body?.messages), body?.currentModule);
     return { reply };
   }
 
