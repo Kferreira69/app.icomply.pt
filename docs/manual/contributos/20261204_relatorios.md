@@ -117,7 +117,8 @@ O painel executivo, o relatório de auditorias, constatações e CAPA, os separa
 **Passos**
 
 1. No menu, abra **Auditorias** e entre numa auditoria.
-2. Carregue em **Gerar relatório de auditoria**.
+2. Abra a secção **Ações do Auditor**.
+3. Carregue em **Gerar relatório de auditoria**.
 
 **Resultado esperado:** é descarregado um PDF dessa auditoria, com as constatações, a evidência, os prazos em atraso e o que foi feito em cada ação.
 
@@ -326,4 +327,4 @@ Os separadores **Sumário Executivo**, **Top Riscos**, **Por Framework**, **Iten
 1. Escolha o pack e carregue em **Reenviar pedido a quem falta**.
 2. Carregue em **Retirar o pedido de aprovação** e depois em **Retirar o pedido**.
 
-**Resultado esperado:** o reenvio indica o resultado do email; depois de retirar, o pack volta a **Rascunho**, as assinaturas já feitas são retiradas e pode ser alterado.
+**Resultado esperado:** o reenvio indica o resultado do email (se o pedido tiver acabado de ser enviado, o ecrã pede para aguardar uns minutos); depois de retirar, o pack volta a **Rascunho**, as assinaturas já feitas são retiradas e pode ser alterado.
