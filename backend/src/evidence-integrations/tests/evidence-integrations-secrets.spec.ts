@@ -14,7 +14,10 @@ const setup = () => {
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ ...stored, ...data })),
     },
   };
-  return { prisma, service: new EvidenceIntegrationsService(prisma as any) };
+  const env = { get: () => Buffer.alloc(32, 7).toString('base64') };
+  const service = new EvidenceIntegrationsService(prisma as any, env as any);
+  const reveal = (config: any) => (service as any).reveal(config, 'org-1');
+  return { prisma, service, reveal };
 };
 
 const shown = { region: 'eu-west-1', accessKeyId: 'AKIA-EXAMPLE', secretAccessKey: SECRET_MASK, extra: SECRET_MASK };
@@ -34,17 +37,17 @@ describe('Stored credentials never leave the service', () => {
   });
 
   it('keeps the stored secret when the form sends the mask back', async () => {
-    const { prisma, service } = setup();
+    const { prisma, service, reveal } = setup();
     await service.update('i1', 'org-1', { config: { ...shown, region: 'eu-central-1' } });
-    expect(prisma.evidenceIntegration.update.mock.calls[0][0].data.config).toEqual({
+    expect(reveal(prisma.evidenceIntegration.update.mock.calls[0][0].data.config)).toEqual({
       region: 'eu-central-1', accessKeyId: 'AKIA-EXAMPLE', secretAccessKey: 'stored-secret', extra: 'also-secret',
     });
   });
 
   it('replaces it when a new one is typed', async () => {
-    const { prisma, service } = setup();
+    const { prisma, service, reveal } = setup();
     await service.update('i1', 'org-1', { config: { ...shown, secretAccessKey: 'new-secret' } });
-    expect(prisma.evidenceIntegration.update.mock.calls[0][0].data.config.secretAccessKey).toBe('new-secret');
+    expect(reveal(prisma.evidenceIntegration.update.mock.calls[0][0].data.config).secretAccessKey).toBe('new-secret');
   });
 
   it('does not carry a secret over to another provider', async () => {

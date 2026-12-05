@@ -1,4 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { open, parseEncryptionKey, seal } from '../common/crypto/secret-box';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { EvidenceProvider, SyncStatus, EvidenceStatus } from '../generated/prisma/client';
 import { CreateIntegrationDto } from './dto/create-integration.dto';
@@ -13,6 +15,9 @@ export const SECRET_MASK = '•'.repeat(8);
 
 // Only these configuration keys are shown; every other one is treated as a secret.
 const VISIBLE_CONFIG_KEYS = ['org', 'limit', 'region', 'trailArn', 'tenantId', 'clientId', 'projectId', 'url', 'accessKeyId'];
+
+// Marks a stored value as encrypted. Values saved before encryption have no mark and are read as they are.
+const SEALED = 'enc:';
 
 function masked<T extends { config?: unknown }>(integration: T): T {
   const config = integration?.config;
@@ -34,7 +39,31 @@ function withStoredSecrets(incoming: Record<string, any>, stored: Record<string,
 export class EvidenceIntegrationsService {
   private readonly gcpProvider = new GcpAuditProvider();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly env: ConfigService) {}
+
+  // ── Secrets at rest ─────────────────────────────────────────────
+
+  private encryptionKey(): Buffer {
+    const key = parseEncryptionKey(this.env.get<string>('APP_ENCRYPTION_KEY'));
+    if (!key) throw new ServiceUnavailableException('APP_ENCRYPTION_KEY em falta');
+    return key;
+  }
+
+  /** The configuration as it is written: every secret value encrypted for this organisation. */
+  private protect(config: Record<string, any>, organizationId: string): Record<string, any> {
+    return Object.fromEntries(Object.entries(config).map(([name, value]) => {
+      if (VISIBLE_CONFIG_KEYS.includes(name) || value === '' || value === null || value === undefined) return [name, value];
+      return [name, SEALED + seal(this.encryptionKey(), JSON.stringify(value), organizationId)];
+    }));
+  }
+
+  /** The configuration as the providers need it. */
+  private reveal(config: Record<string, any>, organizationId: string): Record<string, any> {
+    return Object.fromEntries(Object.entries(config).map(([name, value]) => {
+      if (VISIBLE_CONFIG_KEYS.includes(name) || typeof value !== 'string' || !value.startsWith(SEALED)) return [name, value];
+      return [name, JSON.parse(open(this.encryptionKey(), value.slice(SEALED.length), organizationId))];
+    }));
+  }
 
   // ── CRUD ────────────────────────────────────────────────────────
 
@@ -44,7 +73,7 @@ export class EvidenceIntegrationsService {
         organizationId,
         name: dto.name,
         provider: dto.provider,
-        config: withStoredSecrets(dto.config, {}),
+        config: this.protect(withStoredSecrets(dto.config, {}), organizationId),
         description: dto.description,
         isActive: dto.isActive ?? true,
       },
@@ -90,12 +119,16 @@ export class EvidenceIntegrationsService {
     const stored = dto.provider === undefined || dto.provider === current.provider
       ? ((current.config ?? {}) as Record<string, any>)
       : {};
+    // Saving encrypts every secret, including one that was still stored in plain text.
+    const config = dto.config === undefined
+      ? undefined
+      : this.protect(withStoredSecrets(dto.config, this.reveal(stored, organizationId)), organizationId);
     return masked(await this.prisma.evidenceIntegration.update({
       where: { id },
       data: {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.provider !== undefined && { provider: dto.provider }),
-        ...(dto.config !== undefined && { config: withStoredSecrets(dto.config, stored) }),
+        ...(config !== undefined && { config }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       },
@@ -134,7 +167,7 @@ export class EvidenceIntegrationsService {
     try {
       evidenceItems = await this.fetchFromProvider(
         integration.provider,
-        integration.config as Record<string, any>,
+        this.reveal((integration.config ?? {}) as Record<string, any>, organizationId),
       );
     } catch (err: any) {
       error = err?.message ?? 'Unknown error during provider fetch';
