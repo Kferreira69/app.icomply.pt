@@ -88,6 +88,14 @@ export class AuthService {
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
     const user = await this.validateUser(dto.email, dto.password);
 
+    // With 2FA on, the password alone opens no session: no token is issued until the code is right.
+    if (user.totpEnabled && user.totpSecret) {
+      if (!dto.totpCode) return { mfaRequired: true as const };
+      if (!authenticator.verify({ token: dto.totpCode, secret: user.totpSecret })) {
+        throw new UnauthorizedException('Código 2FA inválido');
+      }
+    }
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date(), status: 'ACTIVE' },

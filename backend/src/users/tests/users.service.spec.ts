@@ -93,3 +93,24 @@ describe('UsersService suspend', () => {
     });
   });
 });
+
+describe('UsersService reset 2FA', () => {
+  it('turns it off for a user of the organisation and records who did it', async () => {
+    const { service, prisma } = make();
+    prisma.user.update.mockResolvedValue({ email: 'a@example.com' });
+    await service.reset2FA('u2', ORG, 'admin-1', 'ADMIN' as any);
+    expect(prisma.user.update.mock.calls[0][0].data).toEqual({ totpEnabled: false, totpSecret: null, totpVerifiedAt: null });
+    expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ action: 'USER_2FA_RESET', userId: 'admin-1', entityId: 'u2' });
+  });
+
+  it('refuses oneself, a higher role and another organisation', async () => {
+    const own = make();
+    await expect(own.service.reset2FA('admin-1', ORG, 'admin-1', 'ADMIN' as any)).rejects.toBeInstanceOf(ForbiddenException);
+    const higher = make({ id: 'u2', role: 'SUPER_ADMIN', organizationId: ORG });
+    await expect(higher.service.reset2FA('u2', ORG, 'admin-1', 'ADMIN' as any)).rejects.toBeInstanceOf(ForbiddenException);
+    const foreign = make();
+    foreign.prisma.user.findFirst.mockResolvedValue(null);
+    await expect(foreign.service.reset2FA('u9', ORG, 'admin-1', 'ADMIN' as any)).rejects.toBeInstanceOf(NotFoundException);
+    for (const { prisma } of [own, higher, foreign]) expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+});

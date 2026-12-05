@@ -39,7 +39,7 @@ describe('Login response', () => {
   it('carries no secret column of the user', async () => {
     const { service } = setup({
       id: 'u1', email: 'a@example.com', status: 'ACTIVE', organizationId: 'org-1', role: 'VIEWER',
-      passwordHash: 'h', totpSecret: 'S', totpEnabled: true, inviteToken: 'i', inviteExpiresAt: new Date(),
+      passwordHash: 'h', totpSecret: 'S', totpEnabled: false, inviteToken: 'i', inviteExpiresAt: new Date(),
       passwordResetToken: 'r', passwordResetExpiresAt: new Date(), organization: { id: 'org-1' },
     });
     jest.spyOn(service as any, 'verifyPassword').mockResolvedValue(true);
