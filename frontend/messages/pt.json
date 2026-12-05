@@ -4361,7 +4361,8 @@
       "download": "Descarregar cópia",
       "confirm": "{count, plural, one {Importar # registo para a organização {organization}?} other {Importar # registos para a organização {organization}?}}",
       "done": "{imported, plural, =0 {Nenhum registo importado} one {# registo importado} other {# registos importados}}",
-      "failed": "{count, plural, one {# registo não pôde ser importado e continua neste browser:} other {# registos não puderam ser importados e continuam neste browser:}}"
+      "failed": "{count, plural, one {# registo não pôde ser importado e continua neste browser:} other {# registos não puderam ser importados e continuam neste browser:}}",
+      "readOnly": "Estes registos não estão na plataforma e a sua conta não permite importá-los. Peça a quem tenha permissão de escrita nesta organização que o faça neste browser."
     }
   },
   "soc2": {

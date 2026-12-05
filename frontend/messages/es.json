@@ -4361,7 +4361,8 @@
       "download": "Descargar copia",
       "confirm": "{count, plural, one {¿Importar # registro a la organización {organization}?} other {¿Importar # registros a la organización {organization}?}}",
       "done": "{imported, plural, =0 {No se ha importado ningún registro} one {# registro importado} other {# registros importados}}",
-      "failed": "{count, plural, one {# registro no se ha podido importar y sigue en este navegador:} other {# registros no se han podido importar y siguen en este navegador:}}"
+      "failed": "{count, plural, one {# registro no se ha podido importar y sigue en este navegador:} other {# registros no se han podido importar y siguen en este navegador:}}",
+      "readOnly": "Estos registros no están en la plataforma y su cuenta no permite importarlos. Pida a alguien con permiso de escritura en esta organización que lo haga en este navegador."
     }
   },
   "soc2": {

@@ -4361,7 +4361,8 @@
       "download": "Download a copy",
       "confirm": "{count, plural, one {Import # record into the organisation {organization}?} other {Import # records into the organisation {organization}?}}",
       "done": "{imported, plural, =0 {No record imported} one {# record imported} other {# records imported}}",
-      "failed": "{count, plural, one {# record could not be imported and is still in this browser:} other {# records could not be imported and are still in this browser:}}"
+      "failed": "{count, plural, one {# record could not be imported and is still in this browser:} other {# records could not be imported and are still in this browser:}}",
+      "readOnly": "These records are not in the platform and your account cannot import them. Ask someone with write access in this organisation to do it in this browser."
     }
   },
   "soc2": {

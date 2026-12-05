@@ -47,7 +47,7 @@ export function LocalRecordsImport({ register, canWrite }: { register: Iso27701R
     setPending(readLocalRecords(register));
   }, [register]);
 
-  if (!user || !canWrite || (pending.length === 0 && !result)) return null;
+  if (!user || (pending.length === 0 && !result)) return null;
 
   const organization = user.organization?.name ?? '';
 
@@ -87,14 +87,16 @@ export function LocalRecordsImport({ register, canWrite }: { register: Iso27701R
             <HardDrive className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="text-sm font-bold text-amber-900">{t('title', { count: pending.length })}</p>
-              <p className="text-sm text-amber-800">{t('explanation')}</p>
+              <p className="text-sm text-amber-800">{canWrite ? t('explanation') : t('readOnly')}</p>
             </div>
           </div>
-          <label className="flex items-start gap-2 pl-8 text-sm text-amber-900 cursor-pointer">
-            <input type="checkbox" className="mt-0.5 rounded" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-            {t('statement', { organization })}
-          </label>
-          {confirmed && (
+          {canWrite && (
+            <label className="flex items-start gap-2 pl-8 text-sm text-amber-900 cursor-pointer">
+              <input type="checkbox" className="mt-0.5 rounded" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+              {t('statement', { organization })}
+            </label>
+          )}
+          {canWrite && confirmed && (
             <>
               <ul className="text-xs text-amber-900 space-y-0.5 max-h-32 overflow-y-auto pl-12 list-disc">
                 {pending.map(r => <li key={r.id}>{nameOf(r)}</li>)}
