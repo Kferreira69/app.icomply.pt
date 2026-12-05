@@ -393,12 +393,8 @@ const text: HelpKbText = {
           body: 'Es un perfil solo para atender solicitudes de soporte: ve todas las solicitudes, responde, escribe notas internas y asigna/cierra solicitudes, pero no tiene acceso a ningún módulo de la plataforma ni a los datos de los clientes fuera de las solicitudes. Solo un superadministrador de la plataforma puede crearlo (Configuración → Usuarios → Invitar → Agente de Soporte), y solo funciona en la organización de la plataforma — un usuario creado en otra organización con este perfil no ve solicitudes de nadie.',
         },
         {
-          title: 'Cómo configurar el SSO (Single Sign-On)',
-          body: 'En Configuración → Seguridad → SSO, configure la integración con su proveedor de identidad (Azure AD, Google Workspace, Okta). Necesita: Client ID, Client Secret y la URL de discovery del IdP. Después de guardar, los usuarios de la organización pueden autenticarse con sus credenciales corporativas. El SSO está disponible en los planes Professional y Enterprise.',
-        },
-        {
           title: 'Cómo activar la autenticación de dos factores (2FA)',
-          body: 'En Configuración → Seguridad → Autenticación, active "Exigir 2FA a todos los usuarios". Los usuarios reciben un correo con instrucciones para configurar un autenticador TOTP (Google Authenticator, Authy, 1Password). Los administradores pueden forzar la activación y ver qué usuarios aún no han configurado el 2FA.',
+          body: 'Cada persona activa la suya en Configuración → Seguridad, con una aplicación autenticadora (Google Authenticator, Authy, 1Password). A partir de entonces, el inicio de sesión pide el código de 6 dígitos. Si alguien pierde la aplicación, un administrador la restablece en Configuración → Usuarios → Restablecer 2FA.',
         },
         {
           title: 'Cómo personalizar el Trust Center público',

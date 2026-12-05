@@ -6500,22 +6500,10 @@
     "noDpa": "no DPA recorded"
   },
   "ssoPage": {
-    "genericSaml": "SAML 2.0 (Generic)",
-    "anySaml": "Any SAML 2.0 IdP",
-    "anyOidc": "Any OpenID Connect IdP",
-    "subtitle": "Set up centralised sign-in with your Identity Provider",
-    "activeBadge": "Active — {provider}",
-    "selectProvider": "Select Identity Provider",
-    "configuration": "Configuration",
-    "alreadySaved": "Already saved ({clientId}). Leave blank to keep it.",
-    "domain": "Domain",
-    "domainPlaceholder": "company.com",
-    "metadata": "Metadata URL or XML",
-    "test": "Test connection",
-    "enable": "Enable SSO",
-    "disable": "Disable",
-    "redirectNote": "<strong>Redirect URL</strong> to configure in your IdP:",
-    "replaces": "SSO replaces email/password sign-in — users are redirected to your IdP."
+    "unavailableTitle": "Signing in with SSO is not available yet",
+    "unavailableBody": "Users sign in with email and password and can turn on two-factor authentication under Security. When SSO becomes available, we will announce it in What's new.",
+    "savedNotUsed": "There is a saved SSO configuration. It is not used to sign in.",
+    "disable": "Disable"
   },
   "rolesPage": {
     "module": {

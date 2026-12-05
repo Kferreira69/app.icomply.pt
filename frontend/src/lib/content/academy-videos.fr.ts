@@ -97,8 +97,8 @@ const text: AcademyText = {
     },
     v18: {
       title: 'Gestion des utilisateurs, rôles et autorisations',
-      description: 'Créer des utilisateurs, définir des rôles (RBAC), gérer les invitations et configurer le SSO.',
-      topics: ['RBAC', 'Invitations', 'SSO'],
+      description: 'Créer des utilisateurs, définir des rôles (RBAC), gérer les invitations.',
+      topics: ['RBAC', 'Invitations'],
     },
     v19: {
       title: 'Veille réglementaire — Suivre les évolutions de la réglementation',

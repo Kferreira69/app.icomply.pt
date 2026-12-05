@@ -393,12 +393,12 @@ const text: HelpKbText = {
           body: 'It is a profile only for handling support requests: it sees all requests, replies, writes internal notes and assigns/closes requests, but has no access to any platform module or to customer data outside the requests. Only a platform super administrator can create it (Settings → Users → Invite → Support Agent), and it only works in the platform organisation — a user created in another organisation with this profile sees nobody\'s requests.',
         },
         {
-          title: 'How to configure SSO (Single Sign-On)',
-          body: 'In Settings → Security → SSO, set up the integration with your Identity Provider (Azure AD, Google Workspace, Okta). You need: Client ID, Client Secret and the IdP discovery URL. After saving, users in the organisation can authenticate with their corporate credentials. SSO is available on the Professional and Enterprise plans.',
+          title: 'SSO (Single Sign-On)',
+          body: 'Signing in with SSO is not available yet. Users sign in with email and password and can turn on two-factor authentication under Settings → Security.',
         },
         {
           title: 'How to enable two-factor authentication (2FA)',
-          body: 'In Settings → Security → Authentication, enable "Require 2FA for all users". Users receive an email with instructions to set up a TOTP authenticator (Google Authenticator, Authy, 1Password). Administrators can force activation and see which users have not yet set up 2FA.',
+          body: 'Each person turns on their own under Settings → Security, with an authenticator app (Google Authenticator, Authy, 1Password). From then on, signing in asks for the 6-digit code. If someone loses the app, an administrator resets it under Settings → Users → Reset 2FA.',
         },
         {
           title: 'How to customise the public Trust Center',

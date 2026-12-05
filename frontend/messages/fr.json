@@ -6500,22 +6500,10 @@
     "noDpa": "aucun DPA enregistré"
   },
   "ssoPage": {
-    "genericSaml": "SAML 2.0 (générique)",
-    "anySaml": "Tout IdP SAML 2.0",
-    "anyOidc": "Tout IdP OpenID Connect",
-    "subtitle": "Configurez la connexion centralisée avec votre fournisseur d’identité",
-    "activeBadge": "Actif — {provider}",
-    "selectProvider": "Choisir le fournisseur d’identité",
-    "configuration": "Configuration",
-    "alreadySaved": "Déjà enregistré ({clientId}). Laissez vide pour le conserver.",
-    "domain": "Domaine",
-    "domainPlaceholder": "entreprise.com",
-    "metadata": "URL des métadonnées ou XML",
-    "test": "Tester la connexion",
-    "enable": "Activer le SSO",
-    "disable": "Désactiver",
-    "redirectNote": "<strong>URL de redirection</strong> à configurer dans votre IdP :",
-    "replaces": "Le SSO remplace la connexion par e-mail/mot de passe : les utilisateurs sont redirigés vers votre IdP."
+    "unavailableTitle": "La connexion par SSO n’est pas encore disponible",
+    "unavailableBody": "Les utilisateurs se connectent avec e-mail et mot de passe et peuvent activer l’authentification à deux facteurs dans Sécurité. Lorsque le SSO sera disponible, nous l’annoncerons dans les Nouveautés.",
+    "savedNotUsed": "Une configuration SSO est enregistrée. Elle n’est pas utilisée pour la connexion.",
+    "disable": "Désactiver"
   },
   "rolesPage": {
     "module": {
