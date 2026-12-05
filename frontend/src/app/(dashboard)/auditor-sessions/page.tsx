@@ -679,7 +679,11 @@ export default function AuditorSessionsPage() {
 
   const createMutation = useMutation({
     mutationFn: (d: any) => auditorPortalApi.createSession(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['auditor-sessions'] }); setShowNew(false); },
+    onSuccess: ({ data }) => {
+      qc.invalidateQueries({ queryKey: ['auditor-sessions'] });
+      setShowNew(false);
+      if (data?.emailSent === false) alert(t('inviteNotSent'));
+    },
   });
 
   const deactivateMutation = useMutation({
@@ -689,7 +693,8 @@ export default function AuditorSessionsPage() {
 
   const resendMutation = useMutation({
     mutationFn: (id: string) => auditorPortalApi.resendInvite(id),
-    onSuccess: () => alert(t('inviteResent')),
+    onSuccess: ({ data }) => alert(t(data?.emailSent === false ? 'inviteNotSent' : 'inviteResent')),
+    onError: () => alert(t('inviteNotSent')),
   });
 
   const selectedSession = (sessions as any[]).find((s: any) => s.id === selected?.id);

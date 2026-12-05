@@ -7845,6 +7845,7 @@
     "copyLink": "Copier le lien",
     "resendInvite": "Renvoyer l’e-mail d’invitation",
     "inviteResent": "Invitation renvoyée !",
+    "inviteNotSent": "L’e-mail n’a pas été envoyé. L’accès est actif : utilisez « Copier le lien » et envoyez le lien à l’auditeur.",
     "pendingRequests": "{count, plural, one {# demande sans réponse} other {# demandes sans réponse}}",
     "newTitle": "Créer un accès auditeur",
     "auditorName": "Nom de l’auditeur *",

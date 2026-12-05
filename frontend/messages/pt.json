@@ -7845,6 +7845,7 @@
     "copyLink": "Copiar link",
     "resendInvite": "Reenviar email de convite",
     "inviteResent": "Convite reenviado!",
+    "inviteNotSent": "O email não foi enviado. O acesso está ativo: use «Copiar link» e envie a ligação ao auditor.",
     "pendingRequests": "{count, plural, one {# pedido por responder} other {# pedidos por responder}}",
     "newTitle": "Criar Acesso de Auditor",
     "auditorName": "Nome do auditor *",

@@ -7845,6 +7845,7 @@
     "copyLink": "Copy link",
     "resendInvite": "Resend invitation email",
     "inviteResent": "Invitation resent!",
+    "inviteNotSent": "The email was not sent. The access is active: use “Copy link” and send the link to the auditor.",
     "pendingRequests": "{count, plural, one {# unanswered request} other {# unanswered requests}}",
     "newTitle": "Create Auditor Access",
     "auditorName": "Auditor name *",
