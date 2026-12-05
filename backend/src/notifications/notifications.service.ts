@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { CATEGORY_TYPES, NotificationCategory } from './notification-category';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { MailService } from '../common/mail/mail.service';
+import { escapeHtml, MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { NotificationType } from '../generated/prisma/client';
 
@@ -45,7 +45,8 @@ export class NotificationsService {
     if (dto.sendEmail) {
       const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
       if (user) {
-        await this.mail.sendNotification(user.email, dto.title, dto.message);
+        // The message is plain text that may carry what people typed (titles, names): the email is HTML.
+        await this.mail.sendNotification(user.email, dto.title, escapeHtml(dto.message ?? '').replace(/\n/g, '<br>'));
         await this.prisma.notification.update({
           where: { id: notification.id },
           data: { emailSent: true },

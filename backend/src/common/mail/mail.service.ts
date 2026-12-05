@@ -6,7 +6,7 @@ import * as nodemailer from 'nodemailer';
 let sgMail: any = null;
 try { sgMail = require('@sendgrid/mail'); } catch {}
 
-const escapeHtml = (s: string): string =>
+export const escapeHtml = (s: string): string =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 @Injectable()
@@ -155,8 +155,8 @@ export class MailService {
     const inviteUrl = `${this.frontendUrl}/accept-invite?token=${token}`;
     await this.send(email, `Convite para ${orgName} — iComply`, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #1a56db;">Foi convidado para ${orgName}</h2>
-        <p><strong>${invitedBy}</strong> convidou-o para a plataforma iComply.</p>
+        <h2 style="color: #1a56db;">Foi convidado para ${escapeHtml(orgName)}</h2>
+        <p><strong>${escapeHtml(invitedBy)}</strong> convidou-o para a plataforma iComply.</p>
         <p>Clique no botão abaixo para criar a sua conta e começar:</p>
         <p style="margin: 24px 0;">
           <a href="${inviteUrl}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
@@ -213,10 +213,11 @@ export class MailService {
     return `${this.frontendUrl}${path}`;
   }
 
+  /** `title` is plain text. `message` is HTML: the caller escapes whatever a person typed. */
   async sendNotification(email: string, title: string, message: string): Promise<void> {
     await this.send(email, `${title} — iComply`, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #1a56db;">${title}</h2>
+        <h2 style="color: #1a56db;">${escapeHtml(title)}</h2>
         <p>${message}</p>
         <p style="margin: 24px 0;">
           <a href="${this.frontendUrl}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
@@ -276,8 +277,8 @@ export class MailService {
     await this.send(email, `[iComply] Resumo semanal de conformidade — ${orgName}`, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #1a56db;">Resumo Semanal de Conformidade</h2>
-        <p>Olá ${firstName},</p>
-        <p>Aqui está o resumo semanal de conformidade para <strong>${orgName}</strong>:</p>
+        <p>Olá ${escapeHtml(firstName)},</p>
+        <p>Aqui está o resumo semanal de conformidade para <strong>${escapeHtml(orgName)}</strong>:</p>
         <ul style="line-height: 2;">${items || '<li>Sem itens pendentes — boa conformidade! ✅</li>'}</ul>
         <p style="margin: 24px 0;">
           <a href="${this.frontendUrl}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
@@ -332,8 +333,8 @@ export class MailService {
     await this.send(email, `Convite para Portal de Auditoria — ${orgName}`, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #1a56db;">Acesso ao Portal de Auditoria</h2>
-        <p>Olá <strong>${auditorName}</strong>,</p>
-        <p>A <strong>${orgName}</strong> partilhou consigo acesso ao portal de auditoria iComply.</p>
+        <p>Olá <strong>${escapeHtml(auditorName)}</strong>,</p>
+        <p>A <strong>${escapeHtml(orgName)}</strong> partilhou consigo acesso ao portal de auditoria iComply.</p>
         <div style="background: #f0f9ff; border-left: 4px solid #1a56db; padding: 12px; margin: 20px 0;">
           <p style="margin:0; color:#1a56db; font-size:14px;">Acesso válido até: <strong>${expiresAt.toLocaleDateString('pt-PT')}</strong></p>
         </div>
@@ -366,7 +367,7 @@ export class MailService {
   async sendWelcome(email: string, firstName: string): Promise<void> {
     await this.send(email, 'Bem-vindo ao iComply!', `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #1a56db;">Bem-vindo, ${firstName}!</h2>
+        <h2 style="color: #1a56db;">Bem-vindo, ${escapeHtml(firstName)}!</h2>
         <p>A sua conta iComply está activa. Pode agora iniciar sessão e começar a gerir a conformidade da sua organização.</p>
         <p style="margin: 24px 0;">
           <a href="${this.frontendUrl}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
