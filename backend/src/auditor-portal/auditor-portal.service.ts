@@ -10,12 +10,14 @@ export class AuditorPortalService {
 
   // ── Management (authenticated) ────────────────────────────────
 
-  async listSessions(organizationId: string) {
-    return (this.prisma as any).auditorSession.findMany({
+  /** The token is the access itself: only who can manage accesses gets it back. */
+  async listSessions(organizationId: string, canManage: boolean) {
+    const sessions = await (this.prisma as any).auditorSession.findMany({
       where: { organizationId },
       include: { requests: { orderBy: { createdAt: 'desc' }, take: 3 } },
       orderBy: { createdAt: 'desc' },
     });
+    return canManage ? sessions : sessions.map(({ token: _token, ...session }: any) => session);
   }
 
   async createSession(organizationId: string, userId: string, dto: any) {
