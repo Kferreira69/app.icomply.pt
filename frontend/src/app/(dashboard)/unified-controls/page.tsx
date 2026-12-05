@@ -642,8 +642,8 @@ function MatrizTab() {
 
   for (const c of list) {
     const domain = c.domain ?? 'OTHER';
-    for (const m of (c.frameworkMappings ?? [])) {
-      const fw = m.split(':')[0];
+    // Several clauses of one framework are still one control.
+    for (const fw of new Set<string>((c.frameworkMappings ?? []).map((m: string) => m.split(':')[0]))) {
       if (!matrix[domain]) matrix[domain] = {};
       if (!matrix[domain][fw]) matrix[domain][fw] = { total: 0, implemented: 0 };
       matrix[domain][fw].total++;

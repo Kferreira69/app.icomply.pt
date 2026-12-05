@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.51',
+    date: '2026-12-05',
+    title: 'Contagem por referencial corrigida',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'A matriz de cobertura e a análise de lacunas passam a contar controlos: um controlo com várias cláusulas do mesmo referencial conta uma só vez.',
+          'Em cada lacuna, o número de exposição regulatória indica agora quantos referenciais são afetados.',
+          'A matriz por categoria dos Controlos Unificados usa a mesma contagem.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.50',
     date: '2026-12-05',
     title: 'Código de dois fatores ao iniciar sessão',
