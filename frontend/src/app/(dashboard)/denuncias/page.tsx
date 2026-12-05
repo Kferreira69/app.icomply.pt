@@ -1460,7 +1460,8 @@ function MenacTab() {
               a.download = `menac-${year}.json`;
               a.click();
             }}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+            disabled={!data}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-60"
           >
             {t('exportJson')}
           </button>

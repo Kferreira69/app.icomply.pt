@@ -14,7 +14,8 @@ function make() {
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) },
     finding: { findFirst: jest.fn().mockResolvedValue({ id: 'f1' }) },
   };
-  return { service: new CapaService(prisma), prisma };
+  const permissions: any = { getUserPermissions: jest.fn().mockResolvedValue({ capa: 2, audits: 2 }) };
+  return { service: new CapaService(prisma, permissions), prisma, permissions };
 }
 
 describe('CapaService input handling', () => {
@@ -103,6 +104,36 @@ describe('CapaService input handling', () => {
       expect(data.dueDate).toBeInstanceOf(Date);
       expect(data.assigneeId).toBeNull();
       expect(data.status).toBe('IN_PROGRESS');
+    });
+  });
+});
+
+describe('CapaService form options and clearing fields', () => {
+  it('offers only the organisation\'s active people (no support agents) and its findings', async () => {
+    const { service, prisma } = make();
+    prisma.user.findMany = jest.fn().mockResolvedValue([{ id: 'u2' }]);
+    prisma.finding.findMany = jest.fn().mockResolvedValue([{ id: 'f1' }]);
+    await expect(service.options('u1', ORG)).resolves.toEqual({ assignees: [{ id: 'u2' }], findings: [{ id: 'f1' }] });
+    expect(prisma.user.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG, status: 'ACTIVE', role: { not: 'SUPPORT' } });
+    expect(prisma.user.findMany.mock.calls[0][0].select).toEqual({ id: true, firstName: true, lastName: true });
+    expect(prisma.finding.findMany.mock.calls[0][0].where).toEqual({ audit: { organizationId: ORG } });
+  });
+
+  it('keeps the findings from someone without access to audits', async () => {
+    const { service, prisma, permissions } = make();
+    permissions.getUserPermissions.mockResolvedValue({ capa: 2, audits: 0 });
+    prisma.user.findMany = jest.fn().mockResolvedValue([]);
+    prisma.finding.findMany = jest.fn();
+    await expect(service.options('u1', ORG)).resolves.toEqual({ assignees: [], findings: [] });
+    expect(prisma.finding.findMany).not.toHaveBeenCalled();
+  });
+
+  it('empties the optional fields sent as null', async () => {
+    const { service, prisma } = make();
+    prisma.capa.findFirst.mockResolvedValue({ id: 'c1', status: 'OPEN' });
+    await service.update('c1', ORG, { rootCause: null, correctiveAction: null, preventiveAction: null, dueDate: null, assigneeId: null, findingId: null });
+    expect(prisma.capa.update.mock.calls[0][0].data).toEqual({
+      rootCause: null, correctiveAction: null, preventiveAction: null, dueDate: null, assigneeId: null, findingId: null,
     });
   });
 });

@@ -18,6 +18,33 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.54',
+    date: '2026-12-05',
+    title: 'Auditorias, Recursos Humanos, Notificações, importação Excel e sessões',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Em Auditorias, a checklist exportada passa a dizer o mesmo que o ecrã e o PDF exportado tem a data do dia.',
+          'Nas ações corretivas (CAPA) é possível escolher o responsável e a constatação, e quem só tem leitura consulta sem alterar.',
+          'No Portal de Auditoria, os pedidos de documentação passam a preparar um email no seu programa de correio, em vez de indicarem um envio que não acontecia, e os pedidos do auditor podem ser lidos e respondidos.',
+          'Em Recursos Humanos, o botão de novo contrato abre o formulário e a formação guarda colaborador, estado, conclusão, validade e certificado.',
+          'A página de Notificações volta a mostrar as notificações, com separadores por assunto e «Carregar mais».',
+          'No Canal de Denúncias, o relatório anual e a tendência mensal voltam a carregar.',
+          'Na importação Excel, os modelos descarregam, e o histórico mostra cada importação com o estado e o número de linhas.',
+          'Abrir pelo endereço uma página de um plano superior passa a mostrar o aviso do plano, como já acontecia no menu.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: [
+          'Com «Lembrar-me», a sessão dura os 30 dias indicados no ecrã. Sair e mudar a palavra-passe encerram a renovação das sessões.',
+          'Reforçada a proteção das credenciais das integrações, dos emails e das áreas reservadas a quem gere a plataforma.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.53',
     date: '2026-12-05',
     title: 'Acessos de auditores, chaves de integrações e código de dois fatores',

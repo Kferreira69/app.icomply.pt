@@ -99,7 +99,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           // Import lazily to avoid circular dep at module load time
           const { authApi } = await import('@/lib/api');
-          await authApi.logout();
+          await authApi.logout(get().refreshToken);
         } catch {
           // Best-effort — clear local state regardless
         } finally {

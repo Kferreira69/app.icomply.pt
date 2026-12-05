@@ -17,6 +17,7 @@ import {
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
+import { withoutUserSecrets } from '../common/security/user-secrets';
 
 // ── Module catalogue ─────────────────────────────────────────
 
@@ -301,7 +302,7 @@ export class LicensingService {
       await this.mail.sendInvite(adminUser.email, inviteToken, dto.adminFirstName || adminUser.email, org.name);
     }
 
-    return { org, license, adminUser };
+    return { org, license, adminUser: adminUser && withoutUserSecrets(adminUser) };
   }
 
   // ── Invite user to any org (backoffice) ──────────────────────
@@ -330,7 +331,7 @@ export class LicensingService {
     });
 
     await this.mail.sendInvite(user.email, inviteToken, dto.firstName || user.email, org.name);
-    return user;
+    return withoutUserSecrets(user);
   }
 
   // ── List users of an org (backoffice) ────────────────────────

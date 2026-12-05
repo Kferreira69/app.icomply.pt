@@ -13,6 +13,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { Prisma, UserRole } from '../generated/prisma/client';
 import { hashPassword, verifyPassword } from '../common/security/password';
 import { v4 as uuid } from 'uuid';
+import { withoutUserSecrets } from '../common/security/user-secrets';
 
 @Injectable()
 export class UsersService {
@@ -74,8 +75,7 @@ export class UsersService {
       user.organization.name,
     );
 
-    const { organization, ...safeUser } = user as any;
-    return safeUser;
+    return withoutUserSecrets(user);
   }
 
   async findAll(organizationId: string, page = 1, limit = 20, search?: string) {
@@ -372,8 +372,7 @@ export class UsersService {
       updated.organization.name,
     );
 
-    const { organization, passwordHash, ...safe } = updated as any;
-    return safe;
+    return withoutUserSecrets(updated);
   }
 
   async uploadAvatar(userId: string, file: Express.Multer.File): Promise<{ avatarUrl: string }> {

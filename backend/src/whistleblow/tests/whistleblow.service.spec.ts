@@ -253,3 +253,23 @@ describe('WhistleblowService', () => {
     });
   });
 });
+
+describe('annual report', () => {
+  it('counts the entries of each month of the year asked for', async () => {
+    const { service, prisma } = make();
+    prisma.whistleblowReport.count.mockResolvedValue(3);
+    prisma.whistleblowReport.groupBy = jest.fn().mockResolvedValue([]);
+    prisma.whistleblowReport.findMany = jest.fn().mockResolvedValue(
+      ['2026-11-30T23:30:00Z', '2026-01-01T00:00:00Z', '2026-11-02T10:00:00Z'].map((d) => ({ createdAt: new Date(d) })),
+    );
+    prisma.whistleblowTraining.findMany = jest.fn().mockResolvedValue([]);
+
+    const result = await service.getMenacReport(ORG, 2026);
+
+    expect(result.byMonth).toEqual([{ month: 1, count: 1 }, { month: 11, count: 2 }]);
+    expect(prisma.whistleblowReport.findMany.mock.calls[0][0].where).toEqual({
+      organizationId: ORG,
+      createdAt: { gte: new Date('2026-01-01T00:00:00Z'), lt: new Date('2027-01-01T00:00:00Z') },
+    });
+  });
+});

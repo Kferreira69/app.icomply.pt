@@ -142,9 +142,9 @@ publicApi.interceptors.request.use((config) => {
 // ── Typed API helpers ────────────────────────────────────────
 
 export const authApi = {
-  login: (email: string, password: string, totpCode?: string) =>
-    api.post('/auth/login', { email, password, ...(totpCode && { totpCode }) }),
-  logout: () => api.post('/auth/logout'),
+  login: (email: string, password: string, totpCode?: string, rememberMe?: boolean) =>
+    api.post('/auth/login', { email, password, ...(totpCode && { totpCode }), ...(rememberMe && { rememberMe }) }),
+  logout: (refreshToken?: string | null) => api.post('/auth/logout', refreshToken ? { refreshToken } : {}),
   me: () => api.get('/auth/me'),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (data: { token: string; password: string }) =>
@@ -282,6 +282,7 @@ export const auditsApi = {
 export const capaApi = {
   list: (params?: any) => api.get('/capa', { params }),
   get: (id: string) => api.get(`/capa/${id}`),
+  options: () => api.get('/capa/options'),
   create: (data: any) => api.post('/capa', data),
   update: (id: string, data: any) => api.patch(`/capa/${id}`, data),
 };
@@ -340,7 +341,7 @@ export const auditLogsApi = {
 };
 
 export const notificationsApi = {
-  list:              (params?: { page?: number; limit?: number; unreadOnly?: boolean }) => api.get('/notifications', { params }),
+  list:              (params?: { page?: number; limit?: number; unreadOnly?: boolean; category?: 'tasks' | 'risks' | 'evidence' | 'capa' }) => api.get('/notifications', { params }),
   unreadCount:       ()              => api.get('/notifications/unread-count'),
   markAsRead:        (id: string)    => api.patch(`/notifications/${id}/read`),
   markAllAsRead:     ()              => api.patch('/notifications/read-all'),
@@ -877,6 +878,7 @@ export const hrComplianceApi = {
   listTrainings:   (params?: any)                   => api.get('/hr-compliance/trainings', { params }),
   createTraining:  (data: any)                      => api.post('/hr-compliance/trainings', data),
   updateTraining:  (id: string, data: any)          => api.put(`/hr-compliance/trainings/${id}`, data),
+  listEnrollable:  ()                               => api.get('/hr-compliance/enrollable-users'),
   enroll:          (trainingId: string, userId: string) => api.post(`/hr-compliance/trainings/${trainingId}/enroll/${userId}`, {}),
   complete:        (enrollmentId: string, data: any) => api.put(`/hr-compliance/enrollments/${enrollmentId}/complete`, data),
   // Contracts

@@ -299,3 +299,45 @@ describe('HrComplianceService pay gap typed by the user', () => {
     await expect(run({ gapPercentage: 1000 })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('HrComplianceService training records and enrolments', () => {
+  const record = {
+    title: 'Primeiros socorros', trainingDate: '2026-11-01', employeeName: ' Ana Silva ', status: 'COMPLETED',
+    completedAt: '2026-11-01', expiresAt: '2027-11-01', certificateNumber: ' C-1 ',
+  };
+
+  it('stores the employee, status, dates and certificate on create and update', async () => {
+    const { service, prisma } = make();
+    prisma.hrTraining.findFirst.mockResolvedValue({ id: 't1' });
+    await service.createTraining(ORG, record);
+    const stored = { employeeName: 'Ana Silva', status: 'COMPLETED', completedAt: new Date('2026-11-01'), expiresAt: new Date('2027-11-01'), certificateNumber: 'C-1' };
+    expect(prisma.hrTraining.create.mock.calls[0][0].data).toMatchObject({ ...stored, organizationId: ORG });
+
+    await service.updateTraining(ORG, 't1', { status: 'IN_PROGRESS', completedAt: '', employeeName: 'Rui' });
+    expect(prisma.hrTraining.update.mock.calls[0][0].data).toEqual({ status: 'IN_PROGRESS', completedAt: null, employeeName: 'Rui' });
+  });
+
+  it('refuses an unknown status or an invalid date', async () => {
+    const { service, prisma } = make();
+    await expect(service.createTraining(ORG, { ...record, status: 'DONE' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.createTraining(ORG, { ...record, expiresAt: 'x' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.hrTraining.create).not.toHaveBeenCalled();
+  });
+
+  it('lists every enrolment with who it is, not only the completed ones', async () => {
+    const { service, prisma } = make();
+    await service.listTrainings(ORG);
+    const { enrollments } = prisma.hrTraining.findMany.mock.calls[0][0].include;
+    expect(enrollments.where).toBeUndefined();
+    expect(enrollments.select).toMatchObject({ userId: true, status: true, user: { select: { firstName: true, lastName: true } } });
+  });
+
+  it('offers only names of current people of the organisation for enrolment', async () => {
+    const { service, prisma } = make();
+    prisma.user.findMany = jest.fn().mockResolvedValue([]);
+    await service.listEnrollableUsers(ORG);
+    const query = prisma.user.findMany.mock.calls[0][0];
+    expect(query.where).toEqual({ organizationId: ORG, status: { in: ['ACTIVE', 'INVITED'] } });
+    expect(query.select).toEqual({ id: true, firstName: true, lastName: true });
+  });
+});

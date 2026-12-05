@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class LoginDto {
@@ -16,4 +16,9 @@ export class LoginDto {
   @IsString()
   @MaxLength(10)
   totpCode?: string;
+
+  @ApiPropertyOptional({ description: '"Remember me": the session lasts 30 days' })
+  @IsOptional()
+  @IsBoolean()
+  rememberMe?: boolean;
 }

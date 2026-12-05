@@ -36,6 +36,13 @@ function generateSecureToken(): string {
   return randomBytes(32).toString('hex');
 }
 
+/** Months (1-12, in UTC like the year limits) that have at least one entry, in order. */
+function countByMonth(dates: Date[]) {
+  const counts = new Map<number, number>();
+  for (const date of dates) counts.set(date.getUTCMonth() + 1, (counts.get(date.getUTCMonth() + 1) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => a - b).map(([month, count]) => ({ month, count }));
+}
+
 @Injectable()
 export class WhistleblowService {
   constructor(private prisma: PrismaService) {}
@@ -443,7 +450,7 @@ export class WhistleblowService {
     const start = new Date(`${year}-01-01T00:00:00Z`);
     const end = new Date(`${year + 1}-01-01T00:00:00Z`);
 
-    const [reports, byStatus, byCategory, byMonth, trainings] = await Promise.all([
+    const [reports, byStatus, byCategory, received, trainings] = await Promise.all([
       this.prisma.whistleblowReport.count({
         where: { organizationId, createdAt: { gte: start, lt: end } },
       }),
@@ -457,15 +464,10 @@ export class WhistleblowService {
         where: { organizationId, createdAt: { gte: start, lt: end } },
         _count: { _all: true },
       }),
-      this.prisma.$queryRaw<{ month: number; count: bigint }[]>`
-        SELECT EXTRACT(MONTH FROM "created_at") AS month, COUNT(*) AS count
-        FROM whistleblow_reports
-        WHERE organization_id = ${organizationId}
-          AND created_at >= ${start}
-          AND created_at < ${end}
-        GROUP BY month
-        ORDER BY month
-      `,
+      this.prisma.whistleblowReport.findMany({
+        where: { organizationId, createdAt: { gte: start, lt: end } },
+        select: { createdAt: true },
+      }),
       this.prisma.whistleblowTraining.findMany({
         where: {
           organizationId,
@@ -494,10 +496,7 @@ export class WhistleblowService {
         category: c.category,
         count: c._count._all,
       })),
-      byMonth: byMonth.map(m => ({
-        month: Number(m.month),
-        count: Number(m.count),
-      })),
+      byMonth: countByMonth(received.map(r => r.createdAt)),
       trainings: trainings.map(t => ({
         id: t.id,
         title: t.title,

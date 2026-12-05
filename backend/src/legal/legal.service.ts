@@ -250,7 +250,7 @@ export class LegalService {
       let error: string | null = configured ? null : 'email não configurado neste ambiente';
       if (configured) {
         try {
-          await this.mail.sendNotification(r.email, escapeHtml(notice.titlePt), message);
+          await this.mail.sendNotification(r.email, notice.titlePt, message);
         } catch (err) {
           error = (err as Error).message.slice(0, 300);
         }

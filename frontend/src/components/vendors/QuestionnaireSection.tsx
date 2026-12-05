@@ -11,7 +11,8 @@ import { useVendorAddon } from './VendorAddon';
 
 export interface Questionnaire {
   id: string;
-  token: string;
+  /** Only for who can send questionnaires. */
+  token?: string;
   title: string;
   status: 'PENDING' | 'COMPLETED' | 'EXPIRED';
   expiresAt?: string;
@@ -84,7 +85,7 @@ export function QuestionnaireSection({ vendor }: { vendor: any }) {
   });
 
   const copy = (q: Questionnaire) => {
-    navigator.clipboard.writeText(linkFor(q.token));
+    navigator.clipboard.writeText(linkFor(q.token!));
     setCopied(q.id);
     setTimeout(() => setCopied(null), 2000);
   };
@@ -124,10 +125,12 @@ export function QuestionnaireSection({ vendor }: { vendor: any }) {
                 <span className="text-xs text-gray-500">
                   {q.expiresAt && t('validUntil', { date: new Date(q.expiresAt).toLocaleDateString() })}
                 </span>
-                <button type="button" onClick={() => copy(q)} className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline">
-                  {copied === q.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied === q.id ? t('copied') : t('copyLink')}
-                </button>
+                {q.token && (
+                  <button type="button" onClick={() => copy(q)} className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline">
+                    {copied === q.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied === q.id ? t('copied') : t('copyLink')}
+                  </button>
+                )}
               </div>
             )}
           </li>

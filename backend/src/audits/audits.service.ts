@@ -22,6 +22,12 @@ const scoreOrNull = (v: unknown, min: number, max: number, label: string): numbe
   return n;
 };
 
+const assertPeriod = (start?: Date | string | null, end?: Date | string | null) => {
+  if (start && end && new Date(end) < new Date(start)) {
+    throw new BadRequestException('A data de fim não pode ser anterior à data de início');
+  }
+};
+
 @Injectable()
 export class AuditsService {
   private readonly logger = new Logger(AuditsService.name);
@@ -29,6 +35,7 @@ export class AuditsService {
   constructor(private prisma: PrismaService) {}
 
   async create(dto: CreateAuditDto, organizationId: string) {
+    assertPeriod(dto.startDate, dto.endDate);
     // Optionally verify project belongs to org
     if (dto.projectId) {
       const project = await this.prisma.project.findFirst({
@@ -113,11 +120,16 @@ export class AuditsService {
   }
 
   async update(id: string, data: any, organizationId: string) {
-    await this.findOne(id, organizationId);
-    return this.prisma.audit.update({
-      where: { id },
-      data: await this.auditChanges(data, organizationId),
-    });
+    const before = await this.findOne(id, organizationId);
+    const changes = await this.auditChanges(data, organizationId);
+    // Only when a date changes: an older record with bad dates can still have its other fields edited.
+    if (changes.startDate !== undefined || changes.endDate !== undefined) {
+      assertPeriod(
+        changes.startDate !== undefined ? changes.startDate : before.startDate,
+        changes.endDate !== undefined ? changes.endDate : before.endDate,
+      );
+    }
+    return this.prisma.audit.update({ where: { id }, data: changes });
   }
 
   async updateStatus(id: string, status: AuditStatus, organizationId: string, summary?: string, score?: number) {

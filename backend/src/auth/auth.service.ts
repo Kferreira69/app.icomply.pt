@@ -11,6 +11,7 @@ import { MailService } from '../common/mail/mail.service';
 import { TokenBlacklistService } from '../common/security/token-blacklist.service';
 import * as argon2 from 'argon2';
 import * as bcrypt from 'bcryptjs'; // kept for migrating legacy bcrypt hashes
+import { createHmac } from 'crypto';
 import { v4 as uuid } from 'uuid';
 import { authenticator } from 'otplib';
 import type { StringValue } from 'ms';
@@ -26,6 +27,9 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 
 // A reset link or an old invitation must not bring back an account that an administrator closed.
 const CLOSED_ACCOUNT = ['SUSPENDED', 'DELETED'];
+
+// What "Remember me for 30 days" on the sign-in screen promises.
+export const REMEMBER_ME_DAYS = 30;
 
 @Injectable()
 export class AuthService {
@@ -57,6 +61,17 @@ export class AuthService {
     return bcrypt.compare(plain, stored);
   }
 
+  /**
+   * Marks a renewal token with the password it was issued under, so that changing or resetting
+   * the password ends the renewal of every session opened with the old one.
+   */
+  private passwordVersion(hash: string | null): string {
+    return createHmac('sha256', this.config.get<string>('JWT_REFRESH_SECRET') ?? '')
+      .update(hash ?? '')
+      .digest('base64url')
+      .slice(0, 16);
+  }
+
   // ── Core auth ─────────────────────────────────────────────────
 
   async validateUser(email: string, password: string) {
@@ -83,6 +98,7 @@ export class AuthService {
         where: { id: user.id },
         data: { passwordHash: newHash },
       });
+      user.passwordHash = newHash;
     }
 
     return user;
@@ -130,10 +146,12 @@ export class AuthService {
     const expiresIn = this.config.get<string>('JWT_EXPIRES_IN', '8h') as StringValue;
     const accessToken = this.jwt.sign(payload, { expiresIn });
     const refreshToken = this.jwt.sign(
-      { sub: user.id, jti: uuid() },
+      { sub: user.id, jti: uuid(), pwv: this.passwordVersion(user.passwordHash) },
       {
         secret: this.config.get('JWT_REFRESH_SECRET'),
-        expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d') as StringValue,
+        expiresIn: dto.rememberMe
+          ? (`${REMEMBER_ME_DAYS}d` as StringValue)
+          : (this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d') as StringValue),
       },
     );
 
@@ -145,15 +163,23 @@ export class AuthService {
     return { accessToken, refreshToken, user: safeUser };
   }
 
-  async logout(token: string) {
+  async logout(token: string, refreshToken?: string) {
     try {
-      const decoded = this.jwt.decode(token) as any;
-      if (decoded?.jti && decoded?.exp) {
-        const ttl = decoded.exp - Math.floor(Date.now() / 1000);
-        if (ttl > 0) await this.blacklist.revoke(decoded.jti, ttl);
-      }
+      await this.revokeUntilExpiry(this.jwt.decode(token));
     } catch { /* ignore decode errors */ }
+    if (refreshToken) {
+      try {
+        // Verified, not just decoded: only a token signed here can end a session.
+        await this.revokeUntilExpiry(this.jwt.verify(refreshToken, { secret: this.config.get('JWT_REFRESH_SECRET') }));
+      } catch { /* expired or not ours: there is nothing to end */ }
+    }
     return { message: 'Logged out successfully' };
+  }
+
+  private async revokeUntilExpiry(decoded: any) {
+    if (!decoded?.jti || !decoded?.exp) return;
+    const ttl = decoded.exp - Math.floor(Date.now() / 1000);
+    if (ttl > 0) await this.blacklist.revoke(decoded.jti, ttl);
   }
 
   async refreshToken(token: string) {
@@ -161,9 +187,16 @@ export class AuthService {
       const payload = this.jwt.verify(token, {
         secret: this.config.get('JWT_REFRESH_SECRET'),
       });
+      if (payload.jti && await this.blacklist.isRevoked(payload.jti)) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
 
       const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
       if (!user || user.status !== 'ACTIVE') {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+      // Tokens issued before this mark existed have none and run out on their own.
+      if (payload.pwv && payload.pwv !== this.passwordVersion(user.passwordHash)) {
         throw new UnauthorizedException('Invalid refresh token');
       }
 
@@ -292,9 +325,11 @@ export class AuthService {
   async setup2FA(userId: string): Promise<{ secret: string; qrCodeUrl: string; otpAuthUrl: string }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, organization: { select: { name: true } } },
+      select: { email: true, totpEnabled: true, organization: { select: { name: true } } },
     });
     if (!user) throw new NotFoundException('User not found');
+    // Replacing an active second factor goes through disabling it, which asks for a code.
+    if (user.totpEnabled) throw new BadRequestException('O 2FA já está activo. Desactive-o antes de o configurar de novo.');
 
     const secret = authenticator.generateSecret();
     const otpAuthUrl = authenticator.keyuri(

@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { excelImportApi, projectsApi } from '@/lib/api';
+import { errorMessage, saveBlobResponse } from '@/lib/download';
 import { Upload, Download, FileSpreadsheet, Loader2, CheckCircle, XCircle, Clock, RefreshCw } from 'lucide-react';
 import { cn, formatDateTime } from '@/lib/utils';
 
@@ -39,6 +40,15 @@ export default function ExcelImportPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['imports'] }),
   });
 
+  const downloadTemplate = async (type: string) => {
+    try {
+      const { data } = await excelImportApi.downloadTemplate(type);
+      saveBlobResponse({ data, headers: {} } as any, `template_${type.toLowerCase()}.xlsx`);
+    } catch (e) {
+      alert((await errorMessage(e)) ?? t('downloadFailed'));
+    }
+  };
+
   const handleFile = (file: File) => {
     if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
       alert(t('invalidFileType'));
@@ -54,7 +64,8 @@ export default function ExcelImportPage() {
     if (file) handleFile(file);
   };
 
-  const importList = imports?.data || [];
+  // GET /excel-import/history answers with the whole list (no { data } envelope).
+  const importList: any[] = Array.isArray(imports) ? imports : [];
 
   return (
     <div className="space-y-6">
@@ -77,14 +88,7 @@ export default function ExcelImportPage() {
                 </div>
               </div>
               <button
-                onClick={() => excelImportApi.downloadTemplate(type).then(r => {
-                  const url = window.URL.createObjectURL(new Blob([r.data]));
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `template_${type.toLowerCase()}.xlsx`;
-                  a.click();
-                  window.URL.revokeObjectURL(url);
-                })}
+                onClick={() => downloadTemplate(type)}
                 className="flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 font-medium"
               >
                 <Download className="w-4 h-4" /> {t('download')}
@@ -212,10 +216,10 @@ export default function ExcelImportPage() {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-600">
-                    {imp.processedRows != null ? (
+                    {imp.rowsProcessed != null ? (
                       <span>
-                        <span className="text-green-600 font-medium">{imp.processedRows}</span>
-                        {imp.totalRows != null && <span className="text-gray-400"> / {imp.totalRows}</span>}
+                        <span className="text-green-600 font-medium">{imp.rowsProcessed}</span>
+                        {imp.rowsTotal != null && <span className="text-gray-400"> / {imp.rowsTotal}</span>}
                       </span>
                     ) : '—'}
                   </td>

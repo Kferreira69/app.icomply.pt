@@ -9,17 +9,20 @@ import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole } from '../generated/prisma/client';
+import { PrismaService } from '../common/prisma/prisma.service';
+import { assertPlatformAdmin } from '../common/platform-admin';
 
 @ApiTags('Organizations')
 @ApiBearerAuth('JWT')
 @Controller('organizations')
 export class OrganizationsController {
-  constructor(private service: OrganizationsService) {}
+  constructor(private service: OrganizationsService, private prisma: PrismaService) {}
 
   @Post()
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Create a new organization (tenant)' })
-  create(@Body() dto: CreateOrganizationDto) {
+  async create(@CurrentUser('id') userId: string, @Body() dto: CreateOrganizationDto) {
+    await assertPlatformAdmin(this.prisma, userId);
     return this.service.create(dto);
   }
 
@@ -27,10 +30,12 @@ export class OrganizationsController {
   @Roles(UserRole.SUPER_ADMIN)
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
-  findAll(
+  async findAll(
+    @CurrentUser('id') userId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
   ) {
+    await assertPlatformAdmin(this.prisma, userId);
     return this.service.findAll(page, limit);
   }
 

@@ -9,7 +9,10 @@ import {
   ChevronDown, ExternalLink, AlertTriangle, FileText, BarChart2,
 } from 'lucide-react';
 import { cn, formatDate, formatRelative } from '@/lib/utils';
+import { errorMessage } from '@/lib/download';
 import { usePermissions } from '@/hooks/use-permissions';
+import { DocumentRequestDialog } from '@/components/audits/document-request-dialog';
+import { useAuditReport } from '@/components/audits/use-audit-report';
 
 const PERMISSIONS = ['EVIDENCE', 'CONTROLS', 'FINDINGS', 'POLICIES', 'RISKS'];
 
@@ -100,6 +103,35 @@ function getControlsForSession(session: any): Control[] {
   return FRAMEWORK_CONTROLS[fw] ?? GENERIC_CONTROLS;
 }
 
+// Each control with the evidence that best matches it: what the screen shows and what is exported.
+function checklistItems(session: any, evidence: any[]) {
+  return getControlsForSession(session).map(({ key, match: ctrl }) => {
+    const ev = evidence.find((e: any) =>
+      e.title?.toLowerCase().includes(ctrl.split(' ')[0].toLowerCase()) ||
+      e.tags?.some((tag: string) => ctrl.toLowerCase().includes(tag.toLowerCase()))
+    );
+    return { control: key, evidence: ev, status: mapEvidenceStatus(ev) };
+  });
+}
+
+// A quoted CSV cell; a leading =, +, - or @ would be run as a formula by a spreadsheet.
+function csvCell(value: string) {
+  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+// The audit of this access: the one it names, or the only one its auditor leads (open ones first).
+// With none, or more than one, there is no linked audit: never another auditor's.
+function linkedAudit(session: any, audits: any[]) {
+  if (session.auditId) return audits.find(a => a.id === session.auditId);
+  const norm = (v?: string | null) => (v ?? '').trim().toLowerCase();
+  const names = [norm(session.auditorName), norm(session.auditorEmail)].filter(Boolean);
+  const led = audits.filter(a => names.includes(norm(a.leadAuditor)));
+  const open = led.filter(a => a.status !== 'COMPLETED' && a.status !== 'CANCELLED');
+  const candidates = open.length ? open : led;
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
+
 // ── AUDIT PROGRESS STEPS ────────────────────────────────────────────────────
 
 const AUDIT_STEPS = ['PLANNED', 'COLLECTING', 'IN_PROGRESS', 'REPORTING', 'COMPLETED'] as const;
@@ -171,23 +203,13 @@ function ProgressTracker({ status }: { status: string }) {
 
 type EvidenceFilter = 'ALL' | 'AVAILABLE' | 'MISSING' | 'EXPIRING';
 
-function EvidenceChecklist({ session, evidence }: { session: any; evidence: any[] }) {
+function EvidenceChecklist({ session, evidence, auditTitle }: { session: any; evidence: any[]; auditTitle: string }) {
   const t = useTranslations('auditorSessions');
   const tAudits = useTranslations('audits');
-  const tCommon = useTranslations('common');
   const [filter, setFilter] = useState<EvidenceFilter>('ALL');
   const [requesting, setRequesting] = useState<string | null>(null);
 
-  const controls = getControlsForSession(session);
-
-  // Map each control to a best-guess evidence item
-  const items = controls.map(({ key, match: ctrl }) => {
-    const ev = evidence.find((e: any) =>
-      e.title?.toLowerCase().includes(ctrl.split(' ')[0].toLowerCase()) ||
-      e.tags?.some((tag: string) => ctrl.toLowerCase().includes(tag.toLowerCase()))
-    );
-    return { control: key, evidence: ev, status: mapEvidenceStatus(ev) };
-  });
+  const items = checklistItems(session, evidence);
 
   const available = items.filter(i => i.status === 'AVAILABLE').length;
   const filtered = filter === 'ALL' ? items : items.filter(i => i.status === filter);
@@ -249,10 +271,9 @@ function EvidenceChecklist({ session, evidence }: { session: any; evidence: any[
             {status === 'MISSING' && (
               <button
                 onClick={() => setRequesting(control)}
-                disabled={requesting === control}
                 className="text-xs bg-orange-50 text-orange-600 hover:bg-orange-100 border border-orange-200 px-2.5 py-1 rounded-xl font-medium flex-shrink-0 transition-colors"
               >
-                {requesting === control ? <Loader2 className="w-3 h-3 animate-spin" /> : tAudits('requestShort')}
+                {tAudits('requestShort')}
               </button>
             )}
           </div>
@@ -262,79 +283,73 @@ function EvidenceChecklist({ session, evidence }: { session: any; evidence: any[
         )}
       </div>
 
-      {/* Request evidence modal (lightweight) */}
       {requesting && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-            <h3 className="text-base font-bold text-gray-900 mb-2">{tAudits('requestEvidenceTitle')}</h3>
-            <p className="text-sm text-gray-500 mb-4">
-              {tAudits.rich('requestEvidenceText', { control: t(`controls.${requesting}`), b: chunks => <strong>{chunks}</strong> })}
-            </p>
-            <textarea
-              className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-4 resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-              rows={3}
-              placeholder={tAudits('optionalMessage')}
-            />
-            <div className="flex gap-3">
-              <button onClick={() => setRequesting(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
-                {tCommon('cancel')}
-              </button>
-              <button
-                onClick={() => { alert(tAudits('notificationSent')); setRequesting(null); }}
-                className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700"
-              >
-                {tAudits('send')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DocumentRequestDialog
+          title={tAudits('requestEvidenceTitle')}
+          auditTitle={auditTitle}
+          initialDocs={t(`controls.${requesting}`)}
+          onClose={() => setRequesting(null)}
+        />
       )}
     </div>
   );
 }
 
-function ActionsPanel({ session, auditId }: { session: any; auditId?: string }) {
+function ActionsPanel({ session, audit, evidence, auditTitle }: { session: any; audit?: any; evidence: any[]; auditTitle: string }) {
   const t = useTranslations('auditorSessions');
   const tAudits = useTranslations('audits');
   const tCommon = useTranslations('common');
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [showConfirmClose, setShowConfirmClose] = useState(false);
   const qc = useQueryClient();
+  const { can } = usePermissions();
+  const { generate, isGenerating } = useAuditReport(audit?.id);
+  const canClose = !!audit && audit.status !== 'COMPLETED' && audit.status !== 'CANCELLED' && can('audits', 2);
 
   const closeMutation = useMutation({
-    mutationFn: () => auditsApi.update(auditId!, { status: 'COMPLETED' }),
+    mutationFn: () => auditsApi.update(audit.id, { status: 'COMPLETED' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['audits'] });
       setShowConfirmClose(false);
     },
+    onError: async (e) => alert((await errorMessage(e)) ?? t('replyFailed')),
   });
+
+  const exportChecklist = () => {
+    const rows = [
+      [tAudits('csvControl'), tAudits('csvStatus'), tAudits('csvEvidence')],
+      ...checklistItems(session, evidence).map(i => [t(`controls.${i.control}`), tAudits(`evidenceStatus.${i.status}`), i.evidence?.title ?? '']),
+    ];
+    // the byte order mark makes Excel read the accents
+    const blob = new Blob(['\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'checklist.csv'; a.click();
+  };
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
       <h3 className="text-sm font-semibold text-gray-700 mb-4">{t('quickActions')}</h3>
       <div className="space-y-2">
-        <button
-          onClick={() => auditId && window.open(`/audits/${auditId}`, '_blank')}
-          className="w-full flex items-center gap-3 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-sm font-medium transition-colors text-left"
-        >
-          <FileText className="w-4 h-4 flex-shrink-0" />
-          {tAudits('generateReport')}
-          <span className="ml-auto text-xs text-blue-400">PDF</span>
-        </button>
+        {!audit && <NoLinkedAudit session={session} />}
+        {audit && can('reports', 2) && (
+          <button
+            onClick={generate}
+            disabled={isGenerating}
+            className="w-full flex items-center gap-3 px-4 py-3 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-sm font-medium transition-colors text-left disabled:opacity-60"
+          >
+            {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4 flex-shrink-0" />}
+            {tAudits('generateReport')}
+            <span className="ml-auto text-xs text-blue-400">PDF</span>
+          </button>
+        )}
 
         <button
-          onClick={() => {
-            const header = [tAudits('csvControl'), tAudits('csvStatus'), tAudits('csvEvidence')].join(',');
-            const csv = header + '\n' + getControlsForSession(session).map(c => `${t(`controls.${c.key}`)},${tAudits('evidenceFilter.MISSING')},`).join('\n');
-            const blob = new Blob([csv], { type: 'text/csv' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = 'checklist.csv'; a.click();
-          }}
+          onClick={exportChecklist}
           className="w-full flex items-center gap-3 px-4 py-3 bg-green-50 hover:bg-green-100 text-green-700 rounded-xl text-sm font-medium transition-colors text-left"
         >
           <BarChart2 className="w-4 h-4 flex-shrink-0" />
           {tAudits('exportChecklist')}
-          <span className="ml-auto text-xs text-green-400">Excel/CSV</span>
+          <span className="ml-auto text-xs text-green-400">CSV</span>
         </button>
 
         <button
@@ -345,7 +360,7 @@ function ActionsPanel({ session, auditId }: { session: any; auditId?: string }) 
           {tAudits('requestDocs')}
         </button>
 
-        {auditId && (
+        {canClose && (
           <button
             onClick={() => setShowConfirmClose(true)}
             className="w-full flex items-center gap-3 px-4 py-3 bg-gray-50 hover:bg-red-50 text-gray-600 hover:text-red-600 rounded-xl text-sm font-medium transition-colors text-left"
@@ -356,50 +371,12 @@ function ActionsPanel({ session, auditId }: { session: any; auditId?: string }) 
         )}
       </div>
 
-      {/* Request form modal */}
       {showRequestForm && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <h3 className="text-base font-bold text-gray-900 mb-4">{tAudits('requestDocsTitle')}</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tAudits('recipient')}</label>
-                <input
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-                  placeholder={tAudits('recipientPlaceholder')}
-                  defaultValue={session?.auditorEmail ?? ''}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tAudits('requestedDocs')}</label>
-                <textarea
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-                  rows={4}
-                  placeholder={tAudits('docsPlaceholder')}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1.5">{tAudits('deadline')}</label>
-                <input type="date" className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none" />
-              </div>
-            </div>
-            <div className="flex gap-3 mt-4">
-              <button onClick={() => setShowRequestForm(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
-                {tCommon('cancel')}
-              </button>
-              <button
-                onClick={() => { alert(tAudits('requestSent')); setShowRequestForm(false); }}
-                className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700"
-              >
-                {tAudits('sendRequest')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DocumentRequestDialog title={tAudits('requestDocsTitle')} auditTitle={auditTitle} onClose={() => setShowRequestForm(false)} />
       )}
 
       {/* Confirm close modal */}
-      {showConfirmClose && (
+      {showConfirmClose && audit && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
             <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
@@ -407,7 +384,7 @@ function ActionsPanel({ session, auditId }: { session: any; auditId?: string }) 
             </div>
             <h3 className="text-base font-bold text-gray-900 text-center mb-2">{tAudits('markCompletedTitle')}</h3>
             <p className="text-sm text-gray-500 text-center mb-6">
-              {t('closeWarning')}
+              {tAudits.rich('confirmCloseText', { title: audit.title, b: chunks => <strong>{chunks}</strong> })}
             </p>
             <div className="flex gap-3">
               <button onClick={() => setShowConfirmClose(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">
@@ -488,12 +465,92 @@ function AuditTimeline({ session, audit }: { session: any; audit?: any }) {
   );
 }
 
+function NoLinkedAudit({ session }: { session: any }) {
+  const t = useTranslations('auditorSessions');
+  return (
+    <p className="text-sm text-gray-500 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3">
+      {t('noLinkedAudit', { name: session.auditorName })}
+    </p>
+  );
+}
+
+function RequestItem({ request, canReply }: { request: any; canReply: boolean }) {
+  const t = useTranslations('auditorSessions');
+  // the same words the auditor reads in the portal
+  const tPortal = useTranslations('auditorPublic');
+  const [reply, setReply] = useState('');
+  const qc = useQueryClient();
+
+  const respond = useMutation({
+    mutationFn: () => auditorPortalApi.respond(request.id, reply.trim()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auditor-sessions'] }),
+  });
+
+  const types: Record<string, string> = { CLARIFICATION: 'typeClarification', EVIDENCE_REQUEST: 'typeEvidence', FINDING: 'typeFinding' };
+
+  return (
+    <li className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-semibold text-gray-900">{request.subject}</p>
+        <span className={cn('text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0', request.status === 'OPEN' ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700')}>
+          {tPortal.has(`requestStatus.${request.status}`) ? tPortal(`requestStatus.${request.status}`) : request.status}
+        </span>
+      </div>
+      <p className="text-xs text-gray-400 mt-0.5">
+        {types[request.type] ? tPortal(types[request.type]) : request.type} · {formatDate(request.createdAt)}
+      </p>
+      {request.message && <p className="text-sm text-gray-600 mt-2 whitespace-pre-line">{request.message}</p>}
+      {request.response ? (
+        <div className="mt-3 border border-green-200 bg-green-50 rounded-xl p-3 text-sm text-gray-700 whitespace-pre-line">
+          <span className="text-xs font-semibold text-green-700 block mb-1">{tPortal('response')}</span>
+          {request.response}
+        </div>
+      ) : canReply && (
+        <form className="mt-3 space-y-2" onSubmit={e => { e.preventDefault(); if (reply.trim()) respond.mutate(); }}>
+          <textarea
+            className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm resize-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+            rows={3}
+            aria-label={t('replyPlaceholder')}
+            placeholder={t('replyPlaceholder')}
+            value={reply}
+            onChange={e => setReply(e.target.value)}
+          />
+          {respond.isError && <p role="alert" className="text-sm text-red-600">{t('replyFailed')}</p>}
+          <button
+            type="submit"
+            disabled={!reply.trim() || respond.isPending}
+            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+          >
+            {respond.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+            {t('reply')}
+          </button>
+        </form>
+      )}
+    </li>
+  );
+}
+
+function RequestsPanel({ session }: { session: any }) {
+  const tPortal = useTranslations('auditorPublic');
+  const { can } = usePermissions();
+  const requests: any[] = session.requests ?? [];
+
+  if (!requests.length) return <p className="text-center text-sm text-gray-400 py-8">{tPortal('noRequests')}</p>;
+  return (
+    <ul className="space-y-3">
+      {requests.map(r => <RequestItem key={r.id} request={r} canReply={can('audits', 2)} />)}
+    </ul>
+  );
+}
+
 // ── Session detail panel ─────────────────────────────────────────────────────
 
-function SessionDetail({ session, onClose }: { session: any; onClose: () => void }) {
+type DetailTab = 'progress' | 'evidence' | 'requests' | 'actions' | 'timeline';
+
+function SessionDetail({ session, initialTab, onClose }: { session: any; initialTab: DetailTab; onClose: () => void }) {
   const t = useTranslations('auditorSessions');
   const tAudits = useTranslations('audits');
-  const [activeTab, setActiveTab] = useState<'progress' | 'evidence' | 'actions' | 'timeline'>('progress');
+  const [activeTab, setActiveTab] = useState<DetailTab>(initialTab);
 
   // Attempt to load audits so we can pick any audit linked to this session's auditor
   const { data: auditsData } = useQuery({
@@ -502,11 +559,7 @@ function SessionDetail({ session, onClose }: { session: any; onClose: () => void
   });
 
   const audits = (auditsData?.data ?? auditsData ?? []) as any[];
-  // Heuristic: match by auditor email or name
-  const relatedAudit = audits.find((a: any) =>
-    a.leadAuditor?.toLowerCase().includes(session.auditorName?.toLowerCase() ?? '') ||
-    a.leadAuditor?.toLowerCase().includes(session.auditorEmail?.split('@')[0]?.toLowerCase() ?? ''),
-  ) ?? audits[0];
+  const relatedAudit = linkedAudit(session, audits);
 
   const { data: evidenceData } = useQuery({
     queryKey: ['evidence'],
@@ -514,10 +567,14 @@ function SessionDetail({ session, onClose }: { session: any; onClose: () => void
   });
 
   const evidenceList = (evidenceData?.data ?? evidenceData ?? []) as any[];
+  // what a request for documents names, when no audit is linked
+  const auditTitle: string = relatedAudit?.title ?? session.auditorFirm ?? session.auditorName;
+  const openRequests = (session.requests ?? []).filter((r: any) => r.status === 'OPEN').length;
 
   const tabs = [
     { key: 'progress', label: t('tabProgress') },
     { key: 'evidence', label: t('tabEvidence') },
+    { key: 'requests', label: openRequests ? `${t('tabRequests')} (${openRequests})` : t('tabRequests') },
     { key: 'actions', label: t('tabActions') },
     { key: 'timeline', label: tAudits('timeline') },
   ] as const;
@@ -573,13 +630,14 @@ function SessionDetail({ session, onClose }: { session: any; onClose: () => void
         {/* Tab content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {activeTab === 'progress' && (
-            <ProgressTracker status={relatedAudit?.status ?? 'PLANNED'} />
+            relatedAudit ? <ProgressTracker status={relatedAudit.status} /> : <NoLinkedAudit session={session} />
           )}
           {activeTab === 'evidence' && (
-            <EvidenceChecklist session={session} evidence={evidenceList} />
+            <EvidenceChecklist session={session} evidence={evidenceList} auditTitle={auditTitle} />
           )}
+          {activeTab === 'requests' && <RequestsPanel session={session} />}
           {activeTab === 'actions' && (
-            <ActionsPanel session={session} auditId={relatedAudit?.id} />
+            <ActionsPanel session={session} audit={relatedAudit} evidence={evidenceList} auditTitle={auditTitle} />
           )}
           {activeTab === 'timeline' && (
             <AuditTimeline session={session} audit={relatedAudit} />
@@ -603,7 +661,7 @@ export default function AuditorSessionsPage() {
   const canManage = usePermissions().can('audits', 2);
   const [showNew, setShowNew] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-  const [selectedSession, setSelectedSession] = useState<any | null>(null);
+  const [selected, setSelected] = useState<{ id: string; tab: DetailTab } | null>(null);
   const [form, setForm] = useState({
     auditorName: '',
     auditorFirm: '',
@@ -633,6 +691,8 @@ export default function AuditorSessionsPage() {
     mutationFn: (id: string) => auditorPortalApi.resendInvite(id),
     onSuccess: () => alert(t('inviteResent')),
   });
+
+  const selectedSession = (sessions as any[]).find((s: any) => s.id === selected?.id);
 
   const copyLink = (token: string) => {
     const url = `${window.location.origin}/auditor/${token}`;
@@ -744,7 +804,7 @@ export default function AuditorSessionsPage() {
 
                   {/* Detail expand button */}
                   <button
-                    onClick={() => setSelectedSession(s)}
+                    onClick={() => setSelected({ id: s.id, tab: 'progress' })}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100"
                     title={t('viewDetails')}
                   >
@@ -786,11 +846,15 @@ export default function AuditorSessionsPage() {
                 </div>
               </div>
 
-              {s.requests?.length > 0 && (
-                <div className="mt-3 ml-4 flex items-center gap-2 text-xs text-amber-600">
+              {s.requests?.some((r: any) => r.status === 'OPEN') && (
+                <button
+                  type="button"
+                  onClick={() => setSelected({ id: s.id, tab: 'requests' })}
+                  className="mt-3 ml-4 flex items-center gap-2 text-xs text-amber-600 hover:underline"
+                >
                   <AlertTriangle className="w-3.5 h-3.5" />
                   {t('pendingRequests', { count: s.requests.filter((r: any) => r.status === 'OPEN').length })}
-                </div>
+                </button>
               )}
             </div>
           ))}
@@ -798,8 +862,8 @@ export default function AuditorSessionsPage() {
       )}
 
       {/* Session detail panel */}
-      {selectedSession && (
-        <SessionDetail session={selectedSession} onClose={() => setSelectedSession(null)} />
+      {selected && selectedSession && (
+        <SessionDetail session={selectedSession} initialTab={selected.tab} onClose={() => setSelected(null)} />
       )}
 
       {/* New session modal */}

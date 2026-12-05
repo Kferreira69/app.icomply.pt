@@ -70,8 +70,9 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
 
   // ── CRUD ──────────────────────────────────────────────────────
 
-  async list(organizationId: string) {
-    return (this.prisma as any).webhook.findMany({
+  /** The signing secret goes only to who can change webhooks. */
+  async list(organizationId: string, canManage = false) {
+    const webhooks = await (this.prisma as any).webhook.findMany({
       where: { organizationId },
       include: {
         deliveries: {
@@ -82,6 +83,7 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return canManage ? webhooks : webhooks.map(({ secret: _secret, ...webhook }: any) => webhook);
   }
 
   // Only name / url / secret / events / isActive can be written from a request. organizationId, createdById,

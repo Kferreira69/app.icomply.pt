@@ -527,7 +527,7 @@ export function useNavModel() {
   const userPlan: string = isDemoMode ? 'ENTERPRISE' : ((user?.organization as any)?.plan ?? 'FREE');
 
   // Load feature flag plan requirements from DB
-  const { data: flagsMap = {} } = useQuery<Record<string, string>>({
+  const { data: flagsMap = {}, isPending: flagsPending } = useQuery<Record<string, string>>({
     queryKey: ['feature-flags-public'],
     queryFn:  () => featureFlagsApi.getPublic().then(r => r.data),
     staleTime: 5 * 60 * 1000,
@@ -736,7 +736,7 @@ export function useNavModel() {
     return (s.domains ?? []).flatMap(d => d.items);
   });
 
-  return { sections, allNavItems, flagsMap, userPlan, isSupportAgent };
+  return { sections, allNavItems, flagsMap, flagsPending, userPlan, isSupportAgent };
 }
 
 export function Sidebar({ collapsed = false, pinned = false, onTogglePin, onTryRail }: {

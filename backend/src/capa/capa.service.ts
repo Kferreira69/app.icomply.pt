@@ -1,6 +1,7 @@
 import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
 import { CreateCapaDto } from './dto/create-capa.dto';
 import { CapaStatus } from '../generated/prisma/client';
 import { date, oneOf, required, text } from '../common/utils/input';
@@ -10,7 +11,31 @@ export const CAPA_RAG_VALUES = ['RED', 'AMBER', 'GREEN'] as const;
 
 @Injectable()
 export class CapaService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private permissions: PermissionsService,
+  ) {}
+
+  /** People and findings the forms can choose from. Findings only for whoever can also read audits. */
+  async options(userId: string, organizationId: string) {
+    const perms = await this.permissions.getUserPermissions(userId);
+    const [assignees, findings] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { organizationId, status: 'ACTIVE', role: { not: 'SUPPORT' } },
+        select: { id: true, firstName: true, lastName: true },
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+      }),
+      (perms.audits ?? 0) >= 1
+        ? this.prisma.finding.findMany({
+            where: { audit: { organizationId } },
+            select: { id: true, title: true, audit: { select: { title: true } } },
+            orderBy: { createdAt: 'desc' },
+            take: 500,
+          })
+        : [],
+    ]);
+    return { assignees, findings };
+  }
 
   /** The assignee must be a user of the caller's organisation. */
   private async assertAssignee(organizationId: string, userId: unknown): Promise<string | null> {
