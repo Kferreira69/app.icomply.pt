@@ -8,6 +8,7 @@ import { intlLocale } from '@/i18n/format';
 import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot, Info, Paperclip, Printer, X } from 'lucide-react';
 import { vendorQuestionnaireApi } from '@/lib/api';
 import type { Questionnaire } from './QuestionnaireSection';
+import { usePermissions } from '@/hooks/use-permissions';
 
 const MARK = {
   ok: { icon: CheckCircle2, color: 'text-green-600' },
@@ -22,6 +23,7 @@ export function AnswersModal({ questionnaire: q, vendor, onClose }: { questionna
   const tv = useTranslations('vendors');
   const locale = intlLocale(useLocale());
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('vendors', 2);
   const [onlyAttention, setOnlyAttention] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const evaluation = q.evaluation!;
@@ -99,10 +101,12 @@ export function AnswersModal({ questionnaire: q, vendor, onClose }: { questionna
           {differs && (
             <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-50 border border-amber-100 rounded-xl p-4 text-sm text-amber-800 print:hidden">
               <span>{q.legacyScoring ? t('legacyScore') : t('differentScore', { score: vendor.riskScore ?? '—' })}</span>
-              <button type="button" onClick={() => apply.mutate()} disabled={apply.isPending}
-                className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50">
-                {t('applyScore')}
-              </button>
+              {canWrite && (
+                <button type="button" onClick={() => apply.mutate()} disabled={apply.isPending}
+                  className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-sm font-medium hover:bg-amber-700 disabled:opacity-50">
+                  {t('applyScore')}
+                </button>
+              )}
             </div>
           )}
 

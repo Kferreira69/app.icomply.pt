@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.60': {
+    title: "Fournisseurs en lecture seule",
+    items: [[
+      "Dans les Fournisseurs, les utilisateurs en lecture seule ne voient plus non plus l’envoi de questionnaires, la modification des modèles, l’application du score ni la création de la première évaluation.",
+    ]],
+  },
   '2026.12.59': {
     title: "Accès en lecture, compteurs et RACI",
     items: [[

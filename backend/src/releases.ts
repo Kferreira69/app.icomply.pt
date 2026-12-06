@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.60',
+    date: '2026-12-05',
+    title: 'Fornecedores para quem só tem leitura',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Em Fornecedores, quem só tem leitura deixa também de ver o envio de questionários, a alteração de modelos, a aplicação da pontuação e a criação da primeira avaliação.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.59',
     date: '2026-12-05',
     title: 'Acertos para quem só tem leitura, contadores e RACI',
