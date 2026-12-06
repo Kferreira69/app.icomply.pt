@@ -4349,7 +4349,21 @@
     "filter_PROCESSOR": "Sous-traitant",
     "notes": "Notes",
     "owner": "Responsable",
-    "status": "Statut"
+    "status": "Statut",
+    "saveError": "L’enregistrement a échoué. Veuillez réessayer.",
+    "loadError": "Impossible de charger les enregistrements. Rechargez la page.",
+    "confirmDelete": "Supprimer « {name} » ? Il n’apparaîtra plus à aucun utilisateur de l’organisation.",
+    "localImport": {
+      "title": "{count, plural, one {# ancien enregistrement conservé uniquement dans ce navigateur} other {# anciens enregistrements conservés uniquement dans ce navigateur}}",
+      "explanation": "Ces enregistrements n’indiquent pas à quelle organisation ils appartiennent. Ne les affichez et ne les importez que s’ils sont à cette organisation.",
+      "statement": "Je confirme que ces enregistrements appartiennent à l’organisation {organization}.",
+      "import": "Importer",
+      "download": "Télécharger une copie",
+      "confirm": "{count, plural, one {Importer # enregistrement dans l’organisation {organization} ?} other {Importer # enregistrements dans l’organisation {organization} ?}}",
+      "done": "{imported, plural, =0 {Aucun enregistrement importé} one {# enregistrement importé} other {# enregistrements importés}}",
+      "failed": "{count, plural, one {# enregistrement n’a pas pu être importé et reste dans ce navigateur :} other {# enregistrements n’ont pas pu être importés et restent dans ce navigateur :}}",
+      "readOnly": "Ces enregistrements ne sont pas dans la plateforme et votre compte ne permet pas de les importer. Demandez à une personne ayant un accès en écriture dans cette organisation de le faire dans ce navigateur."
+    }
   },
   "soc2": {
     "title": "SOC 2 Critères des Services de Confiance",

@@ -1084,7 +1084,12 @@ export const iso27701Api = {
   updateControl:  (controlCode: string, data: any) =>
     api.patch(`/iso27701/controls/${encodeURIComponent(controlCode)}`, data),
   bulkUpdate:     (updates: any[])               => api.patch('/iso27701/controls', { updates }),
+  list:           (register: Iso27701Register)                        => api.get(`/iso27701/${register}`),
+  create:         (register: Iso27701Register, data: any)             => api.post(`/iso27701/${register}`, data),
+  update:         (register: Iso27701Register, id: string, data: any) => api.patch(`/iso27701/${register}/${id}`, data),
+  remove:         (register: Iso27701Register, id: string)            => api.delete(`/iso27701/${register}/${id}`),
 };
+export type Iso27701Register = 'transfers' | 'sub-processors';
 
 // ── SOC 2 Trust Service Criteria ─────────────────────────────
 

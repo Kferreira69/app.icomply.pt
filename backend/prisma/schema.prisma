@@ -391,6 +391,8 @@ model Organization {
   environmentalObjectives   EnvironmentalObjective[]   @relation("EnvironmentalObjectives")
   environmentalObligations  EnvironmentalObligation[]  @relation("EnvironmentalObligations")
   iso27701Controls       Iso27701Control[]
+  iso27701Transfers      Iso27701Transfer[]
+  iso27701SubProcessors  Iso27701SubProcessor[]
   soc2Criteria           Soc2Criterion[]
 
   evidenceIntegrations EvidenceIntegration[]
@@ -3811,6 +3813,49 @@ model Iso27701Control {
   @@unique([organizationId, controlCode])
   @@index([organizationId, status])
   @@map("iso_27701_controls")
+}
+
+model Iso27701Transfer {
+  id                 String    @id @default(uuid())
+  organizationId     String
+  destinationCountry String
+  destinationOrg     String
+  mechanism          String    @default("SCC")
+  dataCategories     String?
+  status             String    @default("ACTIVE")
+  reviewDate         DateTime?
+  notes              String?
+  importKey          String? // id the record had while it lived only in a browser
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, importKey])
+  @@index([organizationId])
+  @@map("iso_27701_transfers")
+}
+
+model Iso27701SubProcessor {
+  id               String    @id @default(uuid())
+  organizationId   String
+  subProcessorName String
+  country          String
+  service          String
+  dataShared       String?
+  dpaInPlace       Boolean   @default(false)
+  lastAuditDate    DateTime?
+  status           String    @default("APPROVED")
+  notes            String?
+  importKey        String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, importKey])
+  @@index([organizationId])
+  @@map("iso_27701_sub_processors")
 }
 
 // ─── SOC 2 Trust Service Criteria ─────────────────────────────

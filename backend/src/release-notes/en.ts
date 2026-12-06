@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.61': {
+    title: "ISO 27701: records stored on the platform",
+    items: [[
+      "In ISO 27701, international transfers and sub-processors are now stored on the platform, visible to those with access in the organisation.",
+      "Older records kept only in a browser can be imported, after confirming the organisation, without deleting or duplicating them.",
+    ], [
+      "For these records, deleting asks for confirmation, save and load failures show a message and read-only users do not see the editing buttons.",
+    ]],
+  },
   '2026.12.60': {
     title: "Vendors for read-only users",
     items: [[

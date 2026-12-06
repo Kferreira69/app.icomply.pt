@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.61': {
+    title: "ISO 27701 : enregistrements conservés sur la plateforme",
+    items: [[
+      "Dans ISO 27701, les transferts internationaux et les sous-traitants ultérieurs sont désormais enregistrés sur la plateforme, visibles par les personnes ayant accès dans l’organisation.",
+      "Les anciens enregistrements conservés uniquement dans un navigateur peuvent être importés, après confirmation de l’organisation, sans les supprimer ni les dupliquer.",
+    ], [
+      "Pour ces enregistrements, la suppression demande une confirmation, les échecs d’enregistrement ou de chargement affichent un message et les utilisateurs en lecture seule ne voient pas les boutons de modification.",
+    ]],
+  },
   '2026.12.60': {
     title: "Fournisseurs en lecture seule",
     items: [[

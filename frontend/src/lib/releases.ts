@@ -2,7 +2,7 @@
  * The version shown in the menus. What each version brought is written in backend/src/releases.ts (the single
  * source, served by GET /health/releases); a backend test checks that this number matches the newest entry there.
  */
-export const APP_VERSION = '2026.12.60';
+export const APP_VERSION = '2026.12.61';
 
 export type ChangeKind = 'novo' | 'melhorado' | 'corrigido' | 'seguranca';
 

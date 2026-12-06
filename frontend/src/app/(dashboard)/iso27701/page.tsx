@@ -1,11 +1,14 @@
 'use client';
 import { DocumentsShortcut } from '@/components/documents/documents-shortcut';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { iso27701Api } from '@/lib/api';
+import { iso27701Api, Iso27701Register } from '@/lib/api';
+import { LocalRecordsImport } from '@/components/iso27701/local-records-import';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useAuthStore } from '@/store/auth-store';
 import { Button } from '@/components/ui/button';
 import {
   Eye, CheckCircle2, XCircle, AlertCircle, Circle, MinusCircle, Pencil, X,
@@ -72,21 +75,32 @@ interface SubProcessor {
   notes?: string;
 }
 
-// ── localStorage helpers ──────────────────────────────────────
+// ── Register stored in the database ──────────────────────────
 
-function useLocalStorage<T>(key: string, initial: T[]): [T[], (v: T[]) => void] {
-  const [state, setState] = useState<T[]>(() => {
-    if (typeof window === 'undefined') return initial;
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : initial;
-    } catch { return initial; }
+function useRegister<T extends { id: string }>(register: Iso27701Register, onError: (e: any) => void) {
+  const qc = useQueryClient();
+  // Per organisation: another sign-in in the same tab must never be served the previous one's list.
+  const organizationId = useAuthStore(s => s.user?.organizationId);
+  const key = ['iso27701', register, organizationId];
+  const query = useQuery<T[]>({
+    queryKey: key,
+    queryFn: () => iso27701Api.list(register).then(r => r.data),
+    enabled: !!organizationId,
+    refetchOnMount: 'always',
   });
-  const set = (v: T[]) => {
-    setState(v);
-    try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
-  };
-  return [state, set];
+  const settled = () => qc.invalidateQueries({ queryKey: key });
+  const save = useMutation({
+    mutationFn: ({ id, data }: { id?: string; data: Omit<T, 'id'> }) =>
+      id ? iso27701Api.update(register, id, data) : iso27701Api.create(register, data),
+    onError,
+    onSettled: settled,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => iso27701Api.remove(register, id),
+    onError,
+    onSettled: settled,
+  });
+  return { items: query.data ?? [], loading: query.isLoading, failed: query.isError, save, remove };
 }
 
 // ── Controls EditModal ────────────────────────────────────────
@@ -162,7 +176,7 @@ const EMPTY_TRANSFER: Omit<DataTransfer, 'id'> = {
   dataCategories: '', status: 'ACTIVE', reviewDate: '', notes: '',
 };
 
-function TransferModal({ transfer, onClose, onSave }: { transfer: Partial<DataTransfer> | null; onClose: () => void; onSave: (d: Omit<DataTransfer, 'id'>) => void }) {
+function TransferModal({ transfer, saving, onClose, onSave }: { transfer: Partial<DataTransfer> | null; saving: boolean; onClose: () => void; onSave: (d: Omit<DataTransfer, 'id'>) => void }) {
   const t = useTranslations('iso27701');
   const tCommon = useTranslations('common');
   const [form, setForm] = useState<Omit<DataTransfer, 'id'>>(transfer ? { ...EMPTY_TRANSFER, ...transfer } : { ...EMPTY_TRANSFER });
@@ -215,7 +229,7 @@ function TransferModal({ transfer, onClose, onSave }: { transfer: Partial<DataTr
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button size="sm" disabled={!form.destinationCountry || !form.destinationOrg} onClick={() => onSave(form)}>{tCommon('save')}</Button>
+          <Button size="sm" disabled={saving || !form.destinationCountry.trim() || !form.destinationOrg.trim()} onClick={() => onSave(form)}>{tCommon('save')}</Button>
         </div>
       </div>
     </div>
@@ -229,7 +243,7 @@ const EMPTY_SUB: Omit<SubProcessor, 'id'> = {
   dpaInPlace: false, lastAuditDate: '', status: 'APPROVED', notes: '',
 };
 
-function SubProcessorModal({ sub, onClose, onSave }: { sub: Partial<SubProcessor> | null; onClose: () => void; onSave: (d: Omit<SubProcessor, 'id'>) => void }) {
+function SubProcessorModal({ sub, saving, onClose, onSave }: { sub: Partial<SubProcessor> | null; saving: boolean; onClose: () => void; onSave: (d: Omit<SubProcessor, 'id'>) => void }) {
   const t = useTranslations('iso27701');
   const tCommon = useTranslations('common');
   const [form, setForm] = useState<Omit<SubProcessor, 'id'>>(sub ? { ...EMPTY_SUB, ...sub } : { ...EMPTY_SUB });
@@ -286,7 +300,7 @@ function SubProcessorModal({ sub, onClose, onSave }: { sub: Partial<SubProcessor
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button size="sm" disabled={!form.subProcessorName || !form.country || !form.service} onClick={() => onSave(form)}>{tCommon('save')}</Button>
+          <Button size="sm" disabled={saving || !form.subProcessorName.trim() || !form.country.trim() || !form.service.trim()} onClick={() => onSave(form)}>{tCommon('save')}</Button>
         </div>
       </div>
     </div>
@@ -305,13 +319,21 @@ export default function Iso27701Page() {
   const [editControl, setEditControl] = useState<any>(null);
   const [filterApplicableTo, setFilterApplicableTo] = useState<string>('ALL');
 
-  // Transfers state
-  const [transfers, setTransfers] = useLocalStorage<DataTransfer>('iso27701_transfers', []);
+  // Transfers and sub-processors
+  const { can } = usePermissions();
+  const canWrite = can('iso27701', 2);
+  const tc = useTranslations('common');
+  const [saveError, setSaveError] = useState('');
+  const showSaveError = (e: any) => {
+    const message = e?.response?.data?.message;
+    setSaveError(Array.isArray(message) ? message.join('; ') : message || t('saveError'));
+  };
+  const transferRegister = useRegister<DataTransfer>('transfers', showSaveError);
+  const subRegister = useRegister<SubProcessor>('sub-processors', showSaveError);
+  const transfers = transferRegister.items;
+  const subs = subRegister.items;
   const [editTransfer, setEditTransfer] = useState<DataTransfer | null>(null);
   const [addTransfer, setAddTransfer] = useState(false);
-
-  // Sub-processors state
-  const [subs, setSubs] = useLocalStorage<SubProcessor>('iso27701_subprocessors', []);
   const [editSub, setEditSub] = useState<SubProcessor | null>(null);
   const [addSub, setAddSub] = useState(false);
 
@@ -330,29 +352,26 @@ export default function Iso27701Page() {
   const annexA = filtered.filter((c: any) => c.clause === 'Annex A');
   const annexB = filtered.filter((c: any) => c.clause === 'Annex B');
 
-  // Transfer helpers
+  // The window only closes once the server has accepted the record.
+  const closeTransfer = () => { setAddTransfer(false); setEditTransfer(null); };
   const saveTransfer = (data: Omit<DataTransfer, 'id'>) => {
-    if (editTransfer) {
-      setTransfers(transfers.map(tr => tr.id === editTransfer.id ? { ...data, id: editTransfer.id } : tr));
-      setEditTransfer(null);
-    } else {
-      setTransfers([...transfers, { ...data, id: crypto.randomUUID() }]);
-      setAddTransfer(false);
-    }
+    setSaveError('');
+    transferRegister.save.mutate({ id: editTransfer?.id, data }, { onSuccess: closeTransfer });
   };
-  const deleteTransfer = (id: string) => setTransfers(transfers.filter(tr => tr.id !== id));
+  const deleteTransfer = (tr: DataTransfer) => {
+    setSaveError('');
+    if (confirm(t('confirmDelete', { name: tr.destinationOrg }))) transferRegister.remove.mutate(tr.id);
+  };
 
-  // Sub-processor helpers
+  const closeSub = () => { setAddSub(false); setEditSub(null); };
   const saveSub = (data: Omit<SubProcessor, 'id'>) => {
-    if (editSub) {
-      setSubs(subs.map(s => s.id === editSub.id ? { ...data, id: editSub.id } : s));
-      setEditSub(null);
-    } else {
-      setSubs([...subs, { ...data, id: crypto.randomUUID() }]);
-      setAddSub(false);
-    }
+    setSaveError('');
+    subRegister.save.mutate({ id: editSub?.id, data }, { onSuccess: closeSub });
   };
-  const deleteSub = (id: string) => setSubs(subs.filter(s => s.id !== id));
+  const deleteSub = (sub: SubProcessor) => {
+    setSaveError('');
+    if (confirm(t('confirmDelete', { name: sub.subProcessorName }))) subRegister.remove.mutate(sub.id);
+  };
 
   // Transfer KPIs
   const activeTransfers = transfers.filter(tr => tr.status === 'ACTIVE').length;
@@ -418,10 +437,10 @@ export default function Iso27701Page() {
             ))}
           </div>
         )}
-        {activeTab === 'transfers' && (
+        {activeTab === 'transfers' && canWrite && (
           <Button size="sm" onClick={() => setAddTransfer(true)}><Plus className="w-4 h-4 mr-1" />{t('newTransfer')}</Button>
         )}
-        {activeTab === 'subprocessors' && (
+        {activeTab === 'subprocessors' && canWrite && (
           <Button size="sm" onClick={() => setAddSub(true)}><Plus className="w-4 h-4 mr-1" />{t('newSub')}</Button>
         )}
       </div>
@@ -444,6 +463,14 @@ export default function Iso27701Page() {
           );
         })}
       </div>
+
+      {saveError && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 max-w-[90vw] text-sm text-white bg-red-600 px-4 py-3 rounded-xl shadow-lg" role="alert">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          <span>{saveError}</span>
+          <button onClick={() => setSaveError('')} aria-label={tc('close')}><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
       {/* ── Tab: Controlos ── */}
       {activeTab === 'controls' && (
@@ -484,6 +511,7 @@ export default function Iso27701Page() {
       {/* ── Tab: Transferências Internacionais ── */}
       {activeTab === 'transfers' && (
         <>
+          <LocalRecordsImport register="transfers" canWrite={canWrite} />
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-green-50 rounded-xl p-4">
               <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('activeTransfers')}</div>
@@ -501,12 +529,14 @@ export default function Iso27701Page() {
             </div>
           </div>
 
-          {transfers.length === 0 ? (
+          {transferRegister.loading ? <div className="text-center py-16 text-gray-400">{t('loading')}</div>
+          : transferRegister.failed ? <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-xl" role="alert">{t('loadError')}</div>
+          : transfers.length === 0 ? (
             <div className="bg-white rounded-xl border p-12 text-center">
               <Globe className="w-10 h-10 text-gray-300 mx-auto mb-3" />
               <p className="text-sm text-gray-500 font-medium">{t('noTransfers')}</p>
               <p className="text-xs text-gray-400 mt-1">{t('noTransfersHint')}</p>
-              <Button size="sm" className="mt-4" onClick={() => setAddTransfer(true)}><Plus className="w-4 h-4 mr-1" />{t('addTransfer')}</Button>
+              {canWrite && <Button size="sm" className="mt-4" onClick={() => setAddTransfer(true)}><Plus className="w-4 h-4 mr-1" />{t('addTransfer')}</Button>}
             </div>
           ) : (
             <div className="bg-white rounded-xl border overflow-hidden">
@@ -548,10 +578,12 @@ export default function Iso27701Page() {
                           ) : '—'}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
-                            <button onClick={() => setEditTransfer(tr)} className="p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={() => deleteTransfer(tr.id)} className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
-                          </div>
+                          {canWrite && (
+                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                              <button onClick={() => setEditTransfer(tr)} aria-label={tc('edit')} className="p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => deleteTransfer(tr)} aria-label={tc('delete')} className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -566,6 +598,7 @@ export default function Iso27701Page() {
       {/* ── Tab: Sub-processadores ── */}
       {activeTab === 'subprocessors' && (
         <>
+          <LocalRecordsImport register="sub-processors" canWrite={canWrite} />
           <div className="grid grid-cols-3 gap-4">
             <div className="bg-green-50 rounded-xl p-4">
               <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('approvedSubs')}</div>
@@ -583,12 +616,14 @@ export default function Iso27701Page() {
             </div>
           </div>
 
-          {subs.length === 0 ? (
+          {subRegister.loading ? <div className="text-center py-16 text-gray-400">{t('loading')}</div>
+          : subRegister.failed ? <div className="text-sm text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-xl" role="alert">{t('loadError')}</div>
+          : subs.length === 0 ? (
             <div className="bg-white rounded-xl border p-12 text-center">
               <Share2 className="w-10 h-10 text-gray-300 mx-auto mb-3" />
               <p className="text-sm text-gray-500 font-medium">{t('noSubs')}</p>
               <p className="text-xs text-gray-400 mt-1">{t('noSubsHint')}</p>
-              <Button size="sm" className="mt-4" onClick={() => setAddSub(true)}><Plus className="w-4 h-4 mr-1" />{t('addSub')}</Button>
+              {canWrite && <Button size="sm" className="mt-4" onClick={() => setAddSub(true)}><Plus className="w-4 h-4 mr-1" />{t('addSub')}</Button>}
             </div>
           ) : (
             <div className="bg-white rounded-xl border overflow-hidden">
@@ -627,10 +662,12 @@ export default function Iso27701Page() {
                           <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`subStatus.${statusKey}`)}</span>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
-                            <button onClick={() => setEditSub(s)} className="p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button onClick={() => deleteSub(s.id)} className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
-                          </div>
+                          {canWrite && (
+                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                              <button onClick={() => setEditSub(s)} aria-label={tc('edit')} className="p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>
+                              <button onClick={() => deleteSub(s)} aria-label={tc('delete')} className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -653,14 +690,16 @@ export default function Iso27701Page() {
       {(addTransfer || editTransfer) && (
         <TransferModal
           transfer={editTransfer}
-          onClose={() => { setAddTransfer(false); setEditTransfer(null); }}
+          saving={transferRegister.save.isPending}
+          onClose={closeTransfer}
           onSave={saveTransfer}
         />
       )}
       {(addSub || editSub) && (
         <SubProcessorModal
           sub={editSub}
-          onClose={() => { setAddSub(false); setEditSub(null); }}
+          saving={subRegister.save.isPending}
+          onClose={closeSub}
           onSave={saveSub}
         />
       )}

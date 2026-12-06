@@ -4349,7 +4349,21 @@
     "filter_PROCESSOR": "Encargado",
     "notes": "Notas",
     "owner": "Responsable",
-    "status": "Estado"
+    "status": "Estado",
+    "saveError": "No se ha podido guardar. Inténtelo de nuevo.",
+    "loadError": "No se han podido cargar los registros. Recargue la página.",
+    "confirmDelete": "¿Eliminar «{name}»? Dejará de aparecer a todos los usuarios de la organización.",
+    "localImport": {
+      "title": "{count, plural, one {# registro antiguo guardado solo en este navegador} other {# registros antiguos guardados solo en este navegador}}",
+      "explanation": "Estos registros no indican a qué organización pertenecen. Véalos e impórtelos solo si son de esta organización.",
+      "statement": "Confirmo que estos registros son de la organización {organization}.",
+      "import": "Importar",
+      "download": "Descargar copia",
+      "confirm": "{count, plural, one {¿Importar # registro a la organización {organization}?} other {¿Importar # registros a la organización {organization}?}}",
+      "done": "{imported, plural, =0 {No se ha importado ningún registro} one {# registro importado} other {# registros importados}}",
+      "failed": "{count, plural, one {# registro no se ha podido importar y sigue en este navegador:} other {# registros no se han podido importar y siguen en este navegador:}}",
+      "readOnly": "Estos registros no están en la plataforma y su cuenta no permite importarlos. Pida a alguien con permiso de escritura en esta organización que lo haga en este navegador."
+    }
   },
   "soc2": {
     "title": "SOC 2 Criterios de Servicios de Confianza",
