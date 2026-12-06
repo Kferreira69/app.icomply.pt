@@ -6448,6 +6448,7 @@
     "copySecret": "Copy the secret",
     "edit": "Edit",
     "remove": "Delete",
+    "confirmRemove": "Delete this webhook? It will stop receiving events and cannot be recovered.",
     "recentDeliveries": "Recent deliveries",
     "attempts": "{count} attempts",
     "nextAttempt": "next attempt: {date}",

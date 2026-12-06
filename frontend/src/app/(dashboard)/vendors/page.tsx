@@ -147,10 +147,12 @@ function VendorModal({ vendor, onClose }: { vendor?: any; onClose: () => void })
     e.preventDefault();
     const payload: any = { ...form };
     payload.reviewIntervalMonths = payload.reviewIntervalMonths ? Number(payload.reviewIntervalMonths) : null;
-    if (payload.contractStart) payload.contractStart = new Date(payload.contractStart).toISOString();
-    else delete payload.contractStart;
-    if (payload.contractEnd) payload.contractEnd = new Date(payload.contractEnd).toISOString();
-    else delete payload.contractEnd;
+    // an emptied date is sent as null when editing, so that the server clears it; a new vendor just leaves it out
+    for (const key of ['contractStart', 'contractEnd'] as const) {
+      if (payload[key]) payload[key] = new Date(payload[key]).toISOString();
+      else if (isEdit) payload[key] = null;
+      else delete payload[key];
+    }
     mutation.mutate(payload);
   };
 

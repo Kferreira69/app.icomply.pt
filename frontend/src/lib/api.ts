@@ -788,6 +788,7 @@ export const regulatoryFeedApi = {
   unreadCount: ()               => api.get('/regulatory-feed/unread-count'),
   markRead:    (id: string)     => api.put(`/regulatory-feed/${id}/read`, {}),
   markAllRead: ()               => api.put('/regulatory-feed/read-all', {}),
+  archive:     (id: string, archived: boolean) => api.put(`/regulatory-feed/${id}/archive`, { archived }),
   features:    ()               => api.get('/regulatory-feed/features'),
   saveWatch:   (data: any)      => api.put('/regulatory-feed/watch', data),
   refresh:     ()               => api.post('/regulatory-feed/refresh', {}),

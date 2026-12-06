@@ -46,10 +46,14 @@ function DsarModal({ onClose, onSave, initial, error }: { onClose: () => void; o
       requestType: form.requestType,
       subjectName: form.subjectName,
       subjectEmail: form.subjectEmail,
-      description: form.description || undefined,
+      // when editing, an emptied text is sent as empty so that the server clears it; leaving it out would keep the old one
+      description: initial ? form.description : form.description || undefined,
       receivedAt: form.receivedAt || undefined,
-      dueAt: form.dueAt ? new Date(form.dueAt).toISOString() : undefined,
-      ...(initial && { status: form.status, responseNotes: form.responseNotes || undefined }),
+      // a deadline that was cleared goes back to the legal one, counted from the date of reception
+      dueAt: form.dueAt
+        ? new Date(form.dueAt).toISOString()
+        : form.receivedAt ? new Date(defaultDue(form.receivedAt)).toISOString() : undefined,
+      ...(initial && { status: form.status, responseNotes: form.responseNotes }),
     });
   }
 

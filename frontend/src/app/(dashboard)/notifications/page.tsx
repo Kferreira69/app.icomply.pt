@@ -99,6 +99,9 @@ const ENTITY_ROUTE: Record<string, string> = {
   Evidence: '/evidence',
   Capa: '/capa',
   Audit: '/audits',
+  // reminders about a group of items name no single one: they open the list
+  Vulnerability: '/vulnerabilities',
+  RegulatoryFeed: '/regulatory-feed',
 };
 
 // ── Filter tabs ────────────────────────────────────────────────
@@ -255,7 +258,7 @@ export default function NotificationsPage() {
     // Mark as read first
     if (!n.read) markReadMutation.mutate(n.id);
     // Navigate to entity if applicable
-    if (n.entityType && n.entityId) {
+    if (n.entityType) {
       const route = ENTITY_ROUTE[n.entityType];
       if (route) router.push(route);
     }

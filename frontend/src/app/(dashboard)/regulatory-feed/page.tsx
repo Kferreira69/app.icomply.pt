@@ -35,7 +35,8 @@ const PRIORITY_CONFIG: Record<string, { badge: string; border: string; dot: stri
   LOW:      { badge: 'bg-gray-100 text-gray-500 border border-gray-200',      border: 'border-l-gray-300',   dot: 'bg-gray-400' },
 };
 
-const FRAMEWORK_OPTIONS = ['GDPR', 'NIS2', 'DORA', 'ISO 27001', 'SOC2', 'EU_AI_ACT'];
+// only the frameworks the monitoring can recognise in a publication: the others would never match anything
+const FRAMEWORK_OPTIONS = ['GDPR', 'NIS2', 'DORA', 'EU_AI_ACT'];
 const FRAMEWORK_DISPLAY: Record<string, string> = {
   GDPR: 'GDPR', NIS2: 'NIS2', DORA: 'DORA', 'ISO 27001': 'ISO 27001',
   SOC2: 'SOC 2', EU_AI_ACT: 'AI Act', EBA: 'EBA', EIOPA: 'EIOPA', ESMA: 'ESMA',
@@ -55,14 +56,6 @@ function isWithinRange(dateStr: string, range: DateRange): boolean {
   if (range === 'week')  return now - ms <= 7  * 86_400_000;
   if (range === 'month') return now - ms <= 30 * 86_400_000;
   return true;
-}
-
-// Local archived state — the backend has no archive endpoint so we track it client-side
-function useArchivedSet() {
-  const [archived, setArchived] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
-    setArchived(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
-  return { archived, toggle };
 }
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
@@ -315,7 +308,6 @@ export default function RegulatoryFeedPage() {
   const [following, setFollowing]     = useState(false);
   const [taskFor, setTaskFor]         = useState<any>(null);
   const [notice, setNotice]           = useState<{ text: string; error: boolean } | null>(null);
-  const { archived, toggle: toggleArchive } = useArchivedSet();
 
   // Data
   const { data: items = [], isLoading, isError } = useQuery({
@@ -355,6 +347,13 @@ export default function RegulatoryFeedPage() {
 
   const failed = (e: any) => setNotice({ text: errorText(e, t('actionError')), error: true });
 
+  // what is set aside belongs to the organisation: it is kept by the server, not by this browser
+  const archiveMutation = useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) => regulatoryFeedApi.archive(id, archived),
+    onSuccess: reload,
+    onError: failed,
+  });
+
   const registerMutation = useMutation({
     mutationFn: (id: string) => regulatoryFeedApi.registerChange(id),
     onSuccess: (r) => { setNotice({ text: t('changeRegisteredAs', { ref: r.data.referenceId }), error: false }); reload(); },
@@ -375,6 +374,8 @@ export default function RegulatoryFeedPage() {
 
   // Stats (computed from full list)
   const allItems = items as any[];
+  const archived = useMemo(() => new Set<string>(allItems.filter(i => i.archivedAt).map(i => i.id)), [allItems]);
+  const toggleArchive = (id: string) => archiveMutation.mutate({ id, archived: !archived.has(id) });
   const statsTotal    = allItems.length;
   const statsCritical = allItems.filter(i => i.importance === 'CRITICAL').length;
   const statsWeek     = allItems.filter(i => isWithinRange(i.publishedAt, 'week')).length;

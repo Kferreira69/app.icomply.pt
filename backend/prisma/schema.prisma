@@ -4448,6 +4448,7 @@ model RegulatoryFeedState {
   itemId         String
   readAt         DateTime?
   readById       String?
+  archivedAt     DateTime? // set aside by the organisation: out of the main list and of the unread count
   changeId       String?
   taskId         String?
   createdAt      DateTime  @default(now())

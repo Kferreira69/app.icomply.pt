@@ -6448,6 +6448,7 @@
     "copySecret": "Copier le secret",
     "edit": "Modifier",
     "remove": "Supprimer",
+    "confirmRemove": "Supprimer ce webhook ? Il ne recevra plus d’événements et ne pourra pas être récupéré.",
     "recentDeliveries": "Livraisons récentes",
     "attempts": "{count} tentatives",
     "nextAttempt": "nouvelle tentative : {date}",
