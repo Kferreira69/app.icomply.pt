@@ -677,7 +677,7 @@ function NewRiskModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
         <h3 className="text-lg font-bold text-gray-900 mb-4">{t('registerRisk')}</h3>
         <form onSubmit={handleSubmit(d => createMutation.mutate({
           ...d,
@@ -807,9 +807,9 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg">
-        {/* Header */}
-        <div className="px-6 pt-5 pb-0">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col">
+        {/* Header (fixo: os separadores ficam sempre visíveis) */}
+        <div className="px-6 pt-5 pb-0 flex-shrink-0">
           <h3 className="text-lg font-bold text-gray-900 mb-3">{t('editRisk')}</h3>
           <div className="flex gap-1 border-b border-gray-100">
             {[
@@ -826,7 +826,7 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
           </div>
         </div>
 
-        <div className="p-6 pt-4">
+        <div className="p-6 pt-4 overflow-y-auto min-h-0">
           {tab === 'risk' && (
             <form onSubmit={handleSubmit(d => updateMutation.mutate({
               ...d,
