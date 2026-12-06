@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuditsService } from './audits.service';
 import { CreateAuditDto } from './dto/create-audit.dto';
@@ -71,6 +72,26 @@ export class AuditsController {
     @Body() body: { status: AuditStatus; summary?: string; score?: number },
   ) {
     return this.service.updateStatus(id, body.status, orgId, body.summary, body.score);
+  }
+
+  @Get(':id/document-requests')
+  @RequireModule('audits', 1)
+  @ApiOperation({ summary: 'Requests for documents sent from this audit' })
+  listDocumentRequests(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
+    return this.service.listDocumentRequests(id, orgId);
+  }
+
+  @Post(':id/document-requests')
+  @RequireModule('audits', 2)
+  @Throttle({ short: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Ask someone for documents by email and record the request on the audit' })
+  requestDocuments(
+    @Param('id') id: string,
+    @Body() body: any,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.service.requestDocuments(id, body, orgId, userId);
   }
 
   @Post(':id/findings')

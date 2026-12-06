@@ -204,9 +204,12 @@ function ProgressTracker({ status }: { status: string }) {
 
 type EvidenceFilter = 'ALL' | 'AVAILABLE' | 'MISSING' | 'EXPIRING';
 
-function EvidenceChecklist({ session, evidence, auditTitle }: { session: any; evidence: any[]; auditTitle: string }) {
+function EvidenceChecklist({ session, evidence, auditId }: { session: any; evidence: any[]; auditId?: string }) {
   const t = useTranslations('auditorSessions');
   const tAudits = useTranslations('audits');
+  // A request is recorded on an audit: without a linked audit, or without write access, it is not offered.
+  const { can } = usePermissions();
+  const canRequest = !!auditId && can('audits', 2);
   const [filter, setFilter] = useState<EvidenceFilter>('ALL');
   const [requesting, setRequesting] = useState<string | null>(null);
 
@@ -269,7 +272,7 @@ function EvidenceChecklist({ session, evidence, auditTitle }: { session: any; ev
             <span className={cn('text-xs px-2 py-0.5 rounded-full border flex-shrink-0', evidenceStatusStyle(status))}>
               {tAudits(`evidenceStatus.${status}`)}
             </span>
-            {status === 'MISSING' && (
+            {status === 'MISSING' && canRequest && (
               <button
                 onClick={() => setRequesting(control)}
                 className="text-xs bg-orange-50 text-orange-600 hover:bg-orange-100 border border-orange-200 px-2.5 py-1 rounded-xl font-medium flex-shrink-0 transition-colors"
@@ -284,10 +287,10 @@ function EvidenceChecklist({ session, evidence, auditTitle }: { session: any; ev
         )}
       </div>
 
-      {requesting && (
+      {requesting && auditId && (
         <DocumentRequestDialog
           title={tAudits('requestEvidenceTitle')}
-          auditTitle={auditTitle}
+          auditId={auditId}
           initialDocs={t(`controls.${requesting}`)}
           onClose={() => setRequesting(null)}
         />
@@ -296,7 +299,7 @@ function EvidenceChecklist({ session, evidence, auditTitle }: { session: any; ev
   );
 }
 
-function ActionsPanel({ session, audit, evidence, auditTitle }: { session: any; audit?: any; evidence: any[]; auditTitle: string }) {
+function ActionsPanel({ session, audit, evidence }: { session: any; audit?: any; evidence: any[] }) {
   const t = useTranslations('auditorSessions');
   const tAudits = useTranslations('audits');
   const tCommon = useTranslations('common');
@@ -305,6 +308,7 @@ function ActionsPanel({ session, audit, evidence, auditTitle }: { session: any; 
   const qc = useQueryClient();
   const { can } = usePermissions();
   const { generate, isGenerating } = useAuditReport(audit?.id);
+  const canRequest = !!audit && can('audits', 2);
   const canClose = !!audit && audit.status !== 'COMPLETED' && audit.status !== 'CANCELLED' && can('audits', 2);
 
   const closeMutation = useMutation({
@@ -353,13 +357,15 @@ function ActionsPanel({ session, audit, evidence, auditTitle }: { session: any; 
           <span className="ml-auto text-xs text-green-400">CSV</span>
         </button>
 
-        <button
-          onClick={() => setShowRequestForm(true)}
-          className="w-full flex items-center gap-3 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-sm font-medium transition-colors text-left"
-        >
-          <Mail className="w-4 h-4 flex-shrink-0" />
-          {tAudits('requestDocs')}
-        </button>
+        {canRequest && (
+          <button
+            onClick={() => setShowRequestForm(true)}
+            className="w-full flex items-center gap-3 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-sm font-medium transition-colors text-left"
+          >
+            <Mail className="w-4 h-4 flex-shrink-0" />
+            {tAudits('requestDocs')}
+          </button>
+        )}
 
         {canClose && (
           <button
@@ -372,8 +378,8 @@ function ActionsPanel({ session, audit, evidence, auditTitle }: { session: any; 
         )}
       </div>
 
-      {showRequestForm && (
-        <DocumentRequestDialog title={tAudits('requestDocsTitle')} auditTitle={auditTitle} onClose={() => setShowRequestForm(false)} />
+      {showRequestForm && audit && (
+        <DocumentRequestDialog title={tAudits('requestDocsTitle')} auditId={audit.id} onClose={() => setShowRequestForm(false)} />
       )}
 
       {/* Confirm close modal */}
@@ -568,8 +574,6 @@ function SessionDetail({ session, initialTab, onClose }: { session: any; initial
   });
 
   const evidenceList = (evidenceData?.data ?? evidenceData ?? []) as any[];
-  // what a request for documents names, when no audit is linked
-  const auditTitle: string = relatedAudit?.title ?? session.auditorFirm ?? session.auditorName;
   const openRequests = (session.requests ?? []).filter((r: any) => r.status === 'OPEN').length;
 
   const tabs = [
@@ -634,11 +638,11 @@ function SessionDetail({ session, initialTab, onClose }: { session: any; initial
             relatedAudit ? <ProgressTracker status={relatedAudit.status} /> : <NoLinkedAudit session={session} />
           )}
           {activeTab === 'evidence' && (
-            <EvidenceChecklist session={session} evidence={evidenceList} auditTitle={auditTitle} />
+            <EvidenceChecklist session={session} evidence={evidenceList} auditId={relatedAudit?.id} />
           )}
           {activeTab === 'requests' && <RequestsPanel session={session} />}
           {activeTab === 'actions' && (
-            <ActionsPanel session={session} audit={relatedAudit} evidence={evidenceList} auditTitle={auditTitle} />
+            <ActionsPanel session={session} audit={relatedAudit} evidence={evidenceList} />
           )}
           {activeTab === 'timeline' && (
             <AuditTimeline session={session} audit={relatedAudit} />

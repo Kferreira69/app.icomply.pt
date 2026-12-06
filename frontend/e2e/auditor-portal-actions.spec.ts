@@ -27,18 +27,21 @@ const EVIDENCE = [{ id: 'e1', title: 'Gestão de acessos 2026', status: 'APPROVE
 
 async function openDetail(page: Page, audits: unknown[], permissions: Record<string, number> = { audits: 2, reports: 2 }) {
   const sent: { method: string; path: string; body: string | null }[] = [];
-  await page.addInitScript(() => {
-    const click = HTMLAnchorElement.prototype.click;
-    (window as any).mails = [];
-    HTMLAnchorElement.prototype.click = function () {
-      if (this.href.startsWith('mailto:')) (window as any).mails.push(this.href);
-      else click.call(this);
-    };
-  });
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (!['GET', 'OPTIONS'].includes(request.method())) sent.push({ method: request.method(), path: url.pathname, body: request.postData() });
+    if (request.method() === 'POST' && url.pathname.endsWith('/document-requests')) {
+      return route.fulfill({
+        status: 201,
+        headers: {
+          'access-control-allow-origin': request.headers().origin ?? '*',
+          'access-control-allow-credentials': 'true',
+        },
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'r9', status: 'NOT_SENT', recipientEmail: 'owner@example.test' }),
+      });
+    }
     let body: unknown = [];
     if (url.pathname.endsWith('/legal/status')) body = { dpa: { required: false }, unreadNotices: 0 };
     else if (url.pathname.endsWith('/permissions/me')) body = permissions;
@@ -98,7 +101,7 @@ test('closing names the linked audit and changes only that one', async ({ page }
   expect(sent[0].path.endsWith('/audits/a2')).toBe(true);
 });
 
-test('requesting documents prepares an email instead of claiming it was sent', async ({ page }) => {
+test('requesting documents is recorded on the linked audit and says what happened to the email', async ({ page }) => {
   test.slow();
   const sent = await openDetail(page, [LINKED]);
   await page.getByRole('button', { name: 'Ações', exact: true }).click();
@@ -106,11 +109,27 @@ test('requesting documents prepares an email instead of claiming it was sent', a
   const dialog = page.getByRole('dialog', { name: 'Solicitar Documentação Adicional' });
   await dialog.locator('input[name="recipient"]').fill('owner@example.test');
   await dialog.locator('textarea[name="docs"]').fill('Access policy');
-  await dialog.getByRole('button', { name: 'Preparar email' }).click();
+  await dialog.getByRole('button', { name: 'Enviar pedido' }).click();
 
-  const [mail] = await page.evaluate(() => (window as any).mails as string[]);
-  expect(decodeURIComponent(mail)).toContain('Pedido de documentação: Linked audit');
-  expect(sent).toEqual([]);
+  await expect(dialog.getByText('Pedido registado, email não enviado')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect(sent[0].path.endsWith('/audits/a2/document-requests')).toBe(true);
+  expect(JSON.parse(sent[0].body!)).toMatchObject({ recipient: 'owner@example.test', documents: 'Access policy' });
+});
+
+test('with no linked audit there is nowhere to record a request, so none is offered', async ({ page }) => {
+  test.slow();
+  await openDetail(page, [UNRELATED]);
+  await page.getByRole('button', { name: 'Ações', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exportar checklist' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Solicitar documentação adicional' })).toHaveCount(0);
+});
+
+test('who can only read audits is not offered the request buttons', async ({ page }) => {
+  test.slow();
+  await openDetail(page, [LINKED], { audits: 1, reports: 1 });
+  await page.getByRole('button', { name: 'Ações', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Solicitar documentação adicional' })).toHaveCount(0);
 });
 
 test('the exported checklist matches the screen', async ({ page }) => {
