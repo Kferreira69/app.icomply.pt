@@ -145,8 +145,7 @@ test.describe('Upload modal', () => {
   });
 
   test('can be closed with the X button', async ({ page }) => {
-    // the X is the first button of the modal and has no accessible name
-    await uploadModal(page).locator('button').first().click();
+    await uploadModal(page).getByRole('button', { name: pt.common.close }).click();
     await expect(uploadModal(page)).toHaveCount(0);
   });
 

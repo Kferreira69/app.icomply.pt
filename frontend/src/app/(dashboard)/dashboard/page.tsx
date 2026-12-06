@@ -5,13 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import {
-  orgApi, tasksApi, risksApi, reportsApi, policiesApi, gdprApi,
-  auditLogsApi, evidenceApi, auditsApi, capaApi,
+  orgApi, tasksApi, risksApi, reportsApi,
+  auditLogsApi, auditsApi, capaApi,
 } from '@/lib/api';
 import {
   AlertTriangle, AlertCircle, Activity, ChevronRight, CheckCircle2, XCircle,
-  TrendingUp, TrendingDown, BarChart3, Calendar, Shield, Target, BookOpen,
-  ShieldCheck, FileText, Clock, Plus, CheckSquare, Zap,
+  TrendingUp, TrendingDown, BarChart3, Calendar, Shield, Target,
+  ShieldCheck, FileText, Clock, CheckSquare, Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -614,7 +614,7 @@ function QuickActionsStrip() {
               color,
             )}
           >
-            <Plus className="w-4 h-4" />
+            <Icon className="w-4 h-4" />
             {label}
           </Link>
         ))}
