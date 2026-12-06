@@ -27,7 +27,7 @@ const STEPS = [
   { key: 'risks', icon: AlertTriangle, color: 'bg-orange-100 text-orange-700', href: '/risks' },
   { key: 'policies', icon: FileText, color: 'bg-green-100 text-green-700', href: '/policies' },
   { key: 'iguard', icon: Shield, color: 'bg-purple-100 text-purple-700', href: '/iguard/install' },
-  { key: 'team', icon: Users, color: 'bg-pink-100 text-pink-700', href: '/settings' },
+  { key: 'team', icon: Users, color: 'bg-pink-100 text-pink-700', href: '/settings/users' },
   { key: 'reports', icon: BarChart3, color: 'bg-indigo-100 text-indigo-700', href: '/reports' },
 ];
 

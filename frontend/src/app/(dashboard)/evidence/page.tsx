@@ -128,6 +128,7 @@ export default function EvidencePage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulking, setBulking] = useState(false);
+  const [bulkFailed, setBulkFailed] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ['evidence', statusFilter],
@@ -150,10 +151,13 @@ export default function EvidencePage() {
   const handleBulkStatus = async (status: string) => {
     if (!selected.size) return;
     setBulking(true);
+    setBulkFailed(false);
     try {
       await evidenceApi.bulkStatus(Array.from(selected), status);
       qc.invalidateQueries({ queryKey: ['evidence'] });
       setSelected(new Set());
+    } catch {
+      setBulkFailed(true);
     } finally { setBulking(false); }
   };
 
@@ -230,6 +234,7 @@ export default function EvidencePage() {
       )}
 
       {downloadFailed && <p role="alert" className="text-sm text-red-600">{tCommon('downloadFailed')}</p>}
+      {bulkFailed && <p role="alert" className="text-sm text-red-600">{t('bulkFailed')}</p>}
 
       {isLoading ? (
         <TableSkeleton rows={6} cols={7} />

@@ -78,16 +78,7 @@ export class EvidenceController {
     return this.service.findOne(id, orgId);
   }
 
-  @Patch(':id/status')
-  @RequireModule('evidence', 2)
-  updateStatus(
-    @Param('id') id: string,
-    @Body('status') status: EvidenceStatus,
-    @CurrentUser('organizationId') orgId: string,
-  ) {
-    return this.service.updateStatus(id, status, orgId);
-  }
-
+  // Fixed paths go before ':id/status', or Nest takes "bulk" for an evidence id.
   @Patch('bulk/status')
   @RequireModule('evidence', 2)
   @ApiOperation({ summary: 'Bulk update evidence status' })
@@ -96,5 +87,15 @@ export class EvidenceController {
     @CurrentUser('organizationId') orgId: string,
   ) {
     return this.service.bulkUpdateStatus(body.ids, body.status, orgId);
+  }
+
+  @Patch(':id/status')
+  @RequireModule('evidence', 2)
+  updateStatus(
+    @Param('id') id: string,
+    @Body('status') status: EvidenceStatus,
+    @CurrentUser('organizationId') orgId: string,
+  ) {
+    return this.service.updateStatus(id, status, orgId);
   }
 }

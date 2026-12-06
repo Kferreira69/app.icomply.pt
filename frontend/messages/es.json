@@ -1983,7 +1983,8 @@
     "clear": "Limpiar",
     "emptyTitle": "No hay evidencias registradas",
     "emptyDesc": "Añada evidencias que respalden sus controles de cumplimiento.",
-    "titlePlaceholder": "ej: Política de Seguridad v2.1"
+    "titlePlaceholder": "ej: Política de Seguridad v2.1",
+    "bulkFailed": "No se pudo cambiar el estado de las evidencias seleccionadas."
   },
   "audits": {
     "project": "Proyecto",
