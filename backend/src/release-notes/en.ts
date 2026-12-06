@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.60': {
+    title: "Vendors for read-only users",
+    items: [[
+      "In Vendors, read-only users also no longer see sending questionnaires, changing templates, applying the score or creating the first assessment.",
+    ]],
+  },
   '2026.12.59': {
     title: "Read-only access, counters and RACI",
     items: [[

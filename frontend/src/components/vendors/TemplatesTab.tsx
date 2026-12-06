@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Copy, Edit2, Eye, Plus, Trash2, X } from 'lucide-react';
 import { vendorQuestionnaireApi } from '@/lib/api';
 import { useVendorAddon, VendorAddonNotice } from './VendorAddon';
+import { usePermissions } from '@/hooks/use-permissions';
 
 type QType = 'yesno' | 'select' | 'multiselect' | 'text' | 'textarea';
 interface DraftQuestion {
@@ -218,12 +219,15 @@ export function TemplatesTab() {
   });
   const copyName = (name: string) => t('copyOf', { name });
   const addon = useVendorAddon();
+  const canWrite = usePermissions().can('vendors', 2);
+  // Without the add-on, or without permission to write, templates are only for reading.
+  const canEdit = !!addon && canWrite;
 
   return (
     <div className="space-y-4">
       {addon === false && <VendorAddonNotice />}
 
-      {addon && (
+      {canEdit && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-gray-500">{t('templatesIntro')}</p>
           <button type="button" onClick={() => setEditing({ name: '', description: '', sections: [emptySection()] })}
@@ -247,15 +251,15 @@ export function TemplatesTab() {
                 {tpl.description && <p className="text-sm text-gray-600 mt-1">{tpl.description}</p>}
               </div>
               <div className="flex gap-1">
-                <button type="button" aria-label={tpl.readOnly || !addon ? t('view') : t('editTemplate')} title={tpl.readOnly || !addon ? t('view') : t('editTemplate')}
-                  onClick={() => setEditing(toDraft({ ...tpl, readOnly: tpl.readOnly || !addon }, false, copyName))} className="p-1.5 text-gray-400 hover:text-blue-600">
-                  {tpl.readOnly || !addon ? <Eye className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
+                <button type="button" aria-label={tpl.readOnly || !canEdit ? t('view') : t('editTemplate')} title={tpl.readOnly || !canEdit ? t('view') : t('editTemplate')}
+                  onClick={() => setEditing(toDraft({ ...tpl, readOnly: tpl.readOnly || !canEdit }, false, copyName))} className="p-1.5 text-gray-400 hover:text-blue-600">
+                  {tpl.readOnly || !canEdit ? <Eye className="w-4 h-4" /> : <Edit2 className="w-4 h-4" />}
                 </button>
-                {addon && (
+                {canEdit && (
                   <button type="button" aria-label={t('duplicate')} title={t('duplicate')} onClick={() => setEditing(toDraft(tpl, true, copyName))}
                     className="p-1.5 text-gray-400 hover:text-blue-600"><Copy className="w-4 h-4" /></button>
                 )}
-                {!tpl.readOnly && (
+                {canWrite && !tpl.readOnly && (
                   <button type="button" aria-label={t('deleteTemplate')} title={t('deleteTemplate')}
                     onClick={() => { if (confirm(t('deleteTemplateConfirm', { name: tpl.name }))) remove.mutate(tpl.id); }}
                     className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>

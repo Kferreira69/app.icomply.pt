@@ -548,8 +548,10 @@ function AssessmentsTab({ vendors }: { vendors: any[] }) {
           <div className="flex flex-col items-center justify-center h-48 text-gray-400">
             <ClipboardCheck className="w-10 h-10 mb-2 opacity-30" />
             <p>{t('noAssessmentsFound')}</p>
-            <button onClick={() => setShowModal(true)}
-              className="mt-3 text-sm text-blue-600 hover:underline">{t('createFirstAssessment')}</button>
+            {canWrite && (
+              <button onClick={() => setShowModal(true)}
+                className="mt-3 text-sm text-blue-600 hover:underline">{t('createFirstAssessment')}</button>
+            )}
           </div>
         ) : (
           <table className="w-full text-sm">

@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.60': {
+    title: "Proveedores para quien solo lee",
+    items: [[
+      "En Proveedores, quien solo tiene lectura tampoco ve ya el envío de cuestionarios, la modificación de plantillas, la aplicación de la puntuación ni la creación de la primera evaluación.",
+    ]],
+  },
   '2026.12.59': {
     title: "Acceso de lectura, contadores y RACI",
     items: [[

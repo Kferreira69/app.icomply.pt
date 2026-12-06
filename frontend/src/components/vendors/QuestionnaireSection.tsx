@@ -8,6 +8,7 @@ import { Check, Copy, Eye, Paperclip, Send } from 'lucide-react';
 import { vendorQuestionnaireApi } from '@/lib/api';
 import { AnswersModal } from './AnswersModal';
 import { useVendorAddon } from './VendorAddon';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export interface Questionnaire {
   id: string;
@@ -49,6 +50,7 @@ const linkFor = (token: string) => `${window.location.origin}/vendor-assessment/
 export function QuestionnaireSection({ vendor }: { vendor: any }) {
   const t = useTranslations('vendors.q');
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('vendors', 2);
   const [templateId, setTemplateId] = useState('standard');
   const [copied, setCopied] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -141,18 +143,20 @@ export function QuestionnaireSection({ vendor }: { vendor: any }) {
         <p role="status" className={`text-xs rounded-lg px-3 py-2 ${notice.ok ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>{notice.text}</p>
       )}
 
-      <div className="flex gap-2">
-        {usable.length > 1 && (
-          <select aria-label={t('template')} value={templateId} onChange={(e) => setTemplateId(e.target.value)}
-            className="min-w-0 flex-1 border border-gray-200 rounded-lg px-2 py-2 text-sm">
-            {usable.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
-          </select>
-        )}
-        <button type="button" onClick={() => send.mutate()} disabled={send.isPending}
-          className="flex-1 py-2 px-3 border border-blue-200 text-blue-600 text-sm font-medium rounded-lg hover:bg-blue-50 disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap">
-          <Send className="w-3.5 h-3.5" /> {send.isPending ? t('sending') : t('send')}
-        </button>
-      </div>
+      {canWrite && (
+        <div className="flex gap-2">
+          {usable.length > 1 && (
+            <select aria-label={t('template')} value={templateId} onChange={(e) => setTemplateId(e.target.value)}
+              className="min-w-0 flex-1 border border-gray-200 rounded-lg px-2 py-2 text-sm">
+              {usable.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.name}</option>)}
+            </select>
+          )}
+          <button type="button" onClick={() => send.mutate()} disabled={send.isPending}
+            className="flex-1 py-2 px-3 border border-blue-200 text-blue-600 text-sm font-medium rounded-lg hover:bg-blue-50 disabled:opacity-50 flex items-center justify-center gap-2 whitespace-nowrap">
+            <Send className="w-3.5 h-3.5" /> {send.isPending ? t('sending') : t('send')}
+          </button>
+        </div>
+      )}
 
       {open && <AnswersModal questionnaire={open} vendor={vendor} onClose={() => setViewing(null)} />}
     </div>
