@@ -237,6 +237,21 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '2026.12.47',
+    date: '2026-12-05',
+    title: 'Evidências em lote, ajuda e pesquisa',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Evidências: aprovar ou rejeitar várias de uma vez volta a funcionar, e o ecrã avisa quando não for possível.',
+          'Ajuda: o cartão «Convida a tua equipa» abre a página de utilizadores.',
+          'Pesquisa: «cobertura de controlos» abre o mapa de frameworks.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.46',
     date: '2026-12-05',
     title: 'DORA: sem registos, sem pontuação',

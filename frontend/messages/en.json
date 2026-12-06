@@ -1983,7 +1983,8 @@
     "clear": "Clear",
     "emptyTitle": "No evidence recorded",
     "emptyDesc": "Add evidence to support your compliance controls.",
-    "titlePlaceholder": "e.g.: Security Policy v2.1"
+    "titlePlaceholder": "e.g.: Security Policy v2.1",
+    "bulkFailed": "The status of the selected evidence could not be changed."
   },
   "audits": {
     "project": "Project",

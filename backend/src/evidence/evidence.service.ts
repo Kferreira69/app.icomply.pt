@@ -178,24 +178,30 @@ export class EvidenceService {
   }
 
   async bulkUpdateStatus(ids: string[], status: EvidenceStatus, organizationId: string) {
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== 'string')) {
+      throw new BadRequestException('Selecione pelo menos uma evidência');
+    }
+    if (!Object.values(EvidenceStatus).includes(status)) throw new BadRequestException('Estado de evidência inválido');
+    const unique = [...new Set(ids)];
+
     // Verify all belong to this org
     const count = await this.prisma.evidence.count({
-      where: { id: { in: ids }, uploadedBy: { organizationId } },
+      where: { id: { in: unique }, uploadedBy: { organizationId } },
     });
-    if (count !== ids.length) throw new NotFoundException('Some evidence records not found');
+    if (count !== unique.length) throw new NotFoundException('Some evidence records not found');
 
     const approving = status === EvidenceStatus.APPROVED
       ? await this.prisma.evidence.findMany({
-        where: { id: { in: ids }, uploadedBy: { organizationId }, status: { not: EvidenceStatus.APPROVED } },
+        where: { id: { in: unique }, uploadedBy: { organizationId }, status: { not: EvidenceStatus.APPROVED } },
         select: { id: true, title: true, expiresAt: true },
       })
       : [];
     await this.prisma.evidence.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: unique }, uploadedBy: { organizationId } },
       data: { status, reviewedAt: new Date() },
     });
     for (const evidence of approving ?? []) emitDomainEvent(organizationId, 'evidence.approved', evidence);
-    return { updated: ids.length, status };
+    return { updated: unique.length, status };
   }
 
   async getGapAnalysis(organizationId: string, frameworkId: string) {

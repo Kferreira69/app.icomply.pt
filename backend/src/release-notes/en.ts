@@ -118,6 +118,14 @@ export const RELEASES_EN: ReleaseTexts = {
       "We have tightened the checks on the data sent when records are saved.",
     ]],
   },
+  '2026.12.47': {
+    title: 'Bulk evidence actions, help and search',
+    items: [[
+      'Evidence: approving or rejecting several items at once works again, and the screen tells you when it cannot be done.',
+      'Help: the card that invites your team opens the users page.',
+      'Search: “control coverage” opens the framework map.',
+    ]],
+  },
   '2026.12.46': {
     title: "DORA: no records, no score",
     items: [[

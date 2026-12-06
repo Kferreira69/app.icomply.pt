@@ -37,10 +37,9 @@ export const PAGES: PageEntry[] = [
   { href: '/reports/time-report', title: 'Relatório de Tempo', group: 'Políticas & Relatórios', keywords: 'horas registo de tempo time tracking consultores faturação' },
   { href: '/unified-controls', title: 'Biblioteca Unificada de Controlos', group: 'Controlos Unificados', keywords: 'controlos unified controls mapeamento frameworks iso 27001 nis2 dora reutilização' },
   { href: '/governance/controls', title: 'Control Library', group: 'Controlos Unificados', keywords: 'biblioteca de controlos catálogo requisitos' },
-  { href: '/governance/framework-map', title: 'Framework Map', group: 'Controlos Unificados', keywords: 'mapa de frameworks correspondência cruzada crosswalk' },
+  { href: '/governance/framework-map', title: 'Framework Map', group: 'Controlos Unificados', keywords: 'mapa de frameworks correspondência cruzada crosswalk cobertura de controlos coverage percentagem' },
   { href: '/governance/gaps', title: 'Gap & Impact', group: 'Controlos Unificados', keywords: 'lacunas análise de impacto gap analysis' },
   { href: '/governance/obligations', title: 'Regulatory Horizon', group: 'Controlos Unificados', keywords: 'obrigações regulatórias legislação horizonte regulamentar' },
-  { href: '/governance/coverage', title: 'Cobertura de Controlos', group: 'Controlos Unificados', keywords: 'coverage cobertura frameworks percentagem' },
   // ── Conformidade ───────────────────────────────────────────
   { href: '/soa', title: 'ISO 27001 — Declaração de Aplicabilidade (SoA)', group: 'Segurança & Governação', keywords: 'iso27001 soa statement of applicability anexo a controlos segurança da informação isms' },
   { href: '/nis2', title: 'NIS2 Compliance', group: 'Segurança & Governação', keywords: 'diretiva nis2 cibersegurança entidades essenciais importantes medidas' },
