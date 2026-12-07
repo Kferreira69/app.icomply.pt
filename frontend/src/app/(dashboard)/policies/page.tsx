@@ -347,7 +347,7 @@ function ViewPolicyModal({
               <Send className="w-3 h-3" /> {t('submitForReview')}
             </Button>
           )}
-          {policy.status === 'IN_REVIEW' && (
+          {canWrite && policy.status === 'IN_REVIEW' && (
             <>
               {currentUserId && currentUserId === policy.owner?.id ? (
                 <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 flex items-center gap-1.5">

@@ -33,7 +33,7 @@ function UserAvatar({ user, size = 'sm' }: { user: any; size?: 'xs' | 'sm' }) {
 }
 
 /** The panel, the Approvals screen and its counters all read approval requests. */
-const refreshApprovals = (qc: QueryClient) =>
+export const refreshApprovals = (qc: QueryClient) =>
   qc.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('approvals') });
 
 function ActionError({ error }: { error: any }) {

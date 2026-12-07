@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { approvalsApi } from '@/lib/api';
+import { refreshApprovals } from '@/components/approvals/approval-panel';
 import { useAuthStore } from '@/store/auth-store';
 import { cn } from '@/lib/utils';
 import {
@@ -45,7 +46,8 @@ function ApprovalRow({ request, showVote = false }: { request: any; showVote?: b
   const voteMutation = useMutation({
     mutationFn: ({ decision }: { decision: string }) =>
       approvalsApi.vote(request.id, decision as any, comment),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['approvals-all'] }),
+    // Para mim, os contadores e os separadores leem os mesmos pedidos.
+    onSuccess: () => refreshApprovals(qc),
   });
 
   const myVote = request.votes?.find((v: any) => v.approverId === user?.id);

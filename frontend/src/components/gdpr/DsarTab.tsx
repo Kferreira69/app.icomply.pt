@@ -145,6 +145,7 @@ export function DsarTab({ canRegister = true }: { canRegister?: boolean }) {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['gdpr-dsar'] });
     qc.invalidateQueries({ queryKey: ['gdpr-dsar-stats'] });
+    qc.invalidateQueries({ queryKey: ['gdpr', 'dashboard'] });
   };
   const failed = (e: any) => setError(e?.response?.data?.message?.toString() ?? t('actionError'));
 

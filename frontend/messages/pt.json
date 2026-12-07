@@ -2278,7 +2278,7 @@
       "sentSuffix": "— Enviado",
       "step": {
         "DRAFT": "Rascunho",
-        "EARLY_WARNING_SENT": "Aviso Antecipado",
+        "EARLY_WARNING_SENT": "Alerta Precoce",
         "INITIAL_REPORT_SENT": "Relatório Inicial",
         "FINAL_REPORT_SENT": "Relatório Final",
         "CLOSED": "Encerrado"
@@ -2292,11 +2292,11 @@
       "oneMonth": "1 mês",
       "finalReportDesc": "Relatório completo + lições",
       "empty": "Sem incidentes registados",
-      "earlyWarning24": "Aviso Antecipado (24h)",
+      "earlyWarning24": "Alerta Precoce (24h)",
       "initialReport72": "Relatório Inicial (72h)",
       "finalReportMonth": "Relatório Final (1 mês)",
       "submitActions": "Ações de Submissão",
-      "submitEarly": "Submeter Aviso Antecipado (24h)",
+      "submitEarly": "Submeter Alerta Precoce (24h)",
       "submitInitial": "Submeter Relatório Inicial (72h)",
       "submitFinal": "Submeter Relatório Final (1 mês)",
       "sent": "Enviado",

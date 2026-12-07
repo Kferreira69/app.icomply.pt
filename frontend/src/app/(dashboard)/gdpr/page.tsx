@@ -340,7 +340,11 @@ function RopaTab() {
     queryFn: () => gdprApi.activities.list().then(r => r.data),
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr', 'activities'] });
+  // Os contadores do topo vêm do resumo: atualizar em conjunto com a lista.
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['gdpr', 'activities'] });
+    qc.invalidateQueries({ queryKey: ['gdpr', 'dashboard'] });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: any) => gdprApi.activities.create(data),
@@ -472,7 +476,10 @@ function BreachesTab() {
     queryFn: () => gdprApi.breaches.list().then(r => r.data),
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr', 'breaches'] });
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['gdpr', 'breaches'] });
+    qc.invalidateQueries({ queryKey: ['gdpr', 'dashboard'] });
+  };
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const failed = (e: any) => setSaveError(e?.response?.data?.message?.toString() ?? t('breachSaveError'));
