@@ -2,6 +2,11 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 
+/** What `processImport` knows how to read. */
+export const IMPORT_TYPES = [
+  'TASKS', 'RISKS', 'CONTROLS', 'ROPA', 'ASSET_INVENTORY', 'TREATMENT_PLAN', 'ACTION_PLAN', 'POLICIES', 'GAP_ANALYSIS_ISO27001',
+];
+
 @Injectable()
 export class ExcelImportService {
   constructor(
@@ -24,6 +29,9 @@ export class ExcelImportService {
     userId?: string,
   ) {
     if (!file) throw new BadRequestException('No file provided');
+    // An unknown type would "import" nothing and still report success
+    if (typeof type !== 'string' || !IMPORT_TYPES.includes(type)) throw new BadRequestException('Tipo de importação inválido');
+    if (!/\.xlsx$/i.test(file.originalname || '')) throw new BadRequestException('Só são aceites ficheiros Excel (.xlsx)');
 
     // The rows are written into this project: it has to belong to the caller's organisation.
     if (projectId) {
@@ -61,15 +69,21 @@ export class ExcelImportService {
     };
   }
 
+  // The storage key of the uploaded file is internal: it never leaves the API.
   async getStatus(id: string, organizationId: string) {
-    return this.prisma.excelImport.findFirst({ where: { id, organizationId } });
+    const found = await this.prisma.excelImport.findFirst({ where: { id, organizationId } });
+    if (!found) throw new NotFoundException('Importação não encontrada');
+    const { s3Key: _key, ...visible } = found;
+    return visible;
   }
 
   async getHistory(organizationId: string) {
-    return this.prisma.excelImport.findMany({
+    const imports = await this.prisma.excelImport.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
+      take: 200,
     });
+    return imports.map(({ s3Key: _key, ...visible }) => visible);
   }
 
   async downloadTemplate(type: string): Promise<Buffer> {

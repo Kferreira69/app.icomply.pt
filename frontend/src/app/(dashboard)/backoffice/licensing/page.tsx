@@ -379,6 +379,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
   });
   const billingValue = (field: string) => billingEdits[field] ?? billingData?.[field] ?? '';
   const [inviteForm, setInviteForm]   = useState({ email: '', firstName: '', lastName: '', role: 'ADMIN' });
+  const [overLimit, setOverLimit]     = useState<{ used: number; limit: number } | null>(null);
   const [inviting, setInviting]       = useState(false);
   const [inviteError, setInviteError] = useState('');
 
@@ -603,6 +604,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                     <input type={num ? 'number' : 'text'} value={form[f]} placeholder={ph}
                       onChange={e => setForm((p: any) => ({ ...p, [f]: num ? Number(e.target.value) : e.target.value }))}
                       className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                    {f === 'maxUsers' && <p className="text-xs text-gray-400 mt-1">{t('maxUsersHint')}</p>}
                   </div>
                 ))}
                 <div className="col-span-2">
@@ -1003,13 +1005,19 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   </div>
                 </div>
                 {inviteError && <p className="text-xs text-red-600">{inviteError}</p>}
+                {overLimit && (
+                  <p role="alert" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    {t('invite.overLimit', overLimit)}
+                  </p>
+                )}
                 <button
                   disabled={!inviteForm.email || inviting}
                   onClick={async () => {
                     if (!inviteForm.email) return;
-                    setInviting(true); setInviteError('');
+                    setInviting(true); setInviteError(''); setOverLimit(null);
                     try {
-                      await licensingApi.inviteOrgUser(org.id, inviteForm);
+                      const { data } = await licensingApi.inviteOrgUser(org.id, inviteForm);
+                      if (data?.overLimit) setOverLimit(data.seats);
                       setInviteForm({ email: '', firstName: '', lastName: '', role: 'ADMIN' });
                       refetchUsers();
                     } catch (e: any) {
@@ -1242,7 +1250,8 @@ export default function LicensingPage() {
                       <td className="px-4 py-3 text-sm text-gray-700">{enabledModules.length}</td>
                       <td className="px-4 py-3 text-sm text-gray-700">{enabledAddons.length}</td>
                       <td className="px-4 py-3">
-                        <span className="text-sm text-gray-700">{org._count?.users ?? 0} / {lic?.maxUsers ?? org.maxUsers ?? 5}</span>
+                        {/* i18n-ignore */}
+                        <span className="text-sm text-gray-700">{org.seatsUsed ?? 0} / {org.userLimit ?? '∞'}</span>
                       </td>
                       <td className="px-4 py-3 text-sm font-semibold text-gray-900">€{Number(org.mrr ?? 0).toLocaleString(intlLocale(locale))}</td>
                       <td className="px-4 py-3">

@@ -19,6 +19,7 @@ import {
 } from '../src/generated/prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -60,8 +61,11 @@ async function main() {
   console.log(`✓ Organization: ${org.name}`);
 
   // ── Password hash ────────────────────────────────────────────
-  const passwordHash = await bcrypt.hash('Admin@123456', 12);
-  const demoPasswordHash = await bcrypt.hash('Demo@12345', 12);
+  // Never a password written in the code: the one given in SEED_PASSWORD, or a new random one shown once.
+  const password = process.env.SEED_PASSWORD || `Seed-${randomBytes(12).toString('base64url')}1!`;
+  const passwordHash = await bcrypt.hash(password, 12);
+  const demoPasswordHash = passwordHash;
+  if (!process.env.SEED_PASSWORD) console.log(`✓ Palavra-passe das contas de demonstração criadas agora: ${password}`);
 
   // ── Admin User ───────────────────────────────────────────────
   const adminUser = await prisma.user.upsert({
@@ -1670,11 +1674,11 @@ async function main() {
 
   // ── Final Summary ────────────────────────────────────────────
   console.log('\n✅ Seed completed successfully!');
-  console.log('\n📋 Demo Credentials:');
-  console.log('   Admin:            admin@demo.icomply.pt       / Admin@123456');
-  console.log('   DPO:              maria.santos@fintech-segura.pt / Demo@12345');
-  console.log('   Risk Officer:     carlos.mendes@fintech-segura.pt / Demo@12345');
-  console.log('   Compliance Mgr:   compliance@demo.icomply.pt  / Admin@123456');
+  console.log('\n📋 Demo accounts (password: SEED_PASSWORD, or the one shown above for new accounts):');
+  console.log('   Admin:            admin@demo.icomply.pt');
+  console.log('   DPO:              maria.santos@fintech-segura.pt');
+  console.log('   Risk Officer:     carlos.mendes@fintech-segura.pt');
+  console.log('   Compliance Mgr:   compliance@demo.icomply.pt');
   console.log('\n🏢 Organization: Fintech Segura, S.A. (slug: demo-org)');
   console.log('\n📊 Data Summary:');
   console.log('   Risks:     15 (2 Critical, 4 High, 5 Medium, 4 Low)');

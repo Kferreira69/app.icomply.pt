@@ -177,12 +177,10 @@ export class Nis2Service {
       notes?: string | null;
       responsibleId?: string | null;
       targetDate?: Date | null;
-      completedAt?: Date;
+      completedAt?: Date | null;
     } = {};
-    if (dto?.status !== undefined) {
-      data.status = oneOf(dto.status, NIS2_STATUSES, 'Estado') as Nis2MeasureStatus;
-      if (data.status === 'COMPLIANT') data.completedAt = new Date();
-    }
+    // completedAt is stamped by applyChanges, which knows the previous status.
+    if (dto?.status !== undefined) data.status = oneOf(dto.status, NIS2_STATUSES, 'Estado') as Nis2MeasureStatus;
     if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
     if (dto?.notes !== undefined) data.notes = text(dto.notes);
     if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
@@ -193,15 +191,22 @@ export class Nis2Service {
   private async applyChanges(organizationId: string, measureCode: string, data: Awaited<ReturnType<Nis2Service['measureChanges']>>) {
     const assessment = await this.prisma.nis2Assessment.findFirst({
       where: { organizationId, measureCode },
-      select: { id: true },
+      select: { id: true, status: true, completedAt: true },
     });
     if (!assessment) throw new NotFoundException('Measure not found');
 
     return this.prisma.nis2Assessment.update({
       where: { organizationId_measureCode: { organizationId, measureCode } },
-      data,
+      data: { ...data, ...this.completion(assessment, data.status) },
       include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
     });
+  }
+
+  /** The date a measure became compliant: stamped on the way in (saving it again keeps it), cleared on the way out. */
+  private completion(before: { status: string; completedAt: Date | null }, status?: Nis2MeasureStatus) {
+    if (status === undefined) return {};
+    if (status === 'COMPLIANT') return { completedAt: before.status === 'COMPLIANT' && before.completedAt ? before.completedAt : new Date() };
+    return { completedAt: null };
   }
 
   async updateMeasure(organizationId: string, measureCode: string, dto: any) {
@@ -215,10 +220,25 @@ export class Nis2Service {
     if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
     if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
     // Validate everything before touching anything.
-    const prepared = await Promise.all(updates.map(async u => ({
-      code: required(u?.measureCode, 'Código', 100),
-      data: await this.measureChanges(organizationId, { status: u?.status }),
-    })));
-    return Promise.all(prepared.map(p => this.applyChanges(organizationId, p.code, p.data)));
+    const prepared = await Promise.all(updates.map(async u => {
+      const data = await this.measureChanges(organizationId, { status: u?.status });
+      if (data.status === undefined) throw new BadRequestException('Estado é obrigatório');
+      return { code: required(u?.measureCode, 'Código', 100), data };
+    }));
+    // All or nothing: a code that does not exist must not leave the others half applied.
+    const codes = [...new Set(prepared.map(p => p.code))];
+    const rows = await this.prisma.nis2Assessment.findMany({
+      where: { organizationId, measureCode: { in: codes } },
+      select: { id: true, measureCode: true, status: true, completedAt: true },
+    });
+    const byCode = new Map(rows.map(r => [r.measureCode, r]));
+    if (codes.some(c => !byCode.has(c))) throw new NotFoundException('Measure not found');
+    return this.prisma.$transaction(
+      prepared.map(p => this.prisma.nis2Assessment.update({
+        where: { id: byCode.get(p.code)!.id },
+        data: { ...p.data, ...this.completion(byCode.get(p.code)!, p.data.status) },
+        include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
+      })),
+    );
   }
 }

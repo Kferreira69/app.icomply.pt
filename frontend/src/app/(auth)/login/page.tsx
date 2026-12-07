@@ -20,6 +20,8 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   // Accounts with 2FA: the server asks for the code once the password is right.
   const [mfaRequired, setMfaRequired] = useState(false);
+  // Without the phone: one of the recovery codes takes the place of the code of the app.
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
   const schema = z.object({
     email: z.string().email(t('invalidEmail') as string),
@@ -28,7 +30,7 @@ export default function LoginPage() {
   });
   type FormData = z.infer<typeof schema>;
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
+  const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
@@ -103,21 +105,31 @@ export default function LoginPage() {
 
         {mfaRequired && (
           <div>
-            <label htmlFor="totpCode" className="block text-sm font-medium text-gray-700 mb-1">{t('totpLabel')}</label>
+            <label htmlFor="totpCode" className="block text-sm font-medium text-gray-700 mb-1">
+              {useRecoveryCode ? t('recoveryCodeLabel') : t('totpLabel')}
+            </label>
             <div className="relative">
               <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 {...register('totpCode')}
                 id="totpCode"
                 type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={8}
+                inputMode={useRecoveryCode ? 'text' : 'numeric'}
+                autoComplete={useRecoveryCode ? 'off' : 'one-time-code'}
+                placeholder={useRecoveryCode ? 'XXXXX-XXXXX' : undefined}
+                maxLength={useRecoveryCode ? 20 : 8}
                 autoFocus
                 className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none text-sm tracking-widest"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-500">{t('totpHint')}</p>
+            <p className="mt-1 text-xs text-gray-500">{useRecoveryCode ? t('recoveryCodeHint') : t('totpHint')}</p>
+            <button
+              type="button"
+              onClick={() => { setUseRecoveryCode((v) => !v); setValue('totpCode', ''); setError(''); }}
+              className="mt-2 text-xs text-primary hover:underline"
+            >
+              {useRecoveryCode ? t('useAuthenticatorCode') : t('useRecoveryCode')}
+            </button>
           </div>
         )}
 

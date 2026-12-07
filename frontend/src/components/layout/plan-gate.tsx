@@ -7,7 +7,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2, Lock } from 'lucide-react';
 import { licensingApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
-import { useNavModel, PLAN_RANK, PLAN_LABEL, PLAN_BADGE } from './sidebar';
+import { useNavModel } from './use-nav-model';
+import { PLAN_RANK, PLAN_LABEL, PLAN_BADGE } from './nav-model';
 
 /**
  * Pages that a licence opens on top of the plan: a module bought on its own or a paid add-on.

@@ -18,11 +18,11 @@ export class DiagnosticsController {
   @RequireModule('diagnostic', 1)
   @ApiOperation({ summary: 'Get diagnostic questionnaire' })
   getQuestions(
-    @Query('category') category?: string,
-    @Query('frameworks') frameworks?: string,
+    @Query('category') category?: unknown,
+    @Query('frameworks') frameworks?: unknown,
   ) {
     // Accept comma-separated framework codes: ?frameworks=ISO_27001,GDPR,NIS2
-    const frameworkCodes = frameworks
+    const frameworkCodes = typeof frameworks === 'string' && frameworks
       ? frameworks.split(',').map((c) => c.trim()).filter(Boolean)
       : undefined;
     return this.service.getQuestions(category, frameworkCodes);
@@ -35,7 +35,7 @@ export class DiagnosticsController {
     @CurrentUser('organizationId') orgId: string,
     @Body() body: { sector?: string; country?: string },
   ) {
-    return this.service.startRun(orgId, body.sector, body.country);
+    return this.service.startRun(orgId, body?.sector, body?.country);
   }
 
   @Get('runs')

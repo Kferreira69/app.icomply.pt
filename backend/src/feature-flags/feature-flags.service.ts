@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { boolStrict, oneOf, text } from '../common/utils/input';
 
@@ -84,7 +84,10 @@ export class FeatureFlagsService implements OnModuleInit {
       changes.label = label;
     }
     if (data?.description !== undefined) changes.description = text(data.description, 1000);
-    return (this.prisma as any).planFeatureFlag.update({ where: { key }, data: changes });
+    // An unknown key is a 404 (the update of a row that does not exist would be an unexplained 500).
+    const found = await (this.prisma as any).planFeatureFlag.findUnique({ where: { key: text(key, 100) ?? '' }, select: { key: true } });
+    if (!found) throw new NotFoundException('Funcionalidade não encontrada');
+    return (this.prisma as any).planFeatureFlag.update({ where: { key: found.key }, data: changes });
   }
 
   async bulkUpdate(updates: { key: string; requiredPlan: string }[]) {
@@ -95,7 +98,12 @@ export class FeatureFlagsService implements OnModuleInit {
       if (!key) throw new BadRequestException('Cada alteração precisa de key');
       return { key, requiredPlan: oneOf(u?.requiredPlan, FEATURE_FLAG_PLANS, 'Plano') };
     });
-    const results = await Promise.all(
+    // All or nothing: a key that does not exist stops the whole request before anything is changed.
+    const keys = [...new Set(prepared.map(u => u.key))];
+    const known = await (this.prisma as any).planFeatureFlag.findMany({ where: { key: { in: keys } }, select: { key: true } });
+    const unknown = keys.filter(k => !known.some((f: any) => f.key === k));
+    if (unknown.length) throw new NotFoundException(`Funcionalidade(s) não encontrada(s): ${unknown.slice(0, 10).join(', ')}`);
+    const results = await (this.prisma as any).$transaction(
       prepared.map(u => (this.prisma as any).planFeatureFlag.update({ where: { key: u.key }, data: { requiredPlan: u.requiredPlan } })),
     );
     return { updated: results.length };

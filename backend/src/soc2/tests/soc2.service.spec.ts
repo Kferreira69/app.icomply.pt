@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Soc2Service } from '../soc2.service';
+import { Soc2Service, soc2Status } from '../soc2.service';
 
 const ORG = 'org-1';
 
@@ -23,7 +23,7 @@ describe('Soc2Service — input handling', () => {
     const call = model.createMany.mock.calls[0][0];
     expect(call.skipDuplicates).toBe(true);
     expect(call.data.length).toBeGreaterThan(10);
-    expect(call.data.every((d: any) => d.organizationId === ORG && d.status === 'NOT_STARTED')).toBe(true);
+    expect(call.data.every((d: any) => d.organizationId === ORG && d.status === 'NOT_ASSESSED')).toBe(true);
   });
 
   describe('updateCriterion', () => {
@@ -86,12 +86,80 @@ describe('Soc2Service — input handling', () => {
 });
 
 describe('Soc2Service — score', () => {
-  it('counts every status that means done, including the one the page saves', async () => {
+  const rows = (statuses: string[], category = 'CC') =>
+    statuses.map((status, i) => ({ id: String(i), criterionCode: `${category}${i}`, category, status }));
+
+  async function dashboardOf(criteria: any[]) {
     const { service, model } = make();
-    model.findMany.mockResolvedValue(
-      ['COMPLIANT', 'IMPLEMENTED', 'VERIFIED', 'NOT_STARTED'].map((status, i) => ({ id: String(i), category: 'CC', status })),
-    );
-    const dashboard: any = await service.getDashboard(ORG);
+    model.findMany.mockResolvedValue(criteria);
+    return service.getDashboard(ORG) as Promise<any>;
+  }
+
+  it('counts every status that means done, including the one the page saves', async () => {
+    const dashboard = await dashboardOf(rows(['COMPLIANT', 'IMPLEMENTED', 'VERIFIED', 'NOT_STARTED']));
     expect(dashboard.score).toBe(75);
+    expect(dashboard.compliant).toBe(3);
+  });
+
+  it('gives half to a partial criterion', async () => {
+    const dashboard = await dashboardOf(rows(['COMPLIANT', 'PARTIAL', 'NON_COMPLIANT', 'NOT_ASSESSED']));
+    // (1 + 0.5) / 4
+    expect(dashboard.score).toBe(38);
+    expect(dashboard).toMatchObject({ total: 4, applicable: 4, compliant: 1, partial: 1 });
+  });
+
+  it('leaves the criteria that do not apply out of the denominator', async () => {
+    const dashboard = await dashboardOf(rows(['COMPLIANT', 'NOT_APPLICABLE', 'NOT_APPLICABLE', 'NON_COMPLIANT']));
+    // 1 of the 2 that apply, not 1 of 4
+    expect(dashboard.score).toBe(50);
+    expect(dashboard).toMatchObject({ total: 4, applicable: 2 });
+  });
+
+  it('is 0, not a division by zero, when nothing applies or there is nothing', async () => {
+    expect((await dashboardOf(rows(['NOT_APPLICABLE', 'NOT_APPLICABLE']))).score).toBe(0);
+    const empty = await dashboardOf([]);
+    expect(empty).toMatchObject({ score: 0, total: 0, applicable: 0 });
+  });
+
+  it('is 100 when everything that applies is compliant', async () => {
+    expect((await dashboardOf(rows(['IMPLEMENTED', 'COMPLIANT', 'NOT_APPLICABLE']))).score).toBe(100);
+  });
+
+  it('reports the same vocabulary for old and new records, and a score per category', async () => {
+    const dashboard = await dashboardOf([
+      ...rows(['IMPLEMENTED', 'PARTIAL', 'NOT_STARTED'], 'CC'),
+      ...rows(['VERIFIED', 'NOT_APPLICABLE'], 'A'),
+    ]);
+    expect(dashboard.criteria.map((c: any) => c.status)).toEqual(
+      ['COMPLIANT', 'PARTIAL', 'NOT_ASSESSED', 'COMPLIANT', 'NOT_APPLICABLE'],
+    );
+    expect(dashboard.byStatus).toEqual({ COMPLIANT: 2, PARTIAL: 1, NOT_ASSESSED: 1, NOT_APPLICABLE: 1 });
+    expect(dashboard.byCategory).toMatchObject({ CC: 3, A: 2, PI: 0 });
+    // CC: (1 + 0.5) / 3, A: 1 of the 1 that applies, PI: nothing there
+    expect(dashboard.categories.CC).toMatchObject({ total: 3, applicable: 3, compliant: 1, partial: 1, score: 50 });
+    expect(dashboard.categories.A).toMatchObject({ total: 2, applicable: 1, compliant: 1, score: 100 });
+    expect(dashboard.categories.PI).toMatchObject({ total: 0, score: 0 });
+  });
+
+  it('writes the current vocabulary when an old value is sent, and keeps accepting it', async () => {
+    const { service, model } = make();
+    model.findFirst.mockResolvedValue({ id: 'x', completedAt: null });
+    for (const [sent, stored] of [['IMPLEMENTED', 'COMPLIANT'], ['VERIFIED', 'COMPLIANT'], ['NOT_STARTED', 'NOT_ASSESSED'], ['PARTIAL', 'PARTIAL']]) {
+      model.update.mockClear();
+      await service.updateCriterion(ORG, 'CC1.1', { status: sent });
+      expect(model.update.mock.calls[0][0].data.status).toBe(stored);
+    }
+    expect(soc2Status('IN_PROGRESS')).toBe('NOT_ASSESSED');
+    expect(soc2Status('NON_COMPLIANT')).toBe('NON_COMPLIANT');
+  });
+
+  it('dates the completion only for compliant, and clears it when it stops being so', async () => {
+    const { service, model } = make();
+    model.findFirst.mockResolvedValue({ id: 'x', completedAt: null });
+    await service.updateCriterion(ORG, 'CC1.1', { status: 'PARTIAL' });
+    expect(model.update.mock.calls[0][0].data.completedAt).toBeNull();
+    model.update.mockClear();
+    await service.updateCriterion(ORG, 'CC1.1', { status: 'IMPLEMENTED' });
+    expect(model.update.mock.calls[0][0].data.completedAt).toBeInstanceOf(Date);
   });
 });

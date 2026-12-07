@@ -12,6 +12,7 @@ import {
   Circle, CheckSquare, AlertCircle,
 } from 'lucide-react';
 import { cn, formatDate, localDateTime } from '@/lib/utils';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -277,10 +278,12 @@ function MeetingFormModal({ initial, members, onSave, onClose }: MeetingFormProp
           </div>
           <div className="flex gap-3 pt-2">
             <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50">{tc('cancel')}</button>
-            <button onClick={handleSave} disabled={!form.title || !form.date}
-              className="flex-1 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 hover:bg-purple-700">
-              {initial?.id ? tMgmt('meeting.saveChanges') : tMgmt('meeting.create')}
-            </button>
+            <WriteOnly module="governance">
+              <button onClick={handleSave} disabled={!form.title || !form.date}
+                className="flex-1 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 hover:bg-purple-700">
+                {initial?.id ? tMgmt('meeting.saveChanges') : tMgmt('meeting.create')}
+              </button>
+            </WriteOnly>
           </div>
         </div>
       </div>
@@ -432,9 +435,11 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
                   placeholder={tMgmt('meeting.minutesPlaceholder')}
                 />
               </div>
-              <button onClick={saveMinutes} className="w-full bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
-                {tMgmt('meeting.saveMinutes')}
-              </button>
+              <WriteOnly module="governance">
+                <button onClick={saveMinutes} className="w-full bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
+                  {tMgmt('meeting.saveMinutes')}
+                </button>
+              </WriteOnly>
             </div>
           )}
 
@@ -482,15 +487,19 @@ function MeetingDetailDrawer({ meeting, onUpdate, onClose }: MeetingDetailProps)
                   </div>
                   <div className="flex gap-2">
                     <button onClick={() => setShowDecisionForm(false)} className="flex-1 py-2 border border-gray-200 rounded-xl text-xs text-gray-600">{tc('cancel')}</button>
-                    <button onClick={addDecision} disabled={!newDecision.text} className="flex-1 bg-purple-600 text-white py-2 rounded-xl text-xs font-semibold disabled:opacity-50">{tc('save')}</button>
+                    <WriteOnly module="governance">
+                      <button onClick={addDecision} disabled={!newDecision.text} className="flex-1 bg-purple-600 text-white py-2 rounded-xl text-xs font-semibold disabled:opacity-50">{tc('save')}</button>
+                    </WriteOnly>
                   </div>
                 </div>
               )}
               {!showDecisionForm && (
-                <button onClick={() => setShowDecisionForm(true)}
-                  className="w-full flex items-center justify-center gap-2 border border-dashed border-purple-300 text-purple-600 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50">
-                  <Plus className="w-4 h-4" />{tMgmt('meeting.addDecision')}
-                </button>
+                <WriteOnly module="governance">
+                  <button onClick={() => setShowDecisionForm(true)}
+                    className="w-full flex items-center justify-center gap-2 border border-dashed border-purple-300 text-purple-600 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50">
+                    <Plus className="w-4 h-4" />{tMgmt('meeting.addDecision')}
+                  </button>
+                </WriteOnly>
               )}
             </div>
           )}
@@ -849,17 +858,21 @@ function MeetingCard({ meeting, onOpen, onEdit, onCancel, onDelete }: MeetingCar
         <button onClick={onOpen} className="flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 font-medium px-2 py-1 rounded-lg hover:bg-purple-50">
           <FileText className="w-3.5 h-3.5" />{tMgmt('meeting.viewDetail')}
         </button>
-        <button onClick={onEdit} className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-800 font-medium px-2 py-1 rounded-lg hover:bg-gray-100">
-          <Edit2 className="w-3.5 h-3.5" />{tc('edit')}
-        </button>
+        <WriteOnly module="governance">
+          <button onClick={onEdit} className="flex items-center gap-1 text-xs text-gray-600 hover:text-gray-800 font-medium px-2 py-1 rounded-lg hover:bg-gray-100">
+            <Edit2 className="w-3.5 h-3.5" />{tc('edit')}
+          </button>
+        </WriteOnly>
         {meeting.status !== 'CANCELADA' && meeting.status !== 'CONCLUIDA' && (
           <button onClick={onCancel} className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded-lg hover:bg-red-50">
             <Ban className="w-3.5 h-3.5" />{tc('cancel')}
           </button>
         )}
-        <button onClick={onDelete} className="ml-auto flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 font-medium px-2 py-1 rounded-lg hover:bg-red-50">
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
+        <WriteOnly module="governance">
+          <button onClick={onDelete} className="ml-auto flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 font-medium px-2 py-1 rounded-lg hover:bg-red-50">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </WriteOnly>
       </div>
     </div>
   );
@@ -981,9 +994,11 @@ export default function ManagementBodyPage() {
       {activeTab === 'membros' && (
         <div className="space-y-4">
           <div className="flex justify-end">
-            <button onClick={() => setShowAddMember(true)} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-purple-700">
-              <Plus className="w-4 h-4" />{t('members.add')}
-            </button>
+            <WriteOnly module="governance">
+              <button onClick={() => setShowAddMember(true)} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-purple-700">
+                <Plus className="w-4 h-4" />{t('members.add')}
+              </button>
+            </WriteOnly>
           </div>
 
           {isLoading ? (
@@ -992,9 +1007,11 @@ export default function ManagementBodyPage() {
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center justify-center py-16">
               <Users className="w-12 h-12 text-gray-200 mb-4" />
               <p className="text-gray-400 font-medium">{t('members.empty')}</p>
-              <button onClick={() => setShowAddMember(true)} className="mt-4 flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
-                <Plus className="w-4 h-4" />{t('members.addFirst')}
-              </button>
+              <WriteOnly module="governance">
+                <button onClick={() => setShowAddMember(true)} className="mt-4 flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
+                  <Plus className="w-4 h-4" />{t('members.addFirst')}
+                </button>
+              </WriteOnly>
             </div>
           ) : (
             <div className="space-y-4">
@@ -1043,17 +1060,21 @@ export default function ManagementBodyPage() {
                               {action.acknowledgedAt ? (
                                 <span className="text-xs text-green-600">{formatDate(action.acknowledgedAt)}</span>
                               ) : (
-                                <button onClick={() => ackMutation.mutate(action.id)} className="text-xs bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium hover:bg-amber-600">
-                                  {t('members.acknowledge')}
-                                </button>
+                                <WriteOnly module="governance">
+                                  <button onClick={() => ackMutation.mutate(action.id)} className="text-xs bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium hover:bg-amber-600">
+                                    {t('members.acknowledge')}
+                                  </button>
+                                </WriteOnly>
                               )}
                             </div>
                           ))}
                         </div>
                       )}
-                      <button onClick={() => setShowAddAction(member.id)} className="w-full flex items-center justify-center gap-2 border border-dashed border-purple-300 text-purple-600 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50 transition-colors">
-                        <Plus className="w-4 h-4" />{t('members.addAction')}
-                      </button>
+                      <WriteOnly module="governance">
+                        <button onClick={() => setShowAddAction(member.id)} className="w-full flex items-center justify-center gap-2 border border-dashed border-purple-300 text-purple-600 py-2.5 rounded-xl text-sm font-medium hover:bg-purple-50 transition-colors">
+                          <Plus className="w-4 h-4" />{t('members.addAction')}
+                        </button>
+                      </WriteOnly>
                     </div>
                   )}
                 </div>
@@ -1080,10 +1101,12 @@ export default function ManagementBodyPage() {
                   <option key={s} value={s}>{t(`meeting.statuses.${s}`)}</option>
                 ))}
               </select>
-              <button onClick={() => { setEditingMeeting(null); setShowMeetingForm(true); }}
-                className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-purple-700">
-                <Plus className="w-4 h-4" />{t('meeting.new')}
-              </button>
+              <WriteOnly module="governance">
+                <button onClick={() => { setEditingMeeting(null); setShowMeetingForm(true); }}
+                  className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-purple-700">
+                  <Plus className="w-4 h-4" />{t('meeting.new')}
+                </button>
+              </WriteOnly>
             </div>
           </div>
 
@@ -1091,10 +1114,12 @@ export default function ManagementBodyPage() {
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center py-16">
               <Calendar className="w-12 h-12 text-gray-200 mb-4" />
               <p className="text-gray-400 font-medium">{meetingFilterStatus !== 'ALL' ? t('meetings.emptyStatus', { status: t(`meeting.statuses.${meetingFilterStatus}`) }) : t('meetings.empty')}</p>
-              <button onClick={() => { setEditingMeeting(null); setShowMeetingForm(true); }}
-                className="mt-4 flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
-                <Plus className="w-4 h-4" />{t('meetings.createFirst')}
-              </button>
+              <WriteOnly module="governance">
+                <button onClick={() => { setEditingMeeting(null); setShowMeetingForm(true); }}
+                  className="mt-4 flex items-center gap-2 bg-purple-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-purple-700">
+                  <Plus className="w-4 h-4" />{t('meetings.createFirst')}
+                </button>
+              </WriteOnly>
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -1165,10 +1190,12 @@ export default function ManagementBodyPage() {
               ))}
               <div className="flex gap-3">
                 <button onClick={() => setShowAddMember(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
-                <button onClick={() => addMemberMutation.mutate(memberForm)} disabled={!memberForm.name || !memberForm.title || addMemberMutation.isPending}
-                  className="flex-1 flex items-center justify-center gap-2 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
-                  {addMemberMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{tc('add')}
-                </button>
+                <WriteOnly module="governance">
+                  <button onClick={() => addMemberMutation.mutate(memberForm)} disabled={!memberForm.name || !memberForm.title || addMemberMutation.isPending}
+                    className="flex-1 flex items-center justify-center gap-2 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
+                    {addMemberMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{tc('add')}
+                  </button>
+                </WriteOnly>
               </div>
             </div>
           </div>
@@ -1206,10 +1233,12 @@ export default function ManagementBodyPage() {
               </div>
               <div className="flex gap-3">
                 <button onClick={() => setShowAddAction(null)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">{tc('cancel')}</button>
-                <button onClick={() => addActionMutation.mutate({ memberId: showAddAction, ...actionForm })} disabled={!actionForm.title || addActionMutation.isPending}
-                  className="flex-1 flex items-center justify-center gap-2 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
-                  {addActionMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{tc('add')}
-                </button>
+                <WriteOnly module="governance">
+                  <button onClick={() => addActionMutation.mutate({ memberId: showAddAction, ...actionForm })} disabled={!actionForm.title || addActionMutation.isPending}
+                    className="flex-1 flex items-center justify-center gap-2 bg-purple-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50">
+                    {addActionMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{tc('add')}
+                  </button>
+                </WriteOnly>
               </div>
             </div>
           </div>

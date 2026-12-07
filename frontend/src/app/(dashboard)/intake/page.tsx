@@ -6,17 +6,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { intakeApi, IntakeField, IntakeFieldType } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
+import { LinkControls } from '@/components/public-links/LinkControls';
 import { FormResponses } from './responses';
 import {
-  ClipboardList, Plus, Trash2, Eye, EyeOff, Copy, Link2,
+  ClipboardList, Plus, Trash2, Eye,
   ChevronDown, ChevronUp, GripVertical, Loader2,
-  CheckCircle2, FileText, Users, ToggleLeft, ToggleRight,
+  FileText, Users,
 } from 'lucide-react';
 
 const FIELD_TYPES: IntakeFieldType[] = ['text', 'textarea', 'email', 'phone', 'number', 'select', 'radio', 'checkbox', 'date'];
 
-// Mirrors @Roles on GET intake/:id/submissions (the role guard also lets the roles above Compliance Manager in).
-const RESPONSE_READERS = ['SUPER_ADMIN', 'ADMIN', 'CISO', 'COMPLIANCE_MANAGER', 'LEGAL'];
+// Mirrors FORM_MANAGERS of the API: they create and change forms, get the public link and read the answers.
+const FORM_MANAGERS = ['SUPER_ADMIN', 'ADMIN', 'CISO', 'COMPLIANCE_MANAGER', 'LEGAL'];
 
 function newField(): IntakeField {
   return { id: crypto.randomUUID(), type: 'text', label: '', required: false };
@@ -138,41 +139,27 @@ function FormBuilder({ initial, onSave, onCancel }: {
   );
 }
 
-function CopyButton({ value }: { value: string }) {
-  const t = useTranslations('intake');
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-  return (
-    <button onClick={copy} title={t('copyLink')}
-      className={cn('p-1.5 rounded-lg transition-colors', copied ? 'text-green-600 bg-green-50' : 'text-gray-400 hover:bg-gray-100')}>
-      {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-    </button>
-  );
-}
-
-function FormCard({ form, onEdit, onDelete, onResponses }: {
+function FormCard({ form, onEdit, canDelete, onResponses }: {
   form: any;
-  onEdit: () => void;
-  onDelete: () => void;
-  onResponses?: () => void; // absent for who may not read the answers
+  // each one is absent for who may not do it
+  onEdit?: () => void;
+  canDelete: boolean;
+  onResponses?: () => void;
 }) {
   const t = useTranslations('intake');
   const tc = useTranslations('common');
   const qc = useQueryClient();
-  const publicUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/submit/${form.publicToken}`;
+  const [now] = useState(() => Date.now());
+  const open = form.isActive && !(form.linkExpiresAt && new Date(form.linkExpiresAt).getTime() <= now);
 
-  const toggleMutation = useMutation({
-    mutationFn: () => intakeApi.update(form.id, { isActive: !form.isActive }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['intake-forms'] }),
-  });
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['intake-forms'] }),
+    qc.invalidateQueries({ queryKey: ['intake-summary'] }),
+  ]);
 
   const deleteMutation = useMutation({
     mutationFn: () => intakeApi.remove(form.id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['intake-forms'] }); onDelete(); },
+    onSuccess: refresh,
   });
 
   return (
@@ -181,8 +168,8 @@ function FormCard({ form, onEdit, onDelete, onResponses }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <p className="font-semibold text-gray-800 text-sm truncate">{form.title}</p>
-            <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', form.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')}>
-              {form.isActive ? tc('active') : tc('inactive')}
+            <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full', open ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500')}>
+              {open ? tc('active') : tc('inactive')}
             </span>
           </div>
           {form.description && <p className="text-xs text-gray-500 mt-0.5 truncate">{form.description}</p>}
@@ -197,26 +184,31 @@ function FormCard({ form, onEdit, onDelete, onResponses }: {
           </div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
-          <button onClick={() => toggleMutation.mutate()} disabled={toggleMutation.isPending}
-            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title={form.isActive ? t('deactivate') : t('activate')}>
-            {form.isActive ? <ToggleRight className="w-4 h-4 text-green-500" /> : <ToggleLeft className="w-4 h-4" />}
-          </button>
-          <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title={tc('edit')}>
-            <Eye className="w-4 h-4" />
-          </button>
-          <button onClick={() => { if (confirm(t('confirmDelete'))) deleteMutation.mutate(); }}
-            disabled={deleteMutation.isPending}
-            className="p-1.5 rounded-lg hover:bg-red-50 text-red-400" title={tc('delete')}>
-            <Trash2 className="w-4 h-4" />
-          </button>
+          {onEdit && (
+            <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400" title={tc('edit')}>
+              <Eye className="w-4 h-4" />
+            </button>
+          )}
+          {canDelete && (
+            <button onClick={() => { if (confirm(t('confirmDelete'))) deleteMutation.mutate(); }}
+              disabled={deleteMutation.isPending}
+              className="p-1.5 rounded-lg hover:bg-red-50 text-red-400" title={tc('delete')}>
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 bg-gray-50 rounded-lg px-2.5 py-1.5">
-        <Link2 className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-        <span className="text-[11px] text-gray-500 truncate flex-1">{publicUrl}</span>
-        <CopyButton value={publicUrl} />
-      </div>
+      {form.publicToken && (
+        <LinkControls
+          url={`${typeof window !== 'undefined' ? window.location.origin : ''}/submit/${form.publicToken}`}
+          enabled={form.isActive}
+          expiresAt={form.linkExpiresAt}
+          onRotate={() => intakeApi.rotateLink(form.id)}
+          onChange={change => intakeApi.setLink(form.id, change)}
+          onSaved={refresh}
+        />
+      )}
     </div>
   );
 }
@@ -226,7 +218,8 @@ export default function IntakePage() {
   const tc = useTranslations('common');
   const qc = useQueryClient();
   const role = useAuthStore(s => s.user?.role);
-  const canReadResponses = RESPONSE_READERS.includes(role ?? '');
+  const canManage = FORM_MANAGERS.includes(role ?? '');
+  const canDelete = role === 'SUPER_ADMIN' || role === 'ADMIN';
   const [view, setView] = useState<'list' | 'create' | 'edit' | 'responses'>('list');
   const [editTarget, setEditTarget] = useState<any>(null);
   const [responsesTarget, setResponsesTarget] = useState<any>(null);
@@ -263,7 +256,7 @@ export default function IntakePage() {
             <p className="text-sm text-gray-500">{t('subtitle')}</p>
           </div>
         </div>
-        {view === 'list' && (
+        {view === 'list' && canManage && (
           <button onClick={() => setView('create')}
             className="flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:opacity-90">
             <Plus className="w-4 h-4" /> {t('newForm')}
@@ -293,19 +286,23 @@ export default function IntakePage() {
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <ClipboardList className="w-12 h-12 text-gray-200 mb-3" />
               <p className="text-gray-500 font-medium">{t('empty')}</p>
-              <p className="text-gray-400 text-sm mt-1">{t('emptyHint')}</p>
-              <button onClick={() => setView('create')}
-                className="mt-4 flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:opacity-90">
-                <Plus className="w-4 h-4" /> {t('createForm')}
-              </button>
+              {canManage && (
+                <>
+                  <p className="text-gray-400 text-sm mt-1">{t('emptyHint')}</p>
+                  <button onClick={() => setView('create')}
+                    className="mt-4 flex items-center gap-2 px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:opacity-90">
+                    <Plus className="w-4 h-4" /> {t('createForm')}
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
               {(forms ?? []).map((f: any) => (
                 <FormCard key={f.id} form={f}
-                  onEdit={() => { setEditTarget(f); setView('edit'); }}
-                  onResponses={canReadResponses ? () => { setResponsesTarget(f); setView('responses'); } : undefined}
-                  onDelete={() => {}} />
+                  onEdit={canManage ? () => { setEditTarget(f); setView('edit'); } : undefined}
+                  onResponses={canManage ? () => { setResponsesTarget(f); setView('responses'); } : undefined}
+                  canDelete={canDelete} />
               ))}
             </div>
           )}

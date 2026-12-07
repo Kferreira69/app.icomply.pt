@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Users, X } from 'lucide-react';
 import { ApprovalPanel } from '@/components/approvals/approval-panel';
 import { RaciPanel } from '@/components/raci/raci-panel';
-import { PLAN_RANK } from '@/components/layout/sidebar';
+import { PLAN_RANK } from '@/components/layout/nav-model';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/store/auth-store';
 import { featureFlagsApi, type ApprovalEntityType, type RaciEntityType } from '@/lib/api';

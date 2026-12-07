@@ -2,6 +2,28 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.64': {
+    title: "Automatizaciones que se ejecutan solas, cuentas más protegidas y un menú único",
+    items: [[
+      "Las automatizaciones ya se ejecutan solas: elija cuándo actúan y qué hacen, active la regla y siga en el historial todo lo que se ha hecho. Las reglas que ya tenía quedan a la espera de que las active.",
+      "Hay códigos de recuperación para la autenticación de dos factores y un enlace para definir una contraseña nueva, para que sea más difícil quedarse sin acceso.",
+      "Puede generar un enlace nuevo, desactivarlo y poner caducidad a los enlaces públicos de formularios, cuestionarios de proveedores y accesos de auditor.",
+      "En los controles unificados puede indicar la fecha de la próxima revisión, y las políticas incorporan la categoría Finanzas.",
+    ], [
+      "Queda un único menú, organizado por áreas, con las páginas, los favoritos, las recientes y el orden que usted elija.",
+      "Los iconos de las áreas de gobernanza son los mismos en la aplicación y en el sitio web.",
+      "El número de usuarios incluido en el plan queda a la vista y se respeta en las invitaciones y reactivaciones.",
+      "El asistente (Ctrl+J) está disponible para todos los usuarios de la organización.",
+    ], [
+      "Cambiar el título o el texto de una política aprobada vuelve a exigir aprobación, y la pantalla avisa antes de guardar.",
+      "Un riesgo solo se puede cerrar una vez concluido su tratamiento, y aceptar un riesgo exige una justificación.",
+      "En SOC 2, un criterio parcial cuenta la mitad y los no aplicables quedan fuera de la puntuación.",
+      "Cuando no se puede guardar, las pantallas explican el motivo y conservan lo escrito, y ya no pueden aparecer referencias ni números de versión repetidos.",
+    ], [
+      "Hemos reforzado la protección de las cuentas y los datos: cuando cambian los datos de acceso, las demás sesiones terminan de inmediato.",
+      "Solo quien gestiona los enlaces públicos puede verlos.",
+    ]],
+  },
   '2026.12.63': {
     title: "Solicitudes de documentación, DORA, panel, iGuard y ajustes",
     items: [[

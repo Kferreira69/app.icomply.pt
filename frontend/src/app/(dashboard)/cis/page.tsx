@@ -10,6 +10,7 @@ import {
   Shield, CheckCircle2, XCircle, AlertCircle, MinusCircle, Pencil, X,
   ChevronDown, ChevronRight, ListChecks, PieChart, Clock, AlertTriangle,
 } from 'lucide-react';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 // The values of securityFunction in the API, shown with the labels cis.fn_*.
 const SEC_FN_KEYS = Object.fromEntries(['Identify', 'Protect', 'Detect', 'Respond', 'Recover'].map(f => [f, `fn_${f.toUpperCase()}`]));
@@ -180,13 +181,15 @@ function EditModal({
           >
             {tCommon('cancel')}
           </button>
-          <button
-            onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isSaving ? t('saving') : tCommon('save')}
-          </button>
+          <WriteOnly module="cis">
+            <button
+              onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}
+              disabled={isSaving}
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {isSaving ? t('saving') : tCommon('save')}
+            </button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -339,20 +342,22 @@ function ImplementationModal({
           >
             {tCommon('cancel')}
           </button>
-          <button
-            onClick={() => onSave({
-              status:     form.status,
-              notes:      form.notes || null,
-              evidence:   form.evidence || null,
-              targetDate: form.targetDate ? new Date(form.targetDate).toISOString() : null,
-              // only when changed, so that saving the rest never drops whoever is there
-              ...(form.responsibleId !== (control.responsibleId ?? '') && { responsibleId: form.responsibleId || null }),
-            })}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {isSaving ? t('saving') : tCommon('save')}
-          </button>
+          <WriteOnly module="cis">
+            <button
+              onClick={() => onSave({
+                status:     form.status,
+                notes:      form.notes || null,
+                evidence:   form.evidence || null,
+                targetDate: form.targetDate ? new Date(form.targetDate).toISOString() : null,
+                // only when changed, so that saving the rest never drops whoever is there
+                ...(form.responsibleId !== (control.responsibleId ?? '') && { responsibleId: form.responsibleId || null }),
+              })}
+              disabled={isSaving}
+              className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {isSaving ? t('saving') : tCommon('save')}
+            </button>
+          </WriteOnly>
         </div>
       </div>
     </div>

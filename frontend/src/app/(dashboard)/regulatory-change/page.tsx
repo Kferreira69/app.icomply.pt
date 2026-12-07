@@ -8,6 +8,7 @@ import { BookOpen, Plus, Pencil, X, CalendarDays, AlertTriangle } from 'lucide-r
 import { format } from 'date-fns';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 // ── Config ────────────────────────────────────────────────────
 
@@ -174,7 +175,9 @@ function ChangeModal({ initial, onClose, onSave }: { initial?: any; onClose: () 
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{t('cancel')}</Button>
-          <Button size="sm" disabled={!isEdit && !form.title} onClick={handleSave}>{t('save')}</Button>
+          <WriteOnly module="regulatoryChange">
+            <Button size="sm" disabled={!isEdit && !form.title} onClick={handleSave}>{t('save')}</Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -261,7 +264,9 @@ function CalendarModal({ initial, onClose, onSave }: { initial?: any; onClose: (
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{t('cancel')}</Button>
-          <Button size="sm" disabled={!form.title} onClick={handleSave}>{t('save')}</Button>
+          <WriteOnly module="regulatoryChange">
+            <Button size="sm" disabled={!form.title} onClick={handleSave}>{t('save')}</Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -397,14 +402,18 @@ export default function RegulatoryChangePage() {
           </div>
         </div>
         {tab === 'changes' && (
-          <Button onClick={() => setShowNewChange(true)}>
-            <Plus className="w-4 h-4 mr-1.5" />{t('newChange')}
-          </Button>
+          <WriteOnly module="regulatoryChange">
+            <Button onClick={() => setShowNewChange(true)}>
+              <Plus className="w-4 h-4 mr-1.5" />{t('newChange')}
+            </Button>
+          </WriteOnly>
         )}
         {tab === 'calendar' && (
-          <Button onClick={() => setShowNewEvent(true)}>
-            <Plus className="w-4 h-4 mr-1.5" />{t('newEvent')}
-          </Button>
+          <WriteOnly module="regulatoryChange">
+            <Button onClick={() => setShowNewEvent(true)}>
+              <Plus className="w-4 h-4 mr-1.5" />{t('newEvent')}
+            </Button>
+          </WriteOnly>
         )}
       </div>
 

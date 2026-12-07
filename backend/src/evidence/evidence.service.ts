@@ -4,6 +4,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { EvidenceStatus } from '../generated/prisma/client';
 import { safeFileName } from '../common/storage/upload-rules';
+import { date, oneOf, required, text } from '../common/utils/input';
 
 export const EVIDENCE_FILE_GONE = 'O ficheiro desta evidência já não está disponível.';
 
@@ -33,7 +34,17 @@ export class EvidenceService {
     organizationId: string,
   ) {
     if (!file) throw new BadRequestException('No file provided');
-    // before the file is stored: a refused upload leaves nothing behind
+    // The fields of a multipart form arrive as text (or as lists when repeated): read them all before the file is stored,
+    // so that a refused upload leaves nothing behind.
+    // a field sent twice would be a list: only a single text is a value
+    const single = (value: unknown, label: string) => {
+      if (value != null && typeof value !== 'string') throw new BadRequestException(`${label} inválido`);
+      return value as string | null | undefined;
+    };
+    const title = required(single(metadata?.title, 'Título'), 'Título', 300);
+    const description = text(single(metadata.description, 'Descrição'));
+    const expiresAt = date(single(metadata.expiresAt, 'Data de validade'), 'Data de validade');
+    const tags = this.tagsOf(metadata.tags);
     const links = await this.ownLinks(metadata, organizationId);
 
     const { key, size } = await this.storage.uploadFile(
@@ -45,16 +56,16 @@ export class EvidenceService {
 
     const created = await this.prisma.evidence.create({
       data: {
-        title: metadata.title,
-        description: metadata.description,
+        title,
+        description,
         fileName: safeFileName(file.originalname),
         fileSize: size,
         mimeType: file.mimetype,
         s3Key: key,
         uploadedById,
         ...links,
-        tags: metadata.tags || [],
-        expiresAt: metadata.expiresAt ? new Date(metadata.expiresAt) : null,
+        tags,
+        expiresAt,
         status: EvidenceStatus.PENDING,
       },
       include: {
@@ -62,6 +73,14 @@ export class EvidenceService {
       },
     });
     return withoutStorageUrl(created);
+  }
+
+  /** Tags arrive as a list (JSON) or, from a form, as one text or a comma-separated one. */
+  private tagsOf(value: unknown): string[] {
+    if (value === undefined || value === null || value === '') return [];
+    const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : null;
+    if (!raw || raw.length > 50) throw new BadRequestException('Etiquetas inválidas');
+    return [...new Set(raw.map((t) => text(t, 60)).filter((t): t is string => !!t))];
   }
 
   /**
@@ -113,6 +132,14 @@ export class EvidenceService {
     page = 1,
     limit = 20,
   ) {
+    // from the query string: a list or an object would be read by Prisma as a filter, and a page below 1 or a huge
+    // limit would either fail or load the whole table
+    for (const [label, value] of [['Projeto', projectId], ['Tarefa', taskId]] as const) {
+      if (value !== undefined && typeof value !== 'string') throw new BadRequestException(`${label} inválido`);
+    }
+    if (status) oneOf(status, Object.values(EvidenceStatus), 'Estado');
+    page = Math.max(1, Math.floor(Number(page)) || 1);
+    limit = Math.min(100, Math.max(1, Math.floor(Number(limit)) || 20));
     const skip = (page - 1) * limit;
     const where: any = {
       uploadedBy: { organizationId },
@@ -166,6 +193,7 @@ export class EvidenceService {
   }
 
   async updateStatus(id: string, status: EvidenceStatus, organizationId: string) {
+    oneOf(status, Object.values(EvidenceStatus), 'Estado');
     const before = await this.findOne(id, organizationId);
     const updated = await this.prisma.evidence.update({
       where: { id },

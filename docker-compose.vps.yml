@@ -124,8 +124,14 @@ services:
       SMTP_PASS: ${SMTP_PASS}
       SMTP_FROM: ${SMTP_FROM}
       SENDGRID_API_KEY: ${SENDGRID_API_KEY}
-      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-true}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # Motor de automações (vazio = valores por defeito; AUTOMATION_ENGINE=off desliga)
+      AUTOMATION_ENGINE: ${AUTOMATION_ENGINE:-}
+      AUTOMATION_INTERVAL_SECONDS: ${AUTOMATION_INTERVAL_SECONDS:-}
+      AUTOMATION_MAX_PER_RULE_RUN: ${AUTOMATION_MAX_PER_RULE_RUN:-}
+      AUTOMATION_MAX_PER_RULE_DAY: ${AUTOMATION_MAX_PER_RULE_DAY:-}
+      AUTOMATION_MAX_PER_CYCLE: ${AUTOMATION_MAX_PER_CYCLE:-}
       ENABLE_AUDIT_LOG: 'true'
       # ── Optional integrations. Empty = disabled; real values go in the server env file, never here. ──
       CORS_ORIGINS: ${CORS_ORIGINS:-}

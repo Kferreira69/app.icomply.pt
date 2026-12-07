@@ -18,8 +18,8 @@ export class AuditLogsController {
     @CurrentUser('organizationId') orgId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number,
-    @Query('entity') entity?: string,
-    @Query('userId') userId?: string,
+    @Query('entity') entity?: unknown,
+    @Query('userId') userId?: unknown,
   ) {
     return this.service.findAll(orgId, page, limit, entity, userId);
   }

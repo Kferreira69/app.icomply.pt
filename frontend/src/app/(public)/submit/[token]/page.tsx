@@ -7,6 +7,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { intakeApi, IntakeField } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { ClipboardList, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
+import { LinkUnavailable } from '@/components/public-links/LinkUnavailable';
 
 function FieldInput({ field, value, onChange }: {
   field: IntakeField;
@@ -110,8 +111,12 @@ export default function SubmitPage() {
     );
   }
 
-  // 403 = the form was switched off; 429 = too many requests from this address
+  // 404 = the link does not open (also if it stops working while the page is open); 429 = too many requests
   const loadStatus = (error as any)?.response?.status;
+
+  if (loadStatus === 404 || (mutation.error as any)?.response?.status === 404 || (!error && !form)) {
+    return <LinkUnavailable />;
+  }
 
   if (error || !form) {
     return (
@@ -119,7 +124,7 @@ export default function SubmitPage() {
         <div className="text-center">
           <AlertCircle className="w-12 h-12 text-red-300 mx-auto mb-3" />
           <p className="text-gray-600 font-medium">
-            {t(loadStatus === 429 ? 'tooMany' : !error || loadStatus === 403 || loadStatus === 404 ? 'notFound' : 'error')}
+            {t(loadStatus === 429 ? 'tooMany' : 'error')}
           </p>
         </div>
       </div>

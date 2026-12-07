@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsUUID, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsDateString, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AuditType } from '../../generated/prisma/client';
@@ -10,7 +10,9 @@ export class CreateAuditDto {
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(emptyToUndefined)
-  @IsUUID()
+  // Not IsUUID: the demonstration project has a readable id. The service checks it belongs to the organisation.
+  @IsString()
+  @MaxLength(100)
   projectId?: string;
 
   @ApiProperty()

@@ -1,5 +1,9 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { IntakeService } from '../intake.service';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { IntakeController } from '../intake.controller';
+import { canManageForms, IntakeService } from '../intake.service';
+import { LINK_UNAVAILABLE } from '../../common/security/public-link';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../generated/prisma/enums';
 
 const ORG = 'org-1';
 
@@ -16,6 +20,8 @@ function make(existing: any = { id: 'f1', organizationId: ORG }) {
       findMany: jest.fn().mockResolvedValue([{ id: 's1' }]),
       count: jest.fn().mockResolvedValue(45),
     },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    $transaction: jest.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
   };
   return { service: new IntakeService(prisma), prisma };
 }
@@ -84,9 +90,26 @@ describe('IntakeService', () => {
       expect(res.organization).toEqual({ name: 'Acme' });
     });
 
-    it('is closed when the form or the organisation is inactive', async () => {
-      await expect(open({ isActive: false }).service.getPublicForm('tok')).rejects.toBeInstanceOf(ForbiddenException);
-      await expect(open({ organization: { name: 'Acme', isActive: false } }).service.getPublicForm('tok')).rejects.toBeInstanceOf(ForbiddenException);
+    it('gives the same answer to an unknown, switched off or expired link', async () => {
+      const unknown = make();
+      unknown.prisma.intakeForm.findUnique.mockResolvedValue(null);
+      const closed = [
+        unknown,
+        open({ isActive: false }),
+        open({ organization: { name: 'Acme', isActive: false } }),
+        open({ linkExpiresAt: new Date(Date.now() - 1000) }),
+      ];
+      for (const { service, prisma } of closed) {
+        for (const call of [() => service.getPublicForm('tok'), () => service.submitPublic('tok', { answers: { q1: 'a' } })]) {
+          await expect(call()).rejects.toBeInstanceOf(NotFoundException);
+          await expect(call()).rejects.toThrow(LINK_UNAVAILABLE);
+        }
+        expect(prisma.intakeSubmission.create).not.toHaveBeenCalled();
+      }
+    });
+
+    it('opens while the end of validity has not arrived', async () => {
+      await expect(open({ linkExpiresAt: new Date(Date.now() + 60_000) }).service.getPublicForm('tok')).resolves.toMatchObject({ title: 'Pedido' });
     });
   });
 
@@ -174,5 +197,109 @@ describe('IntakeService', () => {
         expect(prisma.intakeSubmission.findMany.mock.calls[0][0]).toMatchObject({ skip, take });
       }
     });
+  });
+});
+
+describe('IntakeService answers and fields (edge cases)', () => {
+  const publicForm = (fields: any[]) => {
+    const made = make();
+    made.prisma.intakeForm.findUnique.mockResolvedValue({ id: 'f1', isActive: true, fields, organization: { isActive: true } });
+    return made;
+  };
+
+  it('refuses a form whose questions share an id (their answers would overwrite each other)', async () => {
+    const { service } = make();
+    await expect(service.create(ORG, 'u', { title: 'x', fields: [field(), field({ label: 'Outra' })] })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('keeps an answer only if it has the format of its question', async () => {
+    const fields = [field({ id: 'e', type: 'email', required: false }), field({ id: 'n', type: 'number', required: false }), field({ id: 'd', type: 'date', required: false })];
+    const { service, prisma } = publicForm(fields);
+    await service.submitPublic('tok', { answers: { e: 'a@b.pt', n: '12.5', d: '2026-12-05' }, submitterEmail: 'p@q.pt' });
+    expect(prisma.intakeSubmission.create.mock.calls[0][0].data.answers).toEqual({ e: 'a@b.pt', n: '12.5', d: '2026-12-05' });
+    for (const answers of [{ e: 'not-an-email' }, { n: 'abc' }, { n: 'Infinity' }, { d: '2026-02-30' }, { d: 'ontem' }]) {
+      await expect(service.submitPublic('tok', { answers })).rejects.toBeInstanceOf(BadRequestException);
+    }
+    await expect(service.submitPublic('tok', { answers: {}, submitterEmail: '<script>' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('the public link of a form', () => {
+  const stored = { id: 'f1', organizationId: ORG, title: 'Pedido', publicToken: 'old-token', isActive: true, linkExpiresAt: null };
+  const made = () => {
+    const t = make(stored);
+    t.prisma.intakeForm.findMany = jest.fn().mockResolvedValue([stored]);
+    return t;
+  };
+  const trail = (prisma: any) => prisma.auditLog.create.mock.calls.map((c: any) => c[0].data);
+
+  it('is given only to who manages forms, in the list and on its own', async () => {
+    const controller = new IntakeController(made().service);
+    for (const role of Object.values(UserRole)) {
+      const req = { user: { organizationId: ORG, role } };
+      const [listed] = await controller.findAll(req);
+      const one = await controller.findOne(req, 'f1');
+      for (const form of [listed, one]) {
+        if (canManageForms(role)) expect(form).toHaveProperty('publicToken', 'old-token');
+        else expect(form).not.toHaveProperty('publicToken');
+      }
+    }
+  });
+
+  it('counts as managers exactly the roles the routes that write let in', () => {
+    const reflector: any = { getAllAndOverride: () => Reflect.getMetadata('roles', IntakeController.prototype.setLink) };
+    const guard = new RolesGuard(reflector);
+    for (const role of Object.values(UserRole)) {
+      const ctx: any = {
+        switchToHttp: () => ({ getRequest: () => ({ user: { role }, url: '/api/v1/intake/f1/link' }) }),
+        getHandler: () => null,
+        getClass: () => null,
+      };
+      let allowed = true;
+      try { guard.canActivate(ctx); } catch { allowed = false; }
+      expect([role, canManageForms(role)]).toEqual([role, allowed]);
+    }
+    for (const handler of ['create', 'update', 'rotateLink', 'setLink'] as const) {
+      expect(Reflect.getMetadata('roles', IntakeController.prototype[handler])).toEqual(
+        Reflect.getMetadata('roles', IntakeController.prototype.setLink),
+      );
+    }
+  });
+
+  it('is replaced by a long random one, and the change goes to the trail without it', async () => {
+    const { service, prisma } = made();
+    await service.rotateLink('f1', ORG, 'u1');
+    await service.rotateLink('f1', ORG, 'u1');
+    const [first, second] = prisma.intakeForm.update.mock.calls.map((c: any) => c[0].data.publicToken);
+    expect(first).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(first).not.toBe(second);
+    expect(trail(prisma)[0]).toMatchObject({ organizationId: ORG, userId: 'u1', action: 'LINK_ROTATED', entity: 'intake', entityId: 'f1' });
+    expect(JSON.stringify(trail(prisma))).not.toContain(first);
+    expect(JSON.stringify(trail(prisma))).not.toContain('old-token');
+  });
+
+  it('is switched off and on and given an end, each written in the trail', async () => {
+    const { service, prisma } = made();
+    const end = new Date(Date.now() + 86_400_000).toISOString();
+    await service.setLink('f1', ORG, 'u1', { enabled: false });
+    await service.setLink('f1', ORG, 'u1', { expiresAt: end });
+    await service.setLink('f1', ORG, 'u1', { expiresAt: null });
+    await service.update('f1', ORG, { isActive: false }, 'u1');
+    expect(prisma.intakeForm.update.mock.calls.map((c: any) => c[0].data)).toEqual([
+      { isActive: false }, { linkExpiresAt: new Date(end) }, { linkExpiresAt: null }, { isActive: false },
+    ]);
+    expect(trail(prisma).map((d: any) => d.action)).toEqual(['LINK_DISABLED', 'LINK_EXPIRY_CHANGED', 'LINK_EXPIRY_CHANGED', 'LINK_DISABLED']);
+    expect(trail(prisma)[1].metadata).toEqual({ title: 'Pedido', expiresAt: end });
+  });
+
+  it('refuses an end in the past, and another organisation learns nothing', async () => {
+    const { service, prisma } = made();
+    await expect(service.setLink('f1', ORG, 'u1', { expiresAt: '2000-01-01' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.setLink('f1', ORG, 'u1', { expiresAt: 'amanhã' })).rejects.toBeInstanceOf(BadRequestException);
+    const other = make(null);
+    await expect(other.service.rotateLink('f1', 'org-2', 'u1')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(other.service.setLink('f1', 'org-2', 'u1', { enabled: true })).rejects.toBeInstanceOf(NotFoundException);
+    expect(prisma.intakeForm.update).not.toHaveBeenCalled();
+    expect(other.prisma.intakeForm.update).not.toHaveBeenCalled();
   });
 });

@@ -108,3 +108,33 @@ describe('text corrections', () => {
     }
   });
 });
+
+describe('the DeepL suggestion: what is sent to be translated', () => {
+  const withKey = () => {
+    const { prisma } = service();
+    return new TranslationsService(prisma as any, { get: () => 'key' } as any);
+  };
+
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  it.each([
+    ['no text', undefined, 'en'],
+    ['a text that is not text', { a: 1 }, 'en'],
+    ['a list with something that is not text', ['ok', 5], 'en'],
+    ['an empty list', [], 'en'],
+    ['a huge text', 'a'.repeat(5001), 'en'],
+    ['too many texts', Array.from({ length: 101 }, () => 'a'), 'en'],
+    ['a language that is not supported', 'olá', 'de'],
+    ['a language that is not text', 'olá', { x: 1 }],
+  ])('refuses %s before calling the provider', async (_name, text, lang) => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ translations: [] }) } as any);
+    await expect(withKey().translate(text as any, lang as any)).rejects.toThrow(BadRequestException);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat to the screen what the provider answered when it fails', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue({ ok: false, status: 456, text: async () => 'Quota exceeded for key abc' } as any);
+    await expect(withKey().translate('olá', 'en')).rejects.toThrow(/456/);
+    await expect(withKey().translate('olá', 'en')).rejects.not.toThrow(/abc/);
+  });
+});

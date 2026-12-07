@@ -70,7 +70,7 @@ async function stubApi(page: Page, account = { enabled: false }) {
 }
 
 // The interface language of the test browser may vary: find things by structure, not by text.
-const code = (page: Page) => page.locator('main input[inputmode="numeric"]');
+const code = (page: Page) => page.locator('main input[inputmode="numeric"], main input[autocomplete="one-time-code"]');
 
 test('the security screen turns 2FA on and off, and says why a code was refused', async ({ page }) => {
   test.slow();

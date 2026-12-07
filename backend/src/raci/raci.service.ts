@@ -15,6 +15,7 @@ export class RaciService {
 
   /** Get all RACI assignments for a specific entity */
   async getForEntity(entityType: RaciEntityType, entityId: string, organizationId: string) {
+    oneOf(entityType, Object.values(RaciEntityType), 'Tipo de registo');
     const assignments = await this.prisma.raciAssignment.findMany({
       where: { entityType, entityId, organizationId },
       include: {
@@ -40,15 +41,19 @@ export class RaciService {
     role: RaciRole,
     notes?: string,
   ) {
+    // from the body and the URL: a value that is not in the enums would make the database fail (500)
+    oneOf(role, Object.values(RaciRole), 'Papel');
     // Verify user belongs to org
     const user = await this.prisma.user.findFirst({ where: { id: userId, organizationId } });
     if (!user) throw new NotFoundException('User not found in this organization');
     await this.assertRecord(organizationId, entityType, entityId);
 
+    if (notes != null && typeof notes !== 'string') throw new BadRequestException('Notas inválidas');
+    const note = text(notes, 5000);
     return this.prisma.raciAssignment.upsert({
       where: { entityType_entityId_userId_role: { entityType, entityId, userId, role } },
-      create: { organizationId, entityType, entityId, userId, role, notes },
-      update: { notes },
+      create: { organizationId, entityType, entityId, userId, role, notes: note },
+      update: { notes: note },
       include: {
         user: { select: { id: true, firstName: true, lastName: true, email: true, avatarUrl: true } },
       },
@@ -71,6 +76,7 @@ export class RaciService {
     assignments: Array<{ userId: string; role: RaciRole; notes?: string }>,
   ) {
     // Everything is checked before the current assignments are removed.
+    oneOf(entityType, Object.values(RaciEntityType), 'Tipo de registo');
     if (!Array.isArray(assignments)) throw new BadRequestException('assignments deve ser uma lista');
     const rows = assignments.map(a => ({
       organizationId,
@@ -150,6 +156,7 @@ export class RaciService {
 
   /** Get all entities where a user has a RACI role ("O meu papel") */
   async getForUser(userId: string, organizationId: string, entityType?: RaciEntityType) {
+    if (entityType) oneOf(entityType, Object.values(RaciEntityType), 'Tipo de registo');
     const where: any = { userId, organizationId };
     if (entityType) where.entityType = entityType;
 
@@ -163,6 +170,7 @@ export class RaciService {
 
   /** Get matrix: all assignments for a given entityType in the org */
   async getMatrix(organizationId: string, entityType: RaciEntityType) {
+    oneOf(entityType, Object.values(RaciEntityType), 'Tipo de registo');
     const assignments = await this.prisma.raciAssignment.findMany({
       where: { organizationId, entityType },
       include: {

@@ -11,6 +11,11 @@ export interface AwsCloudTrailConfig {
   trailArn?: string;
 }
 
+/** One event with text that is not JSON must not make the whole collection fail. */
+const parseJson = (text?: string) => {
+  try { return text ? JSON.parse(text) : null; } catch { return null; }
+};
+
 export async function fetchAwsCloudTrailEvents(config: AwsCloudTrailConfig): Promise<EvidenceItem[]> {
   const { accessKeyId, secretAccessKey, region } = config;
 
@@ -42,10 +47,11 @@ export async function fetchAwsCloudTrailEvents(config: AwsCloudTrailConfig): Pro
         eventSource: event.EventSource,
         username: event.Username,
         resources: event.Resources,
-        cloudTrailEvent: event.CloudTrailEvent ? JSON.parse(event.CloudTrailEvent) : null,
+        cloudTrailEvent: parseJson(event.CloudTrailEvent),
       },
     }));
-  } catch {
-    return [];
+  } catch (err: any) {
+    // The name of the error is enough ("UnrecognizedClientException"...): the message may carry the credentials.
+    throw new Error(`AWS CloudTrail recusou o pedido (${typeof err?.name === 'string' ? err.name : 'erro'}). Verifique as credenciais, a região e a permissão cloudtrail:LookupEvents.`);
   }
 }

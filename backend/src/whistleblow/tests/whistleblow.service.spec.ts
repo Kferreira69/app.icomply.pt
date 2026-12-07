@@ -34,6 +34,8 @@ function make() {
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       upsert: jest.fn().mockResolvedValue({}),
     },
+    // The array form: the operations were already started by the mocks, so only their results are gathered.
+    $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
     user: {
       findFirst: jest.fn().mockResolvedValue({ id: 'u1' }),
       findMany: jest.fn().mockImplementation(async ({ where }: any) => where.id.in.map((id: string) => ({ id }))),
@@ -79,9 +81,12 @@ describe('WhistleblowService', () => {
     it('validates and caps the persons list', async () => {
       const { service, prisma } = make();
       await service.submitReport(ORG, report({ persons: [{ role: 'ACCUSED', name: ' Rui ', reportId: 'other', id: 'x' }] }));
-      expect(prisma.whistleblowPerson.createMany.mock.calls[0][0].data).toEqual([
-        { role: 'ACCUSED', name: 'Rui', jobTitle: null, department: null, notes: null, reportId: 'r1' },
-      ]);
+      // persons and the first timeline entry are written together with the report (one atomic write)
+      expect(prisma.whistleblowReport.create.mock.calls[0][0].data.persons).toEqual({
+        createMany: { data: [{ role: 'ACCUSED', name: 'Rui', jobTitle: null, department: null, notes: null }] },
+      });
+      expect(prisma.whistleblowReport.create.mock.calls[0][0].data.timeline.create).toMatchObject({ event: 'SUBMITTED', actorRole: 'REPORTER' });
+      expect(prisma.whistleblowPerson.createMany).not.toHaveBeenCalled();
       await expect(service.submitReport(ORG, report({ persons: [{ role: 'BOSS' }] }))).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.submitReport(ORG, report({ persons: 'x' }))).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.submitReport(ORG, report({ persons: Array(21).fill({ role: 'WITNESS' }) }))).rejects.toBeInstanceOf(BadRequestException);
@@ -157,7 +162,10 @@ describe('WhistleblowService', () => {
       expect(data).toMatchObject({ status: 'CONCLUDED', conclusionSummary: 'feito', conclusionType: 'SUBSTANTIATED' });
       expect(data.concludedAt).toBeInstanceOf(Date);
       for (const k of ['organizationId', 'secureToken', 'referenceCode', 'reporterName', 'ackDeadline', 'isAnonymous']) expect(data).not.toHaveProperty(k);
-      expect(prisma.whistleblowTimeline.createMany.mock.calls[0][0].data[0]).toMatchObject({ event: 'CONCLUDED', reportId: 'r1' });
+      // the trace is part of the same write as the change
+      expect(data.timeline.createMany.data[0]).toMatchObject({ event: 'CONCLUDED', actorId: 'u1', actorRole: 'MANAGER' });
+      expect(prisma.whistleblowTimeline.createMany).not.toHaveBeenCalled();
+      expect(prisma.whistleblowReport.update.mock.calls[0][0].select).toEqual({ id: true, status: true });
     });
 
     it('rejects an invalid status/conclusion and an assignee from another organisation', async () => {
@@ -359,5 +367,59 @@ describe('management answers', () => {
       id: 'value of id',
       status: 'UNDER_INVESTIGATION',
     });
+  });
+});
+
+describe('whistleblowing — robustness and confidentiality', () => {
+  it('never hands the reporter token to the people who manage the reports', async () => {
+    const { service, prisma } = make();
+    prisma.whistleblowReport.findMany = jest.fn().mockResolvedValue([]);
+    await service.listReports(ORG, {});
+    expect(prisma.whistleblowReport.findMany.mock.calls[0][0].select).not.toHaveProperty('secureToken');
+    await service.getReport(ORG, 'r1');
+    expect(prisma.whistleblowReport.findFirst.mock.calls[0][0].select).not.toHaveProperty('secureToken');
+  });
+
+  it('draws another reference when the first one clashes, and gives up on other errors', async () => {
+    const { service, prisma } = make();
+    prisma.whistleblowReport.create
+      .mockRejectedValueOnce(Object.assign(new Error('dup'), { code: 'P2002' }))
+      .mockImplementation(async ({ data }: any) => ({ id: 'r1', ...data }));
+    const res = await service.submitReport(ORG, report());
+    expect(prisma.whistleblowReport.create).toHaveBeenCalledTimes(2);
+    expect(res.referenceCode).toMatch(/^DEN-\d{4}-/);
+    const failing = make();
+    failing.prisma.whistleblowReport.create.mockRejectedValue(new Error('db down'));
+    await expect(failing.service.submitReport(ORG, report())).rejects.toThrow('db down');
+    expect(failing.prisma.whistleblowReport.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers a bad year of the annual report with a 400', async () => {
+    const { service, prisma } = make();
+    for (const year of ['abc', NaN, 99999, 1, undefined, '2026-01-01']) {
+      await expect(service.getMenacReport(ORG, year as any)).rejects.toBeInstanceOf(BadRequestException);
+    }
+    expect(prisma.whistleblowReport.count).not.toHaveBeenCalled();
+  });
+
+  it('keeps one active code of conduct: a new version (active by default) and an activated one end the others', async () => {
+    const { service, prisma } = make();
+    await service.upsertCodeOfConduct(ORG, { title: 'Código', content: 'texto' });
+    expect(prisma.codeOfConduct.updateMany.mock.calls[0][0]).toEqual({ where: { organizationId: ORG, isActive: true }, data: { isActive: false } });
+    expect(prisma.codeOfConduct.create.mock.calls[0][0].data.isActive).toBe(true);
+    prisma.codeOfConduct.updateMany.mockClear();
+    await service.upsertCodeOfConduct(ORG, { title: 'Rascunho', content: 'texto', isActive: false });
+    expect(prisma.codeOfConduct.updateMany).not.toHaveBeenCalled();
+
+    await service.upsertCodeOfConduct(ORG, { isActive: true }, 'c1');
+    expect(prisma.codeOfConduct.updateMany.mock.calls[0][0]).toEqual({ where: { organizationId: ORG, isActive: true, id: { not: 'c1' } }, data: { isActive: false } });
+  });
+
+  it('clears the completion date when somebody is marked as not attended', async () => {
+    const { service, prisma } = make();
+    await service.markAttendance(ORG, 'tr1', 'u1', false);
+    expect(prisma.whistleblowTrainingAttendee.upsert.mock.calls[0][0].update.completedAt).toBeNull();
+    await service.markAttendance(ORG, 'tr1', 'u1', true);
+    expect(prisma.whistleblowTrainingAttendee.upsert.mock.calls[1][0].update.completedAt).toBeInstanceOf(Date);
   });
 });

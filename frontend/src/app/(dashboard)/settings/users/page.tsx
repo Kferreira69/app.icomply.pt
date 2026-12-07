@@ -9,19 +9,56 @@ import { enGB, es, fr, pt } from 'date-fns/locale';
 import { usersApi, permissionsApi, orgRolesApi } from '@/lib/api';
 import {
   UserPlus, Search, Loader2, Mail, Shield, SlidersHorizontal,
-  X, KeyRound, UserCheck, UserX, MoreVertical, Eye, EyeOff, Copy, Trash2, AlertTriangle,
+  X, KeyRound, UserCheck, UserX, MoreVertical, Eye, EyeOff, Copy, Trash2, AlertTriangle, Send,
 } from 'lucide-react';
 import { cn, getStatusColor, getInitials } from '@/lib/utils';
 import { useForm } from 'react-hook-form';
 import { UserPermissionsPanel } from '@/components/permissions/user-permissions-panel';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 const DATE_LOCALES: Record<string, typeof pt> = { pt, en: enGB, es, fr };
+
+/** Changing how one of these accounts signs in asks for the administrator's own password. */
+const CONFIRMATION_ROLES = ['ADMIN', 'SUPPORT', 'SUPER_ADMIN'];
+
+type Notice = { type: 'success' | 'error'; text: string };
+
+/** The message of the server (already in the reader's language), or the one of the screen. */
+const reason = (error: any, fallback: string): string => error?.response?.data?.message || fallback;
+
+/** The list and the count of places taken change together. */
+function useRefreshUsers() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['users'] });
+    qc.invalidateQueries({ queryKey: ['user-seats'] });
+  };
+}
+
+/** Not marked as required: an account that signs in without a password has none to give. */
+function OwnPasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useTranslations('usersPage');
+  return (
+    <div>
+      <label htmlFor="own-password" className="block text-sm font-medium text-gray-700 mb-1">{t('ownPassword')}</label>
+      <input
+        id="own-password"
+        type="password"
+        autoComplete="current-password"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none"
+      />
+      <p className="mt-1 text-xs text-gray-500">{t('ownPasswordHint')}</p>
+    </div>
+  );
+}
 
 /* ── Invite Modal ─────────────────────────────────────────────── */
 function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicateFrom?: any }) {
   const me = useAuthStore(st => st.user);
   const t = useTranslations('usersPage');
-  const qc = useQueryClient();
+  const refreshUsers = useRefreshUsers();
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<{
     email: string; firstName: string; lastName: string; role: string;
   }>({
@@ -51,7 +88,7 @@ function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicat
 
       return res;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose(); },
+    onSuccess: () => { refreshUsers(); onClose(); },
   });
 
   const ROLE_LABELS: Record<string, string> = {
@@ -119,6 +156,12 @@ function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicat
               ))}
             </select>
           </div>
+          {/* The server's message (already in the reader's language): address in use, role not allowed… */}
+          {inviteMutation.isError && (
+            <p role="alert" className="text-sm text-red-600">
+              {(inviteMutation.error as any)?.response?.data?.message || (inviteMutation.error as any)?.message}
+            </p>
+          )}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
               {t('cancel')}
@@ -141,16 +184,18 @@ function InviteModal({ onClose, duplicateFrom }: { onClose: () => void; duplicat
 /* ── Set Password Modal ───────────────────────────────────────── */
 function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void }) {
   const t = useTranslations('usersPage');
-  const qc = useQueryClient();
+  const refreshUsers = useRefreshUsers();
+  const [ownPassword, setOwnPassword] = useState('');
+  const isSelf = useAuthStore((s) => s.user?.id) === user.id;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
 
   const mutation = useMutation({
-    mutationFn: () => usersApi.setPassword(user.id, password),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose(); },
-    onError: (e: any) => setError(e?.response?.data?.message || t('setPasswordError')),
+    mutationFn: () => usersApi.setPassword(user.id, password, ownPassword),
+    onSuccess: () => { refreshUsers(); onClose(); },
+    onError: (e: any) => setError(reason(e, t('setPasswordError'))),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -207,7 +252,11 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
             <span className="text-xs text-gray-400 ml-1">{password.length < 8 ? t('strengthWeak') : password.length < 12 ? t('strengthFair') : password.length < 16 ? t('strengthGood') : t('strengthStrong')}</span>
           </div>
 
-          {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+          {CONFIRMATION_ROLES.includes(user.role) && <OwnPasswordField value={ownPassword} onChange={setOwnPassword} />}
+
+          {!isSelf && <p className="text-xs text-gray-500">{t('setPasswordEffect')}</p>}
+
+          {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
 
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
@@ -224,6 +273,53 @@ function SetPasswordModal({ user, onClose }: { user: any; onClose: () => void })
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+/* ── Reset 2FA Modal ──────────────────────────────────────────── */
+function ResetTwoFactorModal({ user, onClose }: { user: any; onClose: () => void }) {
+  const t = useTranslations('usersPage');
+  const refreshUsers = useRefreshUsers();
+  const [ownPassword, setOwnPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const mutation = useMutation({
+    mutationFn: () => usersApi.reset2FA(user.id, ownPassword),
+    onSuccess: () => { refreshUsers(); onClose(); },
+    onError: (e: any) => setError(reason(e, t('actionError'))),
+  });
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <form
+        onSubmit={e => { e.preventDefault(); setError(''); mutation.mutate(); }}
+        className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-gray-900">{t('reset2fa')}</h3>
+            <p className="text-sm text-gray-500 mt-0.5">{user.firstName} {user.lastName} — {user.email}</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4" /></button>
+        </div>
+        <p className="text-sm text-gray-600">{t('reset2faConfirm')}</p>
+        {CONFIRMATION_ROLES.includes(user.role) && <OwnPasswordField value={ownPassword} onChange={setOwnPassword} />}
+        {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        <div className="flex gap-3">
+          <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">
+            {t('cancel')}
+          </button>
+          <button
+            type="submit"
+            disabled={mutation.isPending}
+            className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
+          >
+            {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+            {t('reset2fa')}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -248,12 +344,12 @@ function PermissionsDrawer({ user, onClose }: { user: any; onClose: () => void }
 /* ── Delete Confirmation Modal ────────────────────────────────── */
 function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) {
   const t = useTranslations('usersPage');
-  const qc = useQueryClient();
+  const refreshUsers = useRefreshUsers();
   const [error, setError] = useState('');
 
   const mutation = useMutation({
     mutationFn: () => usersApi.remove(user.id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onClose(); },
+    onSuccess: () => { refreshUsers(); onClose(); },
     onError: (e: any) => {
       setError(e?.response?.data?.message || t('deleteError'));
     },
@@ -305,9 +401,11 @@ function DeleteUserModal({ user, onClose }: { user: any; onClose: () => void }) 
 }
 
 /* ── User Actions Menu ────────────────────────────────────────── */
-function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDelete }: {
+function UserActionsMenu({ user, onSetPassword, onReset2FA, onPermissions, onDuplicate, onDelete, onNotice }: {
   user: any;
   onSetPassword: () => void;
+  onReset2FA: () => void;
+  onNotice: (notice: Notice | null) => void;
   onPermissions: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -316,30 +414,37 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
   const [open, setOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
   const btnRef = useRef<HTMLButtonElement>(null);
-  const qc = useQueryClient();
+  const refreshUsers = useRefreshUsers();
+  const done = () => { refreshUsers(); setOpen(false); onNotice(null); };
+  const failed = (e: any) => { setOpen(false); onNotice({ type: 'error', text: reason(e, t('actionError')) }); };
 
   const suspendMutation = useMutation({
     mutationFn: () => usersApi.suspend(user.id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setOpen(false); },
+    onSuccess: done,
+    onError: failed,
   });
   const reactivateMutation = useMutation({
     mutationFn: () => usersApi.reactivate(user.id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setOpen(false); },
+    onSuccess: done,
+    onError: failed,
   });
   const resendMutation = useMutation({
     mutationFn: () => usersApi.resendInvite(user.id),
-    onSuccess: () => setOpen(false),
+    onSuccess: done,
+    onError: failed,
+  });
+  const linkMutation = useMutation({
+    mutationFn: () => usersApi.sendPasswordLink(user.id),
+    onSuccess: () => { setOpen(false); onNotice({ type: 'success', text: t('passwordLinkSent', { email: user.email }) }); },
+    onError: failed,
   });
   const isSelf = useAuthStore((s) => s.user?.id) === user.id;
-  const reset2FAMutation = useMutation({
-    mutationFn: () => usersApi.reset2FA(user.id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); setOpen(false); },
-  });
+  const canSendLink = user.status === 'ACTIVE' && !isSelf;
 
   const handleOpen = () => {
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      const menuHeight = user.totpEnabled ? 256 : 220;
+      const menuHeight = 220 + (user.totpEnabled ? 36 : 0) + (canSendLink ? 52 : 0);
       const spaceBelow = window.innerHeight - rect.bottom;
       const top = spaceBelow < menuHeight ? rect.top - menuHeight - 4 : rect.bottom + 4;
       setMenuPos({ top, right: window.innerWidth - rect.right });
@@ -381,6 +486,17 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
               {t('setPassword')}
             </button>
 
+            {canSendLink && (
+              <button
+                onClick={() => linkMutation.mutate()}
+                disabled={linkMutation.isPending}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                {linkMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin text-gray-400" /> : <Send className="w-4 h-4 text-gray-400 flex-shrink-0" />}
+                {t('sendPasswordLink')}
+              </button>
+            )}
+
             <button
               onClick={() => { setOpen(false); onDuplicate(); }}
               className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
@@ -402,8 +518,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
 
             {user.totpEnabled && !isSelf && (
               <button
-                onClick={() => { if (window.confirm(t('reset2faConfirm'))) reset2FAMutation.mutate(); }}
-                disabled={reset2FAMutation.isPending}
+                onClick={() => { setOpen(false); onReset2FA(); }}
                 className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
               >
                 <KeyRound className="w-4 h-4 text-gray-400" />
@@ -448,7 +563,7 @@ function UserActionsMenu({ user, onSetPassword, onPermissions, onDuplicate, onDe
 }
 
 /* ── Custom Org Role Select ───────────────────────────────────── */
-function OrgRoleSelect({ user }: { user: any }) {
+function OrgRoleSelect({ user, onNotice }: { user: any; onNotice: (notice: Notice | null) => void }) {
   const t = useTranslations('usersPage');
   const qc = useQueryClient();
   const { data: orgRoles = [] } = useQuery({
@@ -458,7 +573,8 @@ function OrgRoleSelect({ user }: { user: any }) {
 
   const mutation = useMutation({
     mutationFn: (orgRoleId: string | null) => usersApi.setOrgRole(user.id, orgRoleId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); onNotice(null); },
+    onError: (e: any) => onNotice({ type: 'error', text: reason(e, t('actionError')) }),
   });
 
   if ((orgRoles as any[]).length === 0) return null;
@@ -491,6 +607,9 @@ export default function UsersSettingsPage() {
   const [permissionsUser, setPermissionsUser] = useState<any>(null);
   const [duplicateUser, setDuplicateUser] = useState<any>(null);
   const [deleteUser, setDeleteUser] = useState<any>(null);
+  const [reset2faUser, setReset2faUser] = useState<any>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const myRole = useAuthStore((s) => s.user?.role);
 
   const ROLE_LABELS: Record<string, string> = {
     SUPER_ADMIN: 'Super Admin',
@@ -509,10 +628,16 @@ export default function UsersSettingsPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['users', search],
-    queryFn: () => usersApi.list({ search, limit: 50 }).then(r => r.data),
+    queryFn: () => usersApi.list({ search, limit: 200 }).then(r => r.data),
   });
 
   const users = data?.data || [];
+
+  const { data: seats } = useQuery({
+    queryKey: ['user-seats'],
+    queryFn: () => usersApi.seats().then(r => r.data),
+  });
+  const full = !!seats && seats.limit !== null && seats.used >= seats.limit;
 
   return (
     <div className="space-y-4">
@@ -526,13 +651,42 @@ export default function UsersSettingsPage() {
             className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none"
           />
         </div>
-        <button
-          onClick={() => setShowInvite(true)}
-          className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90"
-        >
-          <UserPlus className="w-4 h-4" /> {t('invite')}
-        </button>
+        <div className="flex items-center gap-3">
+          {seats && (
+            <span className={cn('text-sm', full ? 'text-amber-700 font-medium' : 'text-gray-500')}>
+              {seats.limit === null
+                ? t('seatsNoLimit', { used: seats.used })
+                : t('seats', { used: seats.used, limit: seats.limit })}
+            </span>
+          )}
+          <WriteOnly module="users">
+            <button
+              onClick={() => setShowInvite(true)}
+              disabled={full && myRole !== 'SUPER_ADMIN'}
+              className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <UserPlus className="w-4 h-4" /> {t('invite')}
+            </button>
+          </WriteOnly>
+        </div>
       </div>
+
+      {full && (
+        <div className="flex gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <p>{t('seatsFull')}</p>
+        </div>
+      )}
+
+      {notice && (
+        <div role={notice.type === 'error' ? 'alert' : 'status'} className={cn(
+          'flex items-start justify-between gap-3 rounded-lg p-3 text-sm',
+          notice.type === 'error' ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700',
+        )}>
+          <p>{notice.text}</p>
+          <button onClick={() => setNotice(null)} aria-label={t('closeNotice')}><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex items-center justify-center h-48">
@@ -567,7 +721,7 @@ export default function UsersSettingsPage() {
                       <Shield className="w-3.5 h-3.5 text-gray-400" />
                       <span className="text-sm text-gray-600">{ROLE_LABELS[u.role] || u.role}</span>
                     </div>
-                    <OrgRoleSelect user={u} />
+                    <OrgRoleSelect user={u} onNotice={setNotice} />
                   </td>
                   <td className="px-4 py-3">
                     <span className={cn(
@@ -584,13 +738,17 @@ export default function UsersSettingsPage() {
                     {u.lastLoginAt ? formatDistanceToNow(new Date(u.lastLoginAt), { addSuffix: true, locale: dateLocale }) : t('never')}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <UserActionsMenu
-                      user={u}
-                      onSetPassword={() => setPasswordUser(u)}
-                      onPermissions={() => setPermissionsUser(u)}
-                      onDuplicate={() => setDuplicateUser(u)}
-                      onDelete={() => setDeleteUser(u)}
-                    />
+                    <WriteOnly module="users">
+                      <UserActionsMenu
+                        user={u}
+                        onSetPassword={() => setPasswordUser(u)}
+                        onReset2FA={() => setReset2faUser(u)}
+                        onPermissions={() => setPermissionsUser(u)}
+                        onDuplicate={() => setDuplicateUser(u)}
+                        onDelete={() => setDeleteUser(u)}
+                        onNotice={setNotice}
+                      />
+                    </WriteOnly>
                   </td>
                 </tr>
               ))}
@@ -615,6 +773,7 @@ export default function UsersSettingsPage() {
         <InviteModal duplicateFrom={duplicateUser} onClose={() => setDuplicateUser(null)} />
       )}
       {passwordUser && <SetPasswordModal user={passwordUser} onClose={() => setPasswordUser(null)} />}
+      {reset2faUser && <ResetTwoFactorModal user={reset2faUser} onClose={() => setReset2faUser(null)} />}
       {permissionsUser && (
         <PermissionsDrawer user={permissionsUser} onClose={() => setPermissionsUser(null)} />
       )}

@@ -45,10 +45,9 @@ const PATH_TO_KEY: Record<string, string> = {
 interface TopbarProps {
   onMenuClick?: () => void;
   menuOpen?: boolean;
-  pinned?: boolean;
 }
 
-export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
+export function Topbar({ onMenuClick, menuOpen }: TopbarProps = {}) {
   const pathname = usePathname();
   const { user, logoutWithServer } = useAuthStore();
   const t = useTranslations('nav');
@@ -95,7 +94,7 @@ export function Topbar({ onMenuClick, menuOpen, pinned }: TopbarProps = {}) {
           onClick={onMenuClick}
           className={cn(
             'p-2 rounded-xl transition-colors',
-            pinned ? 'text-primary' : menuOpen ? 'text-gray-900' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700',
+            menuOpen ? 'text-gray-900' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700',
           )}
           title={t(menuOpen ? 'ui.collapseMenu' : 'ui.expandMenu')}
           aria-label={t(menuOpen ? 'ui.collapseMenu' : 'ui.expandMenu')}

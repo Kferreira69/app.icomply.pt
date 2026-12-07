@@ -189,7 +189,55 @@ describe('UnifiedControlsService input handling', () => {
     });
   });
 
+  describe('the domain of a control and of an obligation', () => {
+    it('is required, with a message that says so (not a list of values) when the form leaves it out', async () => {
+      const { service, prisma } = make();
+      for (const domain of [undefined, null, '', '   ']) {
+        await expect(service.create(ORG, { controlId: 'UC-1', title: 'T', domain })).rejects.toThrow('Domínio é obrigatório');
+      }
+      await expect(service.createObligation(ORG, { regulation: 'R', title: 'T' })).rejects.toThrow('Domínio é obrigatório');
+      await expect(service.create(ORG, { ...control, domain: 'NOPE' })).rejects.toThrow('Domínio inválido');
+      expect(prisma.unifiedControl.create).not.toHaveBeenCalled();
+      expect(prisma.regulatoryObligation.create).not.toHaveBeenCalled();
+    });
+
+    it('is not asked again when a control is edited without touching it, but cannot be emptied', async () => {
+      const { service, prisma } = make();
+      prisma.unifiedControl.findFirst.mockResolvedValue({ id: 'c1' });
+      await service.update(ORG, 'c1', { title: 'Novo' });
+      expect(prisma.unifiedControl.update.mock.calls[0][0].data).toEqual({ title: 'Novo' });
+      await expect(service.update(ORG, 'c1', { domain: '' })).rejects.toThrow('Domínio é obrigatório');
+    });
+
+    it('accepts every domain the screen offers', async () => {
+      const { service, prisma } = make();
+      for (const domain of ['SECURITY', 'PRIVACY', 'AI_GOVERNANCE', 'ETHICS_SPEAKUP', 'WORKFORCE', 'THIRD_PARTY', 'AUDIT_ASSURANCE',
+        'REGULATORY_CHANGE', 'AML_FINANCIAL', 'ESG', 'DATA_RECORDS', 'RESILIENCE', 'QUALITY', 'CORPORATE']) {
+        await service.create(ORG, { ...control, domain });
+        expect(prisma.unifiedControl.create.mock.calls.pop()[0].data.domain).toBe(domain);
+      }
+    });
+  });
+
   describe('list query hardening', () => {
+    it('answers 400 to a domain that is not one, in both lists, instead of failing in the database', async () => {
+      const { service } = make();
+      const prisma: any = (service as any).prisma;
+      prisma.unifiedControl.findMany = jest.fn().mockResolvedValue([]);
+      prisma.regulatoryObligation.findMany = jest.fn().mockResolvedValue([]);
+      for (const domain of ['NOPE', ['SECURITY', 'PRIVACY'], { equals: 'SECURITY' }]) {
+        await expect(service.list(ORG, { domain })).rejects.toBeInstanceOf(BadRequestException);
+        await expect(service.listObligations(ORG, { domain })).rejects.toBeInstanceOf(BadRequestException);
+      }
+      expect(prisma.unifiedControl.findMany).not.toHaveBeenCalled();
+      expect(prisma.regulatoryObligation.findMany).not.toHaveBeenCalled();
+      await service.list(ORG, { domain: 'PRIVACY' });
+      await service.listObligations(ORG, { domain: '' });
+      expect(prisma.unifiedControl.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG, domain: 'PRIVACY' });
+      expect(prisma.regulatoryObligation.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG });
+    });
+
+
     it('ignores non-string filters and caps the page size', async () => {
       const { service } = make();
       const prisma: any = (service as any).prisma;

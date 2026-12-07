@@ -35,7 +35,9 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 | Board Pack with own PDF, signature requests and in-app approval (`backend/src/board-reports`) | ✅ |
 | Excel Import | ✅ |
 | Audit Log | ✅ |
-| Two-column menu, one area per governance (opt-in per user) | ✅ |
+| Two-column menu, one area per governance (the only menu) | ✅ |
+| Automation engine: scheduled rules with activation, per-run and per-day caps and history (`backend/src/automation`; `AUTOMATION_*` variables) | ✅ |
+| Account recovery codes, session revocation on credential change and plan user limits (`backend/src/licensing/user-limit.ts`) | ✅ |
 | Side assistant (page context, shortcuts) | ✅ |
 | Customer's own AI API key (Anthropic / OpenAI), encrypted at rest (`APP_ENCRYPTION_KEY`) | ✅ |
 | API keys (scopes, expiry, rate limit, usage log), integration API (`/integration`) and signed webhooks with retries — add-on `api_access` | ✅ |
@@ -131,10 +133,10 @@ docker-compose up postgres minio redis -d
 cd backend
 npm install
 npx prisma migrate dev --name init
-npx prisma db seed
+npx prisma db seed   # demo accounts: password from SEED_PASSWORD, or a random one printed once
 npm run start:dev
 # API: http://localhost:3001
-# Swagger: http://localhost:3001/api/docs
+# Swagger: http://localhost:3001/api/docs (on in development; in production only with ENABLE_SWAGGER=true)
 ```
 
 ### 4. Frontend

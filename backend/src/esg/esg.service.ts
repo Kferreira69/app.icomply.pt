@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { date, intBetween, num, oneOf, required, text } from '../common/utils/input';
+import { intBetween, num, oneOf, required, text } from '../common/utils/input';
+import { queryEnum, queryYear } from '../common/utils/query';
 
 const ESG_PILLARS = ['ENVIRONMENTAL', 'SOCIAL', 'GOVERNANCE'] as const;
 const ESG_METRIC_STATUSES = ['NOT_REPORTED', 'COLLECTING', 'REPORTED', 'VERIFIED'] as const;
@@ -178,10 +179,8 @@ export class EsgService {
     if (creating || dto?.year !== undefined) data.year = intBetween(dto?.year, MIN_YEAR, MAX_YEAR, 'Ano');
     if (dto?.framework !== undefined) data.framework = oneOf(dto.framework, ESG_FRAMEWORKS, 'Framework');
     if (dto?.description !== undefined) data.description = text(dto.description);
-    if (!creating && dto?.status !== undefined) {
-      data.status = oneOf(dto.status, ESG_REPORT_STATUSES, 'Estado');
-      if (data.status === 'PUBLISHED') data.publishedAt = new Date();
-    }
+    // publishedAt is stamped by updateReport, which knows the previous status.
+    if (!creating && dto?.status !== undefined) data.status = oneOf(dto.status, ESG_REPORT_STATUSES, 'Estado');
     return data;
   }
 
@@ -199,6 +198,9 @@ export class EsgService {
     const changes = this.reportChanges(data, false);
     const report = await (this.prisma as any).esgReport.findFirst({ where: { id, organizationId } });
     if (!report) throw new NotFoundException('Report not found');
+    // The publication date: stamped when the report becomes published (saving it again keeps it), cleared if it is reopened.
+    if (changes.status === 'PUBLISHED') changes.publishedAt = report.status === 'PUBLISHED' && report.publishedAt ? report.publishedAt : new Date();
+    else if (changes.status !== undefined) changes.publishedAt = null;
     return (this.prisma as any).esgReport.update({ where: { id }, data: changes });
   }
 
@@ -207,12 +209,15 @@ export class EsgService {
   async listMetrics(
     organizationId: string,
     year: number,
-    pillar?: string,
-    framework?: string,
+    pillar?: unknown,
+    framework?: unknown,
   ) {
     const where: any = { organizationId, year };
-    if (pillar)    where.pillar    = pillar;
-    if (framework) where.framework = framework;
+    // from the query string: a plain, known value or a 400 (never an operator, never a 500)
+    const wantedPillar = queryEnum(pillar, ESG_PILLARS, 'Pilar');
+    const wantedFramework = queryEnum(framework, ESG_FRAMEWORKS, 'Framework');
+    if (wantedPillar)    where.pillar    = wantedPillar;
+    if (wantedFramework) where.framework = wantedFramework;
 
     return (this.prisma as any).esgMetric.findMany({
       where,
@@ -236,7 +241,15 @@ export class EsgService {
     return data;
   }
 
-  async upsertMetric(organizationId: string, dto: any) {
+  /** Who verified a metric and when: stamped when it becomes VERIFIED (saving it again keeps it), cleared when it stops being. */
+  private verification(before: { status?: string; verifiedAt?: Date | null; verifiedBy?: string | null } | null, status: string | undefined, userId?: string) {
+    if (status === undefined) return {};
+    if (status !== 'VERIFIED') return before?.verifiedAt || before?.verifiedBy ? { verifiedAt: null, verifiedBy: null } : {};
+    if (before?.status === 'VERIFIED' && before.verifiedAt) return {};
+    return { verifiedAt: new Date(), verifiedBy: userId ?? null };
+  }
+
+  async upsertMetric(organizationId: string, dto: any, userId?: string) {
     const standardCode = required(dto?.standardCode, 'Código da norma', 100);
     const framework = oneOf(dto?.framework ?? 'CSRD', ESG_FRAMEWORKS, 'Framework');
     const year = intBetween(dto?.year, MIN_YEAR, MAX_YEAR, 'Ano');
@@ -264,19 +277,24 @@ export class EsgService {
         framework,
         year,
         status: changes.status ?? 'NOT_REPORTED',
+        ...this.verification(null, changes.status, userId),
       },
       update: {
         ...changes,
+        ...this.verification(existing, changes.status, userId),
         ...(pillar && { pillar }),
         ...(indicator && { indicator }),
       },
     });
   }
 
-  async updateMetric(id: string, organizationId: string, data: any) {
+  async updateMetric(id: string, organizationId: string, data: any, userId?: string) {
     const changes = this.metricChanges(data);
     const metric = await (this.prisma as any).esgMetric.findFirst({ where: { id, organizationId } });
     if (!metric) throw new NotFoundException('Metric not found');
-    return (this.prisma as any).esgMetric.update({ where: { id }, data: changes });
+    return (this.prisma as any).esgMetric.update({
+      where: { id },
+      data: { ...changes, ...this.verification(metric, changes.status, userId) },
+    });
   }
 }

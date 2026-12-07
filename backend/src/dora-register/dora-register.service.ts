@@ -2,11 +2,19 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { boolStrict, date, oneOf, required, text, textList } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
+import { csvCell } from '../common/utils/csv-cell';
 
 export const DORA_SERVICE_TYPES = ['ICT_SERVICES', 'CLOUD', 'SAAS', 'DATA_CENTER', 'NETWORK', 'SOFTWARE', 'OTHER'] as const;
 export const DORA_SUBSTITUTABILITY = ['EASY', 'MODERATE', 'DIFFICULT', 'IMPOSSIBLE'] as const;
 export const DORA_ENTRY_STATUSES = ['ACTIVE', 'TERMINATED', 'UNDER_REVIEW'] as const;
 const MAX_SUBCONTRACTORS = 50;
+
+const assertContractPeriod = (start?: Date | string | null, end?: Date | string | null) => {
+  if (start && end && new Date(end) < new Date(start)) {
+    throw new BadRequestException('O fim do contrato não pode ser anterior ao início');
+  }
+};
 const MAX_SUBCONTRACTORS_JSON = 20000;
 
 // DORA Article 28 — Register of Information fields required by ESA
@@ -21,7 +29,7 @@ export class DoraRegisterService {
     const critical    = entries.filter((e: any) => e.isCritical).length;
     const active      = entries.filter((e: any) => e.status === 'ACTIVE').length;
     const expiring    = entries.filter((e: any) => {
-      if (!e.contractEnd) return false;
+      if (!e.contractEnd || e.status === 'TERMINATED') return false; // a contract that already ended is not about to
       const in90 = new Date(Date.now() + 90 * 86400000);
       return new Date(e.contractEnd) <= in90 && new Date(e.contractEnd) >= new Date();
     }).length;
@@ -34,9 +42,11 @@ export class DoraRegisterService {
 
   async list(organizationId: string, params?: any) {
     const where: any = { organizationId };
-    if (params?.isCritical !== undefined) where.isCritical = params.isCritical === 'true';
-    // Only plain strings become a filter.
-    if (typeof params?.status === 'string' && params.status) where.status = params.status;
+    // Only plain, known values become a filter (an object or a misspelt status is a 400, not an operator or a 500).
+    const critical = queryEnum(params?.isCritical, ['true', 'false'] as const, 'Função crítica');
+    if (critical) where.isCritical = critical === 'true';
+    const status = queryEnum(params?.status, DORA_ENTRY_STATUSES, 'Estado');
+    if (status) where.status = status;
     return (this.prisma as any).doraRegisterEntry.findMany({
       where,
       orderBy: [{ isCritical: 'desc' }, { providerName: 'asc' }],
@@ -89,21 +99,31 @@ export class DoraRegisterService {
   }
 
   async create(organizationId: string, dto: any) {
+    const data = this.entryChanges(dto, true);
+    assertContractPeriod(data.contractStart, data.contractEnd);
     return (this.prisma as any).doraRegisterEntry.create({
-      data: { ...this.entryChanges(dto, true), organizationId },
+      data: { ...data, organizationId },
     });
   }
 
   async update(id: string, organizationId: string, dto: any) {
     const entry = await (this.prisma as any).doraRegisterEntry.findFirst({ where: { id, organizationId } });
     if (!entry) throw new NotFoundException('Register entry not found');
-    return (this.prisma as any).doraRegisterEntry.update({ where: { id }, data: this.entryChanges(dto, false) });
+    const data = this.entryChanges(dto, false);
+    // Only when a date changes: an older entry with bad dates can still have its other fields edited.
+    if (data.contractStart !== undefined || data.contractEnd !== undefined) {
+      assertContractPeriod(
+        data.contractStart !== undefined ? data.contractStart : entry.contractStart,
+        data.contractEnd !== undefined ? data.contractEnd : entry.contractEnd,
+      );
+    }
+    return (this.prisma as any).doraRegisterEntry.update({ where: { id }, data });
   }
 
   async remove(id: string, organizationId: string) {
-    const entry = await (this.prisma as any).doraRegisterEntry.findFirst({ where: { id, organizationId } });
-    if (!entry) throw new NotFoundException('Register entry not found');
-    return (this.prisma as any).doraRegisterEntry.delete({ where: { id } });
+    const { count } = await (this.prisma as any).doraRegisterEntry.deleteMany({ where: { id, organizationId } });
+    if (!count) throw new NotFoundException('Register entry not found');
+    return { deleted: true };
   }
 
   /** Export as ESA-compatible CSV (xBRL-CSV format for DORA Article 28 reporting) */
@@ -115,7 +135,7 @@ export class DoraRegisterService {
       'Substitutability', 'Concentration Risk', 'Data Types', 'Data Locations',
       'Sub-Contractors', 'Exit Strategy', 'Status', 'Last Assessed',
     ];
-    const esc = (s: any) => `"${String(s ?? '').replace(/"/g, '""')}"`;
+    const esc = csvCell; // text typed by people: a leading = + - @ must not be read as a formula
     const rows = entries.map((e: any) => [
       e.providerName, e.providerLei || '', e.providerCountry, e.serviceType,
       e.serviceDescription || '', e.contractRef || '',

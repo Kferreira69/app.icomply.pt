@@ -61,10 +61,13 @@ Frontend runs at: **http://localhost:3000**
 
 ## 4. Demo Login
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@demo.icomply.pt | Admin@123456 |
-| Compliance Manager | compliance@demo.icomply.pt | Admin@123456 |
+| Role | Email |
+|------|-------|
+| Admin | admin@demo.icomply.pt |
+| Compliance Manager | compliance@demo.icomply.pt |
+
+A palavra-passe é a que definir em `SEED_PASSWORD` antes de correr o seed. Sem essa variável, o seed gera uma e mostra-a no terminal.
+O seed não altera a palavra-passe de contas que já existam.
 
 ---
 

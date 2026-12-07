@@ -10,6 +10,7 @@ function make() {
     create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'e1', ...data })),
     update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'e1', ...data })),
     delete: jest.fn().mockResolvedValue({}),
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
   const prisma: any = { doraRegisterEntry: model };
   return { service: new DoraRegisterService(prisma), model };
@@ -92,19 +93,67 @@ describe('DoraRegisterService — input handling', () => {
   });
 
   describe('remove / list', () => {
-    it('remove is org-scoped', async () => {
+    it('remove is org-scoped (one write that also checks the organisation)', async () => {
       const { service, model } = make();
       await expect(service.remove('e1', ORG)).rejects.toBeInstanceOf(NotFoundException);
-      expect(model.findFirst.mock.calls[0][0].where).toEqual({ id: 'e1', organizationId: ORG });
-      expect(model.delete).not.toHaveBeenCalled();
+      expect(model.deleteMany.mock.calls[0][0].where).toEqual({ id: 'e1', organizationId: ORG });
+      model.deleteMany.mockResolvedValue({ count: 1 });
+      await expect(service.remove('e1', ORG)).resolves.toEqual({ deleted: true });
     });
 
-    it('list only turns plain strings into a status filter', async () => {
+    it('list: only plain, known values become a filter (an object is a 400, not an operator)', async () => {
       const { service, model } = make();
-      await service.list(ORG, { status: { contains: 'x' } });
-      expect(model.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG });
+      await expect(service.list(ORG, { status: { contains: 'x' } })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.list(ORG, { status: 'WHATEVER' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.list(ORG, { isCritical: 'maybe' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.list(ORG, { isCritical: ['true', 'false'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(model.findMany).not.toHaveBeenCalled();
       await service.list(ORG, { status: 'ACTIVE', isCritical: 'true' });
-      expect(model.findMany.mock.calls[1][0].where).toEqual({ organizationId: ORG, status: 'ACTIVE', isCritical: true });
+      expect(model.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG, status: 'ACTIVE', isCritical: true });
+      await service.list(ORG, { isCritical: 'false' });
+      expect(model.findMany.mock.calls[1][0].where).toEqual({ organizationId: ORG, isCritical: false });
+    });
+  });
+
+  describe('contract period', () => {
+    it('refuses a contract that ends before it starts (create and update, comparing with the stored date)', async () => {
+      const { service, model } = make();
+      await expect(service.create(ORG, valid({ contractStart: '2026-05-01', contractEnd: '2026-04-30' }))).rejects.toBeInstanceOf(BadRequestException);
+      expect(model.create).not.toHaveBeenCalled();
+      await service.create(ORG, valid({ contractStart: '2026-05-01', contractEnd: '2026-05-01' }));
+      expect(model.create).toHaveBeenCalledTimes(1);
+
+      model.findFirst.mockResolvedValue({ id: 'e1', contractStart: new Date('2026-05-01'), contractEnd: new Date('2026-12-31') });
+      await expect(service.update('e1', ORG, { contractEnd: '2026-01-01' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update('e1', ORG, { contractStart: '2027-01-01' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(model.update).not.toHaveBeenCalled();
+      await service.update('e1', ORG, { notes: 'x' }); // an older entry with bad dates can still be edited
+      expect(model.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('dashboard / export', () => {
+    it('a terminated contract is not "about to expire"', async () => {
+      const { service, model } = make();
+      const soon = new Date(Date.now() + 10 * 86400000);
+      model.findMany.mockResolvedValue([
+        { status: 'ACTIVE', contractEnd: soon, providerCountry: 'PT' },
+        { status: 'TERMINATED', contractEnd: soon, providerCountry: 'PT' },
+      ]);
+      expect((await service.getDashboard(ORG)).expiring).toBe(1);
+    });
+
+    it('the CSV does not let text typed by a person run as a formula in Excel', async () => {
+      const { service, model } = make();
+      model.findMany.mockResolvedValue([{
+        providerName: '=cmd|x', providerLei: '', providerCountry: 'PT', serviceType: 'CLOUD', serviceDescription: '+SUM(A1)',
+        contractRef: '-1', exitStrategy: '@x', status: 'ACTIVE', dataTypes: [], dataLocations: [], subContractors: null,
+      }]);
+      const csv = await service.exportCsv(ORG);
+      expect(csv).toContain(`"'=cmd|x"`);
+      expect(csv).toContain(`"'+SUM(A1)"`);
+      expect(csv).toContain(`"'-1"`);
+      expect(csv).toContain(`"'@x"`);
     });
   });
 });

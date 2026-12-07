@@ -30,7 +30,8 @@ export class NotificationsController {
     @Query('unreadOnly', new DefaultValuePipe(false), ParseBoolPipe) unreadOnly: boolean,
     @Query('category', new ParseEnumPipe(NotificationCategory, { optional: true })) category?: NotificationCategory,
   ) {
-    return this.service.findAll(user.id, user.organizationId, page, Math.min(limit, 50), unreadOnly, category);
+    // a page below 1 or a limit below 1 would make the database refuse the query (500)
+    return this.service.findAll(user.id, user.organizationId, Math.max(1, page), Math.min(Math.max(1, limit), 50), unreadOnly, category);
   }
 
   @Get('unread-count')

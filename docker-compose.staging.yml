@@ -110,6 +110,12 @@ services:
       SMTP_FROM: ${SMTP_FROM}
       ENABLE_SWAGGER: 'true'
       METRICS_TOKEN: ${METRICS_TOKEN:-}
+      # Motor de automações (vazio = valores por defeito; AUTOMATION_ENGINE=off desliga)
+      AUTOMATION_ENGINE: ${AUTOMATION_ENGINE:-}
+      AUTOMATION_INTERVAL_SECONDS: ${AUTOMATION_INTERVAL_SECONDS:-}
+      AUTOMATION_MAX_PER_RULE_RUN: ${AUTOMATION_MAX_PER_RULE_RUN:-}
+      AUTOMATION_MAX_PER_RULE_DAY: ${AUTOMATION_MAX_PER_RULE_DAY:-}
+      AUTOMATION_MAX_PER_CYCLE: ${AUTOMATION_MAX_PER_CYCLE:-}
       # ── Optional integrations. Empty = disabled; real values go in the server env file, never here. ──
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SUPPORT_NOTIFY_EMAIL: ${SUPPORT_NOTIFY_EMAIL:-}

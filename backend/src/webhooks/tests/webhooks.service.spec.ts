@@ -7,6 +7,7 @@ function make(existing: any = { id: 'w1', organizationId: ORG, isActive: true })
   const prisma: any = {
     webhook: {
       findFirst: jest.fn().mockResolvedValue(existing),
+      count: jest.fn().mockResolvedValue(0),
       create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'w1', ...data })),
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'w1', ...data })),
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -75,6 +76,30 @@ describe('WebhooksService', () => {
       const { service, prisma } = make();
       await service.remove('w1', ORG);
       expect(prisma.webhook.deleteMany.mock.calls[0][0].where).toEqual({ id: 'w1', organizationId: ORG });
+    });
+  });
+
+  describe('limits and re-activation', () => {
+    it('refuses a webhook beyond the maximum', async () => {
+      const { service, prisma } = make();
+      prisma.webhook.count.mockResolvedValue(25);
+      await expect(service.create(ORG, 'u', { name: 'n', url: 'https://example.com/h' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.webhook.create).not.toHaveBeenCalled();
+    });
+
+    it('starts the failure count again when a webhook is switched back on (otherwise the next failure switches it off at once)', async () => {
+      const { service, prisma } = make();
+      await service.update('w1', ORG, { isActive: true });
+      expect(prisma.webhook.update.mock.calls[0][0].data).toEqual({ isActive: true, failureCount: 0 });
+      await service.update('w1', ORG, { isActive: false });
+      expect(prisma.webhook.update.mock.calls[1][0].data).toEqual({ isActive: false });
+    });
+
+    it('does not let a trailing dot slip a local name past the address check', async () => {
+      const { service } = make();
+      for (const url of ['http://localhost./x', 'http://metadata.internal./x', 'http://127.0.0.1./x']) {
+        await expect(service.create(ORG, 'u', { name: 'n', url })).rejects.toBeInstanceOf(BadRequestException);
+      }
     });
   });
 });

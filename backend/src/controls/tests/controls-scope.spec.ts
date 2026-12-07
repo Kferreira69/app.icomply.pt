@@ -55,3 +55,19 @@ describe('The control catalogue is shared, what hangs from it is not', () => {
     await expect(service.updateStatus('u1', 'c9', 'IMPLEMENTED' as any)).rejects.toThrow(NotFoundException);
   });
 });
+
+describe('The query string of the list of controls', () => {
+  it('is read as a framework and a status, never as a filter', async () => {
+    const { prisma, service } = setup();
+    await service.findAll('org-1', { not: 'x' }, '');
+    expect(prisma.control.findMany.mock.calls[0][0].where).toEqual({});
+    await service.findAll('org-1', 'fw1', 'IMPLEMENTED');
+    expect(prisma.control.findMany.mock.calls[1][0].where).toEqual({ frameworkId: 'fw1', status: 'IMPLEMENTED' });
+  });
+
+  it('refuses a status that does not exist', async () => {
+    const { prisma, service } = setup();
+    await expect(service.findAll('org-1', undefined, 'TALVEZ')).rejects.toThrow('Estado inválido');
+    expect(prisma.control.findMany).not.toHaveBeenCalled();
+  });
+});

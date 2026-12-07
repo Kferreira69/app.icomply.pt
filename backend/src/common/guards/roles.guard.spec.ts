@@ -25,6 +25,14 @@ describe('SUPPORT role is limited to the support desk', () => {
     ]) expect(supportMayCall(u)).toBe(false);
   });
 
+  it('may read its own organisation, and nothing more of it', () => {
+    expect(supportMayCall('/api/v1/organizations/my', 'GET')).toBe(true);
+    expect(supportMayCall('/api/v1/organizations/my?x=1', 'GET')).toBe(true);
+    expect(supportMayCall('/api/v1/organizations/my', 'PATCH')).toBe(false);
+    for (const u of ['/api/v1/organizations/my/dashboard', '/api/v1/organizations/abc', '/api/v1/organizations'])
+      expect(supportMayCall(u, 'GET')).toBe(false);
+  });
+
   it('the guard refuses a SUPPORT user outside the allowlist and lets everybody else through', () => {
     const guard = new RolesGuard(new Reflector());
     expect(() => guard.canActivate(ctx({ role: 'SUPPORT' }, '/api/v1/projects'))).toThrow(ForbiddenException);

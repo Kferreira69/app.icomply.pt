@@ -4,16 +4,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Check, Copy, Eye, Paperclip, Send } from 'lucide-react';
+import { Eye, Paperclip, Send } from 'lucide-react';
 import { vendorQuestionnaireApi } from '@/lib/api';
 import { AnswersModal } from './AnswersModal';
 import { useVendorAddon } from './VendorAddon';
 import { usePermissions } from '@/hooks/use-permissions';
+import { LinkControls } from '@/components/public-links/LinkControls';
 
 export interface Questionnaire {
   id: string;
   /** Only for who can send questionnaires. */
   token?: string;
+  linkDisabled?: boolean;
   title: string;
   status: 'PENDING' | 'COMPLETED' | 'EXPIRED';
   expiresAt?: string;
@@ -52,7 +54,6 @@ export function QuestionnaireSection({ vendor }: { vendor: any }) {
   const qc = useQueryClient();
   const canWrite = usePermissions().can('vendors', 2);
   const [templateId, setTemplateId] = useState('standard');
-  const [copied, setCopied] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -86,12 +87,6 @@ export function QuestionnaireSection({ vendor }: { vendor: any }) {
     onError: (e: any) => setNotice({ ok: false, text: e?.response?.data?.message ?? t('sendError') }),
   });
 
-  const copy = (q: Questionnaire) => {
-    navigator.clipboard.writeText(linkFor(q.token!));
-    setCopied(q.id);
-    setTimeout(() => setCopied(null), 2000);
-  };
-
   const open = questionnaires.find((q) => q.id === viewing);
 
   return (
@@ -122,19 +117,20 @@ export function QuestionnaireSection({ vendor }: { vendor: any }) {
                 </button>
               </div>
             )}
-            {q.status === 'PENDING' && (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-gray-500">
-                  {q.expiresAt && t('validUntil', { date: new Date(q.expiresAt).toLocaleDateString() })}
-                </span>
-                {q.token && (
-                  <button type="button" onClick={() => copy(q)} className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline">
-                    {copied === q.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copied === q.id ? t('copied') : t('copyLink')}
-                  </button>
-                )}
+            {q.status !== 'COMPLETED' && (q.token ? (
+              <div className="mt-2">
+                <LinkControls
+                  url={linkFor(q.token)}
+                  enabled={!q.linkDisabled}
+                  expiresAt={q.expiresAt}
+                  onRotate={() => vendorQuestionnaireApi.rotateLink(q.id)}
+                  onChange={(change) => vendorQuestionnaireApi.setLink(q.id, change)}
+                  onSaved={() => qc.invalidateQueries({ queryKey: key })}
+                />
               </div>
-            )}
+            ) : q.status === 'PENDING' && q.expiresAt && (
+              <p className="mt-2 text-xs text-gray-500">{t('validUntil', { date: new Date(q.expiresAt).toLocaleDateString() })}</p>
+            ))}
           </li>
         ))}
       </ul>

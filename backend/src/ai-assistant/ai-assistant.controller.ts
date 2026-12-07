@@ -9,7 +9,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { AiAssistantService } from './ai-assistant.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
-import { chatMessages } from './chat-input';
+import { chatMessages, promptField } from './chat-input';
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string; }
 interface ChatDto { messages: ChatMessage[]; currentModule?: string; }
@@ -55,7 +55,13 @@ export class AiAssistantController {
   @Post('generate-policy')
   @RequireModule('aiAssistant', 2)
   @ApiOperation({ summary: 'Generate a policy draft using AI' })
-  async generatePolicy(@Request() req: any, @Body() body: { policyType: string; framework: string; language?: string }) {
+  async generatePolicy(@Request() req: any, @Body() input: { policyType: string; framework: string; language?: string }) {
+    // the body is not validated by the global pipe: each value goes into the prompt, so each is checked here
+    const body = {
+      policyType: promptField(input?.policyType, 'Tipo de política', 200),
+      framework: promptField(input?.framework, 'Norma', 80),
+      language: promptField(input?.language, 'Língua', 40, false) || undefined,
+    };
     const prompt = `Gera um borrador completo de política de ${body.policyType} para conformidade com ${body.framework}.
 
 A política deve incluir:
@@ -76,7 +82,8 @@ Formate como documento de política profissional. Língua: ${body.language || 'p
   @Post('gap-analysis')
   @RequireModule('aiAssistant', 2)
   @ApiOperation({ summary: 'Generate a gap analysis against a framework' })
-  async gapAnalysis(@Request() req: any, @Body() body: { framework: string }) {
+  async gapAnalysis(@Request() req: any, @Body() input: { framework: string }) {
+    const body = { framework: promptField(input?.framework, 'Norma', 80) };
     const prompt = `Faz uma análise de gap detalhada da nossa organização face ao ${body.framework}.
 
 Para cada área/domínio do framework, indica:
@@ -94,7 +101,11 @@ Termina com os TOP 5 próximos passos prioritários para atingir conformidade.`;
   @Post('audit-prep')
   @RequireModule('aiAssistant', 2)
   @ApiOperation({ summary: 'Generate audit preparation checklist' })
-  async auditPrep(@Request() req: any, @Body() body: { framework: string; auditType: string }) {
+  async auditPrep(@Request() req: any, @Body() input: { framework: string; auditType: string }) {
+    const body = {
+      framework: promptField(input?.framework, 'Norma', 80),
+      auditType: promptField(input?.auditType, 'Tipo de auditoria', 100),
+    };
     const prompt = `Prepara um checklist detalhado de preparação para auditoria ${body.auditType} do ${body.framework}.
 
 Inclui:

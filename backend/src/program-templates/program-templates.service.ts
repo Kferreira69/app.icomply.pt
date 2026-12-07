@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { ActionPlanStatus } from '../generated/prisma/client';
+import { date } from '../common/utils/input';
 
 const BUILT_IN_TEMPLATES = [
   {
@@ -87,56 +88,59 @@ export class ProgramTemplatesService {
   }
 
   async activate(templateId: string, organizationId: string, userId: string, dto: { startDate: string }) {
-    const template = await this.prisma.programTemplate.findUnique({ where: { id: templateId } });
+    // The id is a URL parameter: only a template of the catalogue or of the own organisation can be activated
+    const template = await this.prisma.programTemplate.findFirst({
+      where: { id: templateId, OR: [{ isGlobal: true }, { organizationId }] },
+    });
     if (!template) throw new NotFoundException('Template not found');
 
-    const tasks = template.tasks as any[];
-    const start = new Date(dto.startDate);
+    const start = date(dto?.startDate, 'Data de início');
+    if (!start) throw new BadRequestException('Indique a data de início do programa');
+    const tasks = (Array.isArray(template.tasks) ? template.tasks : []) as any[];
 
-    // Create action plan from template
-    const plan = await this.prisma.actionPlan.create({
-      data: {
-        organizationId,
-        ownerId: userId,
-        title: template.name,
-        description: template.description,
-        status: 'ACTIVE',
-        startDate: start,
-        tasks: {
-          create: tasks.map(t => {
-            const taskStart = new Date(start);
-            taskStart.setDate(taskStart.getDate() + tasks.slice(0, t.order).reduce((s: number, x: any) => s + x.durationDays, 0));
-            const taskEnd = new Date(taskStart);
-            taskEnd.setDate(taskEnd.getDate() + t.durationDays);
-            return {
-              title: t.title,
-              description: t.description,
-              startDate: taskStart,
-              dueDate: taskEnd,
-              sortOrder: t.order,
-            };
-          }),
+    // The plan and its record of activation exist together or not at all
+    return this.prisma.$transaction(async (tx) => {
+      const plan = await tx.actionPlan.create({
+        data: {
+          organizationId,
+          ownerId: userId,
+          title: template.name,
+          description: template.description,
+          status: 'ACTIVE',
+          startDate: start,
+          tasks: {
+            create: tasks.map(t => {
+              const taskStart = new Date(start);
+              taskStart.setDate(taskStart.getDate() + tasks.slice(0, t.order).reduce((s: number, x: any) => s + x.durationDays, 0));
+              const taskEnd = new Date(taskStart);
+              taskEnd.setDate(taskEnd.getDate() + t.durationDays);
+              return {
+                title: t.title,
+                description: t.description,
+                startDate: taskStart,
+                dueDate: taskEnd,
+                sortOrder: t.order,
+              };
+            }),
+          },
         },
-      },
-    });
+      });
 
-    // Record activation
-    const activation = await this.prisma.programActivation.create({
-      data: {
-        programTemplateId: templateId,
-        organizationId,
-        activatedById: userId,
-        actionPlanId: plan.id,
-        startDate: start,
-        status: 'ACTIVE',
-      },
-      include: {
-        template: true,
-        actionPlan: { include: { tasks: { orderBy: { sortOrder: 'asc' } } } },
-      },
+      return tx.programActivation.create({
+        data: {
+          programTemplateId: templateId,
+          organizationId,
+          activatedById: userId,
+          actionPlanId: plan.id,
+          startDate: start,
+          status: 'ACTIVE',
+        },
+        include: {
+          template: true,
+          actionPlan: { include: { tasks: { orderBy: { sortOrder: 'asc' } } } },
+        },
+      });
     });
-
-    return activation;
   }
 
   async getActivations(organizationId: string) {

@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Bot, CheckCircle, FileSpreadsheet, FileText, Loader2, Plus } from 'lucide-react';
 import { aiGovernanceApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/utils';
 import { InventoryDocument } from './InventoryDocument';
 import { SystemModal } from './SystemModal';
@@ -25,6 +26,7 @@ function Badge({ text, className }: { text: string; className: string }) {
 export function InventoryTab() {
   const t = useTranslations('aiInventory');
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('aiGovernance', 2);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -97,10 +99,12 @@ export function InventoryTab() {
                 </button>
               </>
             )}
-            <button type="button" onClick={() => { setError(null); setShowForm(true); }}
-              className="inline-flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-              <Plus className="w-4 h-4" /> {t('add')}
-            </button>
+            {canWrite && (
+              <button type="button" onClick={() => { setError(null); setShowForm(true); }}
+                className="inline-flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+                <Plus className="w-4 h-4" /> {t('add')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -191,7 +195,7 @@ export function InventoryTab() {
         )}
       </div>
 
-      {openId && <SystemModal id={openId} addon={features?.addon} onClose={() => setOpenId(null)} onChanged={refresh} />}
+      {openId && <SystemModal id={openId} addon={features?.addon} canEdit={canWrite} onClose={() => setOpenId(null)} onChanged={refresh} />}
       {showDocument && <InventoryDocument systems={systems} onClose={() => setShowDocument(false)} />}
     </>
   );

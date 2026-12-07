@@ -73,8 +73,8 @@ const text: HelpKbText = {
           body: 'Sí. iComply admite la importación mediante Excel (.xlsx) de Tareas, Riesgos y Controles. Vaya a Configuración → Importar datos y descargue la plantilla correspondiente. Rellénela con sus datos y súbala. El sistema la procesa de forma asíncrona y envía una notificación cuando termina.',
         },
         {
-          title: 'Cómo usar el menú nuevo y el asistente lateral',
-          body: 'En la parte inferior del menú lateral, pulse "Probar el menú nuevo". El menú pasa a tener una barra de áreas (cada ámbito de gobernanza tiene la suya) y un panel con las páginas; pase el ratón sobre otra área para echarle un vistazo. Vuelve al anterior con "Menú clásico", en la parte inferior del panel. Con el menú nuevo tiene el asistente a la derecha (Ctrl+J): sugiere preguntas según la página y tiene atajos que empiezan por /. Para leer mejor, arrastre el borde izquierdo del asistente o use el botón de ampliar. Solo responde con texto, no modifica datos.',
+          title: 'Cómo moverse por el menú y usar el asistente lateral',
+          body: 'A la izquierda está la barra de áreas (cada ámbito de gobernanza tiene la suya) y, a su lado, el panel con las páginas del área elegida; pase el ratón sobre otra área para echarle un vistazo. Pulse la estrella de una página para guardarla en Favoritos (la estrella de la barra) y use el botón de controles, en la parte inferior de la barra, para ocultar o reordenar áreas. El botón de panel, en la parte superior del panel, lo contrae o lo fija, y el menú recuerda su elección. Para ir directamente a una página, use la búsqueda (Ctrl+K). El asistente está a la derecha (Ctrl+J): sugiere preguntas según la página y tiene atajos que empiezan por /. Para leer mejor, arrastre el borde izquierdo del asistente o use el botón de ampliar. Solo responde con texto, no modifica datos.',
         },
         {
           title: 'Aceptar el DPA y leer avisos legales',
@@ -394,7 +394,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Cómo activar la autenticación de dos factores (2FA)',
-          body: 'Cada persona activa la suya en Configuración → Seguridad, con una aplicación autenticadora (Google Authenticator, Authy, 1Password). A partir de entonces, el inicio de sesión pide el código de 6 dígitos. Si alguien pierde la aplicación, un administrador la restablece en Configuración → Usuarios → Restablecer 2FA.',
+          body: 'Cada persona activa la 2FA en Configuración → Seguridad: inicie la configuración, escanee el código QR con una aplicación de autenticación (Google Authenticator, Authy, 1Password) y confirme con el código de 6 dígitos. Se muestran 10 códigos de recuperación una sola vez: guárdelos fuera del teléfono. Cada código sirve una vez. Si ya tenía la 2FA activa, puede generar los códigos en la misma pantalla.',
         },
         {
           title: 'Cómo personalizar el Trust Center público',
@@ -403,6 +403,18 @@ const text: HelpKbText = {
         {
           title: 'Cómo ver los registros de auditoría (Audit Trail)',
           body: 'En Configuración → Registros de auditoría verá el historial completo de acciones: inicio de sesión, creación/edición/eliminación de riesgos, aprobación de políticas, descarga de informes. Cada entrada incluye usuario, marca de tiempo, dirección IP y user-agent. Puede filtrar por usuario, tipo de acción o periodo. Los registros son inmutables y se conservan durante 12 meses.',
+        },
+        {
+          title: 'Me he quedado sin acceso: cómo recuperar la cuenta',
+          body: 'Contraseña olvidada: use la opción de recuperación en la pantalla de acceso. Sin el teléfono: entre con un código de recuperación. Como alternativa, un administrador puede, en Configuración → Usuarios, enviarle un enlace para definir una contraseña nueva (válido 24 horas) o restablecer la 2FA. Si ningún administrador puede entrar, contacte con el soporte. Recomendamos al menos dos administradores por organización.',
+        },
+        {
+          title: 'Cómo crear y activar una automatización',
+          body: 'En Herramientas → Motor de Automatizaciones, cree una regla con un desencadenante, condiciones y acciones, y guárdela y actívela. Las reglas activas se comprueban automáticamente. Al activar, los registros que ya cumplen las condiciones quedan fuera, salvo que decida incluirlos. Cada regla actúa una vez por registro y el historial muestra todo lo que se ha hecho. Las reglas creadas antes aparecen pendientes de activación.',
+        },
+        {
+          title: 'Cómo gestionar los enlaces públicos',
+          body: 'En los formularios de recogida, los cuestionarios de proveedores y los accesos de auditor, quien los gestiona puede copiar el enlace, generar uno nuevo (el anterior deja de funcionar), desactivarlo, reactivarlo y fijar su caducidad. Quien solo consulta no ve el enlace.',
         },
       ],
     },

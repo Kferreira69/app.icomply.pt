@@ -30,6 +30,12 @@ type MainTab = 'list' | 'heatmap' | 'treatments';
 
 const RISK_LEVELS: RiskLevel[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
 
+// What the server answered when it refused a save (a list of messages becomes one sentence), or the fallback.
+const apiError = (e: any, fallback: string): string => {
+  const m = e?.response?.data?.message;
+  return (Array.isArray(m) ? m.join('. ') : m) || fallback;
+};
+
 const LEVEL_STYLES: Record<RiskLevel, string> = {
   CRITICAL: 'bg-red-100 text-red-800',
   HIGH:     'bg-orange-100 text-orange-800',
@@ -436,6 +442,7 @@ function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void 
     mutationFn: (data: any) => risksApi.updateTreatment(risk.id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['risks'] }); onClose(); },
   });
+  const failure = mutation.isError ? apiError(mutation.error, t('saveError')) : null;
 
   const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
 
@@ -496,6 +503,8 @@ function TreatmentEditModal({ risk, onClose }: { risk: any; onClose: () => void 
             <textarea {...register('treatmentPlan')} rows={4} className={inp + ' resize-none'} placeholder={t('treatmentPlanPlaceholder')} />
           </div>
 
+          {failure && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{failure}</p>}
+
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-200 rounded-lg py-2 text-sm hover:bg-gray-50">
               {tCommon('cancel')}
@@ -518,6 +527,7 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
   const t = useTranslations('risks');
   const tCommon = useTranslations('common');
   const [editingTreatment, setEditingTreatment] = useState<any | null>(null);
+  const canWrite = usePermissions().can('risks', 2);
 
   const treatmentRisks = useMemo(
     () => risks.filter(r => r.treatmentType),
@@ -606,13 +616,15 @@ function TreatmentsTab({ risks }: { risks: any[] }) {
                     {r.treatmentDueDate ? formatDate(r.treatmentDueDate) : '—'}
                   </td>
                   <td className="px-4 py-3">
-                    <button
-                      onClick={() => setEditingTreatment(r)}
-                      className="p-1.5 text-gray-400 hover:text-primary rounded-lg hover:bg-gray-100 transition-colors"
-                      title={t('editTreatmentTooltip')}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
+                    {canWrite && (
+                      <button
+                        onClick={() => setEditingTreatment(r)}
+                        className="p-1.5 text-gray-400 hover:text-primary rounded-lg hover:bg-gray-100 transition-colors"
+                        title={t('editTreatmentTooltip')}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))
@@ -646,6 +658,7 @@ function NewRiskModal({ onClose }: { onClose: () => void }) {
     mutationFn: (data: any) => risksApi.create(data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['risks'] }); onClose(); },
   });
+  const failure = createMutation.isError ? apiError(createMutation.error, t('saveError')) : null;
 
   const LIKELIHOOD_LABELS: Record<string, string> = {
     RARE: t('likelihood_values.RARE'),
@@ -706,6 +719,7 @@ function NewRiskModal({ onClose }: { onClose: () => void }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('mitigationPlan')}</label>
             <textarea {...register('mitigationPlan')} rows={2} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none resize-none" />
           </div>
+          {failure && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{failure}</p>}
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 border border-gray-300 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
             <button type="submit" disabled={createMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
@@ -778,6 +792,16 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
     mutationFn: (data: any) => risksApi.updateTreatment(risk.id, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['risks'] }); onClose(); },
   });
+  // "Accepted" is not a state to pick: it is a decision, recorded with who accepted and why.
+  const [accepting, setAccepting] = useState(false);
+  const [rationale, setRationale] = useState('');
+  const acceptMutation = useMutation({
+    mutationFn: () => risksApi.acceptRisk(risk.id, { rationale: rationale.trim() }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['risks'] }); onClose(); },
+  });
+  const failure = [updateMutation, treatmentMutation, acceptMutation].find(m => m.isError);
+  const failureText = failure ? apiError(failure.error, t('saveError')) : null;
+  const canClose = risk.treatmentStatus === 'COMPLETED';
 
   const inp = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none';
 
@@ -825,10 +849,15 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">{tCommon('status')}</label>
                   <select {...register('status')} className={inp}>
-                    {(['IDENTIFIED','ASSESSED','MITIGATED','ACCEPTED','CLOSED'] as const).map(s => (
-                      <option key={s} value={s}>{t(`status.${s}`)}</option>
-                    ))}
+                    {(['IDENTIFIED','ASSESSED','MITIGATED','ACCEPTED','CLOSED'] as const)
+                      // "Accepted" is only shown for a risk that already is; the others go through "Accept risk"
+                      .filter(s => s !== 'ACCEPTED' || risk.status === 'ACCEPTED')
+                      .map(s => (
+                        <option key={s} value={s} disabled={s === 'CLOSED' && !canClose && risk.status !== 'CLOSED'}>{t(`status.${s}`)}</option>
+                      ))}
                   </select>
+                  {!canClose && risk.status !== 'CLOSED' && <p className="text-[11px] text-gray-500 mt-1">{t('closeNeedsTreatment')}</p>}
+                  {risk.status === 'ACCEPTED' && <p className="text-[11px] text-gray-500 mt-1">{t('leavingAcceptedHint')}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">{t('likelihood')}</label>
@@ -852,6 +881,32 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
                 <label className="block text-xs font-medium text-gray-600 mb-1">{t('mitigationPlan')}</label>
                 <textarea {...register('mitigationPlan')} rows={2} className={inp + ' resize-none'} />
               </div>
+              {risk.status !== 'ACCEPTED' && (
+                <div className="border border-amber-200 bg-amber-50 rounded-xl p-3 space-y-2">
+                  {accepting ? (
+                    <>
+                      <label className="block text-xs font-medium text-gray-700">{t('acceptRationale')} *</label>
+                      <textarea value={rationale} onChange={e => setRationale(e.target.value)} rows={3} maxLength={5000}
+                        placeholder={t('acceptRationalePlaceholder')} className={inp + ' resize-none bg-white'} />
+                      <div className="flex gap-2 justify-end">
+                        <button type="button" onClick={() => { setAccepting(false); setRationale(''); }} className="px-3 py-1.5 border border-gray-200 bg-white rounded-lg text-xs hover:bg-gray-50">{tCommon('cancel')}</button>
+                        <button type="button" disabled={!rationale.trim() || acceptMutation.isPending} onClick={() => acceptMutation.mutate()}
+                          className="px-3 py-1.5 bg-amber-600 text-white rounded-lg text-xs font-medium hover:bg-amber-700 disabled:opacity-60">
+                          {t('acceptConfirm')}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs text-amber-800">{t('acceptHint')}</p>
+                      <button type="button" onClick={() => setAccepting(true)} className="shrink-0 px-3 py-1.5 bg-white border border-amber-300 text-amber-800 rounded-lg text-xs font-medium hover:bg-amber-100">
+                        {t('acceptRisk')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {failureText && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{failureText}</p>}
               <div className="flex gap-3 pt-1">
                 <button type="button" onClick={onClose} className="flex-1 border border-gray-200 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
                 <button type="submit" disabled={updateMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
@@ -919,6 +974,7 @@ function EditRiskModal({ risk, onClose }: { risk: any; onClose: () => void }) {
                 <label className="block text-xs font-medium text-gray-600 mb-1">{t('treatmentPlanDetailed')}</label>
                 <textarea {...regTreatment('treatmentPlan')} rows={4} placeholder={t('treatmentPlanPlaceholder')} className={inp + ' resize-none'} />
               </div>
+              {failureText && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{failureText}</p>}
               <div className="flex gap-3 pt-1">
                 <button type="button" onClick={onClose} className="flex-1 border border-gray-200 rounded-lg py-2 text-sm hover:bg-gray-50">{tCommon('cancel')}</button>
                 <button type="submit" disabled={treatmentMutation.isPending} className="flex-1 bg-primary text-white rounded-lg py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2">
@@ -979,9 +1035,9 @@ export default function RisksPage() {
   const categoryLabel = useCategoryLabel();
   const t = useTranslations('risks');
   const tCommon = useTranslations('common');
+  const canWrite = usePermissions().can('risks', 2);
   const [showNew, setShowNew] = useState(false);
-  const { can } = usePermissions();
-  useOpenOnNew(can('risks', 2), () => setShowNew(true));
+  useOpenOnNew(canWrite, () => setShowNew(true));
   const [editingRisk, setEditingRisk] = useState<any | null>(null);
   const [treatmentRisk, setTreatmentRisk] = useState<any | null>(null);
   const [view, setView] = useState<MainTab>('list');
@@ -1176,9 +1232,11 @@ export default function RisksPage() {
         <button onClick={() => exportRisks(risks)} className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 bg-white transition-colors">
           <Download className="w-4 h-4" />{t('pdfButton')}
         </button>
-        <button onClick={() => setShowNew(true)} className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90">
-          <Plus className="w-4 h-4" /> {t('registerRisk')}
-        </button>
+        {canWrite && (
+          <button onClick={() => setShowNew(true)} className="flex items-center gap-2 bg-primary text-white px-4 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90">
+            <Plus className="w-4 h-4" /> {t('registerRisk')}
+          </button>
+        )}
       </div>
 
       {/* Summary cards — clickable level filters */}
@@ -1295,7 +1353,7 @@ export default function RisksPage() {
                     <td className="px-4 py-3 text-xs text-gray-500">{formatDate(r.dueDate)}</td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
-                        <button
+                        {canWrite && <button
                           onClick={() => setTreatmentRisk(r)}
                           title={t('addTreatment')}
                           className={cn(
@@ -1307,11 +1365,13 @@ export default function RisksPage() {
                         >
                           <Shield className="w-3 h-3" />
                           {r.treatmentPlan ? t('review') : t('treat')}
-                        </button>
+                        </button>}
                         <RecordGovernanceButton entityId={r.id} entityName={r.title} approvalType="RISK" raciType="RISK" />
-                        <button onClick={() => setEditingRisk(r)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={tCommon('edit') as string}>
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
+                        {canWrite && (
+                          <button onClick={() => setEditingRisk(r)} className="p-1 text-gray-300 hover:text-primary rounded transition-colors" title={tCommon('edit') as string}>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

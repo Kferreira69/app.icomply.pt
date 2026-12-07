@@ -30,6 +30,13 @@ const MAX_SEED_DOMAINS = 20;
 const enumOrNull = <T extends string>(v: unknown, allowed: readonly T[], label: string): T | null =>
   v === undefined || v === null || v === '' ? null : oneOf(v, allowed, label);
 
+/** The domain of a control or an obligation: it has no default, so a missing one gets a clear message. */
+const domainOf = (v: unknown): (typeof GOVERNANCE_DOMAINS)[number] =>
+  oneOf(required(v, 'Domínio', 100), GOVERNANCE_DOMAINS, 'Domínio');
+
+/** The domain filter of a list: absent or empty means all; anything that is not a domain is a 400, not a database error. */
+const domainFilter = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : oneOf(v, GOVERNANCE_DOMAINS, 'Domínio'));
+
 /** Query-string value as a plain string. */
 const qs = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 const qint = (v: unknown, def: number, max: number): number => {
@@ -290,7 +297,7 @@ export class UnifiedControlsService {
   // ── Controls CRUD ────────────────────────────────────────────
 
   async list(orgId: string, query: any = {}) {
-    const domain = qs(query.domain);
+    const domain = domainFilter(query.domain);
     const status = qs(query.status);
     const search = qs(query.search);
     const page = qint(query.page, 1, 100000);
@@ -298,7 +305,7 @@ export class UnifiedControlsService {
     const rows = await this.prisma.unifiedControl.findMany({
       where: {
         organizationId: orgId,
-        ...(domain ? { domain: domain as any } : {}),
+        ...(domain ? { domain } : {}),
         ...(status ? { status } : {}),
         ...(search ? { OR: [
           { title: { contains: search, mode: 'insensitive' } },
@@ -318,7 +325,7 @@ export class UnifiedControlsService {
   /** Only these fields can be written; organisation, id and timestamps cannot. */
   private controlFields(dto: any, isCreate: boolean) {
     const data: any = {};
-    if (isCreate || dto?.domain !== undefined) data.domain = oneOf(dto?.domain, GOVERNANCE_DOMAINS, 'Domínio');
+    if (isCreate || dto?.domain !== undefined) data.domain = domainOf(dto?.domain);
     if (isCreate || dto?.controlId !== undefined) data.controlId = required(dto?.controlId, 'Código', 50);
     if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
     if (dto?.description !== undefined) data.description = text(dto.description);
@@ -441,7 +448,7 @@ export class UnifiedControlsService {
   // ── Regulatory obligations ────────────────────────────────────
 
   async listObligations(orgId: string, query: any = {}) {
-    const domain = qs(query.domain);
+    const domain = domainFilter(query.domain);
     const status = qs(query.status);
     const priority = qs(query.priority);
     const page = qint(query.page, 1, 100000);
@@ -449,7 +456,7 @@ export class UnifiedControlsService {
     const rows = await this.prisma.regulatoryObligation.findMany({
       where: {
         organizationId: orgId,
-        ...(domain ? { domain: domain as any } : {}),
+        ...(domain ? { domain } : {}),
         ...(status ? { status } : {}),
         ...(priority ? { priority } : {}),
       },
@@ -465,7 +472,7 @@ export class UnifiedControlsService {
   /** Only these fields can be written; organisation and audit columns cannot. */
   private async obligationFields(orgId: string, dto: any, isCreate: boolean) {
     const data: any = {};
-    if (isCreate || dto?.domain !== undefined) data.domain = oneOf(dto?.domain, GOVERNANCE_DOMAINS, 'Domínio');
+    if (isCreate || dto?.domain !== undefined) data.domain = domainOf(dto?.domain);
     if (isCreate || dto?.regulation !== undefined) data.regulation = required(dto?.regulation, 'Regulamento', 300);
     if (isCreate || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
     if (dto?.jurisdiction !== undefined) data.jurisdiction = text(dto.jurisdiction, 50) ?? 'EU';

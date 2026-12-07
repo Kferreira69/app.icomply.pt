@@ -156,16 +156,28 @@ function AttachmentList({ attachments }: { attachments?: TicketAttachment[] }) {
   );
 }
 
-const uploadAttachments = async (ticketId: string, files: File[], replyId?: string) => {
+// A refused file must not lose the reply that was already sent: returns the names that did not go.
+const uploadAttachments = async (ticketId: string, files: File[], replyId?: string): Promise<string[]> => {
+  const failed: string[] = [];
   for (const file of files) {
     const formData = new FormData();
     formData.append('file', file);
-    await api.post(
-      `/support-tickets/${ticketId}/attachments${replyId ? `?replyId=${replyId}` : ''}`,
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
+    try {
+      await api.post(
+        `/support-tickets/${ticketId}/attachments${replyId ? `?replyId=${replyId}` : ''}`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      );
+    } catch {
+      failed.push(file.name);
+    }
   }
+  return failed;
+};
+
+const apiMessage = (e: any): string | null => {
+  const m = e?.response?.data?.message;
+  return (Array.isArray(m) ? m.join('. ') : m) || null;
 };
 
 const handlePaste = (e: React.ClipboardEvent, onAdd: (files: File[]) => void) => {
@@ -200,6 +212,7 @@ export default function AdminSupportPage() {
   const [isInternal, setIsInternal] = useState(false);
   const [sendingReply, setSendingReply] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -232,29 +245,37 @@ export default function AdminSupportPage() {
   }, [user]);
 
   const openTicket = async (ticket: Ticket) => {
-    const { data } = await api.get(`/support-tickets/${ticket.id}`);
-    setSelectedTicket(data);
-    setReplyBody('');
-    setReplyAttachments([]);
-    setIsInternal(false);
+    setActionError(null);
+    try {
+      const { data } = await api.get(`/support-tickets/${ticket.id}`);
+      setSelectedTicket(data);
+      setReplyBody('');
+      setReplyAttachments([]);
+      setIsInternal(false);
+    } catch (e: any) {
+      setActionError(apiMessage(e) ?? tr('actionError'));
+    }
   };
 
   const sendReply = async () => {
     if (!selectedTicket || !replyBody.trim()) return;
     setSendingReply(true);
+    setActionError(null);
     try {
       const { data: reply } = await api.post(`/support-tickets/${selectedTicket.id}/replies`, {
         body: replyBody,
         isInternal,
       });
-      if (replyAttachments.length > 0) {
-        await uploadAttachments(selectedTicket.id, replyAttachments, reply.id);
-      }
+      const failed = replyAttachments.length > 0 ? await uploadAttachments(selectedTicket.id, replyAttachments, reply.id) : [];
       const { data } = await api.get(`/support-tickets/${selectedTicket.id}`);
       setSelectedTicket(data);
       setReplyBody('');
       setReplyAttachments([]);
       load();
+      if (failed.length > 0) setActionError(tr('attachmentsFailed', { files: failed.join(', ') }));
+    } catch (e: any) {
+      // what was typed stays in the box
+      setActionError(apiMessage(e) ?? tr('actionError'));
     } finally {
       setSendingReply(false);
     }
@@ -264,19 +285,27 @@ export default function AdminSupportPage() {
   const isTestTicket = !!selectedTicket && /@icomply-test.pt$/i.test((selectedTicket as any).user?.email ?? '');
   const deleteTestTicket = async () => {
     if (!selectedTicket || !confirm(tr('confirmDeleteTest'))) return;
-    await api.delete(`/support-tickets/${selectedTicket.id}`);
-    setSelectedTicket(null);
-    load();
+    setActionError(null);
+    try {
+      await api.delete(`/support-tickets/${selectedTicket.id}`);
+      setSelectedTicket(null);
+      load();
+    } catch (e: any) {
+      setActionError(apiMessage(e) ?? tr('actionError'));
+    }
   };
 
   const updateStatus = async (status: string) => {
     if (!selectedTicket) return;
     setUpdatingStatus(true);
+    setActionError(null);
     try {
       await api.patch(`/support-tickets/${selectedTicket.id}`, { status });
       const { data } = await api.get(`/support-tickets/${selectedTicket.id}`);
       setSelectedTicket(data);
       load();
+    } catch (e: any) {
+      setActionError(apiMessage(e) ?? tr('actionError'));
     } finally {
       setUpdatingStatus(false);
     }
@@ -521,6 +550,7 @@ export default function AdminSupportPage() {
               onRemove={i => setReplyAttachments(prev => prev.filter((_, idx) => idx !== i))}
               inputId="admin-reply-attachment-input"
             />
+            {actionError && <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{actionError}</p>}
             <div className="flex items-center justify-between gap-3">
               <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
                 <input

@@ -10,6 +10,7 @@ const setup = (passwordHash: string) => {
       findFirst: jest.fn().mockResolvedValue({ id: 'u1', role: 'VIEWER' }),
       update: jest.fn().mockResolvedValue({}),
     },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
   return { prisma, service: new UsersService(prisma as any, {} as any, {} as any) };
 };

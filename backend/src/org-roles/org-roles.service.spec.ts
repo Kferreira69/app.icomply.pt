@@ -47,3 +47,26 @@ describe('permission levels of a custom role', () => {
     expect(prisma.orgRole.update).not.toHaveBeenCalled();
   });
 });
+
+describe('editing a role held by administrators', () => {
+  const holding = (others: unknown[]) => {
+    const { prisma, service } = build();
+    prisma.orgRole.findFirst.mockImplementation(async ({ where }: any) => (where.id ? { ...ROLE, isActive: true } : null));
+    prisma.user = {
+      findMany: jest.fn().mockResolvedValueOnce([{ id: 'boss' }]).mockResolvedValueOnce(others),
+    };
+    return { prisma, service };
+  };
+
+  it('cannot take user management away from the last one who has it', async () => {
+    const { prisma, service } = holding([]);
+    await expect(service.update('r1', 'o1', { permissions: { users: 'read' } })).rejects.toThrow('único administrador ativo');
+    expect(prisma.orgRole.update).not.toHaveBeenCalled();
+  });
+
+  it('can when another administrator keeps it', async () => {
+    const { prisma, service } = holding([{ orgRole: null }]);
+    await service.update('r1', 'o1', { permissions: { users: 'read' } });
+    expect(prisma.orgRole.update).toHaveBeenCalled();
+  });
+});

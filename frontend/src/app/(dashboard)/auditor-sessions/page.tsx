@@ -5,9 +5,10 @@ import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { auditorPortalApi, auditsApi, evidenceApi } from '@/lib/api';
 import {
-  Shield, Plus, Trash2, Copy, CheckCircle, Loader2, Clock, X, Mail,
+  Shield, Plus, CheckCircle, Loader2, Clock, X, Mail,
   ChevronDown, ExternalLink, AlertTriangle, FileText, BarChart2,
 } from 'lucide-react';
+import { LinkControls } from '@/components/public-links/LinkControls';
 import { cn, formatDate, formatRelative } from '@/lib/utils';
 import { errorMessage } from '@/lib/download';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -665,7 +666,6 @@ export default function AuditorSessionsPage() {
   // Creating, sending and revoking accesses needs write access to audits.
   const canManage = usePermissions().can('audits', 2);
   const [showNew, setShowNew] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
   const [selected, setSelected] = useState<{ id: string; tab: DetailTab } | null>(null);
   const [form, setForm] = useState({
     auditorName: '',
@@ -691,11 +691,6 @@ export default function AuditorSessionsPage() {
     },
   });
 
-  const deactivateMutation = useMutation({
-    mutationFn: (id: string) => auditorPortalApi.deactivate(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['auditor-sessions'] }),
-  });
-
   const resendMutation = useMutation({
     mutationFn: (id: string) => auditorPortalApi.resendInvite(id),
     onSuccess: ({ data }) => alert(t(data?.emailSent === false ? 'inviteNotSent' : 'inviteResent')),
@@ -703,13 +698,6 @@ export default function AuditorSessionsPage() {
   });
 
   const selectedSession = (sessions as any[]).find((s: any) => s.id === selected?.id);
-
-  const copyLink = (token: string) => {
-    const url = `${window.location.origin}/auditor/${token}`;
-    navigator.clipboard.writeText(url);
-    setCopied(token);
-    setTimeout(() => setCopied(null), 2000);
-  };
 
   const inp =
     'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none';
@@ -822,40 +810,32 @@ export default function AuditorSessionsPage() {
                     <ChevronDown className="w-3.5 h-3.5" /> {t('details')}
                   </button>
 
-                  {s.token && <button
-                    onClick={() => copyLink(s.token)}
-                    className={cn(
-                      'flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors',
-                      copied === s.token ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700 hover:bg-gray-200',
-                    )}
-                  >
-                    {copied === s.token ? (
-                      <><CheckCircle className="w-3.5 h-3.5" /> {t('copied')}</>
-                    ) : (
-                      <><Copy className="w-3.5 h-3.5" /> {t('copyLink')}</>
-                    )}
-                  </button>}
-
                   {s.isActive && canManage && (
-                    <>
-                      <button
-                        onClick={() => resendMutation.mutate(s.id)}
-                        disabled={resendMutation.isPending}
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-gray-50 text-gray-600 hover:bg-gray-100"
-                        title={t('resendInvite')}
-                      >
-                        {resendMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                      </button>
-                      <button
-                        onClick={() => deactivateMutation.mutate(s.id)}
-                        className="p-2 hover:bg-red-50 rounded-xl text-gray-400 hover:text-red-500"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </>
+                    <button
+                      onClick={() => resendMutation.mutate(s.id)}
+                      disabled={resendMutation.isPending}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-gray-50 text-gray-600 hover:bg-gray-100"
+                      title={t('resendInvite')}
+                    >
+                      {resendMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                    </button>
                   )}
                 </div>
               </div>
+
+              {s.token && canManage && (
+                <div className="mt-3 ml-4">
+                  <LinkControls
+                    url={`${window.location.origin}/auditor/${s.token}`}
+                    enabled={s.isActive}
+                    expiresAt={s.expiresAt}
+                    maxDays={365}
+                    onRotate={() => auditorPortalApi.rotateLink(s.id)}
+                    onChange={change => auditorPortalApi.setLink(s.id, change)}
+                    onSaved={() => qc.invalidateQueries({ queryKey: ['auditor-sessions'] })}
+                  />
+                </div>
+              )}
 
               {s.requests?.some((r: any) => r.status === 'OPEN') && (
                 <button

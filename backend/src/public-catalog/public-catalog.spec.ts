@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from 'fs';
+import { join } from 'path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ALL_MODULES } from '../permissions/permissions.service';
 import { STANDARDS } from '../standards/standards.registry';
@@ -49,6 +51,81 @@ describe('product catalog (what the website may promise)', () => {
     expect(out.totals.domains).toBe(CATALOG_DOMAINS.length);
     expect(out.totals.standardsAvailable).toBeGreaterThan(20);
     expect(out.totals.standardsRoadmap).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// The website shows, on each governance card, the same icon the app's menu shows. The catalog is the single
+// source of those icons (icon = lucide name in kebab-case, color = hex of the Tailwind 600 shade of the menu).
+describe('product catalog: governance icons (same as the app menu)', () => {
+  // Catalog domain id -> key of the domain in useNavModel() (frontend/src/components/layout/).
+  // 'audit' has no governance block in the menu: it is the "Audit & Assurance" domain (indigo) of the Manage section.
+  const MENU_KEY: Record<string, string> = {
+    security: 'security', privacy: 'privacy', ai: 'ai', ethics: 'ethics', people: 'workforce',
+    'third-parties': 'thirdparty', esg: 'esg', quality: 'quality', audit: 'audit',
+    'regulatory-change': 'regulatory', resilience: 'resilience',
+  };
+  // Tailwind v3 palette, shade 600 (what `bg-<colour>-600` renders as).
+  const TAILWIND_600: Record<string, string> = {
+    blue: '#2563eb', purple: '#9333ea', violet: '#7c3aed', orange: '#ea580c', green: '#16a34a', teal: '#0d9488',
+    emerald: '#059669', amber: '#d97706', cyan: '#0891b2', pink: '#db2777', indigo: '#4f46e5',
+  };
+  // The only icons the website cards may use. Adding one needs the same icon in the menu.
+  const ALLOWED_ICONS = [
+    'shield-check', 'eye', 'brain', 'scale', 'briefcase', 'building-2', 'leaf', 'clipboard-list', 'shield',
+    'calendar-days', 'shield-alert',
+  ];
+  const kebab = (pascal: string) => pascal.replace(/([a-z])([A-Z0-9])/g, '$1-$2').toLowerCase();
+
+  const frontend = join(__dirname, '..', '..', '..', 'frontend');
+  // useNavModel() lives in the menu's folder (sidebar.tsx, or nav-model.ts after the split): read every file there,
+  // so moving the model between files does not silently switch the parity check off.
+  const layout = join(frontend, 'src', 'components', 'layout');
+  const lucideIcons = join(frontend, 'node_modules', 'lucide-react', 'dist', 'esm', 'icons');
+
+  it('gives every domain a lucide icon from the allowed list and a hex colour', () => {
+    for (const d of CATALOG_DOMAINS) {
+      expect(ALLOWED_ICONS).toContain(d.icon);
+      expect(d.color).toMatch(/^#[0-9a-f]{6}$/);
+      expect(Object.values(TAILWIND_600)).toContain(d.color);
+    }
+  });
+
+  it('does not repeat an icon between domains (each governance is recognisable by its icon)', () => {
+    const icons = CATALOG_DOMAINS.map(d => d.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it('maps every catalog domain to a menu domain', () => {
+    expect(Object.keys(MENU_KEY).sort()).toEqual(CATALOG_DOMAINS.map(d => d.id).sort());
+  });
+
+  it('serves icon and colour on the public endpoint, keeping the previous fields', () => {
+    const out = new PublicCatalogService().get();
+    for (const d of out.domains) {
+      expect(d.icon).toBeTruthy();
+      expect(d.color).toBeTruthy();
+      expect(d.id && d.name && d.tagline && d.standards && d.capabilities).toBeTruthy();
+    }
+  });
+
+  // The checks below read the frontend sources; they are skipped where the frontend is not in the checkout.
+  const withFrontend = existsSync(layout) ? it : it.skip;
+
+  withFrontend('uses exactly the icon and colour of the menu (useNavModel)', () => {
+    const src = readdirSync(layout).filter(f => /\.tsx?$/.test(f)).map(f => readFileSync(join(layout, f), 'utf8')).join('\n');
+    const menu = new Map<string, { icon: string; color: string }>();
+    const re = /key:\s*'([\w-]+)',\s*label:\s*[^,]+,\s*icon:\s*(\w+),\s*color:\s*'bg-([a-z]+)-600 text-white'/g;
+    for (let m = re.exec(src); m; m = re.exec(src)) menu.set(m[1], { icon: kebab(m[2]), color: TAILWIND_600[m[3]] });
+    expect(menu.size).toBeGreaterThanOrEqual(CATALOG_DOMAINS.length);
+    for (const d of CATALOG_DOMAINS) {
+      const entry = menu.get(MENU_KEY[d.id]);
+      expect({ id: d.id, found: !!entry }).toEqual({ id: d.id, found: true });
+      expect({ id: d.id, icon: d.icon, color: d.color }).toEqual({ id: d.id, icon: entry!.icon, color: entry!.color });
+    }
+  });
+
+  (existsSync(lucideIcons) ? it : it.skip)('only uses icons that exist in the installed lucide-react', () => {
+    for (const d of CATALOG_DOMAINS) expect({ icon: d.icon, exists: existsSync(join(lucideIcons, `${d.icon}.mjs`)) }).toEqual({ icon: d.icon, exists: true });
   });
 });
 

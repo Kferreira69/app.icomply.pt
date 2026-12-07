@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { StorageService } from '../storage.service';
 import { sendAttachment } from '../attachment';
 import { EvidenceService } from '../../../evidence/evidence.service';
@@ -26,6 +26,21 @@ describe('StorageService without S3', () => {
     expect(await storage.getPresignedUrl(key)).toBeNull();
     expect((await storage.readFile(key))?.toString()).toBe('conteudo');
     expect(await storage.readFile('evidence/org1/nada.txt')).toBeNull();
+  });
+
+  it('does not read, write or delete outside its folder, whatever the key says', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'icomply-outside-'));
+    try {
+      require('fs').writeFileSync(join(outside, 'secret.txt'), 'segredo');
+      const storage = localStorage(dir);
+      const escape = `../${outside.split(/[\/]/).pop()}/secret.txt`;
+      expect(await storage.readFile(escape)).toBeNull();
+      await storage.deleteFile(escape);
+      expect(readFileSync(join(outside, 'secret.txt'), 'utf8')).toBe('segredo');
+      await expect(storage.uploadFile(Buffer.from('x'), 'a.txt', 'text/plain', '../escape')).rejects.toThrow('Invalid storage key');
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('the application serves no folder of uploads: files only leave through authorised routes', () => {
@@ -160,9 +175,9 @@ describe('auditor portal evidence download', () => {
   });
 
   it.each([
-    ['an unknown token', null, ForbiddenException],
-    ['a deactivated session', session({ isActive: false }), ForbiddenException],
-    ['an expired session', session({ expiresAt: new Date(Date.now() - 1000) }), ForbiddenException],
+    ['an unknown token', null, NotFoundException],
+    ['a deactivated session', session({ isActive: false }), NotFoundException],
+    ['an expired session', session({ expiresAt: new Date(Date.now() - 1000) }), NotFoundException],
     ['a session without the EVIDENCE permission', session({ permissions: ['CONTROLS'] }), NotFoundException],
     ['a session of another organisation', session({ organizationId: 'org2' }), NotFoundException],
   ])('refuses %s', async (_name, s, error) => {

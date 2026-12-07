@@ -1,15 +1,22 @@
-import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
-import { ProjectStatus } from '../generated/prisma/client';
 import { date, oneOf, required, text } from '../common/utils/input';
+import { pageWindow, queryEnum } from '../common/utils/query';
 
 const PROJECT_STATUSES = ['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED', 'ARCHIVED'] as const;
 const RAG_STATUSES = ['RED', 'AMBER', 'GREEN'] as const;
+const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+
+const assertPeriod = (start?: Date | null, end?: Date | null) => {
+  if (start && end && end < start) throw new BadRequestException('A data-alvo não pode ser anterior à data de início');
+};
 
 @Injectable()
 export class ProjectsService {
+  private readonly logger = new Logger(ProjectsService.name);
+
   constructor(private prisma: PrismaService) {}
 
   // The DTO classes are whitelisted by the ValidationPipe, but the data passed to Prisma is still built field
@@ -22,7 +29,7 @@ export class ProjectsService {
     if (dto?.status !== undefined) data.status = oneOf(dto.status, PROJECT_STATUSES, 'Estado');
     if (dto?.startDate !== undefined) data.startDate = date(dto.startDate, 'Data de início');
     if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
-    if (dto?.ragStatus !== undefined) data.ragStatus = dto.ragStatus === null ? null : oneOf(dto.ragStatus, RAG_STATUSES, 'Estado RAG');
+    if (dto?.ragStatus !== undefined) data.ragStatus = dto.ragStatus === null || (dto.ragStatus as unknown) === '' ? null : oneOf(dto.ragStatus, RAG_STATUSES, 'Estado RAG');
     if (dto?.statusNarrative !== undefined) data.statusNarrative = text(dto.statusNarrative);
     if (creating || dto?.frameworkId !== undefined) {
       const frameworkId = required(dto?.frameworkId, 'Framework', 100);
@@ -51,23 +58,29 @@ export class ProjectsService {
 
   async create(dto: CreateProjectDto, organizationId: string) {
     const data = await this.projectChanges(dto, organizationId, true);
-    // Optionally auto-generate tasks from template
+    assertPeriod(data.startDate, data.targetDate);
     const project = await this.prisma.project.create({
       data: { ...data, organizationId },
       include: { framework: true, template: true },
     });
 
-    // If a template is specified, generate tasks from it
+    // If a template is specified, generate tasks from it. The project is already saved: a template that cannot
+    // be expanded must not turn the request into an error (the user would create the project twice).
     if (data.templateId) {
-      await this.generateTasksFromTemplate(project.id, data.templateId, organizationId);
+      try {
+        await this.generateTasksFromTemplate(project.id, data.templateId, organizationId);
+      } catch (e) {
+        this.logger.error(`Tarefas do modelo ${data.templateId} não criadas no projeto ${project.id}: ${(e as Error).message}`);
+      }
     }
 
     return project;
   }
 
-  async findAll(organizationId: string, page = 1, limit = 20, status?: ProjectStatus) {
-    const skip = (page - 1) * limit;
-    const where: any = { organizationId, ...(status && { status }) };
+  async findAll(organizationId: string, pageNumber: unknown = 1, pageSize: unknown = 20, status?: unknown) {
+    const { page, limit, skip } = pageWindow(pageNumber, pageSize);
+    const wantedStatus = queryEnum(status, PROJECT_STATUSES, 'Estado');
+    const where: any = { organizationId, ...(wantedStatus && { status: wantedStatus }) };
 
     const [data, total] = await Promise.all([
       this.prisma.project.findMany({
@@ -108,10 +121,18 @@ export class ProjectsService {
   }
 
   async update(id: string, organizationId: string, dto: UpdateProjectDto) {
-    await this.findOne(id, organizationId);
+    const before = await this.findOne(id, organizationId);
+    const data = await this.projectChanges(dto, organizationId, false);
+    // Only when a date changes: an older project with bad dates can still have its other fields edited.
+    if (data.startDate !== undefined || data.targetDate !== undefined) {
+      assertPeriod(
+        data.startDate !== undefined ? data.startDate : before.startDate,
+        data.targetDate !== undefined ? data.targetDate : before.targetDate,
+      );
+    }
     return this.prisma.project.update({
       where: { id },
-      data: await this.projectChanges(dto, organizationId, false),
+      data,
       include: { framework: true },
     });
   }
@@ -137,7 +158,7 @@ export class ProjectsService {
       }),
       this.prisma.audit.count({ where: { projectId: id } }),
       this.prisma.auditLog.findMany({
-        where: { metadata: { path: ['projectId'], equals: id } },
+        where: { organizationId, metadata: { path: ['projectId'], equals: id } },
         take: 10,
         orderBy: { createdAt: 'desc' },
       }),
@@ -200,18 +221,23 @@ export class ProjectsService {
 
     if (!admin) return;
 
+    // The template is content kept in the database: only well-formed entries become tasks.
+    const entries = content.tasks
+      .filter((t: any) => t && typeof t.title === 'string' && t.title.trim())
+      .slice(0, 500);
+    if (!entries.length) return;
     await this.prisma.task.createMany({
-      data: content.tasks.map((t: any, idx: number) => ({
+      data: entries.map((t: any, idx: number) => ({
         projectId,
-        title: t.title,
-        description: t.description,
-        priority: t.priority || 'MEDIUM',
-        dueDate: t.dueDaysFromNow
-          ? new Date(Date.now() + t.dueDaysFromNow * 24 * 3600 * 1000)
+        title: t.title.trim().slice(0, 300),
+        description: typeof t.description === 'string' ? t.description : undefined,
+        priority: TASK_PRIORITIES.includes(t.priority) ? t.priority : 'MEDIUM',
+        dueDate: Number.isFinite(Number(t.dueDaysFromNow)) && Number(t.dueDaysFromNow) > 0
+          ? new Date(Date.now() + Number(t.dueDaysFromNow) * 24 * 3600 * 1000)
           : null,
         sortOrder: idx,
         createdById: admin.id,
-        tags: t.tags || [],
+        tags: Array.isArray(t.tags) ? t.tags.filter((x: unknown) => typeof x === 'string').slice(0, 50) : [],
       })),
     });
   }

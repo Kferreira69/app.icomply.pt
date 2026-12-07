@@ -22,6 +22,7 @@ import { IGuardService } from './iguard.service';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { DeviceReportDto } from './dto/device-report.dto';
 import { ProbeReportDto } from './dto/probe-report.dto';
+import { CreateProbeDto } from './dto/create-probe.dto';
 import { ProbeTokenGuard } from './guards/probe-token.guard';
 import { AgentReportInterceptor } from './agent-report.interceptor';
 import { Public } from '../common/decorators/public.decorator';
@@ -168,7 +169,7 @@ export class IGuardController {
   @ApiOperation({ summary: 'Create a new network probe' })
   createProbe(
     @CurrentUser('organizationId') orgId: string,
-    @Body() body: { name: string; subnetCIDR: string },
+    @Body() body: CreateProbeDto,
   ) {
     return this.service.createProbe(orgId, body.name, body.subnetCIDR);
   }

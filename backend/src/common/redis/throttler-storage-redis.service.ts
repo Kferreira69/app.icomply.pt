@@ -50,11 +50,14 @@ export class ThrottlerStorageRedisService implements ThrottlerStorage {
     }
 
     const totalHits = await this.redis.incr(hitKey);
-    if (totalHits === 1) {
+    let hitPttl = await this.redis.pttl(hitKey);
+    // A counter without an expiry (the process stopped between the two commands) would count for ever,
+    // and the address would stay blocked: whoever finds it without one gives it its window.
+    if (hitPttl < 0) {
       await this.redis.pexpire(hitKey, ttl);
+      hitPttl = ttl;
     }
-    const hitPttl = await this.redis.pttl(hitKey);
-    const timeToExpire = Math.ceil((hitPttl > 0 ? hitPttl : ttl) / 1000);
+    const timeToExpire = Math.ceil(hitPttl / 1000);
 
     let isBlocked = false;
     let timeToBlockExpire = 0;

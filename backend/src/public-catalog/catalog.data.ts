@@ -30,6 +30,13 @@ export interface CatalogDomain {
   capabilities: string[];
   /** Permission modules (backend/src/permissions) that make up the domain. */
   modules: string[];
+  /**
+   * Icon of the domain: the lucide icon (kebab-case name) that the app's menu shows for this governance
+   * (frontend/src/components/layout/, useNavModel). The website uses the same icon.
+   */
+  icon: string;
+  /** Colour of the domain in the menu: hex of the Tailwind 600 shade the menu uses (`bg-<colour>-600`). */
+  color: string;
 }
 
 export const CATALOG_VERSION = '1.2.0';
@@ -45,6 +52,7 @@ export const RELEASE_HIGHLIGHTS: string[] = [
 export const CATALOG_DOMAINS: CatalogDomain[] = [
   {
     id: 'security', number: '01', name: 'Governança de Segurança',
+    icon: 'shield-check', color: '#2563eb',
     tagline: 'Segurança da informação e resiliência digital com controlos partilhados.',
     standards: [
       { name: 'ISO 27001 (Declaração de Aplicabilidade)', status: 'available', appPath: '/soa' },
@@ -61,6 +69,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'privacy', number: '02', name: 'Governança de Privacidade',
+    icon: 'eye', color: '#9333ea',
     tagline: 'RGPD operacional: registos, avaliações de impacto e pedidos de titulares.',
     standards: [
       { name: 'RGPD', status: 'available', note: 'ROPA, AIPD/DPIA, violações de dados, pedidos de titulares', appPath: '/gdpr' },
@@ -80,6 +89,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'ai', number: '03', name: 'Governança de IA',
+    icon: 'brain', color: '#7c3aed',
     tagline: 'Inventário e risco dos sistemas de IA, alinhados com o AI Act e normas de referência.',
     standards: [
       { name: 'EU AI Act', status: 'available', appPath: '/ai-governance' },
@@ -98,6 +108,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'ethics', number: '04', name: 'Governança de Ética & Integridade',
+    icon: 'scale', color: '#ea580c',
     tagline: 'Canal de denúncias, anticorrupção e prevenção do branqueamento.',
     standards: [
       { name: 'Canal de denúncias', status: 'available', appPath: '/denuncias' },
@@ -111,6 +122,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'people', number: '05', name: 'Governança de Pessoas',
+    icon: 'briefcase', color: '#16a34a',
     tagline: 'Transparência salarial, saúde e segurança no trabalho e conformidade laboral.',
     standards: [
       { name: 'Transparência salarial (UE)', status: 'available', note: 'Bandas salariais e análise de disparidades', appPath: '/hr-compliance' },
@@ -121,6 +133,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'third-parties', number: '06', name: 'Governança de Terceiros',
+    icon: 'building-2', color: '#0d9488',
     tagline: 'Risco de fornecedores e cadeia de fornecimento TIC.',
     standards: [
       { name: 'Gestão de risco de terceiros (TPRM)', status: 'available', appPath: '/vendors' },
@@ -137,6 +150,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'esg', number: '07', name: 'Governança ESG e Sustentabilidade',
+    icon: 'leaf', color: '#059669',
     tagline: 'Reporte CSRD/ESRS e GRI e Sistema de Gestão Ambiental ISO 14001, no mesmo domínio.',
     standards: [
       { name: 'CSRD / ESRS', status: 'available', appPath: '/esg' },
@@ -149,6 +163,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'quality', number: '08', name: 'Governança de Qualidade e Operações',
+    icon: 'clipboard-list', color: '#0891b2',
     tagline: 'Sistemas de gestão da qualidade com documentação controlada e ações corretivas.',
     standards: [
       { name: 'ISO 9001', status: 'available', appPath: '/quality' },
@@ -160,6 +175,8 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'audit', number: '09', name: 'Governança de Auditoria & Garantia de Conformidade',
+    // The menu has no governance block for audit: icon of the "Audit" area, colour of the "Audit & Assurance" domain.
+    icon: 'shield', color: '#4f46e5',
     tagline: 'Auditorias internas, ações corretivas e portal para auditores externos.',
     standards: [
       { name: 'Auditoria interna', status: 'available', appPath: '/audits' },
@@ -171,6 +188,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   },
   {
     id: 'regulatory-change', number: '10', name: 'Governança de Mudança Regulatória',
+    icon: 'calendar-days', color: '#db2777',
     tagline: 'Acompanhar alterações legais e o seu impacto.',
     standards: [
       { name: 'Horizonte regulatório e calendário', status: 'available', appPath: '/regulatory-change' },
@@ -184,6 +202,7 @@ export const CATALOG_DOMAINS: CatalogDomain[] = [
   {
     // Built, but without a card on the website yet.
     id: 'resilience', number: null, name: 'Continuidade e Resiliência',
+    icon: 'shield-alert', color: '#d97706',
     tagline: 'Planos de continuidade de negócio e recuperação de desastres.',
     standards: [
       { name: 'ISO 22301', status: 'available', appPath: '/business-continuity' },

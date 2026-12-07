@@ -1,5 +1,6 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { oneOf } from '../common/utils/input';
 
 // ── Module list ───────────────────────────────────────────────
 export const ALL_MODULES = [
@@ -158,12 +159,33 @@ export class PermissionsService {
     return this.getUserPermissions(userId);
   }
 
+  /**
+   * The body is typed inline, so the global ValidationPipe does not look at it: only the known modules and
+   * the levels 0, 1 and 2 are accepted (a repeated module keeps the last level).
+   */
+  static parseChanges(permissions: unknown): Array<{ module: string; level: number }> {
+    if (!Array.isArray(permissions) || permissions.length === 0 || permissions.length > ALL_MODULES.length * 2) {
+      throw new BadRequestException('Indique a lista de permissões a guardar');
+    }
+    const byModule = new Map<string, number>();
+    for (const item of permissions) {
+      const module = oneOf(item?.module, ALL_MODULES, 'Módulo');
+      if (item.level !== 0 && item.level !== 1 && item.level !== 2) {
+        throw new BadRequestException('O nível de acesso tem de ser 0 (sem acesso), 1 (leitura) ou 2 (acesso total)');
+      }
+      byModule.set(module, item.level);
+    }
+    return [...byModule].map(([module, level]) => ({ module, level }));
+  }
+
   // ── Upsert permissions for a user ────────────────────────────
   async setUserPermissions(
     requesterId: string,
     targetUserId: string,
     permissions: Array<{ module: string; level: number }>,
   ): Promise<Record<string, number>> {
+    const changes = PermissionsService.parseChanges(permissions);
+
     // Verify requester is ADMIN/SUPER_ADMIN in the same org
     const [requester, target] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: requesterId }, select: { role: true, organizationId: true } }),
@@ -175,9 +197,9 @@ export class PermissionsService {
     if (!['SUPER_ADMIN', 'ADMIN'].includes(requester.role)) throw new ForbiddenException('Only admins can manage permissions');
     if (requesterId === targetUserId) throw new ForbiddenException('Não pode alterar as suas próprias permissões');
 
-    // Upsert each permission
-    await Promise.all(
-      permissions.map(({ module, level }) =>
+    // All or none: a half-saved list would leave the person with a mix of the old and the new levels
+    await this.prisma.$transaction(
+      changes.map(({ module, level }) =>
         this.prisma.userPermission.upsert({
           where: { userId_module: { userId: targetUserId, module } },
           create: { userId: targetUserId, module, level },

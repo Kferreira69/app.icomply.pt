@@ -2,6 +2,28 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.64': {
+    title: "Des automatisations autonomes, des comptes mieux protégés et un menu unique",
+    items: [[
+      "Les automatisations s’exécutent désormais seules : choisissez quand elles agissent et ce qu’elles font, activez la règle et suivez dans l’historique tout ce qui a été fait. Les règles que vous aviez déjà attendent votre activation.",
+      "Des codes de récupération pour l’authentification à deux facteurs et un lien pour définir un nouveau mot de passe rendent la perte d’accès plus difficile.",
+      "Vous pouvez générer un nouveau lien, le désactiver et fixer une date d’expiration aux liens publics des formulaires, des questionnaires fournisseurs et des accès auditeur.",
+      "Dans les contrôles unifiés, vous pouvez indiquer la date de la prochaine revue, et les politiques gagnent la catégorie Finances.",
+    ], [
+      "Il n’y a plus qu’un seul menu, organisé par domaines, avec vos pages, vos favoris, les pages récentes et l’ordre de votre choix.",
+      "Les icônes des domaines de gouvernance sont les mêmes dans l’application et sur le site.",
+      "Le nombre d’utilisateurs inclus dans l’offre est désormais visible et respecté lors des invitations et des réactivations.",
+      "L’assistant (Ctrl+J) est disponible pour tous les utilisateurs de l’organisation.",
+    ], [
+      "Modifier le titre ou le texte d’une politique approuvée exige une nouvelle approbation, et l’écran vous avertit avant d’enregistrer.",
+      "Un risque ne peut être clos qu’une fois son traitement terminé, et accepter un risque exige une justification.",
+      "Dans SOC 2, un critère partiel compte pour moitié et les critères non applicables sont exclus du score.",
+      "Quand l’enregistrement est impossible, les écrans expliquent pourquoi et conservent votre saisie, et des références ou numéros de version en double ne peuvent plus apparaître.",
+    ], [
+      "Nous avons renforcé la protection des comptes et des données : quand les identifiants changent, les autres sessions se terminent immédiatement.",
+      "Seules les personnes qui gèrent les liens publics peuvent les voir.",
+    ]],
+  },
   '2026.12.63': {
     title: "Demandes de documents, DORA, tableau de bord, iGuard et paramètres",
     items: [[
