@@ -24,6 +24,16 @@ function service(existing: { value: string } | null = null) {
   return { prisma, translations: new TranslationsService(prisma as any, { get: () => undefined } as any) };
 }
 
+describe('DeepL address', () => {
+  it.each([['abc', 'api.deepl.com'], ['abc:fx', 'api-free.deepl.com']])('a key %s is sent to %s', async (key, host) => {
+    const sent = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ translations: [{ text: 'Save' }] }) } as any);
+    const translations = new TranslationsService({} as any, { get: () => key } as any);
+    await expect(translations.translate('Guardar', 'en')).resolves.toEqual(['Save']);
+    expect(sent.mock.calls[0][0]).toBe(`https://${host}/v2/translate`);
+    sent.mockRestore();
+  });
+});
+
 describe('text corrections', () => {
   it('a customer administrator cannot change or remove a text', async () => {
     const { prisma, translations } = service({ value: 'x' });

@@ -18,7 +18,6 @@ const ENTITY = 'TranslationOverride';
 @Injectable()
 export class TranslationsService {
   private readonly deeplApiKey: string | undefined;
-  private readonly deeplApiUrl = 'https://api.deepl.com/v2/translate'; // PRO endpoint
 
   constructor(
     private prisma: PrismaService,
@@ -57,7 +56,9 @@ export class TranslationsService {
     body.append('source_lang', sourceLang.slice(0, 2).toUpperCase());
     texts.forEach(t => body.append('text', t));
 
-    const response = await fetch(this.deeplApiUrl, {
+    // DeepL's free keys end in ":fx" and only work on their own address
+    const host = this.deeplApiKey.endsWith(':fx') ? 'api-free.deepl.com' : 'api.deepl.com';
+    const response = await fetch(`https://${host}/v2/translate`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
