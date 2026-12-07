@@ -3836,6 +3836,7 @@
     "inDora": "In DORA",
     "escalateConfirm": "Escalate incident {id} to the DORA incident register?",
     "escalateSuccess": "Incident {id} escalated to DORA. Check the severity and the category.",
+    "escalateSuccessReadOnly": "Incident {id} escalated to DORA. The severity and the category are checked by whoever manages DORA.",
     "openDora": "Open DORA",
     "title": "IT Service Management",
     "subtitle": "Change · Incident · Problem Management",

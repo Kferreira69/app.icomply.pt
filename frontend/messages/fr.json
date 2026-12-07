@@ -3836,6 +3836,7 @@
     "inDora": "Dans DORA",
     "escalateConfirm": "Escalader l’incident {id} vers le registre des incidents DORA ?",
     "escalateSuccess": "Incident {id} escaladé vers DORA. Vérifiez la gravité et la catégorie.",
+    "escalateSuccessReadOnly": "Incident {id} escaladé vers DORA. La gravité et la catégorie sont vérifiées par la personne qui gère DORA.",
     "openDora": "Ouvrir DORA",
     "title": "Gestion des Services IT",
     "subtitle": "Changements · Incidents · Problèmes",

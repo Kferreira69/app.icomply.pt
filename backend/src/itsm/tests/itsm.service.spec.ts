@@ -1,5 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DoraIncidentCategory, DoraIncidentSeverity, Prisma } from '../../generated/prisma/client';
+import { DoraController } from '../../dora/dora.controller';
+import { PermissionsService } from '../../permissions/permissions.service';
+import { REQUIRE_MODULE_KEY } from '../../permissions/require-module.decorator';
 import { ItsmController } from '../itsm.controller';
 import { CHANGE_STATUSES, INCIDENT_CATEGORIES, INCIDENT_STATUSES, ItsmService, PROBLEM_STATUSES } from '../itsm.service';
 
@@ -287,13 +290,44 @@ describe('ItsmService escalation to DORA', () => {
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 
-  it('also takes permission to write in DORA', async () => {
-    const service = { escalateToDora: jest.fn() };
-    const permissions = { checkPermission: jest.fn().mockRejectedValue(new Error('denied')) };
-    const controller = new ItsmController(service as any, permissions as any);
-    await expect(controller.escalateToDora('i1', { id: USER, organizationId: ORG })).rejects.toThrow('denied');
-    expect(permissions.checkPermission).toHaveBeenCalledWith(USER, 'dora', 2);
+  // The real permissions matrix, with only the user record faked.
+  const attempt = async (record: Record<string, unknown>) => {
+    const permissions = new PermissionsService({
+      user: { findUnique: jest.fn().mockResolvedValue({ permissions: [], orgRoleId: null, orgRole: null, ...record }) },
+    } as any);
+    const service = { escalateToDora: jest.fn().mockResolvedValue('done') };
+    const controller = new ItsmController(service as any, permissions);
+    const result = controller.escalateToDora('i1', { id: USER, organizationId: ORG, role: record.role });
+    return { result, service };
+  };
+
+  it.each(['ADMIN', 'CISO', 'COMPLIANCE_MANAGER', 'CONSULTANT', 'TECNICO_IT'])('lets %s escalate', async (role) => {
+    const { result } = await attempt({ role });
+    await expect(result).resolves.toBe('done');
+  });
+
+  const customRole = { orgRoleId: 'r1', orgRole: { isActive: true, permissions: { itsm: 'write', dora: 'read' } } };
+
+  it.each([
+    ['an IT technician whose DORA access was taken away', { role: 'TECNICO_IT', permissions: [{ module: 'dora', level: 0 }] }],
+    ['another role that only reads DORA', { role: 'INTERNAL_AUDITOR' }],
+    ['another role with a custom profile that only reads DORA', { role: 'VIEWER', ...customRole }],
+  ])('refuses %s', async (_who, record) => {
+    const { result, service } = await attempt(record);
+    await expect(result).rejects.toThrow(ForbiddenException);
     expect(service.escalateToDora).not.toHaveBeenCalled();
+  });
+
+  it('gives the IT technician no other way to write in DORA', async () => {
+    const { result } = await attempt({ role: 'TECNICO_IT' });
+    await result;
+    for (const method of ['createIncident', 'updateIncident', 'deleteIncident'] as const) {
+      expect(Reflect.getMetadata(REQUIRE_MODULE_KEY, DoraController.prototype[method])).toEqual({ module: 'dora', minLevel: 2 });
+    }
+    const permissions = new PermissionsService({
+      user: { findUnique: jest.fn().mockResolvedValue({ role: 'TECNICO_IT', permissions: [] }) },
+    } as any);
+    await expect(permissions.checkPermission(USER, 'dora', 2)).rejects.toThrow(ForbiddenException);
   });
 
   it('does not escalate an incident of another organisation', async () => {
