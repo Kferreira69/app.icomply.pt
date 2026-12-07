@@ -21,6 +21,8 @@ import { IntakeService } from '../../intake/intake.service';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { WhistleblowController } from '../whistleblow.controller';
 import { WhistleblowService } from '../whistleblow.service';
+import { WhistleblowChannelService } from '../whistleblow-channel.service';
+import { WhistleblowAlertsService } from '../whistleblow-alerts.service';
 
 class TestJwtStrategy extends PassportStrategy(Strategy) {
   constructor() {
@@ -38,6 +40,8 @@ const prisma: any = {
     findUnique: jest.fn(async ({ where }: any) => (where.secureToken === 'good' ? { referenceCode: 'DEN-2026-ABCDEF', status: 'RECEIVED' } : null)),
   },
   whistleblowTimeline: { create: jest.fn(async () => ({})) },
+  whistleblowChannel: { findUnique: jest.fn(async () => null) },
+  user: { findMany: jest.fn(async () => []) },
   intakeForm: {
     findUnique: jest.fn(async ({ where }: any) => (where.publicToken === 'good'
       ? { id: 'f1', title: 'Pedido', fields: [], isActive: true, organization: { name: 'Acme', isActive: true } }
@@ -89,6 +93,8 @@ describe('routes open to visitors without account', () => {
       controllers: [WhistleblowController, IntakeController, IntakePublicController],
       providers: [
         WhistleblowService,
+        WhistleblowChannelService,
+        { provide: WhistleblowAlertsService, useValue: { send: jest.fn(async () => undefined), failed: jest.fn() } },
         IntakeService,
         TestJwtStrategy,
         { provide: PrismaService, useValue: prisma },

@@ -581,6 +581,14 @@ export const whistleblowApi = {
     api.patch(`/whistleblow/reports/${id}`, data),
   addNote: (id: string, note: string) =>
     api.post(`/whistleblow/reports/${id}/notes`, { note }),
+  channel: () => api.get('/whistleblow/channel'),
+  saveChannel: (data: { officerId: string; deputyId: string | null; handlerIds: string[] }) =>
+    api.put('/whistleblow/channel', data),
+  setCaseTeam: (id: string, data: { handlerId: string | null; supportIds: string[]; reason?: string }) =>
+    api.put(`/whistleblow/reports/${id}/team`, data),
+  declareConflict: (id: string, data: { userId?: string; reason: string }) =>
+    api.post(`/whistleblow/reports/${id}/conflict`, data),
+  caseTrail: (id: string) => api.get(`/whistleblow/reports/${id}/trail`),
   menacReport: (year?: number) =>
     api.get('/whistleblow/menac', { params: year ? { year } : {} }),
 

@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Put,
   Param,
   Body,
   Query,
@@ -16,6 +17,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { WhistleblowService } from './whistleblow.service';
+import { WhistleblowChannelService } from './whistleblow-channel.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
@@ -28,7 +30,10 @@ import { RequireFeature } from '../licensing/require-feature.decorator';
 @RequireFeature('whistleblow')
 @Controller('whistleblow')
 export class WhistleblowController {
-  constructor(private readonly svc: WhistleblowService) {}
+  constructor(
+    private readonly svc: WhistleblowService,
+    private readonly channel: WhistleblowChannelService,
+  ) {}
 
   // @Public() is what lifts the global login guard. None of these routes is request-logged or audited (see the two
   // interceptors): an IP address next to the time of a report would undo the anonymity of the channel.
@@ -71,7 +76,7 @@ export class WhistleblowController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async dashboard(@Request() req: any) {
-    return this.svc.getDashboard(req.user.organizationId);
+    return this.svc.getDashboard(req.user.organizationId, req.user.id);
   }
 
   // GET /whistleblow/reports
@@ -80,7 +85,7 @@ export class WhistleblowController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async listReports(@Request() req: any, @Query() query: any) {
-    return this.svc.listReports(req.user.organizationId, query);
+    return this.svc.listReports(req.user.organizationId, query, req.user.id);
   }
 
   // GET /whistleblow/reports/:id
@@ -89,7 +94,7 @@ export class WhistleblowController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async getReport(@Request() req: any, @Param('id') id: string) {
-    return this.svc.getReport(req.user.organizationId, id);
+    return this.svc.getReport(req.user.organizationId, id, req.user.id);
   }
 
   // PATCH /whistleblow/reports/:id
@@ -116,6 +121,48 @@ export class WhistleblowController {
     @Body('note') note: string,
   ) {
     return this.svc.addNote(req.user.organizationId, id, note, req.user.id);
+  }
+
+  // ── Who handles the channel and each case ────────────────────
+
+  // GET /whistleblow/channel
+  @Get('channel')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 1)
+  async getChannel(@Request() req: any) {
+    return this.channel.describe(req.user.organizationId, req.user);
+  }
+
+  // PUT /whistleblow/channel — administrators (checked by the service)
+  @Put('channel')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 1)
+  async designate(@Request() req: any, @Body() body: any) {
+    return this.channel.designate(req.user.organizationId, req.user, body);
+  }
+
+  // PUT /whistleblow/reports/:id/team
+  @Put('reports/:id/team')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 2)
+  async setTeam(@Request() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.channel.setTeam(req.user.organizationId, id, req.user.id, body);
+  }
+
+  // POST /whistleblow/reports/:id/conflict
+  @Post('reports/:id/conflict')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 2)
+  async declareConflict(@Request() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.channel.exclude(req.user.organizationId, id, req.user.id, body);
+  }
+
+  // GET /whistleblow/reports/:id/trail
+  @Get('reports/:id/trail')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 1)
+  async trail(@Request() req: any, @Param('id') id: string) {
+    return this.channel.trail(req.user.organizationId, id, req.user.id);
   }
 
   // GET /whistleblow/menac?year=2024

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { WhistleblowService } from '../whistleblow.service';
+import { WhistleblowChannelService } from '../whistleblow-channel.service';
 
 const ORG = 'org-1';
 
@@ -18,6 +19,9 @@ function make() {
       createMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     whistleblowPerson: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    // No designated team: access follows the module permissions (see channel-access.spec for the other case).
+    whistleblowChannel: { findUnique: jest.fn().mockResolvedValue(null) },
+    whistleblowAuditEntry: { create: jest.fn().mockResolvedValue({}), findFirst: jest.fn().mockResolvedValue(null) },
     codeOfConduct: {
       findFirst: jest.fn().mockResolvedValue({ id: 'c1' }),
       create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'c1', ...data })),
@@ -41,7 +45,9 @@ function make() {
       findMany: jest.fn().mockImplementation(async ({ where }: any) => where.id.in.map((id: string) => ({ id }))),
     },
   };
-  return { service: new WhistleblowService(prisma), prisma };
+  const alerts: any = { send: jest.fn().mockResolvedValue(undefined), failed: jest.fn() };
+  const channel = new WhistleblowChannelService(prisma, {} as any, alerts);
+  return { service: new WhistleblowService(prisma, channel), prisma, alerts };
 }
 
 const report = (over: any = {}) => ({
@@ -349,7 +355,7 @@ describe('management answers', () => {
 
   it('opens one report with the fields the page uses', async () => {
     const { service, prisma } = setup();
-    const report: any = await service.getReport(ORG, 'r1');
+    const report: any = await service.getReport(ORG, 'r1', 'u1');
     expect(prisma.whistleblowReport.findFirst.mock.calls[0][0].where).toEqual({ id: 'r1', organizationId: ORG });
     expect(keys(report)).toEqual([
       'acknowledgedAt', 'category', 'conclusionSummary', 'conclusionType', 'createdAt', 'deadlineExtended',

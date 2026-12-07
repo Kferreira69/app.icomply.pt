@@ -99,6 +99,7 @@ const ENTITY_ROUTE: Record<string, string> = {
   Evidence: '/evidence',
   Capa: '/capa',
   Audit: '/audits',
+  WhistleblowReport: '/denuncias',
   // reminders about a group of items name no single one: they open the list
   Vulnerability: '/vulnerabilities',
   RegulatoryFeed: '/regulatory-feed',
