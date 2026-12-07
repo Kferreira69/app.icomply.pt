@@ -916,7 +916,11 @@
         "delete": "deleted"
       },
       "noHistory": "No history yet",
-      "noHistoryHint": "Changes to the score over time are not recorded yet. The current score is at the top of the dashboard."
+      "noHistoryHint": "Changes to the score over time are not recorded yet. The current score is at the top of the dashboard.",
+      "noAccess": "No access",
+      "noDetailAccess": "No access to the details",
+      "noAccessCard": "Your profile does not have access to this information",
+      "onlyYourAreas": "Only in the areas you can access"
     },
     "noRisksRegisteredShort": "No risks recorded"
   },
