@@ -144,6 +144,7 @@ services:
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
       # the platform's own AI for testing (gpt-4o-mini by default), when the server has this key
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPL_API_KEY: ${DEEPL_API_KEY:-}
       # ─── Moloni (faturação; sem MOLONI_DOC_STATUS=1 os documentos ficam em rascunho) ───
       MOLONI_CLIENT_ID: ${MOLONI_CLIENT_ID:-}
       MOLONI_CLIENT_SECRET: ${MOLONI_CLIENT_SECRET:-}

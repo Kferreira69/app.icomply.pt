@@ -18,6 +18,37 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.63',
+    date: '2026-12-07',
+    title: 'Pedidos de documentação, DORA, painel, iGuard e definições',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Nas Auditorias, “Solicitar documentação adicional” e “Solicitar evidência” enviam um email à pessoa indicada e o pedido fica registado na auditoria, com o resultado do envio.',
+          'Quem tem o perfil de técnico de TI passa a escalar incidentes para o DORA. No DORA continua só a consultar.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'O painel principal e o Compliance Monitor mostram a pontuação DORA, igual à do ecrã DORA, e a DORA passa a contar para a maturidade global. Sem testes de resiliência continua “Sem dados”.',
+          'As ações rápidas do painel abrem logo o formulário de novo risco, auditoria, CAPA ou evidência, e quem só consulta um módulo deixa de ver o respetivo atalho de criação.',
+          'O menu com o seu nome e os separadores das Definições mostram apenas as definições a que tem acesso.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'No painel, o número de riscos críticos conta apenas os riscos em aberto.',
+          'Em DORA, o cartão “Testes Planeados” conta todos os testes; antes mostrava no máximo 5.',
+          'No iGuard, a lista indica o utilizador de cada dispositivo e a data do último reporte, e os dispositivos revogados ou que nunca reportaram deixam de contar na distribuição por pontuação.',
+          'Nos pedidos de titulares (RGPD), um prazo prorrogado mantém-se mesmo que o campo seja apagado.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.62',
     date: '2026-12-07',
     title: 'Notificações, DORA, Governação, add-ons e reforços de acesso',

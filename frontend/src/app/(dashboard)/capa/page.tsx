@@ -9,6 +9,7 @@ import { usePdfExport } from '@/hooks/usePdfExport';
 import { cn, formatDate, getStatusColor, isOverdue, cleanFormData } from '@/lib/utils';
 import { useForm, type UseFormRegister } from 'react-hook-form';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useOpenOnNew } from '@/hooks/use-open-on-new';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 // Who is responsible and which finding the action answers.
@@ -210,6 +211,7 @@ export default function CapaPage() {
 
   const { can } = usePermissions();
   const canWrite = can('capa', 2);
+  useOpenOnNew(canWrite, () => setShowNew(true));
 
   const { data, isLoading } = useQuery({
     queryKey: ['capa', 'list'],

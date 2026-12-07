@@ -339,4 +339,6 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Serviço': ['Service', 'Servicio', 'Service'],
   'Contrato DPA': ['DPA contract', 'Contrato DPA', 'Contrat DPA'],
   'Data da auditoria': ['Audit date', 'Fecha de auditoría', 'Date de l’audit'],
+  'Email do destinatário': ['Recipient email', 'Correo del destinatario', 'E-mail du destinataire'],
+  'Documentos pedidos': ['Requested documents', 'Documentos solicitados', 'Documents demandés'],
 };

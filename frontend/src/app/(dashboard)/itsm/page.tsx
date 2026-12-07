@@ -7,6 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { itsmApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useAuthStore } from '@/store/auth-store';
 import {
   Settings, AlertCircle, Bug, Plus, Pencil, X,
   CheckCircle2, Clock, AlertTriangle, Circle, MinusCircle,
@@ -332,8 +333,9 @@ export default function ItsmPage() {
   // Reference of the incident just escalated, for the confirmation message.
   const [escalated, setEscalated] = useState<string | null>(null);
   const { can } = usePermissions();
-  // The server asks for both: it reads the ITSM incident and writes in the DORA register.
-  const canEscalate = can('itsm', 2) && can('dora', 2);
+  const { user } = useAuthStore();
+  // Same rule as the server: write in ITSM and in DORA; for the IT technician, seeing DORA is enough.
+  const canEscalate = can('itsm', 2) && can('dora', user?.role === 'TECNICO_IT' ? 1 : 2);
 
   const { data: dashboard } = useQuery({ queryKey: ['itsm-dashboard'], queryFn: () => itsmApi.dashboard().then(r => r.data) });
   const { data: changes = [] } = useQuery({ queryKey: ['itsm-changes'], queryFn: () => itsmApi.listChanges().then(r => r.data), enabled: tab === 'changes' });
@@ -427,7 +429,7 @@ export default function ItsmPage() {
       {tab === 'incidents' && escalated && (
         <div role="status" className="flex items-start gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <p className="flex-1">{tr('escalateSuccess', { id: escalated })} {can('dora', 1) && <Link href="/dora" className="font-medium underline">{tr('openDora')}</Link>}</p>
+          <p className="flex-1">{tr(can('dora', 2) ? 'escalateSuccess' : 'escalateSuccessReadOnly', { id: escalated })} {can('dora', 1) && <Link href="/dora" className="font-medium underline">{tr('openDora')}</Link>}</p>
           <button type="button" onClick={() => setEscalated(null)} aria-label={tCommon('close')} className="shrink-0 text-green-600 hover:text-green-800"><X className="h-4 w-4" /></button>
         </div>
       )}

@@ -996,8 +996,29 @@ model Audit {
   project      Project?          @relation(fields: [projectId], references: [id])
   participants AuditParticipant[]
   findings     Finding[]
+  documentRequests AuditDocumentRequest[]
 
   @@map("audits")
+}
+
+// A request for documents sent by email from an audit. The record stays when the email did not leave.
+model AuditDocumentRequest {
+  id              String    @id @default(uuid())
+  auditId         String
+  requestedById   String?
+  requestedByName String
+  recipientEmail  String
+  documents       String    @db.Text
+  deadline        DateTime?
+  status          String    @default("PENDING") // PENDING | SENT | NOT_SENT | FAILED
+  error           String?
+  sentAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  audit Audit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([auditId, createdAt])
+  @@map("audit_document_requests")
 }
 
 model AuditParticipant {

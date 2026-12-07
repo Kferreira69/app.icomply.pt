@@ -12,6 +12,7 @@ import { cn, formatDate, formatBytes, formatRelative, getStatusColor } from '@/l
 import { ModuleGuard } from '@/components/module-guard';
 import { saveBlobResponse } from '@/lib/download';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useOpenOnNew } from '@/hooks/use-open-on-new';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
 function StatusIcon({ status }: { status: string }) {
@@ -139,6 +140,7 @@ export default function EvidencePage() {
 
   const { can } = usePermissions();
   const canWrite = can('evidence', 2);
+  useOpenOnNew(canWrite, () => setShowUpload(true));
 
   // The counters are of every evidence, whatever the filter and the page of the list.
   const { data: counts } = useQuery({

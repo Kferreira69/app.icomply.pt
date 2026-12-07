@@ -152,6 +152,8 @@ const csvCell = (value: string) => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}`
 
 function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: any[] }) {
   const t = useTranslations('audits');
+  const { can } = usePermissions();
+  const canRequest = can('audits', 2);
   const [filter, setFilter] = useState<EvidenceFilter>('ALL');
   const [requesting, setRequesting] = useState<string | null>(null);
 
@@ -216,7 +218,7 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
               <span className={cn('text-xs px-2 py-0.5 rounded-full border flex-shrink-0', EVIDENCE_STATUS_STYLES[status])}>
                 {t(`evidenceStatus.${status}`)}
               </span>
-              {status === 'MISSING' && (
+              {status === 'MISSING' && canRequest && (
                 <button
                   onClick={() => setRequesting(control)}
                   className="text-xs bg-orange-50 text-orange-600 hover:bg-orange-100 border border-orange-200 px-2.5 py-1 rounded-xl font-medium flex-shrink-0"
@@ -232,7 +234,7 @@ function EvidenceChecklist({ audit, evidenceList }: { audit: any; evidenceList: 
       {requesting && (
         <DocumentRequestDialog
           title={t('requestEvidenceTitle')}
-          auditTitle={audit.title}
+          auditId={audit.id}
           initialDocs={t(`genericControls.${requesting}`)}
           onClose={() => setRequesting(null)}
         />
@@ -297,13 +299,15 @@ function ActionsPanel({ audit, canWrite, onStatusChange }: { audit: any; canWrit
           <span className="ml-auto text-xs text-green-400">CSV</span>
         </button>
 
-        <button
-          onClick={() => setShowRequestForm(true)}
-          className="flex items-center gap-3 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-sm font-medium transition-colors text-left"
-        >
-          <Mail className="w-4 h-4 flex-shrink-0" />
-          <span>{t('requestDocs')}</span>
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => setShowRequestForm(true)}
+            className="flex items-center gap-3 px-4 py-3 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-sm font-medium transition-colors text-left"
+          >
+            <Mail className="w-4 h-4 flex-shrink-0" />
+            <span>{t('requestDocs')}</span>
+          </button>
+        )}
 
         {canWrite && audit.status !== 'COMPLETED' && audit.status !== 'CANCELLED' && (
           <button
@@ -317,7 +321,7 @@ function ActionsPanel({ audit, canWrite, onStatusChange }: { audit: any; canWrit
       </div>
 
       {showRequestForm && (
-        <DocumentRequestDialog title={t('requestDocsTitle')} auditTitle={audit.title} onClose={() => setShowRequestForm(false)} />
+        <DocumentRequestDialog title={t('requestDocsTitle')} auditId={audit.id} onClose={() => setShowRequestForm(false)} />
       )}
 
       {/* Confirm close */}
@@ -344,6 +348,47 @@ function ActionsPanel({ audit, canWrite, onStatusChange }: { audit: any; canWrit
         </div>
       )}
     </div>
+  );
+}
+
+// ── Document requests sent from this audit ───────────────────────────────────
+
+const REQUEST_STATUS_STYLES: Record<string, string> = {
+  PENDING: 'bg-gray-100 text-gray-600',
+  SENT: 'bg-green-50 text-green-700',
+  NOT_SENT: 'bg-amber-50 text-amber-700',
+  FAILED: 'bg-red-50 text-red-600',
+};
+
+function DocumentRequestsPanel({ auditId }: { auditId: string }) {
+  const t = useTranslations('audits');
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['audit-document-requests', auditId],
+    queryFn: () => auditsApi.documentRequests(auditId).then(r => r.data as any[]),
+  });
+
+  if (isLoading) return <Loader2 className="w-5 h-5 animate-spin text-primary mx-auto my-4" />;
+  if (isError) return <p role="alert" className="text-sm text-red-600">{t('requestsLoadError')}</p>;
+  if (!data?.length) return <p className="text-sm text-gray-400 text-center py-4">{t('requestsEmpty')}</p>;
+
+  return (
+    <ul className="divide-y divide-gray-50">
+      {data.map(r => (
+        <li key={r.id} className="py-3 flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-gray-800 break-words">{r.recipientEmail}</p>
+            <p className="text-sm text-gray-600 whitespace-pre-line break-words">{r.documents}</p>
+            <p className="text-xs text-gray-400 mt-1">
+              {t('requestedBy', { name: r.requestedByName })} · {formatDate(r.createdAt)}
+              {r.deadline && <> · {t('deadline')}: {formatDate(r.deadline)}</>}
+            </p>
+          </div>
+          <span className={cn('text-xs px-2 py-0.5 rounded-full flex-shrink-0', REQUEST_STATUS_STYLES[r.status] ?? REQUEST_STATUS_STYLES.PENDING)}>
+            {t.has(`requestStatus.${r.status}`) ? t(`requestStatus.${r.status}`) : r.status}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -497,7 +542,7 @@ function NewFindingModal({ auditId, onClose }: { auditId: string; onClose: () =>
 
 // ── Main page ────────────────────────────────────────────────────────────────
 
-type SectionKey = 'progress' | 'evidence' | 'actions' | 'timeline';
+type SectionKey = 'progress' | 'evidence' | 'actions' | 'requests' | 'timeline';
 
 export default function AuditDetailPage() {
   return (
@@ -576,6 +621,7 @@ function AuditDetail() {
     { key: 'progress', label: t('progressTitle'), icon: BarChart2, iconColor: 'text-blue-500' },
     { key: 'evidence', label: t('evidenceChecklist'), icon: FileText, iconColor: 'text-green-500' },
     { key: 'actions', label: t('auditorActions'), icon: ClipboardList, iconColor: 'text-amber-500' },
+    { key: 'requests', label: t('requestsTitle'), icon: Mail, iconColor: 'text-orange-500' },
     { key: 'timeline', label: t('timeline'), icon: Activity, iconColor: 'text-purple-500' },
   ];
 
@@ -678,6 +724,7 @@ function AuditDetail() {
                 {key === 'actions' && (
                   <ActionsPanel audit={audit} canWrite={canWrite} onStatusChange={s => updateStatusMutation.mutate(s)} />
                 )}
+                {key === 'requests' && <DocumentRequestsPanel auditId={audit.id} />}
                 {key === 'timeline' && <AuditTimeline audit={audit} />}
               </div>
             )}

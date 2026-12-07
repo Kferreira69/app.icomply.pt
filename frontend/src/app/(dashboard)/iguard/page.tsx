@@ -44,6 +44,7 @@ interface OrgStats {
   compliant: number;
   nonCompliant: number;
   avgScore: number;
+  scoreDistribution: { critical: number; medium: number; compliant: number };
   checkStats: {
     diskEncryption: number;
     screenLock: number;
@@ -383,13 +384,12 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
     { key: 'osUpToDate',       label: t('statOsCurrent') },
   ];
 
-  const critical = devices.filter(d => (d.complianceScore ?? 0) < 50);
-  const medium   = devices.filter(d => { const s = d.complianceScore ?? 0; return s >= 50 && s < 80; });
-  const compliantDevices = devices.filter(d => (d.complianceScore ?? 0) >= 80);
+  // counted by the API, which leaves out revoked devices and those that never reported
+  const distribution = stats.scoreDistribution ?? { critical: 0, medium: 0, compliant: 0 };
 
   // Top 5 non-compliant
-  const needsAttention = [...devices]
-    .filter(d => d.status !== 'REVOKED')
+  const needsAttention = devices
+    .filter(d => d.status !== 'REVOKED' && d.complianceScore != null && d.complianceScore < 80)
     .sort((a, b) => (a.complianceScore ?? 0) - (b.complianceScore ?? 0))
     .slice(0, 5);
 
@@ -432,9 +432,9 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
             <h3 className="font-semibold text-gray-900 text-sm mb-3">{t('scoreDistribution')}</h3>
             <div className="space-y-2">
               {[
-                { label: t('distCritical'), count: critical.length,         color: 'bg-red-500' },
-                { label: t('distMedium'), count: medium.length,           color: 'bg-amber-400' },
-                { label: t('distCompliant'), count: compliantDevices.length, color: 'bg-green-500' },
+                { label: t('distCritical'), count: distribution.critical,  color: 'bg-red-500' },
+                { label: t('distMedium'), count: distribution.medium,    color: 'bg-amber-400' },
+                { label: t('distCompliant'), count: distribution.compliant, color: 'bg-green-500' },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between text-sm">
                   <div className="flex items-center gap-2">
@@ -454,7 +454,7 @@ function StatsTab({ stats, devices }: { stats: OrgStats; devices: DeviceAgent[] 
               {t('needAttention')}
             </h3>
             {needsAttention.length === 0 ? (
-              <p className="text-xs text-gray-400 text-center py-4">{t('allCompliant')}</p>
+              <p className="text-xs text-gray-400 text-center py-4">{stats.total === 0 ? t('noDevices') : stats.compliant === stats.total ? t('allCompliant') : t('awaitingReport')}</p>
             ) : (
               <div className="space-y-2">
                 {needsAttention.map(d => {
@@ -730,6 +730,7 @@ function ProbesTab() {
 
 const FALLBACK_STATS: OrgStats = {
   total: 0, active: 0, compliant: 0, nonCompliant: 0, avgScore: 0,
+  scoreDistribution: { critical: 0, medium: 0, compliant: 0 },
   checkStats: { diskEncryption: 0, screenLock: 0, antivirusEnabled: 0, osUpToDate: 0 },
 };
 

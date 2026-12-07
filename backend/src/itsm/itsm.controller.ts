@@ -93,8 +93,9 @@ export class ItsmController {
   @Post('incidents/:id/escalate-dora')
   @RequireModule('itsm', 2)
   async escalateToDora(@Param('id') id: string, @CurrentUser() user: any) {
-    // It writes in the DORA register too, so it also takes what creating an incident there takes.
-    await this.permissions.checkPermission(user.id, 'dora', 2);
+    // It writes in the DORA register too, so it also takes what creating an incident there takes. The IT
+    // technician is the exception: seeing DORA is enough to escalate, and gives no other write there.
+    await this.permissions.checkPermission(user.id, 'dora', user.role === 'TECNICO_IT' ? 1 : 2);
     return this.service.escalateToDora(id, user.organizationId, user.id);
   }
 }

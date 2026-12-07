@@ -9,6 +9,38 @@ try { sgMail = require('@sendgrid/mail'); } catch {}
 export const escapeHtml = (s: string): string =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
+// Words of the email asking for documents, in the language of the person who asks.
+const AUDIT_REQUEST_WORDS = {
+  pt: {
+    subject: 'Pedido de documentação',
+    deadline: 'Prazo',
+    intro: (org: string, audit: string) => `<b>${org}</b> pede-lhe os documentos abaixo, no âmbito da auditoria <b>${audit}</b>:`,
+    reply: (name: string) => `Responda a este email para falar com ${name}.`,
+    footer: (org: string) => `iComply, em nome de ${org}`,
+  },
+  en: {
+    subject: 'Document request',
+    deadline: 'Deadline',
+    intro: (org: string, audit: string) => `<b>${org}</b> asks you for the documents below, for the audit <b>${audit}</b>:`,
+    reply: (name: string) => `Reply to this email to talk to ${name}.`,
+    footer: (org: string) => `iComply, on behalf of ${org}`,
+  },
+  es: {
+    subject: 'Solicitud de documentación',
+    deadline: 'Plazo',
+    intro: (org: string, audit: string) => `<b>${org}</b> le solicita los documentos siguientes, en el marco de la auditoría <b>${audit}</b>:`,
+    reply: (name: string) => `Responda a este correo para hablar con ${name}.`,
+    footer: (org: string) => `iComply, en nombre de ${org}`,
+  },
+  fr: {
+    subject: 'Demande de documents',
+    deadline: 'Échéance',
+    intro: (org: string, audit: string) => `<b>${org}</b> vous demande les documents ci-dessous, dans le cadre de l’audit <b>${audit}</b> :`,
+    reply: (name: string) => `Répondez à cet e-mail pour échanger avec ${name}.`,
+    footer: (org: string) => `iComply, au nom de ${org}`,
+  },
+};
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -263,6 +295,39 @@ export class MailService {
         <p style="color: #999; font-size: 12px;">iComply, em nome de ${escapeHtml(data.organizationName)}</p>
       </div>
     `);
+    return true;
+  }
+
+  /**
+   * Asks someone for documents on behalf of a person of the organisation, who gets the answer (reply-to).
+   * Returns false when there is no mail provider, so that nobody reads "sent" about an email that did not leave;
+   * throws when the provider refuses it.
+   */
+  async sendAuditDocumentRequest(
+    to: string,
+    data: {
+      language?: string; auditTitle: string; organizationName: string; requesterName: string; requesterEmail: string;
+      documents: string; deadline: Date | null;
+    },
+  ): Promise<boolean> {
+    if (this.mode === 'stub') {
+      this.logger.warn(`[EMAIL STUB — NOT SENT] audit document request to: ${to} | Audit: ${data.auditTitle}`);
+      return false;
+    }
+    const words = AUDIT_REQUEST_WORDS[data.language as keyof typeof AUDIT_REQUEST_WORDS] ?? AUDIT_REQUEST_WORDS.pt;
+    const docs = escapeHtml(data.documents).replace(/\n/g, '<br>');
+    const due = data.deadline ? `<p>${words.deadline}: <b>${data.deadline.toISOString().slice(0, 10)}</b></p>` : '';
+    await this.send(to, `${words.subject}: ${data.auditTitle.slice(0, 120)}`, `
+      <div style="font-family: Montserrat, Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #1a56db;">${words.subject}</h2>
+        <p>${words.intro(escapeHtml(data.organizationName), escapeHtml(data.auditTitle))}</p>
+        <blockquote style="margin:16px 0;padding:8px 16px;border-left:3px solid #1a56db;color:#333;background:#f6f8fc">${docs}</blockquote>
+        ${due}
+        <p style="color: #666; font-size: 13px;">${words.reply(escapeHtml(data.requesterName))}</p>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+        <p style="color: #999; font-size: 12px;">${words.footer(escapeHtml(data.organizationName))}</p>
+      </div>
+    `, { replyTo: data.requesterEmail });
     return true;
   }
 

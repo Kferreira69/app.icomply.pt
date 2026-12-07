@@ -5,6 +5,7 @@ import { CreateAuditDto } from './dto/create-audit.dto';
 import { CreateFindingDto } from './dto/create-finding.dto';
 import { AuditStatus, FindingSeverity } from '../generated/prisma/client';
 import { date, oneOf, required, text } from '../common/utils/input';
+import { MailService } from '../common/mail/mail.service';
 
 const AUDIT_TYPES = ['INTERNAL', 'EXTERNAL', 'CERTIFICATION', 'SURVEILLANCE'] as const;
 const AUDIT_STATUSES = ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
@@ -32,7 +33,64 @@ const assertPeriod = (start?: Date | string | null, end?: Date | string | null) 
 export class AuditsService {
   private readonly logger = new Logger(AuditsService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private mail: MailService) {}
+
+  /**
+   * Asks someone for documents by email and keeps the request on the audit. The record is written first and
+   * says what happened: SENT, NOT_SENT (no mail service here) or FAILED (the provider refused it).
+   */
+  async requestDocuments(auditId: string, dto: any, organizationId: string, userId: string) {
+    const audit = await this.prisma.audit.findFirst({ where: { id: auditId, organizationId }, select: { id: true, title: true } });
+    if (!audit) throw new NotFoundException('Audit not found');
+
+    const recipientEmail = required(dto?.recipient, 'Email do destinatário', 254).toLowerCase();
+    if (!/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(recipientEmail)) {
+      throw new BadRequestException('Indique um email válido para o destinatário');
+    }
+    const documents = required(dto?.documents, 'Documentos pedidos', 2000);
+    const deadline = date(dto?.deadline, 'Prazo');
+    if (deadline && deadline < new Date(new Date().toDateString())) {
+      throw new BadRequestException('O prazo não pode ser anterior a hoje');
+    }
+    const language = ['pt', 'en', 'es', 'fr'].includes(dto?.language) ? dto.language : 'pt';
+
+    const [user, organization] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, email: true } }),
+      this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
+    ]);
+    const requesterName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || '';
+
+    const record = await this.prisma.auditDocumentRequest.create({
+      data: { auditId, requestedById: userId, requestedByName: requesterName, recipientEmail, documents, deadline },
+    });
+
+    let status: 'SENT' | 'NOT_SENT' | 'FAILED' = 'FAILED';
+    let error: string | null = null;
+    try {
+      const sent = await this.mail.sendAuditDocumentRequest(recipientEmail, {
+        language, auditTitle: audit.title, organizationName: organization?.name ?? '',
+        requesterName, requesterEmail: user?.email ?? '', documents, deadline,
+      });
+      status = sent ? 'SENT' : 'NOT_SENT';
+    } catch (err: any) {
+      error = String(err?.message ?? err).slice(0, 300);
+      this.logger.warn(`Document request ${record.id} not sent: ${error}`);
+    }
+    return this.prisma.auditDocumentRequest.update({
+      where: { id: record.id },
+      data: { status, error, sentAt: status === 'SENT' ? new Date() : null },
+    });
+  }
+
+  async listDocumentRequests(auditId: string, organizationId: string) {
+    const audit = await this.prisma.audit.findFirst({ where: { id: auditId, organizationId }, select: { id: true } });
+    if (!audit) throw new NotFoundException('Audit not found');
+    return this.prisma.auditDocumentRequest.findMany({
+      where: { auditId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
 
   async create(dto: CreateAuditDto, organizationId: string) {
     assertPeriod(dto.startDate, dto.endDate);
