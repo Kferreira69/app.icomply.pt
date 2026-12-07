@@ -225,7 +225,8 @@ function DeviceCard({ device, onRevoke }: { device: DeviceAgent; onRevoke: (id: 
             <CheckBadge label="SSH Root"    value={device.sshRootLoginDisabled} />
             <CheckBadge label={t('checkFirewall')} value={device.firewallActive} />
             <CheckBadge label={t('checkOsCurrent')} value={device.osUpToDate} />
-            <CheckBadge label={t('checkPatches', { count: String(device.pendingPatches ?? '?') })} value={(device.pendingPatches ?? 0) === 0} />
+            {/* the agent sends -1 when it could not count them */}
+            <CheckBadge label={t('checkPatches', { count: (device.pendingPatches ?? -1) < 0 ? '?' : String(device.pendingPatches) })} value={device.pendingPatches === 0} />
           </>
         ) : (
           <>

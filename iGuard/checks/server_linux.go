@@ -86,7 +86,7 @@ func checkPendingPatches() int {
 		return count
 	}
 
-	return 0
+	return -1 // no known package manager: unknown, not "nothing pending"
 }
 
 // checkOpenPorts returns a list of open listening TCP ports.

@@ -145,7 +145,7 @@ func (r ComplianceReport) PrintTable() {
 			fwVal = pass(*r.FirewallActive)
 		}
 		patchVal := "UNKNOWN"
-		if r.PendingPatches != nil {
+		if r.PendingPatches != nil && *r.PendingPatches >= 0 {
 			if *r.PendingPatches == 0 {
 				patchVal = "PASS (0 pending)"
 			} else {
