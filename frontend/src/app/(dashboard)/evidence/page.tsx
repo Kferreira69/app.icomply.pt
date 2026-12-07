@@ -247,7 +247,7 @@ export default function EvidencePage() {
           onAction={canWrite ? () => setShowUpload(true) : undefined}
         />
       ) : (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-x-auto">
+        <div className="relative bg-white rounded-xl border border-gray-100 shadow-sm overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
