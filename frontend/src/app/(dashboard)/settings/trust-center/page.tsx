@@ -149,7 +149,7 @@ export default function TrustCenterSettingsPage() {
 
       {/* Enable / disable */}
       <div className="bg-white border rounded-xl p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="font-semibold text-gray-900">{t('statusTitle')}</h2>
             <p className="text-sm text-gray-500 mt-0.5">
@@ -167,7 +167,7 @@ export default function TrustCenterSettingsPage() {
             disabled={!canEdit || (!licensed && !storedPublicWithoutAddon)}
             onClick={() => change({ isPublic: !form.isPublic })}
             className={cn(
-              'relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed',
+              'relative inline-flex h-7 w-12 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed',
               switchedOn ? 'bg-blue-600' : 'bg-gray-200',
             )}
           >

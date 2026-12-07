@@ -51,6 +51,7 @@ const FRAMEWORK_COLORS: Record<string, string> = {
 
 export default function TrustCenterPage() {
   const t = useTranslations('trustCenter.public');
+  const tSector = useTranslations('orgPage.industry');
   const dateLocale = intlLocale(useLocale());
   const { slug } = useParams<{ slug: string }>();
   const [data, setData] = useState<any>(null);
@@ -123,7 +124,7 @@ export default function TrustCenterPage() {
               <h1 className="text-3xl font-bold">{settings.customTitle || org.name}</h1>
               <p className="text-white/70 mt-0.5 flex items-center gap-1.5">
                 <Globe className="w-3.5 h-3.5" />
-                {org.industry || t('organisation')} · {org.country}
+                {org.industry ? (tSector.has(org.industry) ? tSector(org.industry) : org.industry) : t('organisation')} · {org.country}
               </p>
             </div>
           </div>

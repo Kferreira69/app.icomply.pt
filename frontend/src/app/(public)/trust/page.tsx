@@ -341,6 +341,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
   const slug = resolvedSearchParams?.org ?? '';
   const { t, locale } = await serverTranslator('trustCenter.public');
   const dateLocale = intlLocale(locale);
+  const { t: tSector } = await serverTranslator('orgPage.industry');
   const result = slug ? await fetchTrustData(slug, locale) : null;
   if (result && 'error' in result) return <TrustProblem error={result.error} t={t} />;
 
@@ -405,7 +406,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
                 <h1 className="text-3xl font-extrabold text-white leading-tight">{title}</h1>
                 <p className="text-white/70 text-sm mt-0.5">
                   {t('name')}
-                  {org.industry && ` · ${org.industry}`}
+                  {org.industry && ` · ${tSector.has(org.industry) ? tSector(org.industry) : org.industry}`}
                   {org.country && ` · ${org.country}`}
                 </p>
               </div>
