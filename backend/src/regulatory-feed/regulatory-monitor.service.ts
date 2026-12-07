@@ -11,6 +11,7 @@ import { toItem } from './classify';
 import { parseFeed } from './feed-parser';
 import { FeedSource, REGULATORY_ADDON_KEY, SOURCES, sourceLabel } from './sources';
 import { itemsFor, watchOf } from './watch';
+import { emailChannel } from '../notifications/delivery';
 
 const TIMEOUT_MS = 25_000;
 const MAX_BYTES = 5_000_000;
@@ -155,7 +156,7 @@ export class RegulatoryMonitorService {
         if (!(await this.licensing.hasActiveAddon(row.organizationId, REGULATORY_ADDON_KEY))) continue;
         const org = await this.db.organization.findUnique({
           where: { id: row.organizationId },
-          select: { isActive: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true, email: true } } },
+          select: { isActive: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true, email: true, notificationSettings: true } } },
         });
         if (!org?.isActive || !org.users.length) continue;
 
@@ -172,10 +173,14 @@ export class RegulatoryMonitorService {
           ? '1 publicação nova nos temas que acompanha'
           : `${items.length} publicações novas nos temas que acompanha`;
         for (const person of org.users) {
+          const channel = emailChannel(person.notificationSettings);
           await this.db.notification.create({
-            data: { organizationId: row.organizationId, userId: person.id, type: 'SYSTEM', title, message, entityType: 'RegulatoryFeed' },
+            data: {
+              organizationId: row.organizationId, userId: person.id, type: 'SYSTEM', title, message, entityType: 'RegulatoryFeed',
+              ...(channel === 'later' && person.email && { emailPending: true }),
+            },
           });
-          if (person.email) {
+          if (person.email && channel === 'now') {
             await this.mail.sendTicketEmail(person.email, `${title} — iComply`, {
               heading: message,
               facts: items.slice(0, 15).map((i): [string, string] => [sourceLabel(i.source), i.title]),

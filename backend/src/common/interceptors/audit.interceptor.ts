@@ -18,9 +18,9 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Routes that should NOT generate database audit entries. The whistleblowing submission is one: the entry would
-// keep the reporter's IP address and browser next to the time of the report (Lei 93/2021: anonymity).
-const SKIP_PATHS = ['/auth/', '/health', '/whistleblow/submit/'];
+// Routes that should NOT generate database audit entries. The public whistleblowing routes are among them: the entry
+// would keep the reporter's IP address and browser next to the time of the report (Lei 93/2021: anonymity).
+const SKIP_PATHS = ['/auth/', '/health', '/whistleblow/submit/', '/whistleblow/status/'];
 
 // Map HTTP method → audit action verb
 function methodToAction(method: string): string {

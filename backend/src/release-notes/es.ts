@@ -2,6 +2,32 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.62': {
+    title: "Notificaciones, DORA, Gobernanza, complementos y accesos reforzados",
+    items: [[
+      "El envío de notificaciones respeta las preferencias de cada persona: canal, tipos y frecuencia (inmediata, resumen diario o semanal).",
+      "En la Monitorización Regulatoria, el archivo de una entrada queda guardado para toda la organización.",
+    ], [
+      "La puntuación DORA solo descuenta los incidentes mayores todavía abiertos o en investigación; los resueltos y cerrados dejan de reducirla.",
+      "En móvil y tableta, las páginas de Evidencias, Portal de Auditoría, Ajustes y Facturación dejan de quedar cortadas.",
+      "Eliminar un proveedor del registro DORA o un webhook ahora pide confirmación.",
+      "Entrar con verificación en dos pasos cuenta como un solo intento, y la pantalla de Seguridad explica por qué se rechazó un código.",
+    ], [
+      "En DORA, los perfiles de solo lectura abren incidentes, pruebas y proveedores con Ver, sin botones que el sistema rechazaría.",
+      "En la Biblioteca y la Matriz de controles, un fallo de carga ya no parece una lista sin controles y puede volver a intentarlo.",
+      "La invitación al auditor, la solicitud pública de derechos RGPD y el cuestionario a proveedores solo indican que el correo se envió cuando salió.",
+      "Quien no tiene permiso de auditorías ve la pantalla de acceso restringido en el Portal de Auditoría, en lugar de una lista vacía.",
+      "En las solicitudes RGPD y en los proveedores, los campos y fechas que borre quedan guardados, y el contador de solicitudes RGPD vuelve a aparecer.",
+      "Los avisos de vulnerabilidades y de monitorización abren su lista, y los filtros ISO 27001 y SOC 2 de la monitorización, que nunca encontraban nada, se han retirado.",
+      "Solo un borrador de política puede enviarse a revisión, y un borrador queda sin aprobador.",
+      "La pantalla y la ayuda indican que el inicio de sesión único (SSO) todavía no está disponible.",
+      "La página de resumen del Trust Center refleja los cambios de inmediato, también cuando deja de ser pública.",
+    ], [
+      "Cada código de verificación en dos pasos sirve una sola vez.",
+      "La documentación técnica de la API pide una sesión iniciada, y cada perfil recibe solo los datos de licencia y de proyectos que necesita.",
+      "Refuerzos de privacidad en el Canal de Denuncias.",
+    ]],
+  },
   '2026.12.61': {
     title: "ISO 27701: registros guardados en la plataforma",
     items: [[

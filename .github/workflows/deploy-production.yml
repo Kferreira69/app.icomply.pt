@@ -10,6 +10,9 @@ concurrency:
   group: deploy-production
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # ──────────────────────────────────────────────────────────────
   # Tests — run before build to catch regressions early
@@ -111,6 +114,9 @@ jobs:
     name: Deploy to app.icomply.pt
     runs-on: ubuntu-latest
     needs: [test, build-and-push]
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Setup SSH

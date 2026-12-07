@@ -882,7 +882,7 @@ function AnalysisTab({ reports, dash, onUpdate }: {
                       {/* Resolution notes (internal, not shown to reporter) */}
                       <div>
                         <label className="block text-xs text-gray-500 mb-1 font-medium">
-                          {t('analysis.resolutionNotes')} <span className="text-gray-400 font-normal">{t('analysis.adminsOnly')}</span>
+                          {t('analysis.resolutionNotes')} <span className="text-gray-400 font-normal">{t('analysis.notesAudience')}</span>
                         </label>
                         <textarea
                           rows={3}

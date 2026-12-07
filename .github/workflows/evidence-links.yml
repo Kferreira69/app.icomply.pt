@@ -23,6 +23,9 @@ concurrency:
   group: evidence-links
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   run:
     name: Evidence links

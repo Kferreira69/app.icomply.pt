@@ -211,7 +211,7 @@ export default function WebhooksPage() {
                       className="p-1.5 hover:bg-gray-50 rounded-lg text-gray-400 hover:text-gray-700">
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
-                    <button onClick={() => removeMutation.mutate(wh.id)}
+                    <button onClick={() => { if (confirm(t('confirmRemove'))) removeMutation.mutate(wh.id); }}
                       title={t('remove')} aria-label={t('remove')}
                       className="p-1.5 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500">
                       <Trash2 className="w-3.5 h-3.5" />

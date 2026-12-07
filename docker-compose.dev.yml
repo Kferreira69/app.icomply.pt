@@ -124,6 +124,7 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-dev@icomply.pt}
       ENABLE_SWAGGER: 'true'
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       ENABLE_AUDIT_LOG: 'true'
       # ── Optional integrations. Empty = disabled; real values go in the server env file, never here. ──
       CORS_ORIGINS: ${CORS_ORIGINS:-}

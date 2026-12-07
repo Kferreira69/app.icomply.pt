@@ -128,7 +128,7 @@ export default function AuditorPortalPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 bg-white rounded-2xl border border-gray-100 shadow-sm p-1">
+        <div className="flex gap-1 bg-white rounded-2xl border border-gray-100 shadow-sm p-1 overflow-x-auto">
           {tabs.map(tab => (
             <button key={tab.key} onClick={() => setActiveTab(tab.key as any)}
               className={cn('flex-1 py-2.5 px-3 rounded-xl text-sm font-medium transition-colors', activeTab === tab.key ? 'bg-blue-600 text-white' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50')}>
@@ -140,7 +140,7 @@ export default function AuditorPortalPage() {
         {downloadFailed && <p role="alert" className="text-sm text-red-600">{tc('downloadFailed')}</p>}
 
         {/* Content */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
           {activeTab === 'evidence' && (
             <table className="w-full">
               <thead><tr className="bg-gray-50 border-b"><th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('col.title')}</th><th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('col.status')}</th><th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('col.date')}</th><th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">{t('col.action')}</th></tr></thead>

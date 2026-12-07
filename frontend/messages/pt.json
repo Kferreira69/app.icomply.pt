@@ -1534,6 +1534,7 @@
       "empty": "Sem fornecedores registados",
       "emptyHint": "Adicione os fornecedores de serviços ICT de terceiros",
       "addFirst": "Adicionar primeiro fornecedor",
+      "deleteConfirm": "Eliminar o prestador «{name}» do registo? Não é possível anular.",
       "colProvider": "Fornecedor",
       "colType": "Tipo",
       "colCountry": "País",
@@ -2826,7 +2827,7 @@
       "owner": "Responsável:",
       "noOwner": "Sem responsável atribuído",
       "resolutionNotes": "Notas de Resolução",
-      "adminsOnly": "(apenas administradores)",
+      "notesAudience": "(visíveis a quem tem acesso ao canal, não ao denunciante)",
       "notesPlaceholder": "Adicionar notas internas sobre o progresso da investigação...",
       "saveChanges": "Guardar Alterações"
     },
@@ -6447,6 +6448,7 @@
     "copySecret": "Copiar o secret",
     "edit": "Editar",
     "remove": "Eliminar",
+    "confirmRemove": "Eliminar este webhook? Deixa de receber eventos e não pode ser recuperado.",
     "recentDeliveries": "Entregas recentes",
     "attempts": "{count} tentativas",
     "nextAttempt": "nova tentativa: {date}",
@@ -6498,22 +6500,10 @@
     "noDpa": "sem DPA registado"
   },
   "ssoPage": {
-    "genericSaml": "SAML 2.0 (Genérico)",
-    "anySaml": "Qualquer IdP SAML 2.0",
-    "anyOidc": "Qualquer IdP OpenID Connect",
-    "subtitle": "Configure o login centralizado com o seu Identity Provider",
-    "activeBadge": "Ativo — {provider}",
-    "selectProvider": "Selecionar Identity Provider",
-    "configuration": "Configuração",
-    "alreadySaved": "Já guardado ({clientId}). Deixe em branco para manter.",
-    "domain": "Domínio",
-    "domainPlaceholder": "empresa.com",
-    "metadata": "Metadata URL ou XML",
-    "test": "Testar ligação",
-    "enable": "Ativar SSO",
-    "disable": "Desativar",
-    "redirectNote": "<strong>Redirect URL</strong> para configurar no seu IdP:",
-    "replaces": "O SSO substitui o login por email/password — os utilizadores são redirecionados para o seu IdP."
+    "unavailableTitle": "O início de sessão com SSO ainda não está disponível",
+    "unavailableBody": "Os utilizadores entram com email e palavra-passe e podem ligar a autenticação de dois fatores em Segurança. Quando o SSO estiver disponível, anunciamos nas Novidades.",
+    "savedNotUsed": "Existe uma configuração de SSO guardada. Não é usada no início de sessão.",
+    "disable": "Desativar"
   },
   "rolesPage": {
     "module": {
@@ -6661,7 +6651,7 @@
     "immediately": "Imediatamente",
     "immediatelyDesc": "Assim que ocorre",
     "daily": "Resumo diário",
-    "dailyDesc": "Uma vez por dia",
+    "dailyDesc": "Uma vez por dia, às 09:30 (hora de Lisboa)",
     "weekly": "Resumo semanal",
     "weeklyDesc": "Uma vez por semana",
     "typesTitle": "Tipos de Notificação",
@@ -7844,6 +7834,7 @@
     "copyLink": "Copiar link",
     "resendInvite": "Reenviar email de convite",
     "inviteResent": "Convite reenviado!",
+    "inviteNotSent": "O email não foi enviado. O acesso está ativo: use «Copiar link» e envie a ligação ao auditor.",
     "pendingRequests": "{count, plural, one {# pedido por responder} other {# pedidos por responder}}",
     "newTitle": "Criar Acesso de Auditor",
     "auditorName": "Nome do auditor *",
@@ -8183,6 +8174,7 @@
     "gapCount": "{count} gap(s)",
     "fieldTitle": "Título *",
     "loadFailed": "Não foi possível carregar os dados.",
+    "tryAgain": "Tentar novamente",
     "gapsNoControls": "Ainda não há controlos para analisar",
     "gapsNoControlsDesc": "Adicione primeiro os controlos na biblioteca."
   },

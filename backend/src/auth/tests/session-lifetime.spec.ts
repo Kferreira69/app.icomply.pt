@@ -26,7 +26,7 @@ const setup = () => {
   };
   const service = new AuthService(prisma as any, jwt, config as any, {} as any, blacklist as any);
   jest.spyOn(service as any, 'verifyPassword').mockResolvedValue(true);
-  return { service, jwt, blacklist, controller: new AuthController(service) };
+  return { service, jwt, blacklist, controller: new AuthController(service, {} as any) };
 };
 
 const credentials = { email: 'a@example.com', password: 'correct-password' };

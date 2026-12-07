@@ -6,6 +6,7 @@ import { escapeHtml, MailService } from '../common/mail/mail.service';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { NotificationType } from '../generated/prisma/client';
 import { NotificationSettingsDto } from './dto/preferences.dto';
+import { emailChannel, readSettings, summaryDue } from './delivery';
 
 interface CreateNotificationDto {
   organizationId: string;
@@ -35,12 +36,12 @@ const PREFERENCE_DEFAULTS: Array<{ type: string; email: boolean }> = [
   { type: 'REPORT_READY', email: true },
 ];
 
-const DEFAULT_SETTINGS: NotificationSettingsDto = {
-  emailEnabled: true,
-  frequency: 'immediately',
-  days: ['mon'],
-  time: '09:00',
-};
+// An alert still waiting after this long is no longer news.
+const PENDING_MAX_DAYS = 14;
+// Lines written in one summary; the rest is counted.
+const SUMMARY_LINES = 50;
+
+const asHtml = (text: string) => escapeHtml(text ?? '').replace(/\n/g, '<br>');
 
 @Injectable()
 export class NotificationsService {
@@ -54,7 +55,20 @@ export class NotificationsService {
 
   // ── Create ────────────────────────────────────────────────
 
+  /**
+   * The recipient's choices decide what happens. `sendEmail` is what applies to a type they never chose.
+   * The record is always written, even when hidden from them: the daily checks rely on it not to repeat.
+   */
   async create(dto: CreateNotificationDto) {
+    const [user, choice] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: dto.userId }, select: { email: true, notificationSettings: true } }),
+      this.prisma.notificationPreference.findUnique({
+        where: { userId_type: { userId: dto.userId, type: dto.type } },
+      }),
+    ]);
+    const wantsEmail = choice?.email ?? dto.sendEmail ?? false;
+    const channel = wantsEmail && user?.email ? emailChannel(user.notificationSettings) : 'off';
+
     const notification = await this.prisma.notification.create({
       data: {
         organizationId: dto.organizationId,
@@ -64,22 +78,102 @@ export class NotificationsService {
         message: dto.message,
         entityType: dto.entityType,
         entityId: dto.entityId,
+        inApp: choice?.inApp ?? true,
+        emailPending: channel === 'later',
       },
     });
 
-    if (dto.sendEmail) {
-      const user = await this.prisma.user.findUnique({ where: { id: dto.userId } });
-      if (user) {
+    if (channel === 'now') {
+      try {
         // The message is plain text that may carry what people typed (titles, names): the email is HTML.
-        await this.mail.sendNotification(user.email, dto.title, escapeHtml(dto.message ?? '').replace(/\n/g, '<br>'));
+        await this.mail.sendNotification(user!.email, dto.title, asHtml(dto.message));
         await this.prisma.notification.update({
           where: { id: notification.id },
           data: { emailSent: true },
         });
+      } catch (e: any) {
+        // The notification exists: what caused it must not fail because of the mail server.
+        this.logger.warn(`Notification email failed: ${e?.message}`);
       }
     }
 
     return notification;
+  }
+
+  // ── Daily and weekly summaries ────────────────────────────
+
+  @Cron('*/15 * * * *')
+  async sendPendingEmails(now: Date = new Date()) {
+    const at = now instanceof Date ? now : new Date();
+    const pending = await this.prisma.notification.findMany({
+      where: { emailPending: true },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true, userId: true, type: true, title: true, message: true, createdAt: true,
+        user: { select: { email: true, status: true, notificationSettings: true } },
+      },
+    });
+
+    const byUser = new Map<string, typeof pending>();
+    for (const row of pending) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row]);
+
+    let sent = 0;
+    for (const [userId, rows] of byUser) {
+      try {
+        sent += await this.sendSummary(userId, rows, at);
+      } catch (e: any) {
+        this.logger.error(`Notification summary failed for user ${userId}: ${e?.message}`);
+      }
+    }
+    return sent;
+  }
+
+  private async sendSummary(
+    userId: string,
+    rows: Array<{
+      id: string; type: NotificationType; title: string; message: string; createdAt: Date;
+      user: { email: string; status: string; notificationSettings: unknown };
+    }>,
+    at: Date,
+  ): Promise<number> {
+    const { email, status, notificationSettings } = rows[0].user;
+    // Choices may have changed while the alerts were waiting.
+    const refused = new Set(
+      (await this.prisma.notificationPreference.findMany({ where: { userId, email: false } })).map((p) => p.type),
+    );
+    const nobody =
+      !email || status === 'SUSPENDED' || status === 'DELETED' || !readSettings(notificationSettings).emailEnabled;
+    const oldest = at.getTime() - PENDING_MAX_DAYS * 86400000;
+    const unwanted = rows.filter((r) => nobody || refused.has(r.type) || r.createdAt.getTime() < oldest);
+    if (unwanted.length) {
+      await this.prisma.notification.updateMany({
+        where: { id: { in: unwanted.map((r) => r.id) } },
+        data: { emailPending: false },
+      });
+    }
+
+    const due = rows.filter((r) => !unwanted.includes(r) && summaryDue(notificationSettings, r.createdAt, at));
+    if (!due.length) return 0;
+
+    const ids = due.map((r) => r.id);
+    // Taken before sending, so that a second run does not send them again.
+    const taken = await this.prisma.notification.updateMany({
+      where: { id: { in: ids }, emailPending: true },
+      data: { emailPending: false },
+    });
+    if (!taken.count) return 0;
+
+    const lines = due.slice(0, SUMMARY_LINES).map((r) => `<strong>${escapeHtml(r.title)}</strong><br>${asHtml(r.message)}`);
+    if (due.length > SUMMARY_LINES) lines.push(`E mais ${due.length - SUMMARY_LINES} na plataforma.`);
+    const title = due.length === 1 ? due[0].title : `Resumo de notificações (${due.length})`;
+    try {
+      await this.mail.sendNotification(email, title, lines.join('<br><br>'));
+    } catch (e) {
+      await this.prisma.notification.updateMany({ where: { id: { in: ids } }, data: { emailPending: true } });
+      throw e;
+    }
+    await this.prisma.notification.updateMany({ where: { id: { in: ids } }, data: { emailSent: true } });
+    return 1;
   }
 
   // ── Read ──────────────────────────────────────────────────
@@ -93,7 +187,7 @@ export class NotificationsService {
     category?: NotificationCategory,
   ) {
     const skip = (page - 1) * limit;
-    const mine = { userId, organizationId };
+    const mine = { userId, organizationId, inApp: true };
     const where: any = { ...mine };
     if (unreadOnly) where.read = false;
     if (category) where.type = { in: CATEGORY_TYPES[category] };
@@ -114,7 +208,7 @@ export class NotificationsService {
   }
 
   async getUnreadCount(userId: string, organizationId: string): Promise<number> {
-    return this.prisma.notification.count({ where: { userId, organizationId, read: false } });
+    return this.prisma.notification.count({ where: { userId, organizationId, inApp: true, read: false } });
   }
 
   // ── Mark read ─────────────────────────────────────────────
@@ -167,7 +261,7 @@ export class NotificationsService {
       where: { id: userId },
       select: { notificationSettings: true },
     });
-    return { ...DEFAULT_SETTINGS, ...((user?.notificationSettings as object | null) ?? {}) };
+    return readSettings(user?.notificationSettings);
   }
 
   async updateSettings(userId: string, dto: NotificationSettingsDto): Promise<NotificationSettingsDto> {
@@ -188,7 +282,11 @@ export class NotificationsService {
       // Get all active organizations
       const orgs = await this.prisma.organization.findMany({
         where: { isActive: true },
-        select: { id: true, name: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { email: true, firstName: true } } },
+        select: {
+          id: true,
+          name: true,
+          users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { email: true, firstName: true, notificationSettings: true } },
+        },
       });
 
       for (const org of orgs) {
@@ -203,7 +301,7 @@ export class NotificationsService {
         if (!hasIssues) continue;
 
         for (const admin of org.users) {
-          if (!admin.email) continue;
+          if (!admin.email || !readSettings(admin.notificationSettings).emailEnabled) continue;
           await this.mail.sendWeeklyDigest(admin.email, admin.firstName, org.name, {
             overdueTasks, highRisks, openCapas, expiringEvidence,
           }).catch(e => this.logger.warn(`Weekly digest failed for ${admin.email}: ${e.message}`));

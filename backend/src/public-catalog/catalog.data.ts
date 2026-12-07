@@ -203,7 +203,7 @@ export const CATALOG_PLATFORM_FEATURES: string[] = [
   'Riscos, tarefas, evidências e relatórios partilhados por todos os domínios',
   'Relatórios em PDF, Excel e JSON em português, inglês, espanhol e francês: conformidade, riscos, tarefas, evidências, normas e SoA, fornecedores, políticas, RGPD, incidentes e auditorias; Board Pack em PDF com aprovação registada na aplicação',
   'Add-on Advanced Reporting: painel executivo, auditorias, constatações e CAPA consolidados, relatórios à medida, evolução face ao período anterior e envio do ficheiro em anexo; 59 €/mês (sem IVA)',
-  'Permissões por função e por módulo, 2FA e SSO',
+  'Permissões por função e por módulo e autenticação de dois fatores (2FA)',
   'Portal de confiança (Trust Center) público',
   'Assistente de IA ao lado de qualquer página, com a possibilidade de usar a chave de IA da própria organização (Anthropic ou OpenAI)',
   'Add-on AI Copilot: 99 €/mês; 49 €/mês com a chave de IA da própria organização (valores sem IVA)',

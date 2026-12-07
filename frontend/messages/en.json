@@ -1534,6 +1534,7 @@
       "empty": "No providers registered",
       "emptyHint": "Add your third-party ICT service providers",
       "addFirst": "Add first provider",
+      "deleteConfirm": "Delete the provider \"{name}\" from the register? This cannot be undone.",
       "colProvider": "Provider",
       "colType": "Type",
       "colCountry": "Country",
@@ -2826,7 +2827,7 @@
       "owner": "Owner:",
       "noOwner": "No owner assigned",
       "resolutionNotes": "Resolution notes",
-      "adminsOnly": "(administrators only)",
+      "notesAudience": "(visible to those with access to the channel, not to the reporter)",
       "notesPlaceholder": "Add internal notes on the progress of the investigation...",
       "saveChanges": "Save changes"
     },
@@ -6447,6 +6448,7 @@
     "copySecret": "Copy the secret",
     "edit": "Edit",
     "remove": "Delete",
+    "confirmRemove": "Delete this webhook? It will stop receiving events and cannot be recovered.",
     "recentDeliveries": "Recent deliveries",
     "attempts": "{count} attempts",
     "nextAttempt": "next attempt: {date}",
@@ -6498,22 +6500,10 @@
     "noDpa": "no DPA recorded"
   },
   "ssoPage": {
-    "genericSaml": "SAML 2.0 (Generic)",
-    "anySaml": "Any SAML 2.0 IdP",
-    "anyOidc": "Any OpenID Connect IdP",
-    "subtitle": "Set up centralised sign-in with your Identity Provider",
-    "activeBadge": "Active — {provider}",
-    "selectProvider": "Select Identity Provider",
-    "configuration": "Configuration",
-    "alreadySaved": "Already saved ({clientId}). Leave blank to keep it.",
-    "domain": "Domain",
-    "domainPlaceholder": "company.com",
-    "metadata": "Metadata URL or XML",
-    "test": "Test connection",
-    "enable": "Enable SSO",
-    "disable": "Disable",
-    "redirectNote": "<strong>Redirect URL</strong> to configure in your IdP:",
-    "replaces": "SSO replaces email/password sign-in — users are redirected to your IdP."
+    "unavailableTitle": "Signing in with SSO is not available yet",
+    "unavailableBody": "Users sign in with email and password and can turn on two-factor authentication under Security. When SSO becomes available, we will announce it in What's new.",
+    "savedNotUsed": "There is a saved SSO configuration. It is not used to sign in.",
+    "disable": "Disable"
   },
   "rolesPage": {
     "module": {
@@ -6661,7 +6651,7 @@
     "immediately": "Immediately",
     "immediatelyDesc": "As soon as it happens",
     "daily": "Daily digest",
-    "dailyDesc": "Once a day",
+    "dailyDesc": "Once a day, at 09:30 (Lisbon time)",
     "weekly": "Weekly digest",
     "weeklyDesc": "Once a week",
     "typesTitle": "Notification types",
@@ -7844,6 +7834,7 @@
     "copyLink": "Copy link",
     "resendInvite": "Resend invitation email",
     "inviteResent": "Invitation resent!",
+    "inviteNotSent": "The email was not sent. The access is active: use “Copy link” and send the link to the auditor.",
     "pendingRequests": "{count, plural, one {# unanswered request} other {# unanswered requests}}",
     "newTitle": "Create Auditor Access",
     "auditorName": "Auditor name *",
@@ -8183,6 +8174,7 @@
     "gapCount": "{count, plural, one {# gap} other {# gaps}}",
     "fieldTitle": "Title *",
     "loadFailed": "The data could not be loaded.",
+    "tryAgain": "Try again",
     "gapsNoControls": "There are no controls to analyse yet",
     "gapsNoControlsDesc": "Add the controls to the library first."
   },

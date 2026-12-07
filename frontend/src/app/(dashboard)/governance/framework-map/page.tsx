@@ -27,8 +27,9 @@ export default function CoverageMatrixPage() {
   const [controls, setControls] = useState<any[]>([]);
   const [frameworkSummary, setFrameworkSummary] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
+  const load = () => {
     Promise.all([
       unifiedControlsApi.list({ limit: 200 }),
       unifiedControlsApi.coverageMatrix(),
@@ -37,9 +38,17 @@ export default function CoverageMatrixPage() {
         setControls(ctrlRes.data || []);
         setFrameworkSummary(Array.isArray(matrixRes.data) ? matrixRes.data : []);
       })
-      .catch(() => { setControls([]); setFrameworkSummary([]); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const retry = () => {
+    setLoading(true);
+    setFailed(false);
+    load();
+  };
 
   if (loading) {
     return (
@@ -55,6 +64,25 @@ export default function CoverageMatrixPage() {
     (c.frameworkMappings || []).forEach((m: string) => fwsInData.add(m.split(':')[0]));
   });
   const cols = FRAMEWORKS.filter(f => fwsInData.has(f));
+
+  // A failed request must not read as "there are no controls".
+  if (failed) {
+    return (
+      <div className="p-6">
+        <div className="flex items-center gap-2 mb-6">
+          <GitMerge className="w-6 h-6 text-rose-600" />
+          <h1 className="text-2xl font-bold text-gray-900">{t('matrixTitle')}</h1>
+        </div>
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <AlertTriangle className="w-12 h-12 text-red-500 mb-4" />
+          <p className="text-red-700 font-medium">{t('loadFailed')}</p>
+          <button onClick={retry} className="mt-3 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-xl transition-colors">
+            {t('tryAgain')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (controls.length === 0) {
     return (

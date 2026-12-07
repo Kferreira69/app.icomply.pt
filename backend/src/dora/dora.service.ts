@@ -141,6 +141,7 @@ export class DoraService {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const thirtyDaysAhead = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const stillOpen = { in: [DoraIncidentStatus.OPEN, DoraIncidentStatus.INVESTIGATING] };
 
     const [
       incidentsBySeverity,
@@ -152,6 +153,7 @@ export class DoraService {
       totalIncidents,
       openIncidents,
       majorIncidents,
+      openMajorIncidents,
     ] = await Promise.all([
       this.prisma.doraIncident.groupBy({
         by: ['severity'],
@@ -192,21 +194,25 @@ export class DoraService {
       }),
       this.prisma.doraIncident.count({ where: { organizationId } }),
       this.prisma.doraIncident.count({
-        where: { organizationId, status: { in: [DoraIncidentStatus.OPEN, DoraIncidentStatus.INVESTIGATING] } },
+        where: { organizationId, status: stillOpen },
       }),
       this.prisma.doraIncident.count({
         where: { organizationId, severity: DoraIncidentSeverity.MAJOR },
       }),
+      this.prisma.doraIncident.count({
+        where: { organizationId, severity: DoraIncidentSeverity.MAJOR, status: stillOpen },
+      }),
     ]);
 
-    // Simple DORA compliance score: reward completed tests, penalise major incidents.
+    // Simple DORA compliance score: reward completed tests, penalise major incidents still open
+    // (open or under investigation; a resolved or closed one no longer counts).
     // Both indicators are null when the organisation has nothing to base them on:
     // the page then says "no data" instead of showing a number that is not theirs.
     const completedTests = testsByStatus.find(s => s.status === 'COMPLETED')?._count ?? 0;
     const totalTests = testsByStatus.reduce((sum, s) => sum + s._count, 0);
     const penaltyPerMajor = 10;
     const complianceScore = totalTests === 0 ? null : Math.max(0, Math.min(100,
-      Math.round((completedTests / totalTests) * 100 - (majorIncidents * penaltyPerMajor)),
+      Math.round((completedTests / totalTests) * 100 - (openMajorIncidents * penaltyPerMajor)),
     ));
     // ICT risk index: higher is worse.
     const ictRiskScore = totalIncidents === 0 && totalTests === 0 ? null : Math.min(100,

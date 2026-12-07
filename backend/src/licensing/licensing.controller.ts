@@ -9,6 +9,7 @@ import { UserRole } from '../generated/prisma/client';
 import { LicensingService } from './licensing.service';
 import { LicenceAccessService } from './licence-access.service';
 import { StripePaymentsService } from './stripe/stripe-payments.service';
+import { addonsForCustomer, eventsForCustomer, licenceForCustomer } from './client-view';
 
 @UseGuards(JwtAuthGuard)
 @Controller('licensing')
@@ -29,18 +30,19 @@ export class LicensingController {
   // ── Self-service ─────────────────────────────────────────────
 
   @Get('my')
-  getMyLicense(@CurrentUser('organizationId') orgId: string) {
-    return this.svc.getByOrg(orgId);
+  async getMyLicense(@CurrentUser('organizationId') orgId: string, @CurrentUser('role') role: string) {
+    return licenceForCustomer(await this.svc.getByOrg(orgId), role);
   }
 
   @Get('my/addons')
-  getMyAddons(@CurrentUser('organizationId') orgId: string) {
-    return this.svc.listAddons(orgId);
+  async getMyAddons(@CurrentUser('organizationId') orgId: string, @CurrentUser('role') role: string) {
+    return addonsForCustomer(await this.svc.listAddons(orgId), role);
   }
 
   @Get('my/events')
-  getMyEvents(@CurrentUser('organizationId') orgId: string) {
-    return this.svc.getEvents(orgId);
+  @Roles(UserRole.ADMIN)
+  async getMyEvents(@CurrentUser('organizationId') orgId: string) {
+    return eventsForCustomer(await this.svc.getEvents(orgId));
   }
 
   @Get('my/feature-flags')
@@ -49,6 +51,7 @@ export class LicensingController {
   }
 
   @Get('my/billing-preview')
+  @Roles(UserRole.ADMIN)
   getMyBillingPreview(@CurrentUser('organizationId') orgId: string) {
     return this.svc.billingPreview(orgId);
   }
@@ -60,6 +63,7 @@ export class LicensingController {
   }
 
   @Get('my/payment')
+  @Roles(UserRole.ADMIN)
   getMyPaymentOptions(@CurrentUser('organizationId') orgId: string) {
     return this.payments.paymentOptions(orgId);
   }

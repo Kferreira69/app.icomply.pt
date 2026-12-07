@@ -171,11 +171,11 @@ export const VIDEOS: Video[] = [
   {
     id: 'v18',
     title: 'Gestão de Utilizadores, Papéis e Permissões',
-    description: 'Criar utilizadores, definir papéis (RBAC), gerir convites e configurar SSO.',
+    description: 'Criar utilizadores, definir papéis (RBAC), gerir convites.',
     duration: '8 min',
     category: 'Administração',
     level: 'Intermédio',
-    topics: ['RBAC', 'Convites', 'SSO'],
+    topics: ['RBAC', 'Convites'],
   },
   {
     id: 'v19',

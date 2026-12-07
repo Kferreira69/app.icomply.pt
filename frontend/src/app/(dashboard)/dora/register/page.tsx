@@ -6,10 +6,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { doraRegisterApi } from '@/lib/api';
 import {
   Database, Plus, Download, AlertTriangle, CheckCircle, Clock,
-  Loader2, Edit2, Trash2, ChevronRight, Building2, Globe, Shield,
+  Loader2, Edit2, Eye, Trash2, ChevronRight, Building2, Globe, Shield,
   X, Save,
 } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
+import { ModuleGuard } from '@/components/module-guard';
+import { usePermissions } from '@/hooks/use-permissions';
 
 const SERVICE_TYPES = ['ICT_SERVICES','CLOUD','SAAS','DATA_CENTER','NETWORK','SOFTWARE','OTHER'];
 const SUBST_LABELS: Record<string, string> = { EASY: 'registerPage.substitutability.EASY', MODERATE: 'registerPage.substitutability.MODERATE', DIFFICULT: 'registerPage.substitutability.DIFFICULT', IMPOSSIBLE: 'registerPage.substitutability.IMPOSSIBLE' };
@@ -17,7 +19,7 @@ const SUBST_COLORS: Record<string, string> = { EASY: 'text-green-600', MODERATE:
 
 const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all';
 
-function EntryModal({ entry, onClose }: { entry?: any; onClose: () => void }) {
+function EntryModal({ entry, readOnly, onClose }: { entry?: any; readOnly?: boolean; onClose: () => void }) {
   const tr = useTranslations('dora');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
@@ -40,14 +42,15 @@ function EntryModal({ entry, onClose }: { entry?: any; onClose: () => void }) {
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">{isEdit ? tr('registerPage.editProvider') : tr('registerPage.newProvider')}</h2>
+            <h2 className="text-lg font-bold text-gray-900">{readOnly ? tr('registerPage.colProvider') : isEdit ? tr('registerPage.editProvider') : tr('registerPage.newProvider')}</h2>
             <p className="text-xs text-gray-500">{tr('registerPage.articleLine')}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-xl"><X className="w-5 h-5 text-gray-500" /></button>
         </div>
         <div className="p-6 space-y-5">
+          <fieldset disabled={readOnly} className="min-w-0 space-y-5">
           {/* Critical badge */}
-          <div className={cn('flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all', form.isCritical ? 'border-red-400 bg-red-50' : 'border-gray-200 hover:border-gray-300')} onClick={() => s('isCritical', !form.isCritical)}>
+          <div className={cn('flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all', form.isCritical ? 'border-red-400 bg-red-50' : 'border-gray-200 hover:border-gray-300')} onClick={() => !readOnly && s('isCritical', !form.isCritical)}>
             <div className={cn('w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0', form.isCritical ? 'bg-red-500 border-red-500' : 'border-gray-400')}>
               {form.isCritical && <CheckCircle className="w-3.5 h-3.5 text-white" />}
             </div>
@@ -102,7 +105,7 @@ function EntryModal({ entry, onClose }: { entry?: any; onClose: () => void }) {
               {/* i18n-ignore */}
               <input className={inp} value={form.contractRef || ''} onChange={e => s('contractRef', e.target.value)} placeholder="CTR-2025-001" />
             </div>
-            <div className={cn('flex items-center gap-2 cursor-pointer p-3 rounded-xl border', form.concentrationRisk ? 'border-amber-400 bg-amber-50' : 'border-gray-200')} onClick={() => s('concentrationRisk', !form.concentrationRisk)}>
+            <div className={cn('flex items-center gap-2 cursor-pointer p-3 rounded-xl border', form.concentrationRisk ? 'border-amber-400 bg-amber-50' : 'border-gray-200')} onClick={() => !readOnly && s('concentrationRisk', !form.concentrationRisk)}>
               <div className={cn('w-5 h-5 rounded border-2', form.concentrationRisk ? 'bg-amber-500 border-amber-500' : 'border-gray-400')} />
               <div>
                 <p className="text-xs font-semibold text-gray-900">{tr('registerPage.concentrationRisk')}</p>
@@ -114,14 +117,15 @@ function EntryModal({ entry, onClose }: { entry?: any; onClose: () => void }) {
               <textarea className={inp + ' resize-none'} rows={2} value={form.exitStrategy || ''} onChange={e => s('exitStrategy', e.target.value)} placeholder={tr('registerPage.exitStrategyPlaceholder')} />
             </div>
           </div>
+          </fieldset>
 
           <div className="flex gap-3 pt-2">
-            <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 font-medium">{tCommon('cancel')}</button>
-            <button onClick={() => mutation.mutate(form)} disabled={!form.providerName || mutation.isPending}
+            <button onClick={onClose} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-gray-50 font-medium">{readOnly ? tCommon('close') : tCommon('cancel')}</button>
+            {!readOnly && <button onClick={() => mutation.mutate(form)} disabled={!form.providerName || mutation.isPending}
               className="flex-1 flex items-center justify-center gap-2 bg-blue-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 disabled:opacity-50 transition-colors">
               {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               {isEdit ? tr('registerPage.saveChanges') : tr('registerPage.addProvider')}
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -130,9 +134,19 @@ function EntryModal({ entry, onClose }: { entry?: any; onClose: () => void }) {
 }
 
 export default function DoraRegisterPage() {
+  return (
+    <ModuleGuard moduleKey="dora">
+      <DoraRegister />
+    </ModuleGuard>
+  );
+}
+
+function DoraRegister() {
   const t = useTranslations('dora');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
+  // Read-only roles see the register but are offered nothing the server would refuse.
+  const canWrite = usePermissions().can('dora', 2);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [filter, setFilter] = useState<'ALL' | 'CRITICAL' | 'EXPIRING'>('ALL');
@@ -183,9 +197,11 @@ export default function DoraRegisterPage() {
             <button onClick={exportCsv} className="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-xl text-sm font-medium transition-colors">
               <Download className="w-4 h-4" /> {t('registerPage.exportCsv')}
             </button>
-            <button onClick={() => { setEditing(null); setShowForm(true); }} className="flex items-center gap-2 bg-white text-blue-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-blue-50 transition-colors">
-              <Plus className="w-4 h-4" /> {tCommon('add')}
-            </button>
+            {canWrite && (
+              <button onClick={() => { setEditing(null); setShowForm(true); }} className="flex items-center gap-2 bg-white text-blue-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-blue-50 transition-colors">
+                <Plus className="w-4 h-4" /> {tCommon('add')}
+              </button>
+            )}
           </div>
         </div>
         {/* KPIs */}
@@ -223,9 +239,11 @@ export default function DoraRegisterPage() {
             <Database className="w-12 h-12 text-gray-200 mb-4" />
             <p className="text-gray-400 font-medium">{t('registerPage.empty')}</p>
             <p className="text-gray-400 text-sm mt-1">{t('registerPage.emptyHint')}</p>
-            <button onClick={() => setShowForm(true)} className="mt-4 flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700">
-              <Plus className="w-4 h-4" /> {t('registerPage.addFirst')}
-            </button>
+            {canWrite && (
+              <button onClick={() => setShowForm(true)} className="mt-4 flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700">
+                <Plus className="w-4 h-4" /> {t('registerPage.addFirst')}
+              </button>
+            )}
           </div>
         ) : (
           <table className="w-full">
@@ -276,12 +294,18 @@ export default function DoraRegisterPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1">
-                      <button onClick={() => { setEditing(e); setShowForm(true); }} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-700">
-                        <Edit2 className="w-3.5 h-3.5" />
+                      <button onClick={() => { setEditing(e); setShowForm(true); }}
+                        title={canWrite ? tCommon('edit') : tCommon('view')} aria-label={canWrite ? tCommon('edit') : tCommon('view')}
+                        className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-700">
+                        {canWrite ? <Edit2 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
-                      <button onClick={() => deleteMutation.mutate(e.id)} className="p-1.5 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {canWrite && (
+                        <button onClick={() => { if (confirm(t('registerPage.deleteConfirm', { name: e.providerName }))) deleteMutation.mutate(e.id); }}
+                          title={tCommon('delete')} aria-label={tCommon('delete')}
+                          className="p-1.5 hover:bg-red-50 rounded-lg text-gray-400 hover:text-red-500">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -291,7 +315,7 @@ export default function DoraRegisterPage() {
         )}
       </div>
 
-      {(showForm || editing) && <EntryModal entry={editing} onClose={() => { setShowForm(false); setEditing(null); }} />}
+      {(showForm || editing) && <EntryModal entry={editing} readOnly={!canWrite} onClose={() => { setShowForm(false); setEditing(null); }} />}
     </div>
   );
 }

@@ -158,7 +158,7 @@ export class PoliciesService {
   // ── Workflow actions ──────────────────────────────────────────
 
   async submitForReview(id: string, organizationId: string) {
-    return this.changeStatus(id, organizationId, PolicyStatus.IN_REVIEW);
+    return this.changeStatus(id, organizationId, PolicyStatus.IN_REVIEW, PolicyStatus.DRAFT);
   }
 
   async approve(id: string, organizationId: string, approverId: string) {
@@ -192,10 +192,18 @@ export class PoliciesService {
     return this.changeStatus(id, organizationId, PolicyStatus.DRAFT);
   }
 
-  private async changeStatus(id: string, organizationId: string, status: PolicyStatus) {
+  private async changeStatus(id: string, organizationId: string, status: PolicyStatus, from?: PolicyStatus) {
     const policy = await this.prisma.policy.findFirst({ where: { id, organizationId } });
     if (!policy) throw new NotFoundException('Policy not found');
-    return this.prisma.policy.update({ where: { id }, data: { status }, include: this.defaultInclude() });
+    if (from && policy.status !== from) {
+      throw new BadRequestException('Só um rascunho pode ser enviado para revisão');
+    }
+    return this.prisma.policy.update({
+      where: { id },
+      // A draft has no approver: the same as when its text or files change.
+      data: { status, ...(status === PolicyStatus.DRAFT && { approverId: null, approvedAt: null }) },
+      include: this.defaultInclude(),
+    });
   }
 
   // ── Acknowledgment ────────────────────────────────────────────

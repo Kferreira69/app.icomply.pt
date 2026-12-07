@@ -584,7 +584,7 @@ export default function RegulatoryChangePage() {
                         className={`bg-white rounded-xl border px-4 py-3 flex items-center justify-between gap-4 hover:border-indigo-300 cursor-pointer group transition-colors ${isOverdue ? 'border-red-200 bg-red-50' : ''}`}
                       >
                         <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className={`w-2 h-2 rounded-full flex-shrink-0 ${et.bg.replace('bg-', 'bg-').replace('100', '400')}`} />
+                          <div className={`w-2 h-2 rounded-full flex-shrink-0 ${et.bg.replace('100', '400')}`} />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap mb-0.5">
                               <span className={`text-sm font-medium ${isOverdue ? 'text-red-700' : 'text-gray-900'}`}>{ev.title}</span>
