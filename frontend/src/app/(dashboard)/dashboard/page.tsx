@@ -203,19 +203,21 @@ const FRAMEWORKS: FrameworkItem[] = [
   { name: 'ISO 27701',    key: 'ISO27701',    score: 0, iconColor: 'text-teal-600',   iconBg: 'bg-teal-50'   },
 ];
 
-function FrameworkChip({ score }: { score: number }) {
+function FrameworkChip({ score, measured }: { score: number; measured: boolean }) {
   const t = useTranslations('dashboard');
+  if (!measured) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{t('exec.noData')}</span>;
   if (score >= 80) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">{t('exec.chipCompliant')}</span>;
   if (score >= 50) return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">{t('exec.chipAtRisk')}</span>;
-  if (score > 0)   return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">{t('exec.level.CRITICAL')}</span>;
-  return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{t('exec.noData')}</span>;
+  return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">{t('exec.level.CRITICAL')}</span>;
 }
 
 function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
   const t = useTranslations('dashboard');
   const enriched = FRAMEWORKS.map(fw => {
     const match = domainScores.find(d => d.domain?.replace(/\s/g, '').toUpperCase().startsWith(fw.key));
-    return { ...fw, score: match?.score ?? 0 };
+    // A zero is a result only when the API says it was measured; otherwise there is nothing recorded.
+    const measured = !!match && (match.score > 0 || !!match.measured);
+    return { ...fw, score: match?.score ?? 0, measured };
   });
 
   return (
@@ -236,8 +238,8 @@ function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className={cn('text-lg font-bold', fw.score >= 80 ? 'text-green-600' : fw.score >= 50 ? 'text-yellow-600' : fw.score > 0 ? 'text-red-600' : 'text-gray-300')}>
-                  {fw.score > 0 ? `${fw.score}%` : '—'}
+                <span className={cn('text-lg font-bold', !fw.measured ? 'text-gray-300' : fw.score >= 80 ? 'text-green-600' : fw.score >= 50 ? 'text-yellow-600' : 'text-red-600')}>
+                  {fw.measured ? `${fw.score}%` : '—'}
                 </span>
               </div>
               <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -245,12 +247,12 @@ function FrameworkGrid({ domainScores }: { domainScores: any[] }) {
                   className="h-full rounded-full transition-all duration-700"
                   style={{
                     width: `${fw.score}%`,
-                    backgroundColor: fw.score >= 80 ? '#16a34a' : fw.score >= 50 ? '#ca8a04' : fw.score > 0 ? '#dc2626' : '#e5e7eb',
+                    backgroundColor: !fw.measured ? '#e5e7eb' : fw.score >= 80 ? '#16a34a' : fw.score >= 50 ? '#ca8a04' : '#dc2626',
                   }}
                 />
               </div>
             </div>
-            <FrameworkChip score={fw.score} />
+            <FrameworkChip score={fw.score} measured={fw.measured} />
           </div>
         ))}
       </div>

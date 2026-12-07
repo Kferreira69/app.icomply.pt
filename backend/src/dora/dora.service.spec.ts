@@ -1,4 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { OrganizationsService } from '../organizations/organizations.service';
 import { DoraService } from './dora.service';
 
 const setup = () => {
@@ -170,8 +171,8 @@ describe('DoraService.updateTest', () => {
 type Incident = { organizationId: string; severity: string; status: string };
 type Test = { organizationId: string; status: string; plannedDate: Date };
 
-/** Just enough of Prisma to answer the dashboard from two in-memory registers. */
-function serviceWith(incidents: Incident[] = [], tests: Test[] = []) {
+/** Just enough of Prisma to answer the dashboards from two in-memory registers. */
+function registers(incidents: Incident[], tests: Test[]) {
   const matches = (row: any, where: any): boolean =>
     Object.entries(where).every(([key, cond]: [string, any]) => {
       if (cond && typeof cond === 'object') {
@@ -184,15 +185,18 @@ function serviceWith(incidents: Incident[] = [], tests: Test[] = []) {
     });
   const table = (rows: any[]) => ({
     count: async ({ where }: any) => rows.filter(r => matches(r, where)).length,
-    findMany: async ({ where }: any) => rows.filter(r => matches(r, where)),
+    findMany: async ({ where, take }: any) => rows.filter(r => matches(r, where)).slice(0, take),
     groupBy: async ({ by: [field], where }: any) => {
       const groups = new Map<string, number>();
       for (const r of rows.filter(row => matches(row, where))) groups.set(r[field], (groups.get(r[field]) ?? 0) + 1);
       return [...groups].map(([value, n]) => ({ [field]: value, _count: n }));
     },
   });
-  return new DoraService({ doraIncident: table(incidents), doraTest: table(tests) } as any);
+  return { doraIncident: table(incidents), doraTest: table(tests) };
 }
+
+const serviceWith = (incidents: Incident[] = [], tests: Test[] = []) =>
+  new DoraService(registers(incidents, tests) as any);
 
 const incident = (severity: string, status: string, organizationId = 'org-1'): Incident => ({ organizationId, severity, status });
 const test = (status: string, days = 90, organizationId = 'org-1'): Test => ({
@@ -269,5 +273,77 @@ describe('DoraService.getDashboard', () => {
 
     const many = await serviceWith(Array.from({ length: 8 }, () => incident('MAJOR', 'OPEN'))).getDashboard('org-1');
     expect(many.ictRiskScore).toBe(100);
+  });
+
+  it('never goes below zero, however many major incidents are open', async () => {
+    const incidents = Array.from({ length: 9 }, () => incident('MAJOR', 'OPEN'));
+    expect((await serviceWith(incidents, fourTests()).getDashboard('org-1')).complianceScore).toBe(0);
+  });
+
+  it('counts every upcoming test, not only the five it lists', async () => {
+    const dashboard = await serviceWith([], [
+      ...Array.from({ length: 6 }, () => test('PLANNED', 10)),
+      test('IN_PROGRESS', 20),
+      test('PLANNED', -5), // overdue: still on the list
+      test('PLANNED', 45), // beyond the 30 days
+      test('COMPLETED', 10),
+      test('PLANNED', 10, 'org-2'),
+    ]).getDashboard('org-1');
+
+    expect(dashboard.upcomingTests).toHaveLength(5);
+    expect(dashboard.upcomingTestsCount).toBe(8);
+  });
+});
+
+// ── The main dashboard ──
+
+/** The main dashboard of an organisation that has nothing but its DORA registers. */
+function mainDashboard(incidents: Incident[] = [], tests: Test[] = []) {
+  const empty = { count: async () => 0, groupBy: async () => [], aggregate: async () => ({ _count: { _all: 0 } }) };
+  const dora: Record<string, unknown> = registers(incidents, tests);
+  const prisma = new Proxy({}, { get: (_, model: string) => dora[model] ?? empty });
+  return new OrganizationsService(prisma as any).getDashboardStats('org-1') as Promise<any>;
+}
+
+const doraEntry = (stats: any) => stats.domainScores.find((d: any) => d.domain === 'DORA');
+
+describe('DORA score on the main dashboard', () => {
+  const done = () => test('COMPLETED', -10);
+  const cases: Array<[string, Incident[], Test[], number]> = [
+    ['all tests completed', [], [done()], 100],
+    ['an open major incident', [incident('MAJOR', 'OPEN')], [done(), done(), done(), test('PLANNED')], 65],
+    ['a major incident under investigation', [incident('MAJOR', 'INVESTIGATING')], [done()], 90],
+    ['a closed major incident', [incident('MAJOR', 'CLOSED')], [done()], 100],
+    ['no test completed', [], [test('PLANNED')], 0],
+    ['penalties above the tests completed', [incident('MAJOR', 'OPEN')], [test('PLANNED')], 0],
+  ];
+
+  it.each(cases)('is the one of the DORA page with %s', async (_, incidents, tests, score) => {
+    const page = await serviceWith(incidents, tests).getDashboard('org-1');
+    const entry = doraEntry(await mainDashboard(incidents, tests));
+
+    expect(page.complianceScore).toBe(score);
+    expect(entry).toMatchObject({ score, measured: true });
+  });
+
+  it('is left out without tests of this organisation, as the DORA page has none', async () => {
+    const incidents = [incident('MAJOR', 'OPEN')];
+    const tests = [test('COMPLETED', -10, 'org-2')];
+
+    expect((await serviceWith(incidents, tests).getDashboard('org-1')).complianceScore).toBeNull();
+    const stats = await mainDashboard(incidents, tests);
+    expect(doraEntry(stats)).toBeUndefined();
+    expect(stats.overallMaturity).toBe(0);
+  });
+
+  it('enters the overall maturity, a real zero included', async () => {
+    // The other domain listed is ISO 27001, at zero.
+    const full = await mainDashboard([], [done()]);
+    expect(full.maturityScores.map((d: any) => [d.domain, d.maturity])).toEqual([['ISO 27001', 0], ['DORA', 5]]);
+    expect(full.overallMaturity).toBe(2.5);
+
+    const zero = await mainDashboard([], [test('PLANNED')]);
+    expect(zero.maturityScores.find((d: any) => d.domain === 'DORA')).toMatchObject({ score: 0, maturity: 0 });
+    expect(zero.overallMaturity).toBe(0);
   });
 });

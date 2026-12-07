@@ -131,6 +131,29 @@ function testChanges(dto: any) {
   return data;
 }
 
+// ── Score ─────────────────────────────────────────────────────
+
+/** An incident still being dealt with: open or under investigation. */
+export const DORA_OPEN_INCIDENT_STATUSES = [DoraIncidentStatus.OPEN, DoraIncidentStatus.INVESTIGATING];
+const PENALTY_PER_OPEN_MAJOR = 10;
+
+/**
+ * The DORA score, the same on the DORA page and on the main dashboard: the share of resilience
+ * tests completed, minus a penalty for each major incident still open (a resolved or closed one
+ * no longer counts). Null without tests: there is nothing to base it on.
+ */
+export function doraComplianceScore(
+  testsByStatus: Array<{ status: string; _count: number }>,
+  openMajorIncidents: number,
+): number | null {
+  const completed = testsByStatus.find(s => s.status === 'COMPLETED')?._count ?? 0;
+  const total = testsByStatus.reduce((sum, s) => sum + s._count, 0);
+  if (total === 0) return null;
+  return Math.max(0, Math.min(100,
+    Math.round((completed / total) * 100 - openMajorIncidents * PENALTY_PER_OPEN_MAJOR),
+  ));
+}
+
 @Injectable()
 export class DoraService {
   constructor(private prisma: PrismaService) {}
@@ -141,7 +164,12 @@ export class DoraService {
     const now = new Date();
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const thirtyDaysAhead = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    const stillOpen = { in: [DoraIncidentStatus.OPEN, DoraIncidentStatus.INVESTIGATING] };
+    const stillOpen = { in: DORA_OPEN_INCIDENT_STATUSES };
+    const upcoming = {
+      organizationId,
+      status: { in: [DoraTestStatus.PLANNED, DoraTestStatus.IN_PROGRESS] },
+      plannedDate: { lte: thirtyDaysAhead },
+    };
 
     const [
       incidentsBySeverity,
@@ -154,6 +182,7 @@ export class DoraService {
       openIncidents,
       majorIncidents,
       openMajorIncidents,
+      upcomingTestsCount,
     ] = await Promise.all([
       this.prisma.doraIncident.groupBy({
         by: ['severity'],
@@ -177,11 +206,7 @@ export class DoraService {
         include: { reportedBy: { select: { firstName: true, lastName: true } } },
       }),
       this.prisma.doraTest.findMany({
-        where: {
-          organizationId,
-          status: { in: [DoraTestStatus.PLANNED, DoraTestStatus.IN_PROGRESS] },
-          plannedDate: { lte: thirtyDaysAhead },
-        },
+        where: upcoming,
         orderBy: { plannedDate: 'asc' },
         take: 5,
       }),
@@ -202,18 +227,14 @@ export class DoraService {
       this.prisma.doraIncident.count({
         where: { organizationId, severity: DoraIncidentSeverity.MAJOR, status: stillOpen },
       }),
+      // The list above shows five; the card counts them all.
+      this.prisma.doraTest.count({ where: upcoming }),
     ]);
 
-    // Simple DORA compliance score: reward completed tests, penalise major incidents still open
-    // (open or under investigation; a resolved or closed one no longer counts).
     // Both indicators are null when the organisation has nothing to base them on:
     // the page then says "no data" instead of showing a number that is not theirs.
-    const completedTests = testsByStatus.find(s => s.status === 'COMPLETED')?._count ?? 0;
     const totalTests = testsByStatus.reduce((sum, s) => sum + s._count, 0);
-    const penaltyPerMajor = 10;
-    const complianceScore = totalTests === 0 ? null : Math.max(0, Math.min(100,
-      Math.round((completedTests / totalTests) * 100 - (openMajorIncidents * penaltyPerMajor)),
-    ));
+    const complianceScore = doraComplianceScore(testsByStatus, openMajorIncidents);
     // ICT risk index: higher is worse.
     const ictRiskScore = totalIncidents === 0 && totalTests === 0 ? null : Math.min(100,
       (majorIncidents * 20) + (openIncidents * 5) + (overdueTests * 10),
@@ -226,7 +247,7 @@ export class DoraService {
       totalIncidents,
       openIncidents,
       majorIncidents,
-      upcomingTestsCount: upcomingTests.length,
+      upcomingTestsCount,
       overdueTests,
       incidentsBySeverity: incidentsBySeverity.reduce((a, i) => ({ ...a, [i.severity]: i._count }), {}),
       incidentsByStatus: incidentsByStatus.reduce((a, i) => ({ ...a, [i.status]: i._count }), {}),
