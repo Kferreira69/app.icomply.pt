@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Patch, Body, Param, Query,
-  ParseIntPipe, DefaultValuePipe,
+  ParseIntPipe, DefaultValuePipe, UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
@@ -9,12 +9,19 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole, ProjectStatus } from '../generated/prisma/client';
+import { PermissionsGuard } from '../permissions/permissions.guard';
+import { PermissionsService } from '../permissions/permissions.service';
+import { RequireModule } from '../permissions/require-module.decorator';
 
 @ApiTags('Projects')
 @ApiBearerAuth('JWT')
+@UseGuards(PermissionsGuard)
 @Controller('projects')
 export class ProjectsController {
-  constructor(private service: ProjectsService) {}
+  constructor(
+    private service: ProjectsService,
+    private permissions: PermissionsService,
+  ) {}
 
   @Post()
   @Roles(UserRole.COMPLIANCE_MANAGER)
@@ -27,27 +34,35 @@ export class ProjectsController {
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })
   @ApiQuery({ name: 'status', required: false, enum: ProjectStatus })
-  findAll(
-    @CurrentUser('organizationId') orgId: string,
+  // No @RequireModule: forms of other modules (audits, tasks, evidence, import) choose a project from this
+  // list. Without read access to Projects it gives only what that choice needs.
+  async findAll(
+    @CurrentUser() user: { id: string; organizationId: string },
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
     @Query('status') status?: ProjectStatus,
   ) {
-    return this.service.findAll(orgId, page, limit, status);
+    const result = await this.service.findAll(user.organizationId, page, limit, status);
+    const perms = await this.permissions.getUserPermissions(user.id);
+    if ((perms.projects ?? 0) >= 1) return result;
+    return { ...result, data: result.data.map(({ id, name, frameworkId }) => ({ id, name, frameworkId })) };
   }
 
   @Get('gantt')
+  @RequireModule('projects', 1)
   @ApiOperation({ summary: 'All projects with tasks for Gantt chart' })
   gantt(@CurrentUser('organizationId') orgId: string) {
     return this.service.findForGantt(orgId);
   }
 
   @Get(':id')
+  @RequireModule('projects', 1)
   findOne(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
     return this.service.findOne(id, orgId);
   }
 
   @Get(':id/stats')
+  @RequireModule('projects', 1)
   getStats(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
     return this.service.getStats(id, orgId);
   }

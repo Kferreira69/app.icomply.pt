@@ -2,6 +2,32 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.62': {
+    title: "Notifications, DORA, Gouvernance, modules complémentaires et accès renforcés",
+    items: [[
+      "L’envoi des notifications respecte désormais les préférences de chacun : canal, types et fréquence (immédiate, résumé quotidien ou hebdomadaire).",
+      "Dans la veille réglementaire, l’archivage d’une entrée est enregistré pour toute l’organisation.",
+    ], [
+      "Le score DORA ne déduit plus que les incidents majeurs encore ouverts ou en cours d’investigation ; les incidents résolus ou clôturés ne le font plus baisser.",
+      "Sur téléphone et tablette, les pages Preuves, Portail d’audit, Paramètres et Facturation ne sont plus coupées.",
+      "La suppression d’un prestataire du registre DORA ou d’un webhook demande désormais une confirmation.",
+      "La connexion avec vérification en deux étapes compte pour une seule tentative, et l’écran Sécurité explique pourquoi un code a été refusé.",
+    ], [
+      "Dans DORA, les profils en lecture seule ouvrent les incidents, tests et prestataires avec Voir, sans boutons que le système refuserait.",
+      "Dans la Bibliothèque et la Matrice des contrôles, un échec de chargement ne ressemble plus à une liste vide et vous pouvez réessayer.",
+      "L’invitation de l’auditeur, la demande publique de droits RGPD et le questionnaire fournisseurs n’annoncent un e-mail envoyé que lorsqu’il est réellement parti.",
+      "Les personnes sans autorisation d’audit voient désormais l’écran d’accès restreint dans le Portail d’audit au lieu d’une liste vide.",
+      "Dans les demandes RGPD et les fournisseurs, les champs et dates effacés sont bien enregistrés, et le compteur des demandes RGPD réapparaît.",
+      "Les alertes de vulnérabilités et de veille ouvrent la liste correspondante, et les filtres ISO 27001 et SOC 2 de la veille, qui ne trouvaient jamais rien, ont été retirés.",
+      "Seul un brouillon de politique peut être envoyé en révision, et un brouillon reste sans approbateur.",
+      "L’écran et l’aide indiquent désormais que l’authentification unique (SSO) n’est pas encore disponible.",
+      "La page de synthèse du Trust Center reflète immédiatement les changements, y compris lorsqu’elle n’est plus publique.",
+    ], [
+      "Chaque code de vérification en deux étapes ne sert qu’une seule fois.",
+      "La documentation technique de l’API demande désormais une session ouverte, et chaque profil ne reçoit que les données de licence et de projets nécessaires.",
+      "Renforcement de la confidentialité du canal de signalement.",
+    ]],
+  },
   '2026.12.61': {
     title: "ISO 27701 : enregistrements conservés sur la plateforme",
     items: [[

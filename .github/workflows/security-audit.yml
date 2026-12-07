@@ -23,6 +23,9 @@ on:
   workflow_dispatch:
     # Allow manual trigger for testing (Actions tab → Run workflow)
 
+permissions:
+  contents: read
+
 jobs:
   security-audit:
     name: Run Security Audit & Email Report

@@ -97,8 +97,8 @@ const text: AcademyText = {
     },
     v18: {
       title: 'Managing Users, Roles and Permissions',
-      description: 'Create users, define roles (RBAC), manage invitations and configure SSO.',
-      topics: ['RBAC', 'Invitations', 'SSO'],
+      description: 'Create users, define roles (RBAC) and manage invitations.',
+      topics: ['RBAC', 'Invitations'],
     },
     v19: {
       title: 'Regulatory Intelligence — Following Regulatory Change',

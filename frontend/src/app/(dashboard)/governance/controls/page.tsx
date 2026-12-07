@@ -178,6 +178,7 @@ export default function UnifiedControlsPage() {
   const t = useTranslations('governanceHub');
   const [controls, setControls] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [search, setSearch] = useState('');
   const [domainFilter, setDomainFilter] = useState('');
@@ -190,9 +191,11 @@ export default function UnifiedControlsPage() {
   const load = async () => {
     try {
       setLoading(true);
+      setFailed(false);
       setControls(await unifiedControlsApi.listAll({ domain: domainFilter || undefined }));
     } catch {
       setControls([]);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -276,7 +279,7 @@ export default function UnifiedControlsPage() {
             {t('librarySubtitle')}
           </p>
         </div>
-        {controls.length === 0 && !loading && (
+        {controls.length === 0 && !loading && !failed && (
           <button
             onClick={handleSeed}
             disabled={seeding}
@@ -298,7 +301,7 @@ export default function UnifiedControlsPage() {
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-white border border-gray-200 rounded-xl p-4">
             <p className="text-xs text-gray-500 mb-1">{label}</p>
-            <p className={`text-2xl font-bold ${color}`}>{value}</p>
+            <p className={`text-2xl font-bold ${color}`}>{failed ? '—' : value}</p>
           </div>
         ))}
       </div>
@@ -391,6 +394,14 @@ export default function UnifiedControlsPage() {
       {/* Controls list */}
       {loading ? (
         <div className="flex items-center justify-center h-48 text-gray-500">{t('loadingControls')}</div>
+      ) : failed ? (
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <AlertTriangle className="w-12 h-12 text-red-500 mb-4" />
+          <p className="text-red-700 font-medium">{t('loadFailed')}</p>
+          <button onClick={load} className="mt-3 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-xl transition-colors">
+            {t('tryAgain')}
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64 text-center">
           <GitMerge className="w-12 h-12 text-gray-300 mb-4" />

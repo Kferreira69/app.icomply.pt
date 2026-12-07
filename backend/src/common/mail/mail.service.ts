@@ -329,7 +329,8 @@ export class MailService {
     `, { replyTo: message.replyTo, attachments: message.attachments });
   }
 
-  async sendAuditorInvite(email: string, auditorName: string, orgName: string, url: string, expiresAt: Date): Promise<void> {
+  /** False when no mail provider is configured, so nothing left. */
+  async sendAuditorInvite(email: string, auditorName: string, orgName: string, url: string, expiresAt: Date): Promise<boolean> {
     await this.send(email, `Convite para Portal de Auditoria — ${orgName}`, `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
         <h2 style="color: #1a56db;">Acesso ao Portal de Auditoria</h2>
@@ -343,6 +344,7 @@ export class MailService {
         <p style="color: #999; font-size: 12px;">iComply Governance Operating System</p>
       </div>
     `);
+    return this.mode !== 'stub';
   }
 
   /** An email composed by the module that sends it (which escapes what people typed), with an optional file. */

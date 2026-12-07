@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { RedisModule, REDIS_CLIENT } from './common/redis/redis.module';
 import { ThrottlerStorageRedisService } from './common/redis/throttler-storage-redis.service';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -215,7 +216,7 @@ import { StandardsModule } from './standards/standards.module';
     // ── ThrottlerGuard global — enforces @Throttle() on all routes ──
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: AppThrottlerGuard,
     },
     // ── Global audit interceptor — persists CRUD ops to AuditLog table ──
     {

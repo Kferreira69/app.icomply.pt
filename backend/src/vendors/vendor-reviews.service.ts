@@ -6,6 +6,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { LicensingService } from '../licensing/licensing.service';
 import { hasVendorAddon } from './vendor-addon';
+import { emailChannel } from '../notifications/delivery';
 
 export const REMIND_DAYS_BEFORE = 14;
 const DAYS = 86400000;
@@ -39,7 +40,7 @@ export class VendorReviewsService {
       },
       include: {
         organization: {
-          select: { isActive: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true, email: true } } },
+          select: { isActive: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true, email: true, notificationSettings: true } } },
         },
       },
     });
@@ -59,8 +60,10 @@ export class VendorReviewsService {
 
       try {
         for (const admin of vendor.organization.users) {
+          const channel = emailChannel(admin.notificationSettings);
           await this.prisma.notification.create({
             data: {
+              ...(channel === 'later' && admin.email && { emailPending: true }),
               organizationId: vendor.organizationId,
               userId: admin.id,
               type: 'SYSTEM',
@@ -70,7 +73,7 @@ export class VendorReviewsService {
               entityId: vendor.id,
             },
           });
-          if (admin.email) {
+          if (admin.email && channel === 'now') {
             await this.mail.sendTicketEmail(admin.email, `${title} — iComply`, {
               heading: title,
               facts: [['Fornecedor', vendor.name], ['Data da reavaliação', when]],

@@ -263,6 +263,7 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Tema': ['Topic', 'Tema', 'Thème'],
   'Fonte': ['Source', 'Fuente', 'Source'],
   'Alertas': ['Alerts', 'Alertas', 'Alertes'],
+  'Arquivada': ['Archived', 'Archivada', 'Archivée'],
   'Título': ['Title', 'Título', 'Titre'],
   'Título da formação': ['Training title', 'Título de la formación', 'Intitulé de la formation'],
   'Transferências internacionais': ['International transfers', 'Transferencias internacionales', 'Transferts internationaux'],

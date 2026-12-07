@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { StorageService } from '../common/storage/storage.service';
@@ -7,6 +7,8 @@ import { required } from '../common/utils/input';
 
 @Injectable()
 export class AuditorPortalService {
+  private readonly logger = new Logger(AuditorPortalService.name);
+
   constructor(private prisma: PrismaService, private mail: MailService, private storage: StorageService) {}
 
   // ── Management (authenticated) ────────────────────────────────
@@ -36,12 +38,19 @@ export class AuditorPortalService {
       },
     });
 
-    // Send invite email to auditor
+    return { ...session, emailSent: await this.sendInvite(session, organizationId) };
+  }
+
+  /** The access stands even when the email does not go out: the screen says so and offers the link. */
+  private async sendInvite(session: any, organizationId: string): Promise<boolean> {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
     const url = `${process.env.FRONTEND_URL || 'https://app.icomply.pt'}/auditor/${session.token}`;
-    await this.mail.sendAuditorInvite(dto.auditorEmail, dto.auditorName, org?.name || 'iComply', url, session.expiresAt);
-
-    return session;
+    try {
+      return await this.mail.sendAuditorInvite(session.auditorEmail, session.auditorName, org?.name || 'iComply', url, session.expiresAt);
+    } catch (e: any) {
+      this.logger.error(`Auditor invite not sent (session ${session.id}): ${e?.message}`);
+      return false;
+    }
   }
 
   async deactivateSession(id: string, organizationId: string) {
@@ -53,10 +62,7 @@ export class AuditorPortalService {
   async resendInvite(id: string, organizationId: string) {
     const s = await (this.prisma as any).auditorSession.findFirst({ where: { id, organizationId } });
     if (!s) throw new NotFoundException('Session not found');
-    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
-    const url = `${process.env.FRONTEND_URL || 'https://app.icomply.pt'}/auditor/${s.token}`;
-    await this.mail.sendAuditorInvite(s.auditorEmail, s.auditorName, org?.name || 'iComply', url, s.expiresAt);
-    return { ok: true };
+    return { ok: true, emailSent: await this.sendInvite(s, organizationId) };
   }
 
   // ── Public portal (no auth — token-based) ────────────────────

@@ -8,6 +8,9 @@ on:
       - '.github/workflows/iguard-release.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Cross-compile & deploy iGuard

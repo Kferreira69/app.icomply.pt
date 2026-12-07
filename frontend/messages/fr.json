@@ -1534,6 +1534,7 @@
       "empty": "Aucun prestataire enregistré",
       "emptyHint": "Ajoutez vos prestataires tiers de services TIC",
       "addFirst": "Ajouter le premier prestataire",
+      "deleteConfirm": "Supprimer le prestataire « {name} » du registre ? Cette action est irréversible.",
       "colProvider": "Prestataire",
       "colType": "Type",
       "colCountry": "Pays",
@@ -2826,7 +2827,7 @@
       "owner": "Responsable :",
       "noOwner": "Aucun responsable désigné",
       "resolutionNotes": "Notes de résolution",
-      "adminsOnly": "(administrateurs uniquement)",
+      "notesAudience": "(visibles par les personnes ayant accès au canal, pas par le lanceur d'alerte)",
       "notesPlaceholder": "Ajouter des notes internes sur l’avancement de l’enquête...",
       "saveChanges": "Enregistrer les modifications"
     },
@@ -6447,6 +6448,7 @@
     "copySecret": "Copier le secret",
     "edit": "Modifier",
     "remove": "Supprimer",
+    "confirmRemove": "Supprimer ce webhook ? Il ne recevra plus d’événements et ne pourra pas être récupéré.",
     "recentDeliveries": "Livraisons récentes",
     "attempts": "{count} tentatives",
     "nextAttempt": "nouvelle tentative : {date}",
@@ -6498,22 +6500,10 @@
     "noDpa": "aucun DPA enregistré"
   },
   "ssoPage": {
-    "genericSaml": "SAML 2.0 (générique)",
-    "anySaml": "Tout IdP SAML 2.0",
-    "anyOidc": "Tout IdP OpenID Connect",
-    "subtitle": "Configurez la connexion centralisée avec votre fournisseur d’identité",
-    "activeBadge": "Actif — {provider}",
-    "selectProvider": "Choisir le fournisseur d’identité",
-    "configuration": "Configuration",
-    "alreadySaved": "Déjà enregistré ({clientId}). Laissez vide pour le conserver.",
-    "domain": "Domaine",
-    "domainPlaceholder": "entreprise.com",
-    "metadata": "URL des métadonnées ou XML",
-    "test": "Tester la connexion",
-    "enable": "Activer le SSO",
-    "disable": "Désactiver",
-    "redirectNote": "<strong>URL de redirection</strong> à configurer dans votre IdP :",
-    "replaces": "Le SSO remplace la connexion par e-mail/mot de passe : les utilisateurs sont redirigés vers votre IdP."
+    "unavailableTitle": "La connexion par SSO n’est pas encore disponible",
+    "unavailableBody": "Les utilisateurs se connectent avec e-mail et mot de passe et peuvent activer l’authentification à deux facteurs dans Sécurité. Lorsque le SSO sera disponible, nous l’annoncerons dans les Nouveautés.",
+    "savedNotUsed": "Une configuration SSO est enregistrée. Elle n’est pas utilisée pour la connexion.",
+    "disable": "Désactiver"
   },
   "rolesPage": {
     "module": {
@@ -6661,7 +6651,7 @@
     "immediately": "Immédiatement",
     "immediatelyDesc": "Dès que cela se produit",
     "daily": "Récapitulatif quotidien",
-    "dailyDesc": "Une fois par jour",
+    "dailyDesc": "Une fois par jour, à 09h30 (heure de Lisbonne)",
     "weekly": "Récapitulatif hebdomadaire",
     "weeklyDesc": "Une fois par semaine",
     "typesTitle": "Types de notification",
@@ -7844,6 +7834,7 @@
     "copyLink": "Copier le lien",
     "resendInvite": "Renvoyer l’e-mail d’invitation",
     "inviteResent": "Invitation renvoyée !",
+    "inviteNotSent": "L’e-mail n’a pas été envoyé. L’accès est actif : utilisez « Copier le lien » et envoyez le lien à l’auditeur.",
     "pendingRequests": "{count, plural, one {# demande sans réponse} other {# demandes sans réponse}}",
     "newTitle": "Créer un accès auditeur",
     "auditorName": "Nom de l’auditeur *",
@@ -8183,6 +8174,7 @@
     "gapCount": "{count, plural, one {# écart} other {# écarts}}",
     "fieldTitle": "Titre *",
     "loadFailed": "Impossible de charger les données.",
+    "tryAgain": "Réessayer",
     "gapsNoControls": "Aucun contrôle à analyser pour le moment",
     "gapsNoControlsDesc": "Ajoutez d’abord les contrôles à la bibliothèque."
   },

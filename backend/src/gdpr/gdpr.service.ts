@@ -80,7 +80,7 @@ export class GdprService {
   // ── Dashboard stats ───────────────────────────────────────────
 
   async getDashboard(organizationId: string) {
-    const [activities, dpias, breaches] = await Promise.all([
+    const [activities, dpias, breaches, dsars] = await Promise.all([
       this.prisma.dataProcessingActivity.groupBy({
         by: ['status'],
         where: { organizationId },
@@ -92,6 +92,11 @@ export class GdprService {
         _count: true,
       }),
       this.prisma.breachNotification.groupBy({
+        by: ['status'],
+        where: { organizationId },
+        _count: true,
+      }),
+      this.prisma.dataSubjectRequest.groupBy({
         by: ['status'],
         where: { organizationId },
         _count: true,
@@ -115,6 +120,11 @@ export class GdprService {
         total: breaches.reduce((s, b) => s + b._count, 0),
         open: breaches.filter(b => b.status !== 'CLOSED').reduce((s, b) => s + b._count, 0),
         byStatus: breaches.reduce((acc, b) => ({ ...acc, [b.status]: b._count }), {}),
+      },
+      // the card of the screen counts the requests still open: those not yet closed
+      dsar: {
+        total: dsars.reduce((s, d) => s + d._count, 0),
+        open: dsars.filter(d => !CLOSED_STATUSES.includes(d.status as any)).reduce((s, d) => s + d._count, 0),
       },
     };
   }
@@ -708,13 +718,18 @@ export class GdprService {
     await recordDsarEvent(this.prisma, dsar.id, 'CREATED', null, 'Recebido pelo formulário público');
     emitDomainEvent(org.id, 'dsar.received', { id: dsar.id, requestType: dsar.requestType, dueAt: dsar.dueAt });
 
-    // Send confirmation email to requester
-    try {
-      await this.mail.sendDsarConfirmation(subjectEmail, subjectName || 'Titular', org.name, dsar.id);
-    } catch { /* best-effort */ }
+    // Send confirmation email to requester. The page only says so when it really left: without a mail provider nothing is sent.
+    let confirmationSent = false;
+    if (this.mail.getMode() !== 'stub') {
+      try {
+        await this.mail.sendDsarConfirmation(subjectEmail, subjectName || 'Titular', org.name, dsar.id);
+        confirmationSent = true;
+      } catch { /* best-effort */ }
+    }
 
     return {
       success: true,
+      confirmationSent,
       requestId: dsar.id,
       message: 'O seu pedido foi registado. Receberá uma resposta no prazo de 30 dias conforme o RGPD.',
       dueDate: dsar.dueAt,

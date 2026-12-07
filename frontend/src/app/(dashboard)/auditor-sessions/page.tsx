@@ -11,6 +11,7 @@ import {
 import { cn, formatDate, formatRelative } from '@/lib/utils';
 import { errorMessage } from '@/lib/download';
 import { usePermissions } from '@/hooks/use-permissions';
+import { ModuleGuard } from '@/components/module-guard';
 import { DocumentRequestDialog } from '@/components/audits/document-request-dialog';
 import { useAuditReport } from '@/components/audits/use-audit-report';
 
@@ -679,7 +680,11 @@ export default function AuditorSessionsPage() {
 
   const createMutation = useMutation({
     mutationFn: (d: any) => auditorPortalApi.createSession(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['auditor-sessions'] }); setShowNew(false); },
+    onSuccess: ({ data }) => {
+      qc.invalidateQueries({ queryKey: ['auditor-sessions'] });
+      setShowNew(false);
+      if (data?.emailSent === false) alert(t('inviteNotSent'));
+    },
   });
 
   const deactivateMutation = useMutation({
@@ -689,7 +694,8 @@ export default function AuditorSessionsPage() {
 
   const resendMutation = useMutation({
     mutationFn: (id: string) => auditorPortalApi.resendInvite(id),
-    onSuccess: () => alert(t('inviteResent')),
+    onSuccess: ({ data }) => alert(t(data?.emailSent === false ? 'inviteNotSent' : 'inviteResent')),
+    onError: () => alert(t('inviteNotSent')),
   });
 
   const selectedSession = (sessions as any[]).find((s: any) => s.id === selected?.id);
@@ -712,6 +718,7 @@ export default function AuditorSessionsPage() {
   );
 
   return (
+    <ModuleGuard moduleKey="audits">
     <div className="space-y-6">
       {/* Hero banner */}
       <div className="bg-gradient-to-br from-slate-700 to-gray-900 rounded-2xl p-6 text-white">
@@ -774,7 +781,7 @@ export default function AuditorSessionsPage() {
                 s.isActive ? 'border-gray-100 hover:border-blue-200 hover:shadow-md' : 'border-gray-200 opacity-60',
               )}
             >
-              <div className="flex items-start justify-between">
+              <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <div className={cn('w-2.5 h-2.5 rounded-full flex-shrink-0', s.isActive ? 'bg-green-500' : 'bg-gray-300')} />
@@ -796,7 +803,7 @@ export default function AuditorSessionsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 flex-shrink-0 ml-4">
+                <div className="flex flex-wrap items-center gap-2 ml-4 xl:flex-shrink-0">
                   <div className="text-right">
                     <p className="text-xs text-gray-400">{t('expires')}</p>
                     <p className="text-xs font-medium text-gray-700">{formatDate(s.expiresAt)}</p>
@@ -975,5 +982,6 @@ export default function AuditorSessionsPage() {
         </div>
       )}
     </div>
+    </ModuleGuard>
   );
 }

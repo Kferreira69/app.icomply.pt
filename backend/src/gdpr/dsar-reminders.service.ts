@@ -6,6 +6,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { LicensingService } from '../licensing/licensing.service';
 import { CLOSED_STATUSES, hasDsarAddon } from './dsar-common';
+import { emailChannel } from '../notifications/delivery';
 
 const DAYS = 86400000;
 const ORDER = ['D7', 'D3', 'OVERDUE'];
@@ -34,9 +35,9 @@ export class DsarRemindersService {
     const requests = await (this.prisma as any).dataSubjectRequest.findMany({
       where: { status: { notIn: CLOSED_STATUSES }, dueAt: { lte: new Date(at.getTime() + 7 * DAYS) } },
       include: {
-        handler: { select: { id: true, email: true, status: true } },
+        handler: { select: { id: true, email: true, status: true, notificationSettings: true } },
         organization: {
-          select: { isActive: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true, email: true } } },
+          select: { isActive: true, users: { where: { role: 'ADMIN', status: 'ACTIVE' }, select: { id: true, email: true, notificationSettings: true } } },
         },
       },
     });
@@ -56,12 +57,14 @@ export class DsarRemindersService {
       const reference = String(request.id).substring(0, 8).toUpperCase();
       const title = stage === 'OVERDUE' ? 'Pedido de titular fora de prazo' : 'Pedido de titular a aproximar-se do prazo';
       const handler = request.handler?.status === 'ACTIVE' ? request.handler : null;
-      const recipients: Array<{ id: string; email: string | null }> = handler ? [handler] : request.organization.users;
+      const recipients: Array<{ id: string; email: string | null; notificationSettings?: unknown }> = handler ? [handler] : request.organization.users;
 
       try {
         for (const person of recipients) {
+          const channel = emailChannel(person.notificationSettings);
           await this.prisma.notification.create({
             data: {
+              ...(channel === 'later' && person.email && { emailPending: true }),
               organizationId: request.organizationId,
               userId: person.id,
               type: 'SYSTEM',
@@ -71,7 +74,7 @@ export class DsarRemindersService {
               entityId: request.id,
             },
           });
-          if (person.email) {
+          if (person.email && channel === 'now') {
             // the email carries the reference only, not who the data subject is
             await this.mail.sendTicketEmail(person.email, `${title} — iComply`, {
               heading: title,

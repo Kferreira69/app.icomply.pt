@@ -32,7 +32,7 @@ function make(questionnaire: any = OPEN, addon = true) {
     },
   };
   prisma.$transaction = jest.fn((fn: any) => fn(prisma));
-  const mail: any = { sendVendorQuestionnaire: jest.fn().mockResolvedValue(undefined), appLink: (p: string) => `https://app${p}` };
+  const mail: any = { getMode: () => 'smtp', sendVendorQuestionnaire: jest.fn().mockResolvedValue(undefined), appLink: (p: string) => `https://app${p}` };
   const storage: any = { uploadFile: jest.fn().mockResolvedValue({ key: 'vendor-evidence/x.pdf' }), deleteFile: jest.fn() };
   const licensing: any = { hasActiveAddon: jest.fn().mockResolvedValue(addon) };
   return { service: new VendorQuestionnaireService(prisma, mail, storage, licensing), prisma, mail, storage, licensing };
@@ -65,6 +65,13 @@ describe('VendorQuestionnaireService', () => {
       await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: true });
       mail.sendVendorQuestionnaire.mockRejectedValue(new Error('smtp down'));
       await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: false, token: 'tok' });
+    });
+
+    it('does not claim the email left when there is no mail provider', async () => {
+      const { service, mail } = make();
+      mail.getMode = () => 'stub';
+      await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: false, token: 'tok' });
+      expect(mail.sendVendorQuestionnaire).not.toHaveBeenCalled();
     });
 
     it('copies the questions of an own template and refuses templates of others', async () => {

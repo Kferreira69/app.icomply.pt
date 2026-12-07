@@ -177,7 +177,7 @@ export default function EvidencePage() {
   return (
     <ModuleGuard moduleKey="evidence">
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <select
           value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
@@ -199,7 +199,7 @@ export default function EvidencePage() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {STATUS_KEYS.map(s => (
           <div key={s} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 text-center">
             <p className="text-2xl font-bold text-gray-900">
@@ -212,7 +212,7 @@ export default function EvidencePage() {
 
       {/* Bulk action toolbar */}
       {canWrite && evidences.length > 0 && (
-        <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl px-4 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3 bg-white border border-gray-100 rounded-xl px-4 py-2.5 shadow-sm">
           <button onClick={selected.size === evidences.length ? clearSelection : selectAll} className="flex items-center gap-2 text-xs text-gray-500 hover:text-gray-700">
             {selected.size === evidences.length ? <CheckCheck className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
             {selected.size === evidences.length ? t('deselect') : t('selectAll')}
@@ -247,7 +247,7 @@ export default function EvidencePage() {
           onAction={canWrite ? () => setShowUpload(true) : undefined}
         />
       ) : (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="relative bg-white rounded-xl border border-gray-100 shadow-sm overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">

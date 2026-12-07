@@ -383,6 +383,20 @@ function AssignModal({
   );
 }
 
+// A failed request must not read as "there are no controls".
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations('unifiedControls');
+  return (
+    <div className="text-center py-16">
+      <AlertTriangle className="w-10 h-10 text-red-400 mx-auto mb-3" />
+      <p className="text-red-700 font-medium">{t('loadFailed')}</p>
+      <button onClick={onRetry} className="mt-3 px-4 py-2 bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm rounded-lg">
+        {t('tryAgain')}
+      </button>
+    </div>
+  );
+}
+
 // ── Tab: Biblioteca de Controlos ──────────────────────────────────────────────
 
 function BibliotecaTab() {
@@ -394,7 +408,7 @@ function BibliotecaTab() {
   const [fwFilter, setFwFilter]       = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const { data: controls = [], isLoading } = useQuery({
+  const { data: controls = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['unified-controls-list'],
     queryFn: listControls,
   });
@@ -474,7 +488,7 @@ function BibliotecaTab() {
         </div>
 
         <div className="flex gap-2 ml-auto">
-          {(controls as any[]).length === 0 && (
+          {!isLoading && !isLoadingError && (controls as any[]).length === 0 && (
             <button
               onClick={() => seedMut.mutate()}
               disabled={seedMut.isPending}
@@ -511,6 +525,8 @@ function BibliotecaTab() {
           <tbody className="divide-y divide-gray-100">
             {isLoading ? (
               <tr><td colSpan={7} className="text-center py-12 text-gray-400">{t('loading')}</td></tr>
+            ) : isLoadingError ? (
+              <tr><td colSpan={7}><LoadFailed onRetry={() => refetch()} /></td></tr>
             ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={7} className="text-center py-16">
@@ -610,12 +626,13 @@ function coverageColor(pct: number) {
 function MatrizTab() {
   const t = useTranslations('unifiedControls');
   const tCommon = useTranslations('common');
-  const { data: controls = [], isLoading } = useQuery({
+  const { data: controls = [], isLoading, isLoadingError, refetch } = useQuery({
     queryKey: ['unified-controls-list'],
     queryFn: listControls,
   });
 
   if (isLoading) return <div className="text-center py-16 text-gray-400">{t('loading')}</div>;
+  if (isLoadingError) return <LoadFailed onRetry={() => refetch()} />;
 
   const list = controls as any[];
 

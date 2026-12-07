@@ -2,6 +2,32 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.62': {
+    title: "Notifications, DORA, Governance, add-ons and tighter access",
+    items: [[
+      "Notifications are now sent according to each person’s preferences: channel, types and frequency (immediate, daily or weekly digest).",
+      "In Regulatory Monitoring, archiving an entry is now saved for the whole organisation.",
+    ], [
+      "The DORA score now subtracts only for major incidents still open or under investigation; resolved and closed ones no longer lower it.",
+      "On phones and tablets, the Evidence, Audit Portal, Settings and Billing pages are no longer cut off.",
+      "Deleting a provider from the DORA register or a webhook now asks for confirmation.",
+      "Signing in with two-step verification counts as a single attempt, and the Security screen explains why a code was refused.",
+    ], [
+      "In DORA, read-only roles open incidents, tests and providers with View, without buttons the system would refuse.",
+      "In the control Library and Matrix, a loading failure no longer looks like an empty list, and you can try again.",
+      "The auditor invitation, the public GDPR rights request and the vendor questionnaire only report an email as sent when it actually left.",
+      "Users without audit permission now see the restricted access screen in the Audit Portal instead of an empty list.",
+      "In GDPR requests and vendors, fields and dates you clear are now saved, and the GDPR request counter is shown again.",
+      "Vulnerability and monitoring alerts open the matching list, and the ISO 27001 and SOC 2 monitoring filters, which never found anything, were removed.",
+      "Only a draft policy can be sent for review, and a draft has no approver.",
+      "The screen and the help now state that single sign-on (SSO) is not available yet.",
+      "The Trust Center summary page reflects changes immediately, including when it is taken offline.",
+    ], [
+      "Each two-step verification code can be used only once.",
+      "The API technical documentation now requires a signed-in session, and each role receives only the licence and project data it needs.",
+      "Privacy improvements in the whistleblowing channel.",
+    ]],
+  },
   '2026.12.61': {
     title: "ISO 27701: records stored on the platform",
     items: [[

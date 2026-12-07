@@ -31,13 +31,17 @@ export default function CheckStatusPage() {
   const [error, setError] = useState('');
   const [org, setOrg] = useState('');
 
-  // Pre-fill token from URL query param
+  // Pre-fill the token from the link: after '#' (the link of the success page) or, on links kept from before, in the
+  // query. Once read it is taken out of the address bar.
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      setOrg(params.get('org') ?? '');
-      const fromUrl = params.get('token');
+      const url = new URL(window.location.href);
+      setOrg(url.searchParams.get('org') ?? '');
+      const fromUrl = new URLSearchParams(url.hash.slice(1)).get('token') ?? url.searchParams.get('token');
       if (fromUrl) {
+        url.searchParams.delete('token');
+        url.hash = '';
+        window.history.replaceState(window.history.state, '', url.pathname + url.search);
         setToken(fromUrl);
         // Auto-search
         setTimeout(() => handleCheck(fromUrl), 100);

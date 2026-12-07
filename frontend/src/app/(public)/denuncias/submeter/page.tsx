@@ -180,7 +180,7 @@ export default function SubmitWhistleblowPage() {
 
           <div className="mt-6 text-center">
             <a
-              href={`/denuncias/estado?token=${result.secureToken}&org=${encodeURIComponent(orgSlug ?? '')}`}
+              href={`/denuncias/estado?org=${encodeURIComponent(orgSlug ?? '')}#token=${result.secureToken}`}
               className="inline-block px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
             >
               {t('public.checkStatusLink')}

@@ -61,10 +61,11 @@
     "zustand": "^4.5.0"
   },
   "overrides": {
-    "glob": "^11.0.0",
-    "minimatch": "^9.0.5",
     "rollup": "^4.0.0",
-    "postcss": "^8.5.10"
+    "postcss": "^8.5.10",
+    "@sentry/bundler-plugins": {
+      "glob": "^14.0.7"
+    }
   },
   "devDependencies": {
     "@playwright/test": "^1.44.0",

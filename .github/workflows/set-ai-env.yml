@@ -18,6 +18,9 @@ concurrency:
   group: set-ai-env
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   set:
     name: Set AI key

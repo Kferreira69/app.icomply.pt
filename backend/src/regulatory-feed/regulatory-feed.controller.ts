@@ -64,6 +64,13 @@ export class RegulatoryFeedController {
     return this.service.markRead(user, id);
   }
 
+  @Put(':id/archive')
+  @RequireModule('regulatoryChange', 1)
+  @ApiOperation({ summary: 'Set a publication aside, or bring it back' })
+  setArchived(@Param('id') id: string, @Body() dto: any, @CurrentUser() user: any) {
+    return this.service.setArchived(user, id, dto);
+  }
+
   @Post(':id/change')
   @RequireModule('regulatoryChange', 2)
   @ApiOperation({ summary: 'Put a publication in the register of changes (add-on)' })

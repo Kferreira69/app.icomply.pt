@@ -19,6 +19,7 @@ export default function DsarPublicPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const [form, setForm] = useState({ type: '', subjectName: '', subjectEmail: '', description: '', consent: false });
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export default function DsarPublicPage() {
         body: JSON.stringify({ type: form.type, subjectName: form.subjectName, subjectEmail: form.subjectEmail, description: form.description }),
       });
       const data = await res.json();
-      if (data.success) { setRequestId(data.requestId); setSubmitted(true); }
+      if (data.success) { setRequestId(data.requestId); setConfirmationSent(data.confirmationSent === true); setSubmitted(true); }
       else setSubmitError(data.message || t('submitError'));
     } catch { setSubmitError(t('connectionError')); }
     finally { setSubmitting(false); }
@@ -79,7 +80,7 @@ export default function DsarPublicPage() {
             <p className="text-xs text-blue-600 mt-1">{t('keepReference')}</p>
           </div>
         )}
-        <p className="text-xs text-gray-400">{t('confirmationSent', { email: form.subjectEmail })}</p>
+        {confirmationSent && <p className="text-xs text-gray-400">{t('confirmationSent', { email: form.subjectEmail })}</p>}
       </div>
     </div>
   );

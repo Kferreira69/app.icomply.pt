@@ -28,7 +28,7 @@ import { RequireModule } from '../permissions/require-module.decorator';
 export class WhistleblowController {
   constructor(private readonly svc: WhistleblowService) {}
 
-  // @Public() is what lifts the global login guard. Neither route is request-logged or audited (see the two
+  // @Public() is what lifts the global login guard. None of these routes is request-logged or audited (see the two
   // interceptors): an IP address next to the time of a report would undo the anonymity of the channel.
 
   // POST /whistleblow/submit/:orgSlug — public
@@ -40,7 +40,17 @@ export class WhistleblowController {
     return this.svc.submitBySlug(orgSlug, body);
   }
 
-  // GET /whistleblow/status/:token — public (reporter checks status)
+  // POST /whistleblow/status/check { token } — public (reporter checks status; what the page uses)
+  @Public()
+  @Throttle({ short: { limit: 30, ttl: 60_000 } })
+  @Header('Cache-Control', 'no-store')
+  @Post('status/check')
+  @HttpCode(HttpStatus.OK)
+  checkStatusByBody(@Body() body: any) {
+    return this.svc.getStatusByToken(body?.token);
+  }
+
+  // GET /whistleblow/status/:token — public, kept for pages already open and older clients
   @Public()
   @Throttle({ short: { limit: 30, ttl: 60_000 } })
   @Header('Cache-Control', 'no-store')

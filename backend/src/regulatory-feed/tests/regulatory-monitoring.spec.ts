@@ -303,3 +303,38 @@ describe('only who pays', () => {
     await expect(feed.saveWatch(actor, { topics: ['AI'], sources: [], emailAlerts: false })).rejects.toThrow('Fonte é obrigatório');
   });
 });
+
+describe('setting a publication aside', () => {
+  const actor = { id: 'u1', organizationId: 'o1' };
+  const build = (states: any[] = []) => {
+    const item = { id: 'old-1', title: 'x', source: 'DRE', publishedAt: new Date(), topics: [], frameworks: [], jurisdiction: 'PT', importance: 'MEDIUM', isRead: false };
+    const prisma = {
+      regulatoryWatch: { findUnique: jest.fn(async () => null) },
+      regulatoryFeedState: { findMany: jest.fn(async () => states), upsert: jest.fn() },
+      regulatoryFeedItem: { findMany: jest.fn(async () => [item]), findFirst: jest.fn(async () => item) },
+    };
+    const feed = new RegulatoryFeedService(prisma as any, { hasActiveAddon: jest.fn(async () => false) } as any, {} as any, {} as any, {} as any, {} as any);
+    return { feed, prisma };
+  };
+
+  it('keeps it for the organisation, and brings it back', async () => {
+    const { feed, prisma } = build();
+    await feed.setArchived(actor, 'old-1', { archived: true });
+    expect((prisma.regulatoryFeedState.upsert.mock.calls[0] as any)[0].update.archivedAt).toBeInstanceOf(Date);
+    await feed.setArchived(actor, 'old-1', { archived: false });
+    expect((prisma.regulatoryFeedState.upsert.mock.calls[1] as any)[0].update.archivedAt).toBeNull();
+  });
+
+  it('refuses a body without a clear answer', async () => {
+    const { feed, prisma } = build();
+    await expect(feed.setArchived(actor, 'old-1', {})).rejects.toThrow();
+    expect(prisma.regulatoryFeedState.upsert).not.toHaveBeenCalled();
+  });
+
+  it('lists the date it was set aside and stops counting it as unread', async () => {
+    const archivedAt = new Date('2026-12-05T10:00:00Z');
+    const { feed } = build([{ itemId: 'old-1', archivedAt, readAt: null }]);
+    expect((await feed.list('o1'))[0].archivedAt).toEqual(archivedAt);
+    expect((await feed.unreadCount('o1')).count).toBe(0);
+  });
+});

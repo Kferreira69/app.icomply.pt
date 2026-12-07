@@ -113,6 +113,7 @@ export class RegulatoryFeedService {
         importance: i.importance,
         isSample: i.id.startsWith(SAMPLE_PREFIX),
         isRead: i.isRead || !!state?.readAt,
+        archivedAt: state?.archivedAt ?? null,
         changeId: state?.changeId ?? null,
         taskId: state?.taskId ?? null,
       };
@@ -128,7 +129,8 @@ export class RegulatoryFeedService {
       take: LIMIT,
     });
     const states = await this.statesFor(organizationId, items.map((i) => i.id));
-    return items.map((i) => i.id).filter((id) => !states.get(id)?.readAt);
+    // what was set aside is not waiting to be read
+    return items.map((i) => i.id).filter((id) => !states.get(id)?.readAt && !states.get(id)?.archivedAt);
   }
 
   async unreadCount(organizationId: string) {
@@ -154,6 +156,13 @@ export class RegulatoryFeedService {
     await this.find(actor.organizationId, id);
     await this.setState(actor.organizationId, id, { readAt: new Date(), readById: actor.id });
     return { read: true };
+  }
+
+  async setArchived(actor: Actor, id: string, dto: any) {
+    const archived = boolStrict(dto?.archived, 'Arquivada');
+    await this.find(actor.organizationId, id);
+    await this.setState(actor.organizationId, id, { archivedAt: archived ? new Date() : null });
+    return { archived };
   }
 
   async markAllRead(actor: Actor) {

@@ -1,4 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { WhistleblowService } from '../whistleblow.service';
 
 const ORG = 'org-1';
@@ -270,6 +272,92 @@ describe('annual report', () => {
     expect(prisma.whistleblowReport.findMany.mock.calls[0][0].where).toEqual({
       organizationId: ORG,
       createdAt: { gte: new Date('2026-01-01T00:00:00Z'), lt: new Date('2027-01-01T00:00:00Z') },
+    });
+  });
+});
+
+// A stored report with every column of the model, read the way Prisma reads it: `select` picks, otherwise all
+// columns come back (plus the relations asked in `include`).
+function pick(row: any, args: any = {}): any {
+  if (Array.isArray(row)) return row.map((r) => pick(r, args));
+  if (!row) return row;
+  const columns = Object.fromEntries(Object.entries(row).filter(([, v]) => !v || typeof v !== 'object' || v instanceof Date));
+  const shape = args.select ?? args.include;
+  const out: any = args.select ? {} : columns;
+  for (const [key, value] of Object.entries(shape ?? {})) {
+    out[key] = value === true ? row[key] : pick(row[key], value);
+  }
+  return out;
+}
+
+describe('management answers', () => {
+  const when = new Date('2026-01-10T10:00:00Z');
+  const user = { id: 'u1', firstName: 'Eva', lastName: 'Reis', email: 'eva@x.pt' };
+  // The column names come from the schema, so that a new column is covered without touching this test.
+  const schema = readFileSync(join(__dirname, '../../../prisma/schema.prisma'), 'utf8');
+  const columns = schema
+    .split(/^model WhistleblowReport \{/m)[1]
+    .split(/^\}/m)[0]
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([name, type]) => /^[a-z]\w*$/.test(name ?? '') && /^(String|Boolean|DateTime|Int|Whistleblow(Category|Status))\??$/.test(type ?? ''))
+    .map(([name]) => name);
+  const stored = {
+    ...Object.fromEntries(columns.map((name) => [name, `value of ${name}`])),
+    status: 'RECEIVED',
+    ackDeadline: when,
+    resolutionDeadline: when,
+    createdAt: when,
+    assignedTo: user,
+    persons: [{ id: 'p1', reportId: 'r1', role: 'ACCUSED', name: 'Rui', jobTitle: 'x', department: 'y', notes: 'z' }],
+    evidences: [{ id: 'e1', reportId: 'r1', fileUrl: 'u' }],
+    timeline: [{ id: 't1', reportId: 'r1', event: 'SUBMITTED', description: 'd', actorId: 'u1', actorRole: 'MANAGER', metadata: { a: 1 }, createdAt: when, actor: user }],
+  };
+  const keys = (o: object) => Object.keys(o).sort();
+  const setup = () => {
+    const t = make();
+    t.prisma.whistleblowReport.findMany = jest.fn().mockImplementation(async (args: any) => [pick(stored, args)]);
+    t.prisma.whistleblowReport.findFirst.mockImplementation(async (args: any) => pick(stored, args));
+    t.prisma.whistleblowReport.update.mockImplementation(async (args: any) => pick({ ...stored, ...args.data }, args));
+    return t;
+  };
+
+  it('reads the columns of the model', () => {
+    expect(columns).toEqual(expect.arrayContaining(['id', 'organizationId', 'subject', 'updatedAt']));
+    expect(columns.length).toBeGreaterThan(30);
+  });
+
+  it('lists with the fields the page uses', async () => {
+    const { service, prisma } = setup();
+    const { reports } = await service.listReports(ORG);
+    expect(prisma.whistleblowReport.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG });
+    expect(keys(reports[0])).toEqual([
+      'ackDeadline', 'ackOverdue', 'acknowledgedAt', 'assignedTo', 'category', 'concludedAt', 'createdAt', 'id',
+      'internalNotes', 'isAnonymous', 'referenceCode', 'resolutionDeadline', 'resolutionOverdue', 'status',
+    ]);
+    expect(keys(reports[0].assignedTo!)).toEqual(['firstName', 'lastName']);
+    expect(reports[0]).toMatchObject({ ackOverdue: true, resolutionOverdue: true });
+  });
+
+  it('opens one report with the fields the page uses', async () => {
+    const { service, prisma } = setup();
+    const report: any = await service.getReport(ORG, 'r1');
+    expect(prisma.whistleblowReport.findFirst.mock.calls[0][0].where).toEqual({ id: 'r1', organizationId: ORG });
+    expect(keys(report)).toEqual([
+      'acknowledgedAt', 'category', 'conclusionSummary', 'conclusionType', 'createdAt', 'deadlineExtended',
+      'description', 'id', 'incidentDate', 'incidentLocation', 'isAnonymous', 'persons', 'referenceCode',
+      'repeatOffense', 'resolutionDeadline', 'status', 'subject', 'timeline',
+    ]);
+    expect(keys(report.persons[0])).toEqual(['department', 'id', 'jobTitle', 'name', 'role']);
+    expect(keys(report.timeline[0])).toEqual(['actor', 'actorRole', 'createdAt', 'description', 'id']);
+    expect(keys(report.timeline[0].actor)).toEqual(['firstName', 'lastName']);
+  });
+
+  it('answers an update with the id and the status', async () => {
+    const { service } = setup();
+    expect(await service.updateReport(ORG, 'r1', { status: 'UNDER_INVESTIGATION' }, 'u1')).toEqual({
+      id: 'value of id',
+      status: 'UNDER_INVESTIGATION',
     });
   });
 });

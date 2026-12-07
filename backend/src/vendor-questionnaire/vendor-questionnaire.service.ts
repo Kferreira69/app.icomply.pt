@@ -119,7 +119,8 @@ export class VendorQuestionnaireService {
     });
 
     let emailSent = false;
-    if (vendor.contactEmail && dto?.sendEmail !== false) {
+    // without a mail provider nothing leaves the server, so it must not be reported as sent
+    if (vendor.contactEmail && dto?.sendEmail !== false && this.mail.getMode() !== 'stub') {
       const url = this.mail.appLink(`/vendor-assessment/${q.token}`);
       const organization = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } });
       try {
