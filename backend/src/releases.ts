@@ -18,6 +18,51 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.62',
+    date: '2026-12-07',
+    title: 'Notificações, DORA, Governação, add-ons e reforços de acesso',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'O envio de notificações passa a respeitar as preferências de cada pessoa: canal, tipos e frequência (imediata, resumo diário ou semanal).',
+          'Na Monitorização Regulatória, o arquivo de uma entrada fica guardado para toda a organização.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'A pontuação DORA passa a descontar apenas os incidentes major ainda abertos ou em investigação; os resolvidos e fechados deixam de a baixar.',
+          'Em telemóvel e tablet, as páginas de Evidências, Portal de Auditoria, Definições e Faturação deixam de ficar cortadas.',
+          'Eliminar um prestador do registo DORA ou um webhook passa a pedir confirmação.',
+          'Entrar com verificação em dois passos conta como uma só tentativa, e o ecrã de Segurança explica porque recusou um código.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Em DORA, os perfis só de leitura abrem incidentes, testes e prestadores com Ver, sem botões que o sistema recusaria.',
+          'Na Biblioteca e na Matriz de controlos, uma falha de carregamento deixa de parecer uma lista sem controlos e pode repetir o pedido.',
+          'O convite ao auditor, o pedido público de direitos RGPD e o questionário a fornecedores só indicam que o email foi enviado quando saiu.',
+          'Quem não tem permissão de auditorias passa a ver o ecrã de acesso restrito no Portal de Auditoria, em vez de uma lista vazia.',
+          'Nos pedidos RGPD e nos fornecedores, os campos e as datas que apagar ficam guardados, e o contador de pedidos RGPD volta a aparecer.',
+          'Os avisos de vulnerabilidades e de monitorização abrem a respetiva lista, e os filtros ISO 27001 e SOC 2 da monitorização, que nunca encontravam nada, foram retirados.',
+          'Só um rascunho de política pode ser enviado para revisão, e um rascunho fica sem aprovador.',
+          'O ecrã e a ajuda passam a indicar que o início de sessão único (SSO) ainda não está disponível.',
+          'A página de resumo do Trust Center reflete as alterações de imediato, incluindo quando é retirado de público.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: [
+          'Cada código de verificação em dois passos serve uma única vez.',
+          'A documentação técnica da API passa a pedir sessão iniciada, e cada perfil recebe apenas os dados de licença e de projetos de que precisa.',
+          'Reforços de privacidade no Canal de Denúncias.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.61',
     date: '2026-12-05',
     title: 'ISO 27701: registos guardados na plataforma',
