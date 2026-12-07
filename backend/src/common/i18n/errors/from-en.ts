@@ -196,6 +196,7 @@ export const FROM_EN: Record<string, [pt: string, es: string, fr: string]> = {
   'Vendor not found': ['Fornecedor não encontrado', 'Proveedor no encontrado', 'Fournisseur introuvable'],
   'Questionnaire not found': ['Questionário não encontrado', 'Cuestionario no encontrado', 'Questionnaire introuvable'],
   'Webhook not found': ['Webhook não encontrado', 'Webhook no encontrado', 'Webhook introuvable'],
+  'subnetCIDR must be a private IPv4 network from /22 to /32': ['subnetCIDR tem de ser uma rede IPv4 privada, de /22 a /32', 'subnetCIDR debe ser una red IPv4 privada, de /22 a /32', 'subnetCIDR doit être un réseau IPv4 privé, de /22 à /32'],
   'website must be a valid URL': ['website tem de ser um endereço válido', 'website debe ser una dirección válida', 'website doit être une adresse valide'],
   // sweep of the modules without an owner (2026-12-06)
   'Invalid storage key': ['Chave de armazenamento inválida', 'Clave de almacenamiento no válida', 'Clé de stockage non valide'],
