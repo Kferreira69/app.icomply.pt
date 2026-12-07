@@ -5,7 +5,7 @@ const setup = () => {
   const prisma = {
     doraIncident: {
       create: jest.fn().mockResolvedValue({}),
-      findFirst: jest.fn().mockResolvedValue({ id: 'i1', organizationId: 'org1' }),
+      findFirst: jest.fn().mockResolvedValue({ id: 'i1', organizationId: 'org1', detectedAt: new Date('2026-01-01T10:00') }),
       update: jest.fn().mockResolvedValue({}),
     },
     doraTest: {
@@ -143,7 +143,7 @@ describe('DoraService.createTest', () => {
 describe('DoraService: clearing optional fields', () => {
   it('clears what an incident edit sends as null', async () => {
     const { prisma, service } = setup();
-    await service.updateIncident('org1', 'i1', {
+    await service.updateIncident('org1', 'u1', 'i1', {
       resolvedAt: null, rootCause: null, regulatoryRef: null, estimatedLoss: null, impact: '',
     } as any);
 
