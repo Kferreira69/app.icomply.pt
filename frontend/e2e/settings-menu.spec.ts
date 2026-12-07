@@ -93,7 +93,7 @@ test('clearing the deadline of an extended request keeps the extended one', asyn
     return undefined;
   });
 
-  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar pedido', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('#dsar-due').fill('');
   await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
