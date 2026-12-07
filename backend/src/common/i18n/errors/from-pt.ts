@@ -168,6 +168,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Chave de API inválida, revogada ou expirada': ['Invalid, revoked or expired API key', 'Clave de API no válida, revocada o caducada', 'Clé d’API non valide, révoquée ou expirée'],
   'Quem criou esta chave já não está ativo: crie uma chave nova para escrever': ['The person who created this key is no longer active: create a new key to write', 'Quien creó esta clave ya no está activo: cree una clave nueva para escribir', 'La personne qui a créé cette clé n’est plus active : créez une nouvelle clé pour écrire'],
   'Disponível com o add-on API Access.': ['Available with the API Access add-on.', 'Disponible con el add-on API Access.', 'Disponible avec le module API Access.'],
+  'Disponível com o add-on Trust Center.': ['Available with the Trust Center add-on.', 'Disponible con el add-on Trust Center.', 'Disponible avec le module Trust Center.'],
   'Pelo menos 1 aprovador é obrigatório': ['At least 1 approver is required', 'Se requiere al menos 1 aprobador', 'Au moins 1 approbateur est requis'],
   'O mínimo de aprovações não pode ser superior ao número de aprovadores': ['The minimum number of approvals cannot be higher than the number of approvers', 'El mínimo de aprobaciones no puede ser superior al número de aprobadores', 'Le nombre minimal d’approbations ne peut pas dépasser le nombre d’approbateurs'],
   'Um ou mais aprovadores inválidos': ['One or more approvers are invalid', 'Uno o varios aprobadores no son válidos', 'Un ou plusieurs approbateurs ne sont pas valides'],

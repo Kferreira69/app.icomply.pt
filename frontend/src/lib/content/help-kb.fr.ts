@@ -398,7 +398,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Comment personnaliser le Trust Center public',
-          body: 'Dans Paramètres → Trust Center, configurez ce qui est visible publiquement sur la page /trust de votre organisation : score de conformité, référentiels actifs, politiques approuvées, dernier audit. Vous pouvez aussi ajouter un message personnalisé et le logo de l’entreprise. Le lien public peut être partagé avec les clients, partenaires et auditeurs.',
+          body: 'Dans Paramètres → Trust Center, configurez ce qui est visible publiquement sur la page /trust de votre organisation : score de conformité, référentiels actifs, politiques approuvées, dernier audit. Vous pouvez aussi définir le titre, le message, la couleur et l’e-mail de contact. La page n’est visible du public qu’avec le module Trust Center (29 €/mois, inclus dans la formule Enterprise) ; une fois enregistré, le lien peut être partagé avec les clients, partenaires et auditeurs. L’Administrateur, le CISO, le Responsable conformité et le Consultant peuvent configurer le Trust Center. Avec la section Risques activée, la page affiche les totaux par niveau et par statut, sans identifier aucun risque.',
         },
         {
           title: 'Comment consulter les journaux d’audit (Audit Trail)',

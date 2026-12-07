@@ -8,6 +8,7 @@ import { Building2, Users, Lock, CreditCard, Plug, ScrollText, KeyRound, Webhook
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { canOpenSettings } from '@/lib/settings-access';
+import { usePermissions } from '@/hooks/use-permissions';
 import { FeatureLock } from '@/components/layout/feature-lock';
 import { BILLING_PATH, seesBilling } from '@/lib/billing-access';
 
@@ -31,15 +32,19 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuthStore();
+  const { can, isLoading: loadingPermissions } = usePermissions();
+  const editsTrustCenter = can('trustCenter', 2);
   const billing = seesBilling(user?.role);
   // typed address: say why instead of sending the person elsewhere without a word
   const billingClosed = Boolean(user) && !billing && Boolean(pathname?.startsWith(BILLING_PATH));
 
   useEffect(() => {
     if (!user) return;
+    // The permissions arrive after the user: wait for them before sending anyone away from the Trust Center.
+    if (loadingPermissions && pathname?.includes('/settings/trust-center')) return;
     // the billing address stays, to say who may see it
-    if (!canOpenSettings(user.role, pathname ?? '') && !pathname?.startsWith(BILLING_PATH)) router.push('/dashboard');
-  }, [user, pathname, router]);
+    if (!canOpenSettings(user.role, pathname ?? '', editsTrustCenter) && !pathname?.startsWith(BILLING_PATH)) router.push('/dashboard');
+  }, [user, pathname, router, loadingPermissions, editsTrustCenter]);
 
   const feature = Object.entries(FEATURE_OF).find(([href]) => pathname?.includes(href))?.[1];
 

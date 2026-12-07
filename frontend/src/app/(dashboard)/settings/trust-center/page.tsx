@@ -5,12 +5,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { trustCenterApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
-import { Globe, Eye, Copy, Check, ExternalLink, Shield, Save } from 'lucide-react';
+import { usePermissions } from '@/hooks/use-permissions';
+import { Globe, Eye, Copy, Check, ExternalLink, Shield, Save, Lock, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function TrustCenterSettingsPage() {
   const t = useTranslations('trustCenter');
   const { user } = useAuthStore();
+  const { can, isLoading: permissionsLoading } = usePermissions();
+  const canEdit = can('trustCenter', 2);
   const qc = useQueryClient();
   const [copied, setCopied] = useState(false);
   const [form, setForm] = useState({
@@ -27,7 +30,7 @@ export default function TrustCenterSettingsPage() {
     accentColor: '#2563eb',
   });
 
-  const { data: settings, isLoading } = useQuery({
+  const { data: settings, isLoading, isError, refetch } = useQuery({
     queryKey: ['trust-center-settings'],
     queryFn: () => trustCenterApi.getSettings().then(r => r.data),
   });
@@ -52,10 +55,29 @@ export default function TrustCenterSettingsPage() {
 
   const saveMutation = useMutation({
     mutationFn: (data: any) => trustCenterApi.updateSettings(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['trust-center-settings'] });
-    },
+    // returned, so that the confirmation only shows once the saved state is back on screen
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['trust-center-settings'] }),
   });
+
+  // Any change takes away the result of the previous save: it no longer describes what is on screen.
+  const change = (patch: Partial<typeof form>) => {
+    saveMutation.reset();
+    setForm(f => ({ ...f, ...patch }));
+  };
+
+  const licensed = settings?.licensed !== false;
+  // The saved state, not the switch: the address is only offered once the page really is public.
+  const published = licensed && Boolean(settings?.isPublic);
+  // Left on from when the add-on was active: it can still be switched off, so it does not come back by itself.
+  const storedPublicWithoutAddon = !licensed && Boolean(settings?.isPublic);
+  const switchedOn = (licensed || storedPublicWithoutAddon) && form.isPublic;
+  const pendingVisibility = (licensed || !form.isPublic) && form.isPublic !== Boolean(settings?.isPublic);
+
+  const save = () => {
+    // Without the add-on the server refuses to publish, but always accepts switching off.
+    const { isPublic, ...rest } = form;
+    saveMutation.mutate(licensed || !isPublic ? { ...rest, isPublic } : rest);
+  };
 
   const orgSlug = (user as any)?.organization?.slug || 'demo';
   const publicUrl = typeof window !== 'undefined'
@@ -70,6 +92,20 @@ export default function TrustCenterSettingsPage() {
 
   if (isLoading) {
     return <div className="flex items-center justify-center h-64 text-gray-400">{t('loading')}</div>;
+  }
+
+  // Never show the empty form as if it were the stored one: saving it would overwrite the settings.
+  if (isError && !settings) {
+    return (
+      <div className="max-w-3xl mx-auto p-6">
+        <div role="alert" className="bg-white border rounded-xl p-6 text-center">
+          <p className="text-sm text-gray-700 mb-4">{t('loadFailed')}</p>
+          <button type="button" onClick={() => refetch()} className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium">
+            {t('retry')}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const TOGGLE_OPTIONS: { key: keyof typeof form; labelKey: string; descKey: string }[] = [
@@ -94,32 +130,57 @@ export default function TrustCenterSettingsPage() {
         </div>
       </div>
 
+      {!licensed && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex gap-3">
+          <Lock className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="text-sm text-amber-800">
+            <p className="font-semibold">{t('addonTitle')}</p>
+            <p className="mt-1">{t('addonBody')}</p>
+            <a href="mailto:info@icomply.pt" className="mt-1 inline-block underline">
+              {t('addonContact', { email: 'info@icomply.pt' })}
+            </a>
+          </div>
+        </div>
+      )}
+
+      {!canEdit && !permissionsLoading && (
+        <p className="text-sm text-gray-600 bg-gray-50 border rounded-xl p-4">{t('readOnly')}</p>
+      )}
+
       {/* Enable / disable */}
       <div className="bg-white border rounded-xl p-6">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-semibold text-gray-900">{t('statusTitle')}</h2>
             <p className="text-sm text-gray-500 mt-0.5">
-              {form.isPublic ? t('statusPublic') : t('statusHidden')}
+              {storedPublicWithoutAddon ? t('statusNoAddonStored') : !licensed ? t('statusNoAddon') : published ? t('statusPublic') : t('statusHidden')}
             </p>
+            {pendingVisibility && (
+              <p className="text-sm text-amber-700 mt-1">{form.isPublic ? t('pendingPublish') : t('pendingHide')}</p>
+            )}
           </div>
           <button
-            onClick={() => setForm(f => ({ ...f, isPublic: !f.isPublic }))}
+            type="button"
+            role="switch"
+            aria-checked={switchedOn}
+            aria-label={t('statusTitle')}
+            disabled={!canEdit || (!licensed && !storedPublicWithoutAddon)}
+            onClick={() => change({ isPublic: !form.isPublic })}
             className={cn(
-              'relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none',
-              form.isPublic ? 'bg-blue-600' : 'bg-gray-200',
+              'relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed',
+              switchedOn ? 'bg-blue-600' : 'bg-gray-200',
             )}
           >
             <span
               className={cn(
                 'inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform',
-                form.isPublic ? 'translate-x-6' : 'translate-x-1',
+                switchedOn ? 'translate-x-6' : 'translate-x-1',
               )}
             />
           </button>
         </div>
 
-        {form.isPublic && (
+        {published && (
           <div className="mt-4 p-3 bg-blue-50 rounded-lg flex items-center gap-3">
             <Globe className="w-4 h-4 text-blue-600 flex-shrink-0" />
             <span className="text-sm text-blue-700 font-mono truncate flex-1">{publicUrl}</span>
@@ -143,14 +204,14 @@ export default function TrustCenterSettingsPage() {
       </div>
 
       {/* Appearance */}
-      <div className="bg-white border rounded-xl p-6 space-y-4">
+      <fieldset disabled={!canEdit} className="bg-white border rounded-xl p-6 space-y-4 min-w-0">
         <h2 className="font-semibold text-gray-900">{t('appearance')}</h2>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-xs text-gray-500 mb-1">{t('customTitleLabel')}</label>
             <input
               value={form.customTitle}
-              onChange={e => setForm(f => ({ ...f, customTitle: e.target.value }))}
+              onChange={e => change({ customTitle: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               placeholder={`Trust Center — ${orgSlug}`}
             />
@@ -160,7 +221,7 @@ export default function TrustCenterSettingsPage() {
             <input
               type="email"
               value={form.contactEmail}
-              onChange={e => setForm(f => ({ ...f, contactEmail: e.target.value }))}
+              onChange={e => change({ contactEmail: e.target.value })}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               // i18n-ignore
               placeholder="compliance@empresa.pt"
@@ -172,12 +233,12 @@ export default function TrustCenterSettingsPage() {
               <input
                 type="color"
                 value={form.accentColor}
-                onChange={e => setForm(f => ({ ...f, accentColor: e.target.value }))}
+                onChange={e => change({ accentColor: e.target.value })}
                 className="h-9 w-14 border border-gray-300 rounded-lg cursor-pointer p-0.5"
               />
               <input
                 value={form.accentColor}
-                onChange={e => setForm(f => ({ ...f, accentColor: e.target.value }))}
+                onChange={e => change({ accentColor: e.target.value })}
                 className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
                 // i18n-ignore
                 placeholder="#2563eb"
@@ -190,15 +251,15 @@ export default function TrustCenterSettingsPage() {
           <textarea
             rows={3}
             value={form.customMessage}
-            onChange={e => setForm(f => ({ ...f, customMessage: e.target.value }))}
+            onChange={e => change({ customMessage: e.target.value })}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none"
             placeholder={t('customMessagePlaceholder')}
           />
         </div>
-      </div>
+      </fieldset>
 
       {/* Visibility toggles */}
-      <div className="bg-white border rounded-xl p-6">
+      <fieldset disabled={!canEdit} className="bg-white border rounded-xl p-6">
         <h2 className="font-semibold text-gray-900 mb-4">{t('visibilityTitle')}</h2>
         <div className="space-y-4">
           {TOGGLE_OPTIONS.map(opt => (
@@ -208,7 +269,11 @@ export default function TrustCenterSettingsPage() {
                 <p className="text-xs text-gray-500 mt-0.5">{t(opt.descKey)}</p>
               </div>
               <button
-                onClick={() => setForm(f => ({ ...f, [opt.key]: !f[opt.key] }))}
+                type="button"
+                role="switch"
+                aria-checked={Boolean(form[opt.key])}
+                aria-label={t(opt.labelKey)}
+                onClick={() => change({ [opt.key]: !form[opt.key] })}
                 className={cn(
                   'relative inline-flex h-6 w-10 items-center rounded-full transition-colors focus:outline-none flex-shrink-0',
                   form[opt.key] ? 'bg-blue-600' : 'bg-gray-200',
@@ -224,7 +289,7 @@ export default function TrustCenterSettingsPage() {
             </div>
           ))}
         </div>
-      </div>
+      </fieldset>
 
       {/* How to use notice */}
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
@@ -236,10 +301,23 @@ export default function TrustCenterSettingsPage() {
       </div>
 
       {/* Save */}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {saveMutation.isSuccess && (
+          <p role="status" className="flex items-center gap-1.5 text-sm text-green-700">
+            <Check className="w-4 h-4" />
+            {t('savedSuccess')}
+          </p>
+        )}
+        {saveMutation.isError && (
+          <p role="alert" className="flex items-center gap-1.5 text-sm text-red-700">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            {t('errorSaving')}. {t('errorSavingHint')}
+          </p>
+        )}
         <button
-          onClick={() => saveMutation.mutate(form)}
-          disabled={saveMutation.isPending}
+          type="button"
+          onClick={save}
+          disabled={saveMutation.isPending || !canEdit}
           className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-60"
         >
           <Save className="w-4 h-4" />

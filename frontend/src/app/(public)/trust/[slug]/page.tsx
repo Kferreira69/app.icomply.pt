@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { trustCenterApi } from '@/lib/api';
 import { Calendar, CheckCircle2, Shield, FileText, Users, ClipboardCheck, Globe, Mail, AlertCircle } from 'lucide-react';
+import { LoadProblem } from '../load-problem';
+import { RiskSummary } from '../risk-summary';
 
 function ScoreRing({ score, size = 80, color = '#2563eb' }: { score: number; size?: number; color?: string }) {
   const r = (size - 8) / 2;
@@ -53,13 +55,13 @@ export default function TrustCenterPage() {
   const { slug } = useParams<{ slug: string }>();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<'unavailable' | 'busy' | 'failed' | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     trustCenterApi.getPublic(slug)
       .then(r => setData(r.data))
-      .catch(() => setError(true))
+      .catch((e) => setError(e?.response?.status === 404 ? 'unavailable' : e?.response?.status === 429 ? 'busy' : 'failed'))
       .finally(() => setLoading(false));
   }, [slug]);
 
@@ -71,6 +73,16 @@ export default function TrustCenterPage() {
           <p className="text-gray-500">{t('loading')}</p>
         </div>
       </div>
+    );
+  }
+
+  if (error === 'busy' || error === 'failed') {
+    return (
+      <LoadProblem
+        title={t(error === 'busy' ? 'busy' : 'loadError')}
+        text={t(error === 'busy' ? 'busyText' : 'loadErrorText')}
+        retry={t('retry')}
+      />
     );
   }
 
@@ -155,6 +167,18 @@ export default function TrustCenterPage() {
                 <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
                   <p className="text-2xl font-bold text-white">{stats.vendors}</p>
                   <p className="text-white/70 text-xs mt-0.5">{t('vendorsAssessed')}</p>
+                </div>
+              )}
+              {typeof stats.controlsImplemented === 'number' && (
+                <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
+                  <p className="text-2xl font-bold text-white">{stats.controlsImplemented}</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('controlsImplemented')}</p>
+                </div>
+              )}
+              {typeof stats.risks === 'number' && (
+                <div className="bg-white/15 backdrop-blur rounded-xl p-4 text-center">
+                  <p className="text-2xl font-bold text-white">{stats.risks}</p>
+                  <p className="text-white/70 text-xs mt-0.5">{t('risksRecorded')}</p>
                 </div>
               )}
             </div>
@@ -257,6 +281,7 @@ export default function TrustCenterPage() {
               settings.showEvidence && { icon: FileText, label: t('evidence'), value: stats.evidence },
               settings.showPolicies && { icon: ClipboardCheck, label: t('policies'), value: stats.policies },
               settings.showAudits && { icon: Users, label: t('audits'), value: stats.audits },
+              typeof stats.controlsImplemented === 'number' && { icon: CheckCircle2, label: t('controlsImplemented'), value: stats.controlsImplemented },
             ].filter(Boolean).map((item: any) => {
               const Icon = item.icon;
               return (
@@ -273,6 +298,8 @@ export default function TrustCenterPage() {
             })}
           </div>
         </section>
+
+        {stats.riskSummary && <RiskSummary totals={stats.riskSummary} t={t} />}
 
         {/* Contact */}
         {settings.contactEmail && (
