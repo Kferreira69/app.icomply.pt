@@ -49,10 +49,11 @@ function DsarModal({ onClose, onSave, initial, error }: { onClose: () => void; o
       // when editing, an emptied text is sent as empty so that the server clears it; leaving it out would keep the old one
       description: initial ? form.description : form.description || undefined,
       receivedAt: form.receivedAt || undefined,
-      // a deadline that was cleared goes back to the legal one, counted from the date of reception
+      // a deadline that was cleared goes back to the legal one, counted from the date of reception;
+      // an extended request keeps its extended deadline (left out, the server does not change it)
       dueAt: form.dueAt
         ? new Date(form.dueAt).toISOString()
-        : form.receivedAt ? new Date(defaultDue(form.receivedAt)).toISOString() : undefined,
+        : form.receivedAt && !initial?.extendedAt ? new Date(defaultDue(form.receivedAt)).toISOString() : undefined,
       ...(initial && { status: form.status, responseNotes: form.responseNotes }),
     });
   }

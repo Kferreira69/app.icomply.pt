@@ -280,6 +280,9 @@ export const auditsApi = {
     api.post(`/audits/${auditId}/findings`, data),
   updateFinding: (id: string, data: any) =>
     api.patch(`/audits/findings/${id}`, data),
+  documentRequests: (id: string) => api.get(`/audits/${id}/document-requests`),
+  requestDocuments: (id: string, data: { recipient: string; documents: string; language?: string; deadline?: string }) =>
+    api.post(`/audits/${id}/document-requests`, data),
 };
 
 export const capaApi = {

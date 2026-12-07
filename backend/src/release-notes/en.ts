@@ -2,6 +2,22 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.63': {
+    title: "Documentation requests, DORA, dashboard, iGuard and settings",
+    items: [[
+      "In Audits, “Request additional documentation” and “Request evidence” now email the person you indicate, and the request is recorded in the audit together with the sending result.",
+      "Users with the IT technician role can now escalate incidents to DORA. In DORA they still only have read access.",
+    ], [
+      "The main dashboard and the Compliance Monitor now show the DORA score, the same as on the DORA page, and DORA now counts towards overall maturity. With no resilience tests it still reads “No data”.",
+      "Dashboard quick actions now open the form for a new risk, audit, CAPA or evidence straight away, and users with read-only access to a module no longer see its creation shortcut.",
+      "The menu under your name and the Settings tabs now show only the settings you can open.",
+    ], [
+      "On the dashboard, the number of critical risks now counts open risks only.",
+      "In DORA, the “Upcoming Tests” card counts every test; before, it showed 5 at most.",
+      "In iGuard, the list shows each device’s user and last report date, and revoked or never-reporting devices no longer count in the score distribution.",
+      "In data subject requests (GDPR), an extended deadline is kept even if the field is cleared.",
+    ]],
+  },
   '2026.12.62': {
     title: "Notifications, DORA, Governance, add-ons and tighter access",
     items: [[

@@ -29,7 +29,7 @@ interface DeviceInfo {
   deviceName: string;
   os: string;
   status: 'ACTIVE' | 'PENDING' | 'REVOKED';
-  lastSeen?: string;
+  lastSeenAt?: string;
   complianceScore?: number;
 }
 
@@ -548,11 +548,11 @@ sudo ./iguard-server service start`;
                         <dt className="text-green-600 dark:text-green-500 font-medium">{t('system')}</dt>
                         <dd className="text-green-800 dark:text-green-300 mt-0.5">{myDevice.os}</dd>
                       </div>
-                      {myDevice.lastSeen && (
+                      {myDevice.lastSeenAt && (
                         <div>
                           <dt className="text-green-600 dark:text-green-500 font-medium">{t('lastReport')}</dt>
                           <dd className="text-green-800 dark:text-green-300 mt-0.5">
-                            {new Date(myDevice.lastSeen).toLocaleString(intlLocale(locale))}
+                            {new Date(myDevice.lastSeenAt).toLocaleString(intlLocale(locale))}
                           </dd>
                         </div>
                       )}

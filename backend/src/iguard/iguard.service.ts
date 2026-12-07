@@ -15,10 +15,14 @@ export class IGuardService {
 
   // ─── Admin methods (JWT-auth, scoped to org) ─────────────────
 
-  async listDevices(orgId: string): Promise<Omit<DeviceAgent, 'deviceToken'>[]> {
+  async listDevices(
+    orgId: string,
+  ): Promise<(Omit<DeviceAgent, 'deviceToken'> & { user: { firstName: string; lastName: string; email: string } })[]> {
     const devices = await this.prisma.deviceAgent.findMany({
       where: { organizationId: orgId },
       orderBy: { lastSeenAt: 'desc' },
+      // only what identifies the person: the user record also holds credentials
+      include: { user: { select: { firstName: true, lastName: true, email: true } } },
     });
     return devices.map(({ deviceToken: _token, ...rest }) => rest);
   }
@@ -66,6 +70,7 @@ export class IGuardService {
     compliant: number;
     nonCompliant: number;
     avgScore: number;
+    scoreDistribution: { critical: number; medium: number; compliant: number };
     checkStats: {
       diskEncryption: number;
       screenLock: number;
@@ -110,6 +115,12 @@ export class IGuardService {
       compliant,
       nonCompliant,
       avgScore,
+      // revoked devices are out of the query; a device that never reported has no score to place
+      scoreDistribution: {
+        critical: withScore.filter((d) => (d.complianceScore ?? 0) < 50).length,
+        medium: nonCompliant - withScore.filter((d) => (d.complianceScore ?? 0) < 50).length,
+        compliant,
+      },
       checkStats: {
         diskEncryption: pct('diskEncryption'),
         screenLock: pct('screenLock'),

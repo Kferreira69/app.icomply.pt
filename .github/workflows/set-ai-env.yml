@@ -1,8 +1,8 @@
 name: Set AI key on VPS
 
-# Manual: copies the platform's default OpenAI key from the GitHub secret OPENAI_API_KEY into the
+# Manual: copies one of the platform's keys (OpenAI or DeepL) from the GitHub secret of the same name into the
 # environment file of the chosen environment(s) and recreates only the backend. The value never
-# appears in logs or in a chat. Set it once with:  gh secret set OPENAI_API_KEY
+# appears in logs or in a chat. Set it once with:  gh secret set OPENAI_API_KEY   (or DEEPL_API_KEY)
 # Organisations with their own key (Definições → Utilização de IA) keep using theirs.
 
 on:
@@ -13,6 +13,12 @@ on:
         type: choice
         required: true
         options: [ALL, DEV, STAGING, PROD]
+      key:
+        description: Which key
+        type: choice
+        required: true
+        default: OPENAI_API_KEY
+        options: [OPENAI_API_KEY, DEEPL_API_KEY]
 
 concurrency:
   group: set-ai-env
@@ -23,16 +29,17 @@ permissions:
 
 jobs:
   set:
-    name: Set AI key
+    name: Set the key
     runs-on: ubuntu-latest
     env:
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      KEY_NAME: ${{ inputs.key }}
+      KEY_VALUE: ${{ inputs.key == 'DEEPL_API_KEY' && secrets.DEEPL_API_KEY || secrets.OPENAI_API_KEY }}
       TARGET: ${{ inputs.target }}
     steps:
       - name: Check secret
         run: |
-          [ -n "$OPENAI_API_KEY" ] || { echo "::error::Missing secret OPENAI_API_KEY"; exit 1; }
-          echo "::add-mask::$OPENAI_API_KEY"
+          [ -n "$KEY_VALUE" ] || { echo "::error::Missing secret $KEY_NAME"; exit 1; }
+          echo "::add-mask::$KEY_VALUE"
 
       - name: Setup SSH key
         run: |
@@ -56,25 +63,25 @@ jobs:
             esac
             read -r dir env envfile compose url <<< "$args"
             incoming="/tmp/ai.env.$GITHUB_RUN_ID.$env"
-            printf 'OPENAI_API_KEY=%s\n' "$OPENAI_API_KEY" > "$RUNNER_TEMP/ai.env"
+            printf '%s=%s\n' "$KEY_NAME" "$KEY_VALUE" > "$RUNNER_TEMP/ai.env"
             scp -q "$RUNNER_TEMP/ai.env" "$remote:$incoming"
             rm -f "$RUNNER_TEMP/ai.env"
-            ssh "$remote" bash -s -- "$dir" "$env" "$envfile" "$compose" "$incoming" << 'ENDSSH'
+            ssh "$remote" bash -s -- "$dir" "$env" "$envfile" "$compose" "$incoming" "$KEY_NAME" << 'ENDSSH'
           set -euo pipefail
-          dir="$1"; env="$2"; envfile="$3"; compose="$4"; incoming="$5"
+          dir="$1"; env="$2"; envfile="$3"; compose="$4"; incoming="$5"; key="$6"
           trap 'rm -f "$incoming"' EXIT
           cd "/opt/icomply/$dir"
           [ -f "$envfile" ] || { echo "Missing environment file"; exit 1; }
-          grep -q 'OPENAI_API_KEY' "$compose" || { echo "$compose does not pass OPENAI_API_KEY: deploy first"; exit 1; }
+          grep -q "$key" "$compose" || { echo "$compose does not pass $key: deploy first"; exit 1; }
           umask 077
           cp "$envfile" "$envfile.bak.$(date +%Y%m%d%H%M%S)"
           tmp="$(mktemp)"
-          grep -v '^OPENAI_API_KEY=' "$envfile" > "$tmp" || true
+          grep -v "^$key=" "$envfile" > "$tmp" || true
           printf '\n' >> "$tmp"
           cat "$incoming" >> "$tmp"
           cat "$tmp" > "$envfile"
           rm -f "$tmp"
-          echo "OPENAI_API_KEY set for $env"
+          echo "$key set for $env"
           BACKUP_KEEP=30 bash scripts/db-backup.sh "$env" "$compose" "$envfile" < /dev/null
           docker compose -f "$compose" --env-file "$envfile" up -d backend < /dev/null
           ENDSSH

@@ -12,6 +12,8 @@ import {
   LayoutGrid, ShieldCheck, Download,
 } from 'lucide-react';
 import { usePdfExport } from '@/hooks/usePdfExport';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useOpenOnNew } from '@/hooks/use-open-on-new';
 import { RiskTreatmentModal } from '@/components/risks/risk-treatment-modal';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
 import { cn, getStatusColor, formatDate, cleanFormData } from '@/lib/utils';
@@ -978,6 +980,8 @@ export default function RisksPage() {
   const t = useTranslations('risks');
   const tCommon = useTranslations('common');
   const [showNew, setShowNew] = useState(false);
+  const { can } = usePermissions();
+  useOpenOnNew(can('risks', 2), () => setShowNew(true));
   const [editingRisk, setEditingRisk] = useState<any | null>(null);
   const [treatmentRisk, setTreatmentRisk] = useState<any | null>(null);
   const [view, setView] = useState<MainTab>('list');

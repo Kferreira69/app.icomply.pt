@@ -19,7 +19,7 @@ function make() {
     },
     capa: { create: jest.fn().mockResolvedValue({}) },
   };
-  return { service: new AuditsService(prisma), prisma };
+  return { service: new AuditsService(prisma, {} as any), prisma };
 }
 
 describe('AuditsService input handling', () => {
@@ -144,7 +144,7 @@ describe('AuditsService period', () => {
         update: jest.fn().mockResolvedValue({ id: 'a1' }),
       },
     };
-    return { service: new AuditsService(prisma), prisma };
+    return { service: new AuditsService(prisma, {} as any), prisma };
   };
 
   it('refuses a new audit that ends before it starts, and accepts a one-day audit', async () => {

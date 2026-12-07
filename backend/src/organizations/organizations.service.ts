@@ -10,6 +10,7 @@ import { PLATFORM_ORG } from '../common/platform-admin';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { SOC2_DONE_STATUSES } from '../soc2/soc2.service';
+import { DORA_OPEN_INCIDENT_STATUSES, doraComplianceScore } from '../dora/dora.service';
 
 // Only these columns can be written from a request. slug, plan, maxUsers, isActive, isDemoMode,
 // aiProvider/aiModel, parentId, id… are platform-controlled and never come from the body.
@@ -126,14 +127,14 @@ export class OrganizationsService {
     const [gdprIncidents, nis2Incidents, doraIncidents, itsmIncidents] = await Promise.all([
       this.prisma.breachNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { not: 'CLOSED' } } }),
       this.prisma.nis2IncidentNotification.count({ where: { organizationId, severity: 'CRITICAL', status: { notIn: ['CLOSED', 'FINAL_REPORT_SENT'] } } }),
-      this.prisma.doraIncident.count({ where: { organizationId, severity: 'MAJOR', status: { in: ['OPEN', 'INVESTIGATING'] } } }),
+      this.prisma.doraIncident.count({ where: { organizationId, severity: 'MAJOR', status: { in: DORA_OPEN_INCIDENT_STATUSES } } }),
       this.prisma.itsmIncident.count({ where: { organizationId, OR: [{ priority: 'P1' }, { severity: 'CRITICAL' }], status: { notIn: ['RESOLVED', 'CLOSED', 'CANCELLED'] } } }),
     ]);
 
     // ── Compliance scores per domain (approximate from control implementation) ──
     const [
       soaScore, nis2Score, cisScore, soc2Score, iso27701Score,
-      antiBriberyScore, workforceScore, qualityScore, environmentScore,
+      antiBriberyScore, workforceScore, qualityScore, environmentScore, doraScore,
     ] = await Promise.all([
       Promise.all([
         this.prisma.soaControl.count({ where: { organizationId } }),
@@ -153,12 +154,15 @@ export class OrganizationsService {
         this.prisma.environmentalRequirement.count({ where: { organizationId } }),
         this.prisma.environmentalRequirement.count({ where: { organizationId, status: 'IMPLEMENTED' } }),
       ]).then(([total, implemented]) => ({ total, implemented })).catch(() => ({ total: 0, implemented: 0 })),
+      // doraIncidents above are the open major ones, which the score penalises
+      this.prisma.doraTest.groupBy({ by: ['status'], where: { organizationId }, _count: true })
+        .then(tests => doraComplianceScore(tests, doraIncidents)),
     ]);
 
     const pct = (v: { total: number; implemented: number }) =>
       v.total > 0 ? Math.round((v.implemented / v.total) * 100) : 0;
 
-    const domainScores = [
+    const domainScores: Array<{ domain: string; score: number; color: string; measured?: boolean }> = [
       { domain: 'ISO 27001', score: pct(soaScore),        color: '#3B82F6' },
       { domain: 'NIS2',      score: pct(nis2Score),        color: '#8B5CF6' },
       { domain: 'CIS v8',    score: pct(cisScore),         color: '#06B6D4' },
@@ -169,6 +173,9 @@ export class OrganizationsService {
       { domain: 'ISO 9001',  score: pct(qualityScore),     color: '#14B8A6' },
       { domain: 'ISO 14001', score: pct(environmentScore), color: '#65A30D' },
     ].filter(d => d.score > 0 || d.domain === 'ISO 27001');
+    // DORA has a score of its own, not a share of controls: listed whenever there is one,
+    // a real zero included ("measured" tells the screen not to read that zero as no data).
+    if (doraScore !== null) domainScores.push({ domain: 'DORA', score: doraScore, color: '#7C3AED', measured: true });
 
     // ── Smart alerts ─────────────────────────────────────────────
     const alerts: Array<{ type: string; severity: 'critical' | 'high' | 'medium'; message: string; count: number; href: string }> = [];
