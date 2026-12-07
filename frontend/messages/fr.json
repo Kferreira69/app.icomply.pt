@@ -2964,7 +2964,7 @@
       "handlers": "Personnes chargées du traitement",
       "nobody": "Personne",
       "notYet": "Aucune équipe n’est encore désignée.",
-      "rules": "Le responsable et le suppléant voient tous les dossiers et les attribuent. Les personnes chargées du traitement voient les dossiers qui leur sont attribués. Toute personne visée par un signalement, ou déclarant un conflit, ne le voit pas.",
+      "rules": "Le responsable et le suppléant voient tous les dossiers et les attribuent. Les personnes chargées du traitement voient les dossiers qui leur sont attribués. Toute personne visée par un signalement, ou déclarant un conflit, ne le voit pas. La conversation avec le lanceur d’alerte revient à la personne chargée du dossier ; le responsable et le suppléant la lisent sans écrire.",
       "designate": "Désigner l’équipe",
       "designateHelp": "Seules les personnes disposant d’un accès en modification au canal et ayant activé la vérification en deux étapes peuvent être désignées. Désigner ne donne pas accès aux dossiers.",
       "choose": "Choisir…",
@@ -2992,7 +2992,10 @@
         "UPDATE": "a modifié le dossier",
         "NOTE": "a ajouté une note",
         "TEAM": "a défini qui a le dossier",
-        "EXCLUDE": "a écarté une personne"
+        "EXCLUDE": "a écarté une personne",
+        "CONVERSATION": "a lu la conversation",
+        "MESSAGE": "a écrit au lanceur d’alerte",
+        "DOWNLOAD": "a téléchargé un fichier"
       },
       "reporter": "Lanceur d’alerte",
       "reporterConfidential": "Identité confidentielle : réservée à ceux qui traitent ce dossier.",
@@ -3622,6 +3625,30 @@
       "newReport": "← Soumettre un nouveau signalement",
       "noOrgTitle": "Lien incomplet",
       "noOrgText": "Ce lien n’indique pas à quelle organisation il s’adresse. Demandez à votre organisation le lien de son dispositif d’alerte."
+    },
+    "conversation": {
+      "title": "Conversation",
+      "help": "Écrivez à la personne chargée de votre dossier, par sujets. Aucune adresse e-mail n’est nécessaire : revenez sur cette page avec votre code pour lire la réponse.",
+      "teamHelp": "Entre le lanceur d’alerte et la personne chargée du dossier. Les messages ne se modifient pas et ne se suppriment pas.",
+      "readOnly": "Seule la personne chargée du dossier écrit au lanceur d’alerte. Pour répondre, attribuez le dossier.",
+      "archived": "Ce dossier est archivé : il ne reçoit plus de messages.",
+      "empty": "Aucun message pour le moment.",
+      "newSubject": "Nouveau sujet",
+      "subject": "Sujet",
+      "message": "Message",
+      "attach": "Joindre des fichiers",
+      "filesHint": "Jusqu’à 5 fichiers de 10 Mo : PDF, images (JPG, PNG), texte, Word, Excel ou OpenDocument.",
+      "metadataWarning": "Les documents peuvent conserver le nom de leur auteur. Pour rester anonyme, vérifiez-le avant l’envoi. Nous retirons des images le lieu, la date et l’appareil.",
+      "send": "Envoyer",
+      "sending": "Envoi…",
+      "you": "Moi",
+      "reporter": "Lanceur d’alerte",
+      "handler": "Personne chargée du dossier",
+      "read": "Lu",
+      "tooMany": "Au maximum 5 fichiers par message.",
+      "tooBig": "Chaque fichier peut faire au maximum 10 Mo.",
+      "failed": "L’opération n’a pas abouti. Réessayez.",
+      "unavailable": "La conversation n’a pas pu être chargée."
     }
   },
   "esg": {

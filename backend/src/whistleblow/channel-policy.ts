@@ -16,6 +16,10 @@ export const CHANNEL_POLICY = {
   designatorRoles: ['SUPER_ADMIN', 'ADMIN'] as string[],
   maxHandlers: 20,
   maxSupport: 3,
+  /** Whether who supports a case reads the conversation with the reporter. Only the handler writes in it. */
+  supportReadsConversation: false,
+  /** Whether the names of the files sent by an anonymous reporter are kept: a name can say who it is. */
+  keepAnonymousFileNames: false,
 };
 
 export type ChannelRole = 'OFFICER' | 'DEPUTY' | 'HANDLER';
@@ -82,4 +86,18 @@ export function canOpen(channel: Channel, userId: string | undefined, facts: Cas
 export function leads(channel: Channel, userId: string | undefined, facts: CaseFacts): boolean {
   const member = channel.team.find((m) => m.id === userId);
   return !!member && member.role !== 'HANDLER' && canOpen(channel, userId, facts);
+}
+
+/**
+ * The conversation with the reporter: the handler of the case writes; the officer and the deputy read, because they
+ * answer for the channel.
+ */
+export function conversationAccess(channel: Channel, userId: string | undefined, facts: CaseFacts) {
+  if (!userId || !canOpen(channel, userId, facts)) return { read: false, write: false };
+  const write = facts.assignedToId === userId;
+  const read =
+    write ||
+    leads(channel, userId, facts) ||
+    (CHANNEL_POLICY.supportReadsConversation && facts.support.includes(userId));
+  return { read, write };
 }

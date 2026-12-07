@@ -15,6 +15,7 @@ import { cn, instantOf } from '@/lib/utils';
 import { usePermissions } from '@/hooks/use-permissions';
 import { FeatureLock } from '@/components/layout/feature-lock';
 import { CaseTeamPanel, ChannelNotice, ChannelTeamTab, ReporterIdentity, useChannel } from './channel';
+import { CaseConversation } from './conversation';
 
 // ── Status colors only (labels via t()) ───────────────────────
 
@@ -552,6 +553,8 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
           </div>
 
           <ReporterIdentity report={report} />
+
+          <CaseConversation report={report} />
 
           {/* Persons */}
           {report.persons?.length > 0 && (

@@ -204,6 +204,7 @@ export function CaseTeamPanel({ report, onLeft }: { report: any; onLeft: () => v
         // The case is no longer this person's: nothing of it is kept in the browser.
         onLeft();
         qc.removeQueries({ queryKey: ['whistleblow-report', report.id] });
+        qc.removeQueries({ queryKey: ['whistleblow-messages', report.id] });
       }
       refresh(qc);
     },

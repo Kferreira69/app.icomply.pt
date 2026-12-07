@@ -2964,7 +2964,7 @@
       "handlers": "Responsables de la tramitación",
       "nobody": "Nadie",
       "notYet": "Todavía no se ha designado un equipo.",
-      "rules": "El responsable y el suplente ven todos los casos y los asignan. Los responsables de la tramitación ven los casos que se les asignen. Quien esté señalado en una denuncia, o declare un conflicto, no la ve.",
+      "rules": "El responsable y el suplente ven todos los casos y los asignan. Los responsables de la tramitación ven los casos que se les asignen. Quien esté señalado en una denuncia, o declare un conflicto, no la ve. La conversación con el denunciante es de quien lleva el caso; el responsable y el suplente la leen sin escribir.",
       "designate": "Designar el equipo",
       "designateHelp": "Solo se puede designar a personas con acceso de edición al Canal de Denuncias y con la verificación en dos pasos activa. Designar no da acceso a los casos a quien designa.",
       "choose": "Elegir…",
@@ -2992,7 +2992,10 @@
         "UPDATE": "modificó el caso",
         "NOTE": "añadió una nota",
         "TEAM": "definió quién tiene el caso",
-        "EXCLUDE": "apartó a una persona"
+        "EXCLUDE": "apartó a una persona",
+        "CONVERSATION": "leyó la conversación",
+        "MESSAGE": "escribió al denunciante",
+        "DOWNLOAD": "descargó un archivo"
       },
       "reporter": "Denunciante",
       "reporterConfidential": "Identidad confidencial: solo para quien tramita este caso.",
@@ -3622,6 +3625,30 @@
       "newReport": "← Presentar una nueva denuncia",
       "noOrgTitle": "Enlace incompleto",
       "noOrgText": "Este enlace no indica a qué organización se dirige. Pida a su organización el enlace de su canal de denuncias."
+    },
+    "conversation": {
+      "title": "Conversación",
+      "help": "Escriba a quien lleva su caso, por asuntos. No hace falta correo: vuelva a esta página con su código para leer la respuesta.",
+      "teamHelp": "Entre el denunciante y quien lleva el caso. Los mensajes no se modifican ni se borran.",
+      "readOnly": "Solo quien lleva el caso escribe al denunciante. Para responder, asigne el caso.",
+      "archived": "Este caso está archivado: ya no recibe mensajes.",
+      "empty": "Todavía no hay mensajes.",
+      "newSubject": "Nuevo asunto",
+      "subject": "Asunto",
+      "message": "Mensaje",
+      "attach": "Adjuntar archivos",
+      "filesHint": "Hasta 5 archivos de 10 MB: PDF, imágenes (JPG, PNG), texto, Word, Excel u OpenDocument.",
+      "metadataWarning": "Los documentos pueden guardar el nombre de quien los creó. Si quiere mantener el anonimato, compruébelo antes de enviar. De las imágenes quitamos el lugar, la fecha y el dispositivo.",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "you": "Yo",
+      "reporter": "Denunciante",
+      "handler": "Quien lleva el caso",
+      "read": "Leído",
+      "tooMany": "Como máximo 5 archivos por mensaje.",
+      "tooBig": "Cada archivo puede tener como máximo 10 MB.",
+      "failed": "No se pudo completar. Inténtelo de nuevo.",
+      "unavailable": "No se pudo cargar la conversación."
     }
   },
   "esg": {

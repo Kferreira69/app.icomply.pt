@@ -378,6 +378,25 @@ export class WhistleblowChannelService {
     });
   }
 
+  // ── Who is told about a case ──────────────────────────────────
+
+  /**
+   * Who has the case now: the handler, and the officer and the deputy who can take it. With `handlerFirst`, the
+   * handler alone when there is one. Without a team, or with nobody able to take the case, the administrators.
+   */
+  async watchers(organizationId: string, reportId: string, handlerFirst = false) {
+    const channel = await this.load(organizationId);
+    const row = channel
+      ? await this.prisma.whistleblowReport.findFirst({ where: { id: reportId, organizationId }, select: FACTS })
+      : null;
+    if (!channel || !row) return this.administrators(organizationId);
+    const facts = toFacts(row);
+    const handler = channel.team.find((m) => m.id === facts.assignedToId && canOpen(channel, m.id, facts));
+    if (handler && handlerFirst) return [handler];
+    const people = channel.team.filter((m) => m === handler || leads(channel, m.id, facts));
+    return people.length ? people : this.administrators(organizationId);
+  }
+
   // ── Trail ─────────────────────────────────────────────────────
 
   async record(organizationId: string, reportId: string | null, actorId: string, action: string, details?: object) {
@@ -387,13 +406,13 @@ export class WhistleblowChannelService {
   }
 
   /** One entry per person and case every few minutes: the screen asks for the case again while it is open. */
-  async recordRead(organizationId: string, reportId: string, actorId: string) {
+  async recordRead(organizationId: string, reportId: string, actorId: string, action = 'READ') {
     const since = new Date(Date.now() - 5 * 60_000);
     const recent = await this.prisma.whistleblowAuditEntry.findFirst({
-      where: { organizationId, reportId, actorId, action: 'READ', createdAt: { gte: since } },
+      where: { organizationId, reportId, actorId, action, createdAt: { gte: since } },
       select: { id: true },
     });
-    if (!recent) await this.record(organizationId, reportId, actorId, 'READ');
+    if (!recent) await this.record(organizationId, reportId, actorId, action);
   }
 
   async trail(organizationId: string, reportId: string, userId: string) {

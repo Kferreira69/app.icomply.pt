@@ -8,7 +8,7 @@ import { emitDomainEvent } from '../common/events/domain-events';
 import { WhistleblowStatus, WhistleblowTimelineEvent } from '../generated/prisma/client';
 import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
 import { randomBytes, randomInt } from 'crypto';
-import { CHANNEL_POLICY } from './channel-policy';
+import { CHANNEL_POLICY, conversationAccess } from './channel-policy';
 import { WhistleblowChannelService } from './whistleblow-channel.service';
 
 const WB_CATEGORIES = [
@@ -303,7 +303,12 @@ export class WhistleblowService {
     if (!report) throw new NotFoundException('Denúncia não encontrada.');
     // Written before answering: a case is not shown without a record of who saw it.
     await this.channel.recordRead(organizationId, id, userId);
-    return channel && facts ? { ...report, team: this.channel.caseTeam(channel, facts, lead) } : report;
+    if (!channel || !facts) return report;
+    return {
+      ...report,
+      team: this.channel.caseTeam(channel, facts, lead),
+      conversation: conversationAccess(channel, userId, facts),
+    };
   }
 
   // ── Management: Update Report Status ─────────────────────────

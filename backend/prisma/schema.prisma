@@ -2258,6 +2258,9 @@ model WhistleblowReport {
   deadlineExtended Boolean              @default(false)
   extendedUntil    DateTime?
   extensionReason  String?
+  // The last reminder sent of each deadline
+  ackReminderStage        String?
+  resolutionReminderStage String?
 
   // Timestamps
   acknowledgedAt   DateTime?
@@ -2281,6 +2284,7 @@ model WhistleblowReport {
   evidences        WhistleblowEvidence[]
   timeline         WhistleblowTimeline[]
   members          WhistleblowCaseMember[]
+  threads          WhistleblowThread[]
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -2380,7 +2384,7 @@ model WhistleblowAuditEntry {
   organizationId String
   reportId       String?
   actorId        String
-  action         String // READ, UPDATE, NOTE, TEAM, EXCLUDE, DESIGNATION
+  action         String // READ, UPDATE, NOTE, TEAM, EXCLUDE, DESIGNATION, CONVERSATION, MESSAGE, DOWNLOAD
   details        Json?
   createdAt      DateTime @default(now())
 
@@ -2388,6 +2392,50 @@ model WhistleblowAuditEntry {
 
   @@index([organizationId, reportId, createdAt])
   @@map("whistleblow_audit_entries")
+}
+
+// The conversation between the reporter and who handles the case, by subject. Nothing here is edited or deleted.
+model WhistleblowThread {
+  id        String   @id @default(uuid())
+  reportId  String
+  subject   String
+  createdAt DateTime @default(now())
+
+  report   WhistleblowReport    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  messages WhistleblowMessage[]
+
+  @@index([reportId])
+  @@map("whistleblow_threads")
+}
+
+model WhistleblowMessage {
+  id           String    @id @default(uuid())
+  threadId     String
+  fromReporter Boolean
+  authorId     String? // who wrote it for the organisation
+  body         String
+  createdAt    DateTime  @default(now())
+  readAt       DateTime? // by the other side
+
+  thread WhistleblowThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  files  WhistleblowFile[]
+
+  @@index([threadId, createdAt])
+  @@map("whistleblow_messages")
+}
+
+model WhistleblowFile {
+  id         String   @id @default(uuid())
+  messageId  String
+  name       String
+  storageKey String
+  size       Int
+  createdAt  DateTime @default(now())
+
+  message WhistleblowMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("whistleblow_files")
 }
 
 // ── Code of Conduct ───────────────────────────────────────────

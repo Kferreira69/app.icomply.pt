@@ -2964,7 +2964,7 @@
       "handlers": "Case handlers",
       "nobody": "Nobody",
       "notYet": "No team has been named yet.",
-      "rules": "The officer and the deputy see every case and assign them. Case handlers see the cases assigned to them. Anyone named in a report, or who declares a conflict, does not see it.",
+      "rules": "The officer and the deputy see every case and assign them. Case handlers see the cases assigned to them. Anyone named in a report, or who declares a conflict, does not see it. The conversation with the reporter belongs to the person handling the case; the officer and the deputy read it without writing.",
       "designate": "Name the team",
       "designateHelp": "Only people with edit access to the Whistleblowing Channel and with two-step verification on can be named. Naming the team does not give you access to the cases.",
       "choose": "Choose…",
@@ -2992,7 +2992,10 @@
         "UPDATE": "changed the case",
         "NOTE": "added a note",
         "TEAM": "set who has the case",
-        "EXCLUDE": "removed a person"
+        "EXCLUDE": "removed a person",
+        "CONVERSATION": "read the conversation",
+        "MESSAGE": "wrote to the reporter",
+        "DOWNLOAD": "downloaded a file"
       },
       "reporter": "Reporter",
       "reporterConfidential": "Confidential identity: only for those handling this case.",
@@ -3622,6 +3625,30 @@
       "newReport": "← Submit a new report",
       "noOrgTitle": "Incomplete link",
       "noOrgText": "This link does not say which organisation it is for. Ask your organisation for the link to its whistleblowing channel."
+    },
+    "conversation": {
+      "title": "Conversation",
+      "help": "Write to the person handling your case, by subject. No email is needed: come back to this page with your code to read the answer.",
+      "teamHelp": "Between the reporter and the person handling the case. Messages cannot be edited or deleted.",
+      "readOnly": "Only the person handling the case writes to the reporter. To answer, assign the case.",
+      "archived": "This case is archived: it no longer receives messages.",
+      "empty": "No messages yet.",
+      "newSubject": "New subject",
+      "subject": "Subject",
+      "message": "Message",
+      "attach": "Attach files",
+      "filesHint": "Up to 5 files of 10 MB: PDF, images (JPG, PNG), text, Word, Excel or OpenDocument.",
+      "metadataWarning": "Documents may keep the name of whoever created them. To stay anonymous, check this before sending. We remove place, date and device from images.",
+      "send": "Send",
+      "sending": "Sending…",
+      "you": "You",
+      "reporter": "Reporter",
+      "handler": "Case handler",
+      "read": "Read",
+      "tooMany": "At most 5 files per message.",
+      "tooBig": "Each file can be at most 10 MB.",
+      "failed": "It could not be completed. Please try again.",
+      "unavailable": "The conversation could not be loaded."
     }
   },
   "esg": {

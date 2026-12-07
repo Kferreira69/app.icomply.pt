@@ -24,6 +24,8 @@ import { WhistleblowController } from '../whistleblow.controller';
 import { WhistleblowService } from '../whistleblow.service';
 import { WhistleblowChannelService } from '../whistleblow-channel.service';
 import { WhistleblowAlertsService } from '../whistleblow-alerts.service';
+import { WhistleblowConversationService } from '../whistleblow-conversation.service';
+import { StorageService } from '../../common/storage/storage.service';
 
 class TestJwtStrategy extends PassportStrategy(Strategy) {
   constructor() {
@@ -54,6 +56,7 @@ const prisma: any = {
 
 const PUBLIC = new Set([
   'WhistleblowController.submit', 'WhistleblowController.checkStatus', 'WhistleblowController.checkStatusByBody',
+  'WhistleblowController.reporterConversation', 'WhistleblowController.reporterMessage', 'WhistleblowController.reporterFile',
   'IntakePublicController.getForm', 'IntakePublicController.submit',
 ]);
 
@@ -96,6 +99,8 @@ describe('routes open to visitors without account', () => {
         WhistleblowService,
         WhistleblowChannelService,
         { provide: WhistleblowAlertsService, useValue: { send: jest.fn(async () => undefined), failed: jest.fn() } },
+        WhistleblowConversationService,
+        { provide: StorageService, useValue: {} },
         IntakeService,
         TestJwtStrategy,
         { provide: PrismaService, useValue: prisma },
