@@ -142,6 +142,9 @@ test('who can only read gets no shortcuts and no form from the address', async (
   const permissions = page.waitForResponse((r) => r.url().endsWith('/permissions/me') && r.request().method() === 'GET');
   await page.goto('/capa?new=1');
   await permissions;
-  await expect(page.locator('main h1').first()).toBeVisible();
+  // the page is there, with nothing to create from
+  await expect(page.locator('main').getByText('Nenhuma CAPA registada')).toBeVisible();
+  await expect(page.locator('main').getByRole('button', { name: 'Nova CAPA' })).toHaveCount(0);
+  await page.waitForTimeout(1000); // time for a form to open, if it wrongly did
   await expect(page.getByRole('heading', { name: 'Nova Ação Corretiva (CAPA)' })).toHaveCount(0);
 });
