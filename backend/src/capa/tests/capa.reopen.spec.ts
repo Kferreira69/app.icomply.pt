@@ -44,17 +44,17 @@ describe('closing date of a CAPA', () => {
 describe('completion date of an audit', () => {
   it('is removed when the audit is reopened', async () => {
     const { prisma, written } = make('audit', { id: 'a1', status: 'COMPLETED', completedAt: EARLIER });
-    await new AuditsService(prisma).updateStatus('a1', 'IN_PROGRESS', ORG);
+    await new AuditsService(prisma, {} as any).updateStatus('a1', 'IN_PROGRESS', ORG);
     expect(written()).toMatchObject({ status: 'IN_PROGRESS', completedAt: null });
   });
 
   it('stays when a completed audit is saved again, and is new when it is completed again', async () => {
     const same = make('audit', { id: 'a1', status: 'COMPLETED', completedAt: EARLIER });
-    await new AuditsService(same.prisma).updateStatus('a1', 'COMPLETED', ORG, 'resumo');
+    await new AuditsService(same.prisma, {} as any).updateStatus('a1', 'COMPLETED', ORG, 'resumo');
     expect(same.written()).not.toHaveProperty('completedAt');
 
     const again = make('audit', { id: 'a1', status: 'IN_PROGRESS', completedAt: EARLIER });
-    await new AuditsService(again.prisma).updateStatus('a1', 'COMPLETED', ORG);
+    await new AuditsService(again.prisma, {} as any).updateStatus('a1', 'COMPLETED', ORG);
     expect(again.written().completedAt.getTime()).toBeGreaterThan(EARLIER.getTime());
   });
 });
