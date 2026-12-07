@@ -126,7 +126,7 @@ export const iguardDocsEs: IGuardDocsContent = {
       },
       {
         problem: 'Windows SmartScreen bloquea la descarga',
-        solution: 'Haga clic en "Más información" → "Ejecutar de todas formas". Ocurre porque el ejecutable no tiene firma de código. iGuard es seguro — puede verificar el hash SHA256.',
+        solution: 'Haga clic en "Más información" → "Ejecutar de todas formas". Ocurre porque el ejecutable no tiene firma de código. iGuard es seguro — puede verificar el hash SHA256. Si el Control inteligente de aplicaciones de Windows 11 está activado, el archivo se bloquea sin opción de ejecutarlo: en ese equipo el agente solo podrá instalarse cuando el archivo esté firmado. No desactive esa protección para instalarlo.',
       },
       {
         problem: 'El agente no aparece en el panel después del setup',

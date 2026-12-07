@@ -9312,7 +9312,7 @@
   },
   "iguardInstall": {
     "unsignedMac": "The file is not code-signed yet: macOS blocks the first run. After checking that you downloaded it from here, open System Settings → Privacy & Security → “Open Anyway”.",
-    "unsignedWindows": "The file is not code-signed yet: Windows SmartScreen may warn you on the first run. Check that you downloaded it from here, then choose “More info” → “Run anyway”.",
+    "unsignedWindows": "The file is not code-signed yet: Windows SmartScreen may warn you on the first run. Check that you downloaded it from here, then choose “More info” → “Run anyway”. If Smart App Control is on (Windows 11), the file is blocked with no option to run it: on that computer the agent can only be installed once the file is signed. Do not turn that protection off to install it.",
     "winStep3Comment": "Step 3 — repeat every day (scheduled task)",
     "copy": "Copy",
     "copied": "Copied!",

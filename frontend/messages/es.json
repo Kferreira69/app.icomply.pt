@@ -9312,7 +9312,7 @@
   },
   "iguardInstall": {
     "unsignedMac": "El archivo todavía no tiene firma digital: macOS bloquea la primera ejecución. Tras comprobar que lo ha descargado desde aquí, abra Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente».",
-    "unsignedWindows": "El archivo todavía no tiene firma digital: Windows SmartScreen puede avisar en la primera ejecución. Compruebe que lo ha descargado desde aquí y elija «Más información» → «Ejecutar de todas formas».",
+    "unsignedWindows": "El archivo todavía no tiene firma digital: Windows SmartScreen puede avisar en la primera ejecución. Compruebe que lo ha descargado desde aquí y elija «Más información» → «Ejecutar de todas formas». Si el Control inteligente de aplicaciones de Windows 11 está activado, el archivo se bloquea sin opción de ejecutarlo: en ese equipo el agente solo podrá instalarse cuando el archivo esté firmado. No desactive esa protección para instalarlo.",
     "winStep3Comment": "Paso 3 — repetir cada día (tarea programada)",
     "copy": "Copiar",
     "copied": "¡Copiado!",

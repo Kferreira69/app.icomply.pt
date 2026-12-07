@@ -327,7 +327,7 @@ const text: HelpKbText = {
         },
         {
           title: 'How to install iGuard on Windows',
-          body: '1. Go to iGuard → Install iGuard and generate the token\n2. Download iGuard.exe\n3. Open PowerShell as Administrator, in the folder of the file, and paste the commands shown on screen\n4. The agent sends a report and stays in a daily scheduled task\n\nThe file is not signed yet: SmartScreen may warn on the first run ("More info" → "Run anyway").',
+          body: '1. Go to iGuard → Install iGuard and generate the token\n2. Download iGuard.exe\n3. Open PowerShell as Administrator, in the folder of the file, and paste the commands shown on screen\n4. The agent sends a report and stays in a daily scheduled task\n\nThe file is not signed yet: SmartScreen may warn on the first run ("More info" → "Run anyway"). If Smart App Control is on (Windows 11), the file is blocked with no option to run it: on that computer the agent can only be installed once the file is signed. Do not turn that protection off to install it.',
         },
         {
           title: 'What does a "Non-Compliant" device mean?',

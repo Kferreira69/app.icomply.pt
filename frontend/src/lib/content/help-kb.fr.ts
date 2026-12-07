@@ -327,7 +327,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Comment installer iGuard sur Windows',
-          body: '1. Allez dans iGuard → Installer iGuard et générez le jeton\n2. Téléchargez iGuard.exe\n3. Ouvrez PowerShell en tant qu\'administrateur, dans le dossier du fichier, et collez les commandes affichées à l\'écran\n4. L\'agent envoie un rapport et reste dans une tâche planifiée quotidienne\n\nLe fichier n\'est pas encore signé : SmartScreen peut avertir à la première exécution (« Informations complémentaires » → « Exécuter quand même »).',
+          body: '1. Allez dans iGuard → Installer iGuard et générez le jeton\n2. Téléchargez iGuard.exe\n3. Ouvrez PowerShell en tant qu\'administrateur, dans le dossier du fichier, et collez les commandes affichées à l\'écran\n4. L\'agent envoie un rapport et reste dans une tâche planifiée quotidienne\n\nLe fichier n\'est pas encore signé : SmartScreen peut avertir à la première exécution (« Informations complémentaires » → « Exécuter quand même »). Si le Contrôle intelligent des applications de Windows 11 est activé, le fichier est bloqué sans possibilité de l’exécuter : sur cet ordinateur, l’agent ne pourra être installé qu’une fois le fichier signé. Ne désactivez pas cette protection pour l’installer.',
         },
         {
           title: 'Que signifie un appareil « Non conforme » ?',

@@ -327,7 +327,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Cómo instalar iGuard en Windows',
-          body: '1. Vaya a iGuard → Instalar iGuard y genere el token\n2. Descargue iGuard.exe\n3. Abra PowerShell como Administrador, en la carpeta del archivo, y pegue los comandos que muestra la pantalla\n4. El agente envía un informe y queda en una tarea programada diaria\n\nEl archivo todavía no está firmado: SmartScreen puede avisar en la primera ejecución («Más información» → «Ejecutar de todas formas»).',
+          body: '1. Vaya a iGuard → Instalar iGuard y genere el token\n2. Descargue iGuard.exe\n3. Abra PowerShell como Administrador, en la carpeta del archivo, y pegue los comandos que muestra la pantalla\n4. El agente envía un informe y queda en una tarea programada diaria\n\nEl archivo todavía no está firmado: SmartScreen puede avisar en la primera ejecución («Más información» → «Ejecutar de todas formas»). Si el Control inteligente de aplicaciones de Windows 11 está activado, el archivo se bloquea sin opción de ejecutarlo: en ese equipo el agente solo podrá instalarse cuando el archivo esté firmado. No desactive esa protección para instalarlo.',
         },
         {
           title: '¿Qué significa un dispositivo "No conforme"?',

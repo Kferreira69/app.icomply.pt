@@ -126,7 +126,7 @@ export const iguardDocsEn: IGuardDocsContent = {
       },
       {
         problem: 'Windows SmartScreen blocks the download',
-        solution: 'Click "More info" → "Run anyway". This happens because the executable is not code-signed. iGuard is safe — you can check the SHA256 hash.',
+        solution: 'Click "More info" → "Run anyway". This happens because the executable is not code-signed. iGuard is safe — you can check the SHA256 hash. If Smart App Control is on (Windows 11), the file is blocked with no option to run it: on that computer the agent can only be installed once the file is signed. Do not turn that protection off to install it.',
       },
       {
         problem: 'The agent does not appear in the panel after setup',

@@ -126,7 +126,7 @@ export const iguardDocsFr: IGuardDocsContent = {
       },
       {
         problem: 'Windows SmartScreen bloque le téléchargement',
-        solution: 'Cliquez sur « Informations complémentaires » → « Exécuter quand même ». Cela se produit parce que l’exécutable n’a pas de signature de code. iGuard est sûr — vous pouvez vérifier l’empreinte SHA256.',
+        solution: 'Cliquez sur « Informations complémentaires » → « Exécuter quand même ». Cela se produit parce que l’exécutable n’a pas de signature de code. iGuard est sûr — vous pouvez vérifier l’empreinte SHA256. Si le Contrôle intelligent des applications de Windows 11 est activé, le fichier est bloqué sans possibilité de l’exécuter : sur cet ordinateur, l’agent ne pourra être installé qu’une fois le fichier signé. Ne désactivez pas cette protection pour l’installer.',
       },
       {
         problem: 'L’agent n’apparaît pas dans le panneau après le setup',

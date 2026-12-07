@@ -9312,7 +9312,7 @@
   },
   "iguardInstall": {
     "unsignedMac": "Le fichier n’est pas encore signé numériquement : macOS bloque la première exécution. Après avoir vérifié que vous l’avez téléchargé d’ici, ouvrez Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ».",
-    "unsignedWindows": "Le fichier n’est pas encore signé numériquement : Windows SmartScreen peut vous avertir à la première exécution. Vérifiez que vous l’avez téléchargé d’ici, puis choisissez « Informations complémentaires » → « Exécuter quand même ».",
+    "unsignedWindows": "Le fichier n’est pas encore signé numériquement : Windows SmartScreen peut vous avertir à la première exécution. Vérifiez que vous l’avez téléchargé d’ici, puis choisissez « Informations complémentaires » → « Exécuter quand même ». Si le Contrôle intelligent des applications de Windows 11 est activé, le fichier est bloqué sans possibilité de l’exécuter : sur cet ordinateur, l’agent ne pourra être installé qu’une fois le fichier signé. Ne désactivez pas cette protection pour l’installer.",
     "winStep3Comment": "Étape 3 — répéter chaque jour (tâche planifiée)",
     "copy": "Copier",
     "copied": "Copié !",
