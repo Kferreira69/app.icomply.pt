@@ -3630,7 +3630,7 @@
       "title": "Conversation",
       "help": "Write to the person handling your case, by subject. No email is needed: come back to this page with your code to read the answer.",
       "teamHelp": "Between the reporter and the person handling the case. Messages cannot be edited or deleted.",
-      "readOnly": "Only the person handling the case writes to the reporter. To answer, assign the case.",
+      "readOnly": "Only the person handling the case writes to the reporter. You can only read here.",
       "archived": "This case is archived: it no longer receives messages.",
       "empty": "No messages yet.",
       "newSubject": "New subject",
@@ -3648,7 +3648,8 @@
       "tooMany": "At most 5 files per message.",
       "tooBig": "Each file can be at most 10 MB.",
       "failed": "It could not be completed. Please try again.",
-      "unavailable": "The conversation could not be loaded."
+      "unavailable": "The conversation could not be loaded.",
+      "unassigned": "The case is not assigned yet: only the person who takes it writes to the reporter."
     }
   },
   "esg": {

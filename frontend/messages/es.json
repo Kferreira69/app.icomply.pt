@@ -3630,7 +3630,7 @@
       "title": "Conversación",
       "help": "Escriba a quien lleva su caso, por asuntos. No hace falta correo: vuelva a esta página con su código para leer la respuesta.",
       "teamHelp": "Entre el denunciante y quien lleva el caso. Los mensajes no se modifican ni se borran.",
-      "readOnly": "Solo quien lleva el caso escribe al denunciante. Para responder, asigne el caso.",
+      "readOnly": "Solo quien lleva el caso escribe al denunciante. Aquí solo puede leer.",
       "archived": "Este caso está archivado: ya no recibe mensajes.",
       "empty": "Todavía no hay mensajes.",
       "newSubject": "Nuevo asunto",
@@ -3648,7 +3648,8 @@
       "tooMany": "Como máximo 5 archivos por mensaje.",
       "tooBig": "Cada archivo puede tener como máximo 10 MB.",
       "failed": "No se pudo completar. Inténtelo de nuevo.",
-      "unavailable": "No se pudo cargar la conversación."
+      "unavailable": "No se pudo cargar la conversación.",
+      "unassigned": "El caso está sin asignar: solo quien lo asuma escribe al denunciante."
     }
   },
   "esg": {

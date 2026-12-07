@@ -3630,7 +3630,7 @@
       "title": "Conversation",
       "help": "Écrivez à la personne chargée de votre dossier, par sujets. Aucune adresse e-mail n’est nécessaire : revenez sur cette page avec votre code pour lire la réponse.",
       "teamHelp": "Entre le lanceur d’alerte et la personne chargée du dossier. Les messages ne se modifient pas et ne se suppriment pas.",
-      "readOnly": "Seule la personne chargée du dossier écrit au lanceur d’alerte. Pour répondre, attribuez le dossier.",
+      "readOnly": "Seule la personne chargée du dossier écrit au lanceur d’alerte. Vous ne pouvez que lire.",
       "archived": "Ce dossier est archivé : il ne reçoit plus de messages.",
       "empty": "Aucun message pour le moment.",
       "newSubject": "Nouveau sujet",
@@ -3648,7 +3648,8 @@
       "tooMany": "Au maximum 5 fichiers par message.",
       "tooBig": "Chaque fichier peut faire au maximum 10 Mo.",
       "failed": "L’opération n’a pas abouti. Réessayez.",
-      "unavailable": "La conversation n’a pas pu être chargée."
+      "unavailable": "La conversation n’a pas pu être chargée.",
+      "unassigned": "Le dossier n’est pas encore attribué : seule la personne qui s’en chargera écrit au lanceur d’alerte."
     }
   },
   "esg": {

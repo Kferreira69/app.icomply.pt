@@ -17,7 +17,6 @@ export function CaseConversation({ report }: { report: any }) {
     queryKey: key,
     queryFn: () => whistleblowApi.messages(report.id).then((r) => r.data),
     enabled: allowed,
-    refetchInterval: 60_000,
   });
   if (!allowed) return null;
 
@@ -26,7 +25,9 @@ export function CaseConversation({ report }: { report: any }) {
       <h3 className="font-semibold text-gray-900 flex items-center gap-2">
         <MessageSquare className="w-4 h-4 text-gray-400" /> {t('title')}
       </h3>
-      <p className="text-xs text-gray-500">{t(report.conversation.write ? 'teamHelp' : 'readOnly')}</p>
+      <p className="text-xs text-gray-500">
+        {t(report.conversation.write ? 'teamHelp' : report.team?.handler ? 'readOnly' : 'unassigned')}
+      </p>
       {isError && <p className="text-sm text-red-600">{t('unavailable')}</p>}
       {data && (
         <ConversationView
