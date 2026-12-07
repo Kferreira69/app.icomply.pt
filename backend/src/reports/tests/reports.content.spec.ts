@@ -5,6 +5,7 @@ import { loadDataset, ReportDataset } from '../report-data';
 import { reportPdf } from '../report-pdf';
 import { reportWorkbook } from '../report-excel';
 import { REPORT_KINDS } from '../report-model';
+import { AREA_FEATURE } from '../report-access';
 import { context } from '../report-context';
 import { translator } from '../report-i18n';
 import { gdprStatus, incidentReport } from '../report-privacy-incidents';
@@ -95,11 +96,13 @@ describe('report filters', () => {
 });
 
 describe('download and requests', () => {
-  const service = (prisma: any, storage: any = {}, addon = false, levels: Record<string, number> = {}) =>
+  const EVERY = Object.fromEntries(Object.keys(AREA_FEATURE).map((area) => [area, 1]));
+  const service = (prisma: any, storage: any = {}, addon = false, levels: Record<string, number> = EVERY) =>
     new ReportsService(
       prisma, storage, {} as any, { get: jest.fn() } as any, {} as any,
       { hasAddon: jest.fn().mockResolvedValue(addon) } as any,
       { getUserPermissions: jest.fn().mockResolvedValue(levels) } as any,
+      { mode: () => 'log', decide: jest.fn() } as any,
     );
 
   const ready = { id: 'r1', organizationId: ORG, type: 'RISK_REGISTER', status: 'READY', s3Key: 'reports/org-1/a.pdf', format: 'PDF', name: '20261204_Registo_de_Riscos' };
@@ -149,7 +152,7 @@ describe('download and requests', () => {
     ['AUDIT_REPORT', 'fr', /_Rapport_Consolidé_des_Audits$/],
   ])('gives %s its own content to who has the add-on, in the language asked for', async (type, language, name) => {
     const create = jest.fn(async ({ data }) => ({ ...ready, ...data }));
-    const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } }, {}, true, { audits: 1 });
+    const s = service({ organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org' }) }, report: { create } }, {}, true);
     jest.spyOn(s as any, 'processReport').mockResolvedValue(undefined);
     await s.generate(ORG, 'u', type as any, 'PDF' as any, {}, language);
     expect(create.mock.calls[0][0].data.name).toMatch(name);
@@ -163,7 +166,7 @@ describe('download and requests', () => {
       organization: { findUnique: jest.fn() },
       report: { create, updateMany: jest.fn(), findMany: jest.fn().mockResolvedValue([hidden, ready]), findFirst: jest.fn().mockResolvedValue(hidden) },
     };
-    const s = service(prisma, {}, false, { reports: 2, gdpr: 0 });
+    const s = service(prisma, {}, false, { reports: 2, risks: 1, gdpr: 0 });
     await expect(s.generate(ORG, 'u', 'GDPR_STATUS' as any, 'PDF' as any)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(s.downloadReport('r1', ORG, {} as any, 'u')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(s.remove('r1', ORG, 'u')).rejects.toBeInstanceOf(ForbiddenException);

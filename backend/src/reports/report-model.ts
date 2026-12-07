@@ -82,8 +82,15 @@ export const IGNORED_FILTERS: Partial<Record<ReportKind, Filter[]>> = {
   CUSTOM_REPORT: EVERY_FILTER,
 };
 
-/** Which other module of the account a person needs, besides Reports, to ask for or read a report. */
+/**
+ * Which other module of the account a person needs, besides Reports, to ask for or read a report. The reports made
+ * of several parts are described in report-access.ts.
+ */
 export const KIND_MODULE: Partial<Record<ReportKind, string>> = {
+  RISK_REGISTER: 'risks',
+  TASK_STATUS: 'tasks',
+  EVIDENCE_GAP: 'evidence',
+  AUDIT_REPORT: 'audits',
   FRAMEWORK_STATUS: 'soa',
   VENDOR_RISK: 'vendors',
   POLICY_STATUS: 'policies',

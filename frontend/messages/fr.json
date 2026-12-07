@@ -637,7 +637,28 @@
     },
     "documentLanguage": "Langue du document",
     "consolidatedAudits": "Audits, constats et CAPA",
-    "runSkipped": "Non généré : le rapport enregistré nécessite le module Advanced Reporting."
+    "runSkipped": "Non généré : le rapport enregistré nécessite le module Advanced Reporting.",
+    "historyLimited": "Seuls les rapports des domaines auxquels vous avez accès sont affichés.",
+    "access": {
+      "profile": "Pas d’accès à : {areas}",
+      "plan": "Non inclus dans l’offre : {areas}",
+      "partial": "Non inclus, faute d’accès : {areas}"
+    },
+    "area": {
+      "projects": "Projets",
+      "risks": "Risques",
+      "tasks": "Tâches",
+      "evidence": "Preuves",
+      "audits": "Audits",
+      "capa": "CAPA",
+      "soa": "Déclaration d’applicabilité",
+      "vendors": "Fournisseurs",
+      "policies": "Politiques",
+      "gdpr": "RGPD",
+      "nis2": "NIS2",
+      "dora": "DORA",
+      "itsm": "Exploitation informatique"
+    }
   },
   "reportsAdvanced": {
     "tab_general": "Rapports",

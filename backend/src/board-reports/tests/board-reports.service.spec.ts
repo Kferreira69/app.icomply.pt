@@ -28,7 +28,7 @@ function make() {
     },
   });
   const mail = { getMode: jest.fn(() => 'smtp'), sendDocument: jest.fn().mockResolvedValue(undefined) };
-  const permissions = { getUserPermissions: jest.fn().mockResolvedValue({ reports: 2, vendors: 1, policies: 1, gdpr: 1, nis2: 1, dora: 1, itsm: 1, governance: 1 }) };
+  const permissions = { getUserPermissions: jest.fn().mockResolvedValue({ reports: 2, risks: 1, audits: 1, vendors: 1, policies: 1, gdpr: 1, nis2: 1, dora: 1, itsm: 1, governance: 1 }) };
   const metrics = { getComplianceScore: async () => 50, getRiskCounts: async () => ({}) };
   const config = { get: (_: string, fallback: string) => fallback };
   const service = new BoardReportsService(everything, metrics as any, mail as any, config as any, permissions as any);

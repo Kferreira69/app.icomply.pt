@@ -637,7 +637,28 @@
     },
     "documentLanguage": "Document language",
     "consolidatedAudits": "Audits, findings and CAPA",
-    "runSkipped": "Not generated: the saved report needs the Advanced Reporting add-on."
+    "runSkipped": "Not generated: the saved report needs the Advanced Reporting add-on.",
+    "historyLimited": "Only reports of the areas you have access to are listed.",
+    "access": {
+      "profile": "No access to: {areas}",
+      "plan": "Not included in the plan: {areas}",
+      "partial": "Left out for lack of access: {areas}"
+    },
+    "area": {
+      "projects": "Projects",
+      "risks": "Risks",
+      "tasks": "Tasks",
+      "evidence": "Evidence",
+      "audits": "Audits",
+      "capa": "CAPA",
+      "soa": "Statement of Applicability",
+      "vendors": "Suppliers",
+      "policies": "Policies",
+      "gdpr": "GDPR",
+      "nis2": "NIS2",
+      "dora": "DORA",
+      "itsm": "IT operations"
+    }
   },
   "reportsAdvanced": {
     "tab_general": "Reports",

@@ -105,7 +105,7 @@ function setup({ addon = true, records = [] as any[], definition = null as any, 
   const advanced = new AdvancedReportingService(prisma, licensing, metrics, permissions);
   const storage: any = { uploadFile: jest.fn().mockResolvedValue({ key: 'k', url: 'u' }) };
   const mail: any = { getMode: () => 'smtp', sendDocument: jest.fn() };
-  const reports = new ReportsService(prisma, storage, mail, { get: jest.fn((_k, d) => d) } as any, metrics, advanced, permissions);
+  const reports = new ReportsService(prisma, storage, mail, { get: jest.fn((_k, d) => d) } as any, metrics, advanced, permissions, { mode: () => 'log', decide: jest.fn() } as any);
   return { advanced, reports, prisma, storage, mail, licensing };
 }
 
@@ -219,7 +219,7 @@ describe('Advanced reporting – building', () => {
 
 describe('Advanced reporting – scheduled email', () => {
   it('asks for the add-on to attach the file or send a saved report, not to switch it off', async () => {
-    const { reports, prisma } = setup({ addon: false, levels: {} });
+    const { reports, prisma } = setup({ addon: false, levels: { projects: 1, risks: 1, tasks: 1, evidence: 1, audits: 1, capa: 1 } });
     await expect(reports.createSchedule(ORG, 'u', { name: 'n', attachFile: true })).rejects.toThrow(ForbiddenException);
     await expect(reports.createSchedule(ORG, 'u', { name: 'n', definitionId: 'd1' })).rejects.toThrow(ForbiddenException);
     await reports.createSchedule(ORG, 'u', { name: 'n', attachFile: false, definitionId: null });

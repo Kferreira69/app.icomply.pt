@@ -86,6 +86,7 @@ export function HistoryPanel({ reports, options, loading, failed, canWrite, onEr
           </select>
         )}
       </div>
+      {options?.limited && <p className="-mt-2 mb-3 text-xs text-gray-500">{t('historyLimited')}</p>}
 
       {loading ? (
         <p className="text-sm text-gray-400 text-center py-8"><Loader2 className="w-4 h-4 animate-spin inline" /></p>
