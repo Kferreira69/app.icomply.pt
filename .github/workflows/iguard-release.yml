@@ -80,8 +80,14 @@ jobs:
       - name: Upload to VPS
         run: |
           TARGET=${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
-          # the folder was found empty or missing after June: do not assume it exists
-          ssh $TARGET "mkdir -p /opt/icomply/downloads && ls -l /opt/icomply/downloads"
+          # The deploy user must own the folder. Docker creates a missing mounted folder as root,
+          # and then every upload fails with "Permission denied": say how to repair it.
+          if ! ssh $TARGET 'test -d /opt/icomply/downloads && test -w /opt/icomply/downloads'; then
+            echo "❌ /opt/icomply/downloads is missing or the deploy user cannot write in it."
+            echo "On the server, once, as an administrator:"
+            echo '  sudo install -d -m 755 -o "$(stat -c %U /opt/icomply/production)" -g "$(stat -c %G /opt/icomply/production)" /opt/icomply/downloads'
+            exit 1
+          fi
           scp dist/* $TARGET:/opt/icomply/downloads/
           ssh $TARGET "cd /opt/icomply/downloads && chmod 755 . && chmod 644 * && sha256sum -c SHA256SUMS"
           echo "✅ Files deployed"
