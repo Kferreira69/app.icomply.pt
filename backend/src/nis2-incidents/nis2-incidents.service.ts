@@ -180,7 +180,7 @@ export class Nis2IncidentsService {
     // people) at the same time cannot both register it, nor overwrite the time of the first.
     const model = (this.prisma as any).nis2IncidentNotification;
     const { count } = await model.updateMany({
-      where: { id, organizationId, [field]: null },
+      where: { id, organizationId, [NIS2_SENT_FIELD[type]]: null },
       data: {
         [NIS2_SENT_FIELD[type]]: now,
         status: done ? 'CLOSED' : NIS2_STAGE_STATUS[reached[reached.length - 1]],
