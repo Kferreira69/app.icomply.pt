@@ -118,8 +118,11 @@ gateway() {
 
 host_name() {
   command -v getent >/dev/null 2>&1 || return 0
+  local name
   # only characters that need no escaping in JSON
-  getent hosts "$1" 2>/dev/null | awk '{ print $2; exit }' | tr -cd 'A-Za-z0-9._-' | cut -c1-255
+  name=$(getent hosts "$1" 2>/dev/null | awk '{ print $2; exit }' | tr -cd 'A-Za-z0-9._-' | cut -c1-255)
+  # some systems answer with the address itself when it has no name
+  [ "$name" = "$1" ] || printf '%s' "$name"
 }
 
 # One JSON object for a device that answered. Written to its own file: the calls run in parallel.

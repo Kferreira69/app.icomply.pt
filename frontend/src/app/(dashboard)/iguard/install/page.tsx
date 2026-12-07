@@ -383,7 +383,7 @@ sudo ./iguard-server service start`;
                     {t('downloadExe')}
                   </a>
                   <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                    Windows 10/11 · 64-bit · ~12 MB
+                    Windows 10/11 · 64-bit · ~6 MB
                   </p>
                 </div>
                 <div>
