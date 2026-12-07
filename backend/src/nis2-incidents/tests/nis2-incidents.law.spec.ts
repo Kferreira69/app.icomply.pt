@@ -9,12 +9,13 @@ function make(current: any = {}, country = 'PT') {
   const model: any = {
     findFirst: jest.fn().mockResolvedValue({ id: 'n1', detectionDate: DETECTED, status: 'DRAFT', ...current }),
     update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'n1', ...data })),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
   const prisma: any = { nis2IncidentNotification: model, organization: { findUnique: jest.fn().mockResolvedValue({ country }) } };
   const service = new Nis2IncidentsService(prisma, {} as any);
   const send = async (type: any) => {
     await service.submitNotification('n1', ORG, type);
-    return model.update.mock.calls[0][0].data;
+    return model.updateMany.mock.calls[0][0].data;
   };
   return { service, model, send };
 }
