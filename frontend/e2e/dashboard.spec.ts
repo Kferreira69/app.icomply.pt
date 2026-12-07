@@ -1,207 +1,147 @@
 /**
  * dashboard.spec.ts
  *
- * Tests the /dashboard page: KPI widgets, compliance score ring,
- * chart rendering, and no critical console errors.
+ * The main dashboard shows only what the organisation recorded, and its shortcuts open the
+ * creation form of each page.
  *
- * Runs authenticated via the 'chromium' project.
+ * The API is stubbed, so no backend or test account is needed:
+ *   npm run build && npm run test:session
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-// ── Mock helpers ───────────────────────────────────────────────
+test.use({ storageState: { cookies: [], origins: [] } });
 
-function mockDashboardAPIs(page: import('@playwright/test').Page) {
-  // Main dashboard data
-  page.route('**/organizations/*/dashboard', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        tasks: { overdue: 3, byStatus: { TODO: 5, IN_PROGRESS: 8, DONE: 12, CANCELLED: 1 } },
-        risks: { open: 7, high: 2 },
-        projects: { active: 4, total: 6 },
-        evidence: { pending: 2 },
-        alerts: [],
+const WRITER = { risks: 2, audits: 2, capa: 2, evidence: 2 };
+const READER = { risks: 1, audits: 1, capa: 1, evidence: 1 };
+
+const NO_INCIDENTS = { critical: 0, bySource: { gdpr: 0, nis2: 0, dora: 0, itsm: 0 } };
+
+interface Stub {
+  permissions?: Record<string, number>;
+  risks?: object[];
+  incidents?: object;
+}
+
+async function openSignedIn(page: Page, path: string, stub: Stub = {}) {
+  const risks = stub.risks ?? [];
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const is = (end: string) => url.pathname.endsWith(end);
+    let body: unknown = [];
+    if (is('/legal/status')) body = { dpa: { required: false }, unreadNotices: 0 };
+    else if (is('/permissions/me')) body = stub.permissions ?? WRITER;
+    else if (is('/organizations/my/dashboard')) {
+      body = {
+        risks: { open: risks.filter((r: any) => r.status !== 'CLOSED').length },
+        capa: { open: 0 },
+        incidents: stub.incidents ?? NO_INCIDENTS,
         domainScores: [],
-        maturityScores: [],
-        overallMaturity: 0,
-      }),
+      };
+    }
+    else if (is('/reports/summary')) body = { complianceScore: 64 };
+    else if (is('/api/v1/risks')) body = { data: risks, total: risks.length };
+    else if (is('/api/v1/tasks') || is('/api/v1/audit-logs') || is('/api/v1/evidence')) body = { data: [], total: 0 };
+    await route.fulfill({
+      status: request.method() === 'OPTIONS' ? 204 : 200,
+      headers: {
+        'access-control-allow-origin': request.headers().origin ?? '*',
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE',
+      },
+      contentType: 'application/json',
+      body: JSON.stringify(body),
     });
   });
 
-  // Reports summary
-  page.route('**/reports/summary', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        complianceScore: 78,
-        openCapas: 3,
-        auditsCompleted: 5,
-        totalAudits: 8,
-        openBreaches: 0,
-      }),
-    });
+  await page.goto('/login');
+  await page.evaluate((state) => {
+    localStorage.setItem('icomply-auth', JSON.stringify({ state, version: 0 }));
+    document.cookie = 'icomply-auth-session=1; path=/; SameSite=Lax';
+  }, {
+    user: { id: 'u1', email: 'user@example.test', firstName: 'Test', lastName: 'User', role: 'ADMIN', organizationId: 'o1' },
+    accessToken: 'test-access-token',
+    refreshToken: 'test-refresh-token',
+    isAuthenticated: true,
+    rememberMe: false,
+    rememberMeStoredAt: null,
+  });
+  await page.goto(path);
+}
+
+const risk = (id: string, riskLevel: string, status: string) => ({
+  id, title: `Risk ${id}`, riskLevel, status, category: 'OPERATIONAL', likelihood: 3, impact: 3, inherentScore: 9,
+});
+
+test('an organisation with nothing recorded sees no example values', async ({ page }) => {
+  test.slow();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openSignedIn(page, '/dashboard');
+
+  const main = page.locator('main');
+  await expect(main.getByText('Ainda sem histórico')).toBeVisible();
+  await expect(main.getByText('Nenhum risco registado')).toBeVisible();
+  await expect(main.getByText('Sem atividade recente')).toBeVisible();
+  await expect(main.getByText('Sem prazos nos próximos 14 dias')).toBeVisible();
+  await expect(main.getByRole('link', { name: /Incidentes Críticos/ })).toContainText('0');
+  expect(errors).toEqual([]);
+});
+
+test('closed risks are not counted as critical', async ({ page }) => {
+  test.slow();
+  await openSignedIn(page, '/dashboard', {
+    risks: [risk('1', 'CRITICAL', 'IDENTIFIED'), risk('2', 'CRITICAL', 'CLOSED'), risk('3', 'LOW', 'IDENTIFIED')],
   });
 
-  // Policies stats
-  page.route('**/policies/stats', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        total: 15,
-        byStatus: { APPROVED: 10, DRAFT: 3, UNDER_REVIEW: 2 },
-      }),
-    });
+  const card = page.locator('main').getByRole('link', { name: /Riscos Abertos/ });
+  await expect(card).toContainText('2');
+  await expect(card).toContainText('1 crítico');
+  await expect(card).not.toContainText('2 críticos');
+});
+
+test('the incidents card opens the register that has the incidents', async ({ page }) => {
+  test.slow();
+  await openSignedIn(page, '/dashboard', {
+    incidents: { critical: 2, bySource: { gdpr: 0, nis2: 2, dora: 0, itsm: 0 } },
   });
 
-  // GDPR dashboard
-  page.route('**/gdpr/dashboard', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        activities: { active: 8, total: 12 },
-        breaches: { open: 0, total: 1 },
-      }),
-    });
-  });
+  const card = page.locator('main').getByRole('link', { name: /Incidentes Críticos/ });
+  await expect(card).toContainText('2');
+  await expect(card).toHaveAttribute('href', '/nis2/incidents');
+});
 
-  // Risks list (for heatmap widget)
-  page.route('**/risks?*', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], total: 0 }),
-    });
-  });
+const SHORTCUTS = [
+  { label: '+ Novo Risco', path: '/risks', form: 'Registar Risco' },
+  { label: '+ Nova Auditoria', path: '/audits', form: 'Nova Auditoria' },
+  { label: '+ Nova CAPA', path: '/capa', form: 'Nova Ação Corretiva (CAPA)' },
+  { label: '+ Nova Evidência', path: '/evidence', form: 'Carregar Evidência' },
+];
 
-  // Tasks (for MyTasksWidget)
-  page.route('**/tasks?*', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], total: 0 }),
-    });
-  });
+for (const { label, path, form } of SHORTCUTS) {
+  test(`the shortcut "${label}" opens the creation form`, async ({ page }) => {
+    test.slow();
+    await openSignedIn(page, '/dashboard');
 
-  // Audit logs (activity feed)
-  page.route('**/audit-logs*', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], total: 0 }),
-    });
+    await page.locator('main').getByRole('link', { name: label }).click();
+
+    await expect(page.getByRole('heading', { name: form, exact: true })).toBeVisible();
+    // used up: reloading the page does not open the form again
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }
 
-// ── Tests ──────────────────────────────────────────────────────
+test('who can only read gets no shortcuts and no form from the address', async ({ page }) => {
+  test.slow();
+  await openSignedIn(page, '/dashboard', { permissions: READER });
+  await expect(page.locator('main').getByText('Ainda sem histórico')).toBeVisible();
+  await expect(page.locator('main a[href$="?new=1"]')).toHaveCount(0);
 
-test.describe('/dashboard page', () => {
-  test.beforeEach(async ({ page }) => {
-    mockDashboardAPIs(page);
-    await page.goto('/dashboard');
-    // Wait for the main content — the greeting heading uses the user's first name
-    await page.waitForSelector('h2', { timeout: 15_000 });
-  });
-
-  test('page loads without redirect to /login', async ({ page }) => {
-    expect(page.url()).toContain('/dashboard');
-    expect(page.url()).not.toContain('/login');
-  });
-
-  test('compliance score ring (SVG) is visible', async ({ page }) => {
-    // ComplianceScoreRing renders an SVG with the score text
-    await expect(page.locator('svg text tspan').filter({ hasText: '%' }).first()).toBeVisible({ timeout: 8_000 });
-  });
-
-  test('score value is rendered as a percentage', async ({ page }) => {
-    const scoreTspan = page.locator('svg text tspan').filter({ hasText: '%' }).first();
-    await expect(scoreTspan).toBeVisible({ timeout: 8_000 });
-    const text = await scoreTspan.textContent();
-    expect(text).toMatch(/\d+%/);
-  });
-
-  test('KPI cards are visible on the page', async ({ page }) => {
-    // KpiCards render inside rounded-2xl containers
-    await expect(page.locator('.rounded-2xl.border.border-gray-100.shadow-sm').first()).toBeVisible({ timeout: 8_000 });
-  });
-
-  test('quick actions grid shows navigation links', async ({ page }) => {
-    // QuickActions renders 6 Link items in a grid
-    const quickActionsLinks = page.locator('a[href="/risks"], a[href="/policies"], a[href="/evidence"], a[href="/gdpr"]');
-    await expect(quickActionsLinks.first()).toBeVisible({ timeout: 8_000 });
-  });
-
-  test('score trend chart (Recharts LineChart) renders', async ({ page }) => {
-    // Recharts renders SVGs inside ResponsiveContainer
-    // The ScoreTrendChart is in a .rounded-2xl with "Evolução do Score" heading
-    const chartContainer = page.locator('.rounded-2xl').filter({ hasText: /evolução do score/i }).first();
-    await expect(chartContainer).toBeVisible({ timeout: 8_000 });
-    await expect(chartContainer.locator('svg').first()).toBeVisible({ timeout: 8_000 });
-  });
-
-  test('no uncaught JavaScript errors on load', async ({ page }) => {
-    const errors: string[] = [];
-
-    page.on('pageerror', (error) => {
-      // Ignore known Next.js hydration warnings and unrelated browser warnings
-      if (!error.message.includes('hydrat') && !error.message.includes('Warning:')) {
-        errors.push(error.message);
-      }
-    });
-
-    // Re-navigate to capture any errors on fresh load
-    mockDashboardAPIs(page);
-    await page.goto('/dashboard');
-    await page.waitForSelector('h2', { timeout: 15_000 });
-    // Give the page a moment to settle
-    await page.waitForTimeout(1_000);
-
-    expect(errors).toHaveLength(0);
-  });
-
-  test('personalizar (customise) button is visible', async ({ page }) => {
-    const personalizeBtn = page.locator('button[aria-label="Personalizar dashboard"]');
-    await expect(personalizeBtn).toBeVisible({ timeout: 8_000 });
-  });
-
-  test('personalizar panel opens and shows widget checkboxes', async ({ page }) => {
-    const personalizeBtn = page.locator('button[aria-label="Personalizar dashboard"]');
-    await personalizeBtn.click();
-
-    // WidgetConfigPanel renders with checkboxes
-    await expect(page.locator('input[type="checkbox"]').first()).toBeVisible({ timeout: 5_000 });
-  });
-
-  test('closing personalizar panel hides checkboxes', async ({ page }) => {
-    const personalizeBtn = page.locator('button[aria-label="Personalizar dashboard"]');
-    await personalizeBtn.click();
-
-    await expect(page.locator('input[type="checkbox"]').first()).toBeVisible({ timeout: 5_000 });
-
-    // Close button in the panel
-    const closeBtn = page.locator('button[aria-label="Fechar painel"]');
-    await closeBtn.click();
-
-    await expect(page.locator('input[type="checkbox"]').first()).not.toBeVisible({ timeout: 3_000 });
-  });
-
-  test('risk summary section links to /risks', async ({ page }) => {
-    // RiskSummary has a "Ver mapa" link
-    const risksLink = page.locator('a[href="/risks"]').first();
-    await expect(risksLink).toBeVisible({ timeout: 8_000 });
-  });
-});
-
-test.describe('/dashboard responsive', () => {
-  test('renders without errors on a mobile viewport', async ({ page }) => {
-    mockDashboardAPIs(page);
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto('/dashboard');
-    await page.waitForSelector('h2', { timeout: 15_000 });
-    expect(page.url()).toContain('/dashboard');
-  });
+  const permissions = page.waitForResponse((r) => r.url().endsWith('/permissions/me') && r.request().method() === 'GET');
+  await page.goto('/capa?new=1');
+  await permissions;
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nova Ação Corretiva (CAPA)' })).toHaveCount(0);
 });

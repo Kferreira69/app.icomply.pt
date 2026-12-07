@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useAuthStore } from '@/store/auth-store';
+import { usePermissions } from '@/hooks/use-permissions';
 import { format, formatDistanceToNow, differenceInDays, isValid, addDays } from 'date-fns';
 import { pt, enGB, es, fr } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
@@ -93,7 +94,8 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
   // unknown (still loading, or no access to reports) is shown as such, never as 0 %
   const complianceScore: number | undefined = summary?.complianceScore;
   const openRisks = dashData?.risks?.open ?? riskList.filter((r: any) => r.status !== 'CLOSED').length;
-  const criticalRisks = riskList.filter((r: any) => r.riskLevel === 'CRITICAL').length;
+  // of the open ones, as the number above it: a closed risk is not a critical one to act on
+  const criticalRisks = riskList.filter((r: any) => r.riskLevel === 'CRITICAL' && r.status !== 'CLOSED').length;
   const activeAudits = auditList.filter((a: any) => a.status === 'IN_PROGRESS').length;
   const pendingCapas = dashData?.capa?.open ?? capaList.filter(isOpenCapa).length;
 
@@ -587,27 +589,33 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
 
 function QuickActionsStrip() {
   const t = useTranslations('dashboard');
+  const { can } = usePermissions();
+  // each shortcut opens the creation form of its page, so only who may write sees it
   const actions = [
-    { href: '/risks?new=1',    label: t('exec.newRisk'),     icon: AlertTriangle, color: 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-orange-100' },
-    { href: '/audits?new=1',   label: t('exec.newAudit'), icon: Target,        color: 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-100' },
-    { href: '/capa?new=1',     label: t('exec.newCapa'),      icon: AlertCircle,   color: 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-100'    },
-    { href: '/evidence?new=1', label: t('exec.newEvidence'), icon: FileText,      color: 'bg-green-50 text-green-700 hover:bg-green-100 border-green-100'   },
-  ];
+    { module: 'risks',    href: '/risks?new=1',    label: t('exec.newRisk'),     icon: AlertTriangle, color: 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-orange-100' },
+    { module: 'audits',   href: '/audits?new=1',   label: t('exec.newAudit'), icon: Target,        color: 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-100' },
+    { module: 'capa',     href: '/capa?new=1',     label: t('exec.newCapa'),      icon: AlertCircle,   color: 'bg-amber-50 text-amber-700 hover:bg-amber-100 border-amber-100'    },
+    { module: 'evidence', href: '/evidence?new=1', label: t('exec.newEvidence'), icon: FileText,      color: 'bg-green-50 text-green-700 hover:bg-green-100 border-green-100'   },
+  ].filter((a) => can(a.module, 2));
+  if (actions.length === 0) return null;
   return (
-    <div className="flex flex-col sm:flex-row gap-3">
-      {actions.map(({ href, label, icon: Icon, color }) => (
-        <Link
-          key={href}
-          href={href}
-          className={cn(
-            'flex items-center gap-2 px-5 py-3 rounded-xl border font-medium text-sm transition-colors',
-            color,
-          )}
-        >
-          <Plus className="w-4 h-4" />
-          {label}
-        </Link>
-      ))}
+    <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+      <p className="text-xs font-medium text-gray-500 mb-3 uppercase tracking-wider">{t('quickActions')}</p>
+      <div className="flex flex-col sm:flex-row gap-3">
+        {actions.map(({ href, label, icon: Icon, color }) => (
+          <Link
+            key={href}
+            href={href}
+            className={cn(
+              'flex items-center gap-2 px-5 py-3 rounded-xl border font-medium text-sm transition-colors',
+              color,
+            )}
+          >
+            <Plus className="w-4 h-4" />
+            {label}
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
@@ -717,10 +725,7 @@ export default function DashboardPage() {
       </div>
 
       {/* ── Section 5: Quick Actions ───────────────────────── */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-        <p className="text-xs font-medium text-gray-500 mb-3 uppercase tracking-wider">{t('quickActions')}</p>
-        <QuickActionsStrip />
-      </div>
+      <QuickActionsStrip />
 
       {/* Task detail panel */}
       {detailTaskId && (

@@ -12,6 +12,7 @@ import { useForm } from 'react-hook-form';
 import Link from 'next/link';
 import { ModuleGuard } from '@/components/module-guard';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useOpenOnNew } from '@/hooks/use-open-on-new';
 
 const STATUS_COLORS: Record<string, string> = {
   PLANNED: 'bg-blue-50 text-blue-700',
@@ -329,6 +330,7 @@ export default function AuditsPage() {
   const { exportAudits } = usePdfExport();
   const { can } = usePermissions();
   const canWrite = can('audits', 2);
+  useOpenOnNew(canWrite, () => setShowNew(true));
 
   const AUDIT_TYPE_LABELS: Record<string, string> = {
     INTERNAL: t('type.INTERNAL'),
