@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.65',
+    date: '2026-12-07',
+    title: 'Melhorias no início e no fim de sessão',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Ao terminar a sessão ou entrar com outra conta, a aplicação volta a carregar os dados de raiz.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.64',
     date: '2026-12-07',
     title: 'Automações que correm sozinhas, contas mais protegidas e um menu único',
