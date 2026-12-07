@@ -323,11 +323,11 @@ const text: HelpKbText = {
         },
         {
           title: 'Comment installer iGuard sur macOS',
-          body: '1. Allez dans iGuard → Installer l’agent\n2. Téléchargez le fichier pour macOS (Apple Silicon ou Intel)\n3. Ouvrez le Terminal et exécutez : chmod +x iguard-darwin-arm64 && sudo ./iguard-darwin-arm64\n4. Saisissez le jeton d’organisation lorsqu’il est demandé\n5. L’appareil apparaît dans le tableau de bord en 30 secondes\n\niGuard ne nécessite pas de privilèges root permanents — uniquement lors de l’installation initiale.',
+          body: '1. Allez dans iGuard → Installer iGuard et générez le jeton\n2. Téléchargez le fichier pour votre Mac (Apple Silicon ou Intel)\n3. Dans le Terminal, dans le dossier du fichier, collez les commandes affichées à l\'écran (elles contiennent déjà le jeton)\n4. Sous « Vérifier l\'installation », contrôlez le dernier rapport\n\nmacOS bloque la première exécution car le fichier n\'est pas encore signé : Réglages Système → Confidentialité et sécurité → « Ouvrir quand même ». sudo n\'est pas nécessaire.',
         },
         {
           title: 'Comment installer iGuard sur Windows',
-          body: '1. Allez dans iGuard → Installer l’agent\n2. Téléchargez iguard-windows-amd64.exe\n3. Clic droit → « Exécuter en tant qu’administrateur »\n4. Saisissez le jeton d’organisation lorsqu’il est demandé\n5. L’agent s’installe comme service Windows et démarre automatiquement\n\nRemarque : SmartScreen peut afficher un avertissement à la première exécution — cliquez sur « Informations complémentaires » → « Exécuter quand même ».',
+          body: '1. Allez dans iGuard → Installer iGuard et générez le jeton\n2. Téléchargez iGuard.exe\n3. Ouvrez PowerShell en tant qu\'administrateur, dans le dossier du fichier, et collez les commandes affichées à l\'écran\n4. L\'agent envoie un rapport et reste dans une tâche planifiée quotidienne\n\nLe fichier n\'est pas encore signé : SmartScreen peut avertir à la première exécution (« Informations complémentaires » → « Exécuter quand même »).',
         },
         {
           title: 'Que signifie un appareil « Non conforme » ?',
@@ -335,7 +335,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Comment retirer un appareil d’iGuard',
-          body: 'Dans le tableau de bord iGuard, cliquez sur l’appareil → « Supprimer le poste ». L’agent doit aussi être désinstallé manuellement sur l’appareil :\n• macOS : sudo ./iguard-darwin-arm64 --uninstall\n• Windows : Panneau de configuration → Programmes → iGuard → Désinstaller\n• Linux : sudo systemctl stop iguard && sudo ./iguard-linux-amd64 --uninstall',
+          body: 'Dans iGuard, sur la fiche de l\'appareil, choisissez « Révoquer » : ce que l\'agent envoie n\'est plus accepté. Pour le retirer aussi de l\'ordinateur :\n• macOS et Linux : ./iguard service uninstall (avec sudo s\'il a été installé avec sudo), puis supprimez le fichier et le dossier .iguard\n• Windows : .\\iguard.exe service uninstall (PowerShell en administrateur), puis supprimez le fichier et le dossier .iguard',
         },
       ],
     },

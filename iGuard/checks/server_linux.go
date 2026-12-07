@@ -3,7 +3,6 @@
 package checks
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,31 +10,20 @@ import (
 	"strings"
 )
 
-// checkSSHRootLoginDisabled returns true if PermitRootLogin is set to "no"
-// (or prohibited-password/without-password) in sshd_config.
+// checkSSHRootLoginDisabled returns true if root cannot sign in over SSH with a password.
 func checkSSHRootLoginDisabled() bool {
-	f, err := os.Open("/etc/ssh/sshd_config")
+	// "sshd -T" prints the settings in force, with included files and defaults. It needs root.
+	if out, err := exec.Command("sshd", "-T").Output(); err == nil {
+		if value, ok := permitRootLogin(string(out)); ok {
+			return rootLoginDisabled(value)
+		}
+	}
+	data, err := os.ReadFile("/etc/ssh/sshd_config")
 	if err != nil {
 		return false
 	}
-	defer f.Close()
-
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, "#") {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			continue
-		}
-		if strings.EqualFold(fields[0], "PermitRootLogin") {
-			val := strings.ToLower(fields[1])
-			return val == "no" || val == "prohibit-password" || val == "without-password"
-		}
-	}
-	return false
+	value, ok := permitRootLogin(string(data))
+	return ok && rootLoginDisabled(value)
 }
 
 // checkFirewall returns true if UFW or iptables/nftables indicates an active firewall.

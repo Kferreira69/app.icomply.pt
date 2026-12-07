@@ -16,18 +16,15 @@ iGuard is **read-only** — it never modifies system settings.
 
 ## Installation
 
-```bash
-# macOS / Linux — download and install
-curl -fsSL https://releases.icomply.pt/iguard/install.sh | bash
-
-# Windows (PowerShell)
-irm https://releases.icomply.pt/iguard/install.ps1 | iex
-```
+There is no installer: download the binary of the system from `https://app.icomply.pt/downloads/`
+(`iguard-darwin-arm64`, `iguard-darwin-amd64`, `iguard-linux-amd64`, `iguard-linux-arm64`,
+`iguard-windows-amd64.exe`; `SHA256SUMS` lists their hashes). The screen *iGuard > Install* shows the
+commands with the token filled in. The binaries are not code-signed yet.
 
 ## Setup
 
 ```bash
-iguard setup --token <DEVICE_TOKEN> --api https://api.icomply.pt
+iguard setup --token <DEVICE_TOKEN> --api https://api.icomply.pt/api/v1
 ```
 
 The token is provided by your IT administrator from the iComply dashboard.
@@ -57,13 +54,27 @@ iguard service uninstall
 
 Each of the 5 checks is worth 20 points. A score of 100 means fully compliant.
 
+## Network probe
+
+`probe.sh` lists the equipment of a private network (/22 to /32) with ping, the ARP table and a short
+list of ports, and sends it to iComply. Linux and macOS, no root, nothing installed.
+
+```bash
+bash probe.sh --api https://api.icomply.pt/api/v1 --subnet 192.168.1.0/24   # asks for the probe token
+bash probe.sh --subnet 192.168.1.0/24 --dry-run                             # sends nothing
+```
+
+## Release
+
+Run the workflow *iGuard — Build & Deploy Binaries* by hand. It tests, builds, copies the files to
+the server and checks that the public address serves exactly them. A merge does not publish.
+
 ## Build from source
 
 Requires Go 1.22+. No external dependencies.
 
 ```bash
-git clone https://github.com/Kferreira69/iguard
-cd iguard
+cd iGuard
 make build          # builds all 4 platform binaries into dist/
 make run            # local dry-run test
 ```
@@ -83,7 +94,7 @@ Stored at `~/.iguard/config.json` with permissions `0600`.
 ```json
 {
   "device_token": "…",
-  "api_url": "https://api.icomply.pt",
+  "api_url": "https://api.icomply.pt/api/v1",
   "device_name": "Alice's MacBook Pro",
   "hostname": "alices-mbp.local",
   "report_every_hours": 24

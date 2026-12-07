@@ -5,6 +5,9 @@ import { cookieLocale } from '@/i18n/format';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
+/** The API of this environment, for the commands the screens show (agents and probes call it directly). */
+export const API_BASE_URL = BASE_URL;
+
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },

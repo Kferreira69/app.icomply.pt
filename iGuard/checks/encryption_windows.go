@@ -2,16 +2,12 @@
 
 package checks
 
-import (
-	"os/exec"
-	"strings"
-)
-
 func checkDiskEncryption() bool {
-	out, err := exec.Command("powershell", "-NonInteractive", "-Command",
-		"(Get-BitLockerVolume -MountPoint 'C:').ProtectionStatus").Output()
-	if err != nil {
-		return false
+	out, err := powershell("(Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop).ProtectionStatus")
+	if err == nil && out != "" {
+		return out == "On"
 	}
-	return strings.TrimSpace(string(out)) == "On"
+	// Get-BitLockerVolume needs an administrator; the shell property of the drive does not (1 = protected).
+	out, err = powershell(`(New-Object -ComObject Shell.Application).NameSpace($env:SystemDrive + '\').Self.ExtendedProperty('System.Volume.BitLockerProtection')`)
+	return err == nil && out == "1"
 }

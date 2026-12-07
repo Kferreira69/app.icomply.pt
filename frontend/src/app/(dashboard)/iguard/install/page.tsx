@@ -18,7 +18,7 @@ import {
   Download,
 } from 'lucide-react';
 import { IGuardLogo } from '@/components/iguard/IGuardLogo';
-import { iGuardApi } from '@/lib/api';
+import { iGuardApi, API_BASE_URL } from '@/lib/api';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 
@@ -84,6 +84,16 @@ function CodeBlock({ code, language = 'bash' }: { code: string; language?: strin
 }
 
 // ── Main Page ─────────────────────────────────────────────────
+
+/** The agent is not code-signed yet: the system warns on the first run. */
+function UnsignedNote({ text }: { text: string }) {
+  return (
+    <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-xs text-amber-700 dark:text-amber-300 border border-amber-100 dark:border-amber-800">
+      <AlertTriangle className="w-4 h-4 shrink-0" />
+      {text}
+    </div>
+  );
+}
 
 export default function IGuardInstallPage() {
   const [activeTab, setActiveTab] = useState<OsTab>('windows');
@@ -157,11 +167,12 @@ export default function IGuardInstallPage() {
 
   const tok = token || t('tokenPlaceholder');
 
-  const API_URL = 'https://app.icomply.pt/api/v1';
+  const API_URL = API_BASE_URL;
 
   const macosScript = `chmod +x ./iguard
 ./iguard setup --token ${tok} --api ${API_URL}
-./iguard run`;
+./iguard run
+./iguard service install`;
 
   // only the comments of the scripts are translated
   const windowsRunCmd = `# ${t('winRunComment')}
@@ -170,7 +181,10 @@ export default function IGuardInstallPage() {
 .\\iguard.exe setup --token ${tok} --api ${API_URL}
 
 # ${t('winStep2Comment')}
-.\\iguard.exe run`;
+.\\iguard.exe run
+
+# ${t('winStep3Comment')}
+.\\iguard.exe service install`;
 
   const linuxServerScript = `chmod +x ./iguard-server
 sudo ./iguard-server setup --token ${tok} --api ${API_URL} --mode server
@@ -180,11 +194,11 @@ sudo ./iguard-server service start`;
   const windowsServerScript = `# ${t('winServerComment')}
 
 # ${t('winServerStep1Comment')}
-.\\iguard.exe setup --token ${tok} --api ${API_URL} --mode server
+.\\iguard-server.exe setup --token ${tok} --api ${API_URL} --mode server
 
 # ${t('winServerStep2Comment')}
-.\\iguard.exe service install
-.\\iguard.exe service start`;
+.\\iguard-server.exe service install
+.\\iguard-server.exe service start`;
 
   const DL = 'https://app.icomply.pt/downloads';
   const WINDOWS_EXE_URL          = `${DL}/iguard-windows-amd64.exe`;
@@ -388,6 +402,7 @@ sudo ./iguard-server service start`;
                   <Monitor className="w-4 h-4 shrink-0" />
                   {t('windowsHint')}
                 </div>
+                <UnsignedNote text={t('unsignedWindows')} />
               </div>
             )}
 
@@ -426,6 +441,7 @@ sudo ./iguard-server service start`;
                   <Monitor className="w-4 h-4 shrink-0" />
                   {t('macosHint')}
                 </div>
+                <UnsignedNote text={t('unsignedMac')} />
               </div>
             )}
 

@@ -362,11 +362,11 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como instalar o iGuard em macOS',
-        body: '1. Vai a iGuard → Instalar Agente\n2. Descarrega o ficheiro para macOS (Apple Silicon ou Intel)\n3. Abre o Terminal e corre: chmod +x iguard-darwin-arm64 && sudo ./iguard-darwin-arm64\n4. Introduz o token de organização quando solicitado\n5. O dispositivo aparece no dashboard em 30 segundos\n\nO iGuard não requer privilégios de root permanentes — apenas na instalação inicial.',
+        body: '1. Vá a iGuard → Instalar o iGuard e gere o token\n2. Descarregue o ficheiro para o seu Mac (Apple Silicon ou Intel)\n3. No Terminal, na pasta do ficheiro, cole os comandos mostrados no ecrã (já trazem o token)\n4. Em «Verificar instalação» confirme o último reporte\n\nO macOS bloqueia a primeira execução porque o ficheiro ainda não é assinado: Definições do Sistema → Privacidade e segurança → «Abrir mesmo assim». Não é preciso sudo.',
       },
       {
         title: 'Como instalar o iGuard em Windows',
-        body: '1. Vai a iGuard → Instalar Agente\n2. Descarrega iguard-windows-amd64.exe\n3. Clica com botão direito → "Executar como administrador"\n4. Introduz o token de organização quando solicitado\n5. O agente instala-se como serviço Windows e inicia automaticamente\n\nNota: o SmartScreen pode mostrar aviso na primeira execução — clica "Mais informações" → "Executar mesmo assim".',
+        body: '1. Vá a iGuard → Instalar o iGuard e gere o token\n2. Descarregue o iGuard.exe\n3. Abra o PowerShell como Administrador, na pasta do ficheiro, e cole os comandos mostrados no ecrã\n4. O agente envia um relatório e fica numa tarefa agendada diária\n\nO ficheiro ainda não é assinado: o SmartScreen pode avisar na primeira execução («Mais informações» → «Executar mesmo assim»).',
       },
       {
         title: 'O que significa um dispositivo "Não Conforme"?',
@@ -374,7 +374,7 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como remover um dispositivo do iGuard',
-        body: 'No dashboard de iGuard, clica no dispositivo → "Remover endpoint". O agente deve também ser desinstalado manualmente no dispositivo:\n• macOS: sudo ./iguard-darwin-arm64 --uninstall\n• Windows: Painel de Controlo → Programas → iGuard → Desinstalar\n• Linux: sudo systemctl stop iguard && sudo ./iguard-linux-amd64 --uninstall',
+        body: 'No iGuard, no cartão do dispositivo, escolha «Revogar»: deixa de ser aceite o que o agente enviar. Para o retirar também do computador:\n• macOS e Linux: ./iguard service uninstall (com sudo, se foi instalado com sudo) e apague o ficheiro e a pasta .iguard\n• Windows: .\\iguard.exe service uninstall (PowerShell como Administrador) e apague o ficheiro e a pasta .iguard',
       },
     ],
   },

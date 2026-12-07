@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { iGuardApi } from '@/lib/api';
+import { API_BASE_URL, iGuardApi } from '@/lib/api';
 import { Loader2, Shield, Monitor, AlertTriangle, CheckCircle2, XCircle, Clock, Download, Server, Network, Plus, Trash2, Wifi } from 'lucide-react';
 import { IGuardLogo } from '@/components/iguard/IGuardLogo';
 import Link from 'next/link';
@@ -37,6 +37,13 @@ interface DeviceAgent {
   registeredAt: string;
   user?: { firstName: string; lastName: string; email: string };
 }
+
+// private IPv4 from /22 to /32, the same rule as the API: the value goes into a command people paste
+const SCANNABLE_SUBNET =
+  /^(10(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}|172\.(1[6-9]|2\d|3[01])(\.(25[0-5]|2[0-4]\d|1?\d?\d)){2}|192\.168(\.(25[0-5]|2[0-4]\d|1?\d?\d)){2})\/(2[2-9]|3[0-2])$/;
+
+// i18n-ignore: shell command
+const probeCommand = (subnet: string) => `curl -fsSL https://app.icomply.pt/downloads/probe.sh | bash -s -- --api ${API_BASE_URL} --subnet ${subnet}`;
 
 interface OrgStats {
   total: number;
@@ -574,16 +581,19 @@ function ProbesTab() {
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">{t('probeSubnet')}</label>
               <input
-                value={newCIDR} onChange={e => setNewCIDR(e.target.value)}
+                value={newCIDR} onChange={e => setNewCIDR(e.target.value.trim())}
                 placeholder={t('probeSubnetPlaceholder')}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none font-mono"
               />
+              {newCIDR && !SCANNABLE_SUBNET.test(newCIDR) && (
+                <p className="mt-1 text-xs text-amber-600">{t('probeSubnetInvalid')}</p>
+              )}
             </div>
           </div>
           <div className="flex gap-2">
             <button
               onClick={() => createMutation.mutate()}
-              disabled={!newName || !newCIDR || createMutation.isPending}
+              disabled={!newName || !SCANNABLE_SUBNET.test(newCIDR) || createMutation.isPending}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {createMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
@@ -653,6 +663,14 @@ function ProbesTab() {
                     <code className="text-xs font-mono bg-gray-50 border border-gray-100 rounded px-2 py-1 text-gray-700 break-all">
                       {probe.probeToken}
                     </code>
+                    {SCANNABLE_SUBNET.test(probe.subnetCIDR) && (
+                      <>
+                        <p className="text-xs text-gray-500 mt-2 mb-1">{t('probeCommand')}</p>
+                        <code className="block text-xs font-mono bg-gray-900 text-gray-100 rounded px-2 py-2 break-all select-all">
+                          {probeCommand(probe.subnetCIDR)}
+                        </code>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -714,10 +732,6 @@ function ProbesTab() {
           <li><span className="font-bold">1.</span> {t('probeStep1')}</li>
           <li><span className="font-bold">2.</span> {t('probeStep2')}</li>
         </ol>
-        <div className="mt-3 bg-gray-900 rounded-lg p-3 font-mono text-xs text-gray-100">
-          {/* i18n-ignore: shell command */}
-          curl -fsSL https://iguard.icomply.pt/probe.sh | sudo bash -s -- --token TOKEN
-        </div>
         <p className="mt-2 text-xs text-blue-600">
           {t('probeFootnote')}
         </p>
