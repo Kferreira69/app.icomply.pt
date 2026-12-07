@@ -766,6 +766,7 @@ export const nis2IncidentsApi = {
   list:           ()                              => api.get('/nis2-incidents'),
   get:            (id: string)                    => api.get(`/nis2-incidents/${id}`),
   getNca:         ()                              => api.get('/nis2-incidents/nca'),
+  regime:         ()                              => api.get('/nis2-incidents/regime'),
   create:         (data: any)                     => api.post('/nis2-incidents', data),
   update:         (id: string, data: any)         => api.put(`/nis2-incidents/${id}`, data),
   submit:         (id: string, type: string)      => api.post(`/nis2-incidents/${id}/submit/${type}`, {}),

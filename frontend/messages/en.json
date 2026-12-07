@@ -2319,7 +2319,22 @@
       "affectedServices": "Affected services",
       "affectedServicesPlaceholder": "e.g. Authentication service",
       "register": "Log incident",
-      "expired": "EXPIRED"
+      "expired": "EXPIRED",
+      "articlePt": "Decree-Law 125/2025, arts. 40 to 44",
+      "submitStage": "Record as sent: {stage}",
+      "thirtyWorkingDays": "30 working days",
+      "stepPt": {
+        "EARLY_WARNING": "Initial notification",
+        "INITIAL_REPORT": "Update",
+        "IMPACT_END": "End of impact",
+        "FINAL_REPORT": "Final report"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Once found to be significant",
+        "INITIAL_REPORT": "If needed",
+        "IMPACT_END": "After the impact ends",
+        "FINAL_REPORT": "After notifying the end of impact"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Significant",
@@ -2346,10 +2361,33 @@
       "finalSent": "Final report sent",
       "confirmRegister": "Record “{stage}” as sent? This record cannot be undone.",
       "confirmFinal": "Record “{stage}” as sent? The incident moves to the archive and this record cannot be undone.",
-      "previousFirst": "Record the previous stage first."
+      "previousFirst": "Record the previous stage first.",
+      "stagePt": {
+        "EARLY_WARNING": "Initial notification (24h)",
+        "INITIAL_REPORT": "Update (72h)",
+        "IMPACT_END": "End of significant impact (24h)",
+        "FINAL_REPORT": "Final report (30 working days)"
+      },
+      "waiting": "Waiting for the impact to end",
+      "afterImpactEnd": "Runs once the end of impact is notified",
+      "waived": "Not required",
+      "ifNeeded": "If needed",
+      "dueBy": "By {date}",
+      "impactDateFirst": "Enter the date the significant impact ended first.",
+      "initialPendingKpi": "Pending initial notifications"
     },
     "tabCompliance": "Compliance",
-    "tabDeadlines": "Deadlines / Notifications"
+    "tabDeadlines": "Deadlines / Notifications",
+    "law": {
+      "title": "Dates the deadlines count from",
+      "significantAt": "Found to be significant on",
+      "impactEndedAt": "Significant impact ended on",
+      "resolvedAt": "Incident resolved on",
+      "hint": "The 24 h and 72 h count from the conclusion that the incident is significant (empty: from detection). The end-of-impact notification is due 24 h after the impact ends.",
+      "significantHint": "The 24 h and 72 h count from here. If empty, they count from detection.",
+      "exempt": "Resolved within 2 hours of detection: only the end-of-significant-impact notification is mandatory (art. 41).",
+      "interim": "If the incident is still ongoing after the final report deadline, the authority may ask for weekly interim reports (art. 44)."
+    }
   },
   "settings": {
     "title": "Settings",

@@ -10,13 +10,15 @@ function make(current: any) {
     update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'n1', ...data })),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  return { service: new Nis2IncidentsService({ nis2IncidentNotification: model } as any, {} as any), model };
+  const organization = { findUnique: jest.fn().mockResolvedValue({ country: 'PT' }) };
+  return { service: new Nis2IncidentsService({ nis2IncidentNotification: model, organization } as any, {} as any), model };
 }
 
 describe('time of sending of a NIS2 notice', () => {
   it.each([
     ['EARLY_WARNING', 'earlyWarningAt'],
     ['INITIAL_REPORT', 'initialReportAt'],
+    ['IMPACT_END', 'impactEndNotifiedAt'],
     ['FINAL_REPORT', 'finalReportAt'],
   ] as const)('keeps the original one when %s is submitted again', async (type, field) => {
     const { service, model } = make({ status: 'FINAL_REPORT_SENT', [field]: SENT });

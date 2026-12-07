@@ -2319,7 +2319,22 @@
       "affectedServices": "Serviços Afetados",
       "affectedServicesPlaceholder": "Ex: Serviço de Autenticação",
       "register": "Registar Incidente",
-      "expired": "EXPIRADO"
+      "expired": "EXPIRADO",
+      "articlePt": "DL 125/2025, arts. 40.º a 44.º",
+      "submitStage": "Registar envio: {stage}",
+      "thirtyWorkingDays": "30 dias úteis",
+      "stepPt": {
+        "EARLY_WARNING": "Notificação inicial",
+        "INITIAL_REPORT": "Atualização",
+        "IMPACT_END": "Fim de impacto",
+        "FINAL_REPORT": "Relatório final"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Após concluir que é significativo",
+        "INITIAL_REPORT": "Se necessária",
+        "IMPACT_END": "Após o fim do impacto",
+        "FINAL_REPORT": "Após notificar o fim do impacto"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Significativo",
@@ -2346,10 +2361,33 @@
       "finalSent": "Relatório Final Enviado",
       "confirmRegister": "Registar «{stage}» como enviado? Este registo não pode ser anulado.",
       "confirmFinal": "Registar «{stage}» como enviado? O incidente passa para o arquivo e este registo não pode ser anulado.",
-      "previousFirst": "Registe primeiro a etapa anterior."
+      "previousFirst": "Registe primeiro a etapa anterior.",
+      "stagePt": {
+        "EARLY_WARNING": "Notificação inicial (24h)",
+        "INITIAL_REPORT": "Atualização (72h)",
+        "IMPACT_END": "Fim de impacto significativo (24h)",
+        "FINAL_REPORT": "Relatório final (30 dias úteis)"
+      },
+      "waiting": "À espera do fim do impacto",
+      "afterImpactEnd": "Conta após notificar o fim do impacto",
+      "waived": "Dispensada",
+      "ifNeeded": "Se necessária",
+      "dueBy": "Até {date}",
+      "impactDateFirst": "Indique primeiro a data do fim do impacto significativo.",
+      "initialPendingKpi": "Notificações Iniciais Pendentes"
     },
     "tabCompliance": "Conformidade",
-    "tabDeadlines": "Prazos / Notificações"
+    "tabDeadlines": "Prazos / Notificações",
+    "law": {
+      "title": "Datas que contam os prazos",
+      "significantAt": "Concluiu-se que é significativo em",
+      "impactEndedAt": "Fim do impacto significativo",
+      "resolvedAt": "Incidente resolvido em",
+      "hint": "As 24 h e 72 h contam da conclusão de que o incidente é significativo (vazio: da deteção). A notificação do fim de impacto conta 24 h do fim do impacto.",
+      "significantHint": "As 24 h e 72 h contam daqui. Se ficar vazio, contam da deteção.",
+      "exempt": "Resolvido nas 2 horas após a deteção: só é obrigatória a notificação do fim de impacto significativo (art. 41.º).",
+      "interim": "Se o incidente continuar em curso depois do prazo do relatório final, a autoridade pode pedir relatórios intercalares semanais (art. 44.º)."
+    }
   },
   "settings": {
     "title": "Configurações",

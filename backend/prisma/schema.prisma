@@ -4378,6 +4378,11 @@ model Nis2IncidentNotification {
   earlyWarningAt    DateTime?  // 24h deadline
   initialReportAt   DateTime?  // 72h deadline
   finalReportAt     DateTime?  // 1 month deadline
+  // Portugal (DL 125/2025, arts. 41.º-44.º): see nis2-incidents/nis2-deadlines.ts
+  significantAt       DateTime?  // found significant: the 24h and 72h count from here (detection while empty)
+  impactEndedAt       DateTime?  // end of significant impact
+  impactEndNotifiedAt DateTime?  // notification of that end; the final report counts from here
+  resolvedAt          DateTime?  // resolved within 2h of detection: only the end-of-impact notification
   earlyWarningText  String?    @db.Text
   initialReportText String?    @db.Text
   finalReportText   String?    @db.Text
@@ -4386,7 +4391,7 @@ model Nis2IncidentNotification {
   authorityCountry  String?   // PT, DE, FR, ES, etc.
   submittedAt       DateTime?
   submissionRef     String?   // reference given by authority
-  status            String    @default("DRAFT") // DRAFT | EARLY_WARNING_SENT | INITIAL_REPORT_SENT | FINAL_REPORT_SENT | CLOSED
+  status            String    @default("DRAFT") // DRAFT | EARLY_WARNING_SENT | INITIAL_REPORT_SENT | IMPACT_END_SENT | FINAL_REPORT_SENT | CLOSED
   responsibleId     String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt

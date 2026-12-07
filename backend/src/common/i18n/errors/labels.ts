@@ -63,6 +63,8 @@ export const LABELS: Record<string, [en: string, es: string, fr: string]> = {
   'Data de conformidade': ['Compliance date', 'Fecha de conformidad', 'Date de mise en conformité'],
   'Data de correção': ['Fix date', 'Fecha de corrección', 'Date de correction'],
   'Data de deteção': ['Detection date', 'Fecha de detección', 'Date de détection'],
+  'Data do fim do impacto': ['Date the impact ended', 'Fecha de fin del impacto', 'Date de fin de l’impact'],
+  'Data em que se concluiu que é significativo': ['Date it was found significant', 'Fecha en que se concluyó que es significativo', 'Date à laquelle il a été jugé important'],
   'Data de entrada em vigor': ['Effective date', 'Fecha de entrada en vigor', 'Date d’entrée en vigueur'],
   'Data de envio': ['Date sent', 'Fecha de envío', 'Date d’envoi'],
   'Data de expiração': ['Expiry date', 'Fecha de caducidad', 'Date d’expiration'],

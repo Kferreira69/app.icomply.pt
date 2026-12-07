@@ -2319,7 +2319,22 @@
       "affectedServices": "Services affectés",
       "affectedServicesPlaceholder": "Ex. : service d’authentification",
       "register": "Déclarer l’incident",
-      "expired": "EXPIRÉ"
+      "expired": "EXPIRÉ",
+      "articlePt": "Décret-loi 125/2025, art. 40 à 44",
+      "submitStage": "Enregistrer l’envoi : {stage}",
+      "thirtyWorkingDays": "30 jours ouvrables",
+      "stepPt": {
+        "EARLY_WARNING": "Notification initiale",
+        "INITIAL_REPORT": "Mise à jour",
+        "IMPACT_END": "Fin de l’impact",
+        "FINAL_REPORT": "Rapport final"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Dès qu’il est jugé important",
+        "INITIAL_REPORT": "Si nécessaire",
+        "IMPACT_END": "Après la fin de l’impact",
+        "FINAL_REPORT": "Après avoir notifié la fin de l’impact"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Important",
@@ -2346,10 +2361,33 @@
       "finalSent": "Rapport final envoyé",
       "confirmRegister": "Enregistrer « {stage} » comme envoyé ? Cet enregistrement ne peut pas être annulé.",
       "confirmFinal": "Enregistrer « {stage} » comme envoyé ? L’incident passe aux archives et cet enregistrement ne peut pas être annulé.",
-      "previousFirst": "Enregistrez d’abord l’étape précédente."
+      "previousFirst": "Enregistrez d’abord l’étape précédente.",
+      "stagePt": {
+        "EARLY_WARNING": "Notification initiale (24 h)",
+        "INITIAL_REPORT": "Mise à jour (72 h)",
+        "IMPACT_END": "Fin de l’impact important (24 h)",
+        "FINAL_REPORT": "Rapport final (30 jours ouvrables)"
+      },
+      "waiting": "En attente de la fin de l’impact",
+      "afterImpactEnd": "Court après la notification de fin d’impact",
+      "waived": "Non requise",
+      "ifNeeded": "Si nécessaire",
+      "dueBy": "Avant le {date}",
+      "impactDateFirst": "Indiquez d’abord la date de fin de l’impact important.",
+      "initialPendingKpi": "Notifications initiales en attente"
     },
     "tabCompliance": "Conformité",
-    "tabDeadlines": "Délais / Notifications"
+    "tabDeadlines": "Délais / Notifications",
+    "law": {
+      "title": "Dates à partir desquelles courent les délais",
+      "significantAt": "Jugé important le",
+      "impactEndedAt": "Fin de l’impact important",
+      "resolvedAt": "Incident résolu le",
+      "hint": "Les 24 h et 72 h courent à partir du moment où l’incident est jugé important (vide : à partir de la détection). La notification de fin d’impact est due 24 h après sa fin.",
+      "significantHint": "Les 24 h et 72 h courent à partir d’ici. Si vide, à partir de la détection.",
+      "exempt": "Résolu dans les 2 heures suivant la détection : seule la notification de fin d’impact important est obligatoire (art. 41).",
+      "interim": "Si l’incident est toujours en cours après le délai du rapport final, l’autorité peut demander des rapports intermédiaires hebdomadaires (art. 44)."
+    }
   },
   "settings": {
     "title": "Paramètres",

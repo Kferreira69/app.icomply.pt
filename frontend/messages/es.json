@@ -2319,7 +2319,22 @@
       "affectedServices": "Servicios afectados",
       "affectedServicesPlaceholder": "P. ej.: servicio de autenticación",
       "register": "Registrar incidente",
-      "expired": "VENCIDO"
+      "expired": "VENCIDO",
+      "articlePt": "Decreto-ley 125/2025, arts. 40 a 44",
+      "submitStage": "Registrar envío: {stage}",
+      "thirtyWorkingDays": "30 días hábiles",
+      "stepPt": {
+        "EARLY_WARNING": "Notificación inicial",
+        "INITIAL_REPORT": "Actualización",
+        "IMPACT_END": "Fin del impacto",
+        "FINAL_REPORT": "Informe final"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Al concluir que es significativo",
+        "INITIAL_REPORT": "Si es necesaria",
+        "IMPACT_END": "Tras el fin del impacto",
+        "FINAL_REPORT": "Tras notificar el fin del impacto"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Significativo",
@@ -2346,10 +2361,33 @@
       "finalSent": "Informe final enviado",
       "confirmRegister": "¿Registrar «{stage}» como enviado? Este registro no se puede deshacer.",
       "confirmFinal": "¿Registrar «{stage}» como enviado? El incidente pasa al archivo y este registro no se puede deshacer.",
-      "previousFirst": "Registre primero la etapa anterior."
+      "previousFirst": "Registre primero la etapa anterior.",
+      "stagePt": {
+        "EARLY_WARNING": "Notificación inicial (24 h)",
+        "INITIAL_REPORT": "Actualización (72 h)",
+        "IMPACT_END": "Fin del impacto significativo (24 h)",
+        "FINAL_REPORT": "Informe final (30 días hábiles)"
+      },
+      "waiting": "A la espera del fin del impacto",
+      "afterImpactEnd": "Cuenta tras notificar el fin del impacto",
+      "waived": "No obligatoria",
+      "ifNeeded": "Si es necesaria",
+      "dueBy": "Hasta {date}",
+      "impactDateFirst": "Indique primero la fecha de fin del impacto significativo.",
+      "initialPendingKpi": "Notificaciones iniciales pendientes"
     },
     "tabCompliance": "Cumplimiento",
-    "tabDeadlines": "Plazos / Notificaciones"
+    "tabDeadlines": "Plazos / Notificaciones",
+    "law": {
+      "title": "Fechas desde las que cuentan los plazos",
+      "significantAt": "Se concluyó que es significativo el",
+      "impactEndedAt": "Fin del impacto significativo",
+      "resolvedAt": "Incidente resuelto el",
+      "hint": "Las 24 h y 72 h cuentan desde que se concluye que el incidente es significativo (vacío: desde la detección). La notificación del fin del impacto vence 24 h después de que termine.",
+      "significantHint": "Las 24 h y 72 h cuentan desde aquí. Si queda vacío, cuentan desde la detección.",
+      "exempt": "Resuelto en las 2 horas siguientes a la detección: solo es obligatoria la notificación del fin del impacto significativo (art. 41).",
+      "interim": "Si el incidente sigue en curso pasado el plazo del informe final, la autoridad puede pedir informes intermedios semanales (art. 44)."
+    }
   },
   "settings": {
     "title": "Configuración",
