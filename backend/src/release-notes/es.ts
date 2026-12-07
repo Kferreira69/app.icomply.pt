@@ -2,6 +2,22 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.63': {
+    title: "Solicitudes de documentación, DORA, panel, iGuard y ajustes",
+    items: [[
+      "En Auditorías, «Solicitar documentación adicional» y «Solicitar evidencia» envían un correo a la persona indicada y la solicitud queda registrada en la auditoría, con el resultado del envío.",
+      "Quien tiene el perfil de técnico de TI ya puede escalar incidentes a DORA. En DORA sigue solo con acceso de consulta.",
+    ], [
+      "El panel principal y el Compliance Monitor muestran la puntuación DORA, la misma que la pantalla DORA, y DORA cuenta ahora para la madurez global. Sin pruebas de resiliencia sigue «Sin datos».",
+      "Las acciones rápidas del panel abren directamente el formulario de nuevo riesgo, auditoría, CAPA o evidencia, y quien solo consulta un módulo deja de ver su acceso directo de creación.",
+      "El menú con su nombre y las pestañas de Ajustes muestran solo los ajustes a los que tiene acceso.",
+    ], [
+      "En el panel, el número de riesgos críticos cuenta ahora solo los riesgos abiertos.",
+      "En DORA, la tarjeta «Próximas pruebas» cuenta todas las pruebas; antes mostraba 5 como máximo.",
+      "En iGuard, la lista indica el usuario de cada dispositivo y la fecha del último informe, y los dispositivos revocados o que nunca informaron dejan de contar en la distribución por puntuación.",
+      "En las solicitudes de los interesados (RGPD), un plazo prorrogado se mantiene aunque se borre el campo.",
+    ]],
+  },
   '2026.12.62': {
     title: "Notificaciones, DORA, Gobernanza, complementos y accesos reforzados",
     items: [[

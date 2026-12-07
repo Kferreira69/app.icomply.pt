@@ -2,6 +2,22 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.63': {
+    title: "Demandes de documents, DORA, tableau de bord, iGuard et paramètres",
+    items: [[
+      "Dans les audits, « Demander des documents complémentaires » et « Demander une preuve » envoient un e-mail à la personne indiquée, et la demande est enregistrée dans l’audit avec le résultat de l’envoi.",
+      "Les personnes ayant le profil de technicien informatique peuvent désormais escalader des incidents vers DORA. Dans DORA, elles gardent un accès en consultation seulement.",
+    ], [
+      "Le tableau de bord principal et le Compliance Monitor affichent le score DORA, identique à celui de l’écran DORA, et DORA compte désormais dans la maturité globale. Sans test de résilience, il reste « Aucune donnée ».",
+      "Les actions rapides du tableau de bord ouvrent directement le formulaire d’un nouveau risque, audit, CAPA ou preuve, et les personnes en lecture seule sur un module ne voient plus son raccourci de création.",
+      "Le menu sous votre nom et les onglets des Paramètres n’affichent plus que les réglages auxquels vous avez accès.",
+    ], [
+      "Sur le tableau de bord, le nombre de risques critiques ne compte plus que les risques ouverts.",
+      "Dans DORA, la carte « Tests à venir » compte tous les tests ; auparavant elle en affichait 5 au maximum.",
+      "Dans iGuard, la liste indique l’utilisateur de chaque appareil et la date du dernier rapport, et les appareils révoqués ou n’ayant jamais rien transmis ne comptent plus dans la répartition par score.",
+      "Dans les demandes des personnes concernées (RGPD), un délai prolongé est conservé même si le champ est effacé.",
+    ]],
+  },
   '2026.12.62': {
     title: "Notifications, DORA, Gouvernance, modules complémentaires et accès renforcés",
     items: [[
