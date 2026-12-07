@@ -8997,6 +8997,7 @@
     "deviceCount": "{count, plural, one {# dispositivo} other {# dispositivos}}",
     "needAttention": "Requieren Atención",
     "allCompliant": "Todos los dispositivos cumplen 🎉",
+    "awaitingReport": "Hay dispositivos que todavía no han enviado ningún informe",
     "probesIntro": "Las Network Probes analizan la red sin agente mediante Nmap/SNMP e informan de los dispositivos descubiertos.",
     "newProbe": "Nueva Sonda",
     "newProbeTitle": "Nueva Network Probe",

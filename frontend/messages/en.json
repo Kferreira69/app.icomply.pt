@@ -8997,6 +8997,7 @@
     "deviceCount": "{count, plural, one {# device} other {# devices}}",
     "needAttention": "Need Attention",
     "allCompliant": "All devices are compliant 🎉",
+    "awaitingReport": "Some devices have not sent a report yet",
     "probesIntro": "Network Probes run an agentless scan of the network via Nmap/SNMP and report the devices they discover.",
     "newProbe": "New Probe",
     "newProbeTitle": "New Network Probe",
