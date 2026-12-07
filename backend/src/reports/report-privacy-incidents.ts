@@ -48,10 +48,8 @@ export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
   const periodBreaches = breaches.filter((b) => inPeriod(c, b.discoveredAt) || (b.status !== 'CLOSED' && notAfter(c, b.discoveredAt)));
   const periodRequests = requests.filter((r) => inPeriod(c, r.receivedAt) || (!CLOSED_STATUSES.includes(r.status) && notAfter(c, r.receivedAt)));
   const openBreaches = periodBreaches.filter((b) => b.status !== 'CLOSED');
-  const late72 = periodBreaches.filter((b) => {
-    const limit = b.discoveredAt.getTime() + 72 * HOUR;
-    return b.supervisoryAuthorityNotifiedAt ? b.supervisoryAuthorityNotifiedAt.getTime() > limit : b.status !== 'CLOSED' && now.getTime() > limit;
-  });
+  // The same rule as the screen: closing a breach does not stand for the notice to the authority.
+  const late72 = periodBreaches.filter((b) => (b.supervisoryAuthorityNotifiedAt ?? now).getTime() > b.discoveredAt.getTime() + 72 * HOUR);
   const openRequests = periodRequests.filter((r) => !CLOSED_STATUSES.includes(r.status));
   // The day of the deadline still counts in full, whatever the time stored in it.
   const endOfDay = (d: Date) => new Date(new Date(d).setUTCHours(23, 59, 59, 999));

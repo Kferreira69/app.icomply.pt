@@ -229,6 +229,19 @@ describe('what the reports count', () => {
     expect(value('Respondidos no prazo')).toBe('100%');
   });
 
+  it('keeps a breach beyond 72 hours until the notice to the authority is recorded, even closed', async () => {
+    const breach = (over: any) => ({ title: 'V', severity: 'HIGH', status: 'CLOSED', discoveredAt: day('2026-11-01T10:00:00Z'), supervisoryAuthorityNotifiedAt: null, affectedDataSubjects: null, ...over });
+    const late = async (breaches: any[]) => {
+      const doc = await gdprStatus(await context(prismaOf({ breachNotification: breaches }), ORG, {}, translator('pt'), NOW));
+      return doc.summary.join(' ').match(/Fora do prazo de 72 horas: (\d+)/)![1];
+    };
+    expect(await late([breach({})])).toBe('1');
+    expect(await late([breach({ supervisoryAuthorityNotifiedAt: day('2026-11-02T10:00:00Z') })])).toBe('0');
+    // recorded, but after the deadline: it stays counted as late
+    expect(await late([breach({ supervisoryAuthorityNotifiedAt: day('2026-11-10T10:00:00Z') })])).toBe('1');
+    expect(await late([breach({ status: 'IDENTIFIED', discoveredAt: day('2026-12-03T10:00:00Z') })])).toBe('0');
+  });
+
   it('leaves out of the incident report the registers the person cannot read, and says so', async () => {
     const prisma = prismaOf({ itsmIncident: [{ status: 'NEW', createdAt: NOW, priority: 'P1', slaBreached: false, incidentId: 'INC-1', title: 'segredo' }] });
     const doc = await incidentReport(await context(prisma, ORG, {}, translator('pt'), NOW), ['nis2']);

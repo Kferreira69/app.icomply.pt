@@ -1823,6 +1823,7 @@
     "breachTitlePlaceholder": "e.g.: Unauthorised exposure of customer data",
     "discoveredAt": "Discovery Date",
     "authorityNotifiedAt": "Notified to the supervisory authority",
+    "authorityDateHint": "The 72-hour warning only goes away once this date is recorded.",
     "authorityReference": "Reference given by the authority",
     "subjectsNotifiedAt": "Communicated to data subjects",
     "severityLabel": "Severity",

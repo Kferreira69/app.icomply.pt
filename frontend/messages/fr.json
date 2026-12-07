@@ -1823,6 +1823,7 @@
     "breachTitlePlaceholder": "Ex : Exposition non autorisée de données clients",
     "discoveredAt": "Date de découverte",
     "authorityNotifiedAt": "Notification à l’autorité de contrôle",
+    "authorityDateHint": "L’alerte des 72 heures ne disparaît qu’une fois cette date enregistrée.",
     "authorityReference": "Référence donnée par l’autorité",
     "subjectsNotifiedAt": "Communication aux personnes concernées",
     "severityLabel": "Gravité",

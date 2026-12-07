@@ -1823,6 +1823,7 @@
     "breachTitlePlaceholder": "Ej: Exposición indebida de datos de clientes",
     "discoveredAt": "Fecha de descubrimiento",
     "authorityNotifiedAt": "Notificación a la autoridad de control",
+    "authorityDateHint": "El aviso de las 72 horas solo desaparece cuando se registra esta fecha.",
     "authorityReference": "Referencia dada por la autoridad",
     "subjectsNotifiedAt": "Comunicación a los interesados",
     "severityLabel": "Gravedad",
