@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Building2, Users, Lock, CreditCard, Plug, ScrollText, KeyRound, Webhook } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
+import { canOpenSettings } from '@/lib/settings-access';
 
 const SETTINGS_TABS = [
   { href: '/settings/organization',  key: 'organization', icon: Building2  },
@@ -20,10 +21,6 @@ const SETTINGS_TABS = [
   { href: '/settings/legal',         key: 'legal',        icon: ScrollText },
 ];
 
-// Sub-pages every authenticated user (not just ADMIN/SUPER_ADMIN) may reach.
-// Security holds the person's own password and 2FA.
-const OPEN_TO_ALL_USERS = ['/settings/profile', '/settings/security', '/settings/notifications'];
-
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const t = useTranslations('settingsNav');
   const pathname = usePathname();
@@ -32,9 +29,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
   useEffect(() => {
     if (!user) return;
-    const isOpenRoute = OPEN_TO_ALL_USERS.some(route => pathname?.includes(route));
-    const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
-    if (!isOpenRoute && !isAdmin) router.push('/dashboard');
+    if (!canOpenSettings(user.role, pathname ?? '')) router.push('/dashboard');
   }, [user, pathname, router]);
 
   return (
@@ -42,7 +37,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       {/* Sidebar nav */}
       <nav className="w-full lg:w-48 flex-shrink-0">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-          {SETTINGS_TABS.map(tab => {
+          {SETTINGS_TABS.filter(tab => canOpenSettings(user?.role, tab.href)).map(tab => {
             const active = pathname?.includes(tab.href) ?? false;
             return (
               <Link
