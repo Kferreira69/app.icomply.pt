@@ -142,6 +142,7 @@ services:
       STRIPE_ALLOW_LIVE: ${STRIPE_ALLOW_LIVE:-}
       # 1 = quem não paga passa a só leitura (14 dias) e fica suspenso (30 dias)
       LICENCE_ENFORCEMENT: ${LICENCE_ENFORCEMENT:-1}
+      PLAN_ENFORCEMENT: ${PLAN_ENFORCEMENT:-all}
       KYC_PROVIDER: ${KYC_PROVIDER:-}
       DIDIT_API_KEY: ${DIDIT_API_KEY:-}
       DIDIT_WEBHOOK_SECRET: ${DIDIT_WEBHOOK_SECRET:-}

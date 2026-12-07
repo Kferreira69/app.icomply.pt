@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { cn, instantOf } from '@/lib/utils';
 import { usePermissions } from '@/hooks/use-permissions';
+import { FeatureLock } from '@/components/layout/feature-lock';
 
 // ── Status colors only (labels via t()) ───────────────────────
 
@@ -444,10 +445,10 @@ export default function DenunciasPage() {
       )}
 
       {/* ── Code of Conduct Tab ── */}
-      {tab === 'conduct' && <ConductTab />}
+      {tab === 'conduct' && <FeatureLock feature="whistleblow"><ConductTab /></FeatureLock>}
 
       {/* ── Training Tab ── */}
-      {tab === 'training' && <TrainingTab />}
+      {tab === 'training' && <FeatureLock feature="whistleblow"><TrainingTab /></FeatureLock>}
 
       {/* ── MENAC Tab ── */}
       {tab === 'menac' && <MenacTab />}

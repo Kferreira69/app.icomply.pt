@@ -12,10 +12,12 @@ import { EvidenceStatus } from '../generated/prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Evidence')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('evidence')
 @Controller('evidence')
 export class EvidenceController {
   constructor(private service: EvidenceService) {}

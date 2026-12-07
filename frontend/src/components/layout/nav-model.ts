@@ -18,7 +18,9 @@ import { splitDisabled } from '@/lib/nav-flags';
  * The hook that feeds it with the user, the flags and the support counter is in use-nav-model.ts.
  */
 
-export interface NavLeaf  { href: string; label: string; icon: React.ElementType; badge?: string; pro?: boolean; flagKey?: string; }
+export interface NavLeaf  { href: string; label: string; icon: React.ElementType; badge?: string; pro?: boolean; flagKey?: string;
+  /** Key of the access rule when it is not the plan flag (see licensing/entitlements.ts on the server). */
+  feature?: string; }
 export interface NavDomain { key: string; label: string; icon: React.ElementType; color: string; items: NavLeaf[]; }
 export interface NavSection {
   label?: string;
@@ -33,11 +35,6 @@ export interface NavSection {
 export const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PROFESSIONAL: 2, ENTERPRISE: 3 };
 export const PLAN_LABEL: Record<string, string> = { STARTER: 'Starter', PROFESSIONAL: 'Professional', ENTERPRISE: 'Enterprise', FREE: 'Free' };
 export const PLAN_BADGE: Record<string, string> = { STARTER: 'STR', PROFESSIONAL: 'PRO', ENTERPRISE: 'ENT', FREE: '' };
-
-/** The plan a menu entry asks for: the flag set in the backoffice wins, then the legacy `pro` field. */
-export function requiredPlanOf(item: NavLeaf, flagsMap: Record<string, string>): string {
-  return item.flagKey ? (flagsMap[item.flagKey] ?? 'FREE') : (item.pro ? 'PROFESSIONAL' : 'FREE');
-}
 
 export type NavT = (key: string, values?: Record<string, string | number>) => string;
 
@@ -132,10 +129,10 @@ export function buildNavModel(t: NavT, ctx: NavContext, flagsMap: Record<string,
           key: 'controls', label: t('unifiedControls'), icon: GitMerge, color: 'bg-rose-600 text-white',
           items: [
             { href: '/unified-controls',         label: t('item.unifiedLibrary'),    icon: Layers,  flagKey: 'unified_controls' },
-            { href: '/governance/controls',      label: t('item.controlLibrary'),    icon: Layers },
-            { href: '/governance/framework-map', label: t('item.frameworkMap'),      icon: GitMerge },
-            { href: '/governance/gaps',          label: t('item.gapImpact'),         icon: Zap },
-            { href: '/governance/obligations',   label: t('item.regulatoryHorizon'), icon: ScrollText },
+            { href: '/governance/controls',      label: t('item.controlLibrary'),    icon: Layers, flagKey: 'unified_controls' },
+            { href: '/governance/framework-map', label: t('item.frameworkMap'),      icon: GitMerge, flagKey: 'unified_controls' },
+            { href: '/governance/gaps',          label: t('item.gapImpact'),         icon: Zap, flagKey: 'unified_controls' },
+            { href: '/governance/obligations',   label: t('item.regulatoryHorizon'), icon: ScrollText, flagKey: 'unified_controls' },
           ],
         },
       ],
@@ -148,7 +145,7 @@ export function buildNavModel(t: NavT, ctx: NavContext, flagsMap: Record<string,
         {
           key: 'security', label: t('securityGovernance'), icon: ShieldCheck, color: 'bg-blue-600 text-white',
           items: [
-            { href: '/soa',            label: t('item.soa'),               icon: FileCheck2,   flagKey: 'audits' },
+            { href: '/soa',            label: t('item.soa'),               icon: FileCheck2,   flagKey: 'audits', feature: 'soa' },
             { href: '/nis2',           label: t('item.nis2'),              icon: Network,      flagKey: 'nis2' },
             { href: '/nis2/incidents', label: `↳ ${t('item.nis2Incidents')}`, icon: AlertTriangle,flagKey: 'nis2' },
             { href: '/dora',           label: t('item.dora'),              icon: Activity,     flagKey: 'dora' },
@@ -172,7 +169,7 @@ export function buildNavModel(t: NavT, ctx: NavContext, flagsMap: Record<string,
           key: 'ai', label: t('aiGovernanceDomain'), icon: Brain, color: 'bg-violet-600 text-white',
           items: [
             { href: '/ai-governance', label: t('item.aiAct'), icon: Brain, flagKey: 'ai_governance' },
-            { href: '/fria', label: t('item.fria'), icon: Scale, flagKey: 'ai_governance' },
+            { href: '/fria', label: t('item.fria'), icon: Scale, flagKey: 'ai_governance', feature: 'fria' },
             { href: '/standards/NIST_AI_RMF', label: 'NIST AI RMF', icon: FileCheck2 },
             { href: '/standards/ISO_23894', label: t('item.iso23894'), icon: FileCheck2 },
           ],
@@ -180,9 +177,9 @@ export function buildNavModel(t: NavT, ctx: NavContext, flagsMap: Record<string,
         {
           key: 'ethics', label: t('ethicsSpeak'), icon: Scale, color: 'bg-orange-600 text-white',
           items: [
-            { href: '/denuncias',    label: t('denuncias'),             icon: MessageSquareWarning },
+            { href: '/denuncias',    label: t('denuncias'),             icon: MessageSquareWarning, flagKey: 'whistleblow', feature: 'whistleblow_reports' },
             { href: '/aml',          label: t('item.aml'),               icon: Scale,     flagKey: 'aml' },
-            { href: '/identity-verification', label: t('item.identityVerification'), icon: UserCheck, flagKey: 'aml' },
+            { href: '/identity-verification', label: t('item.identityVerification'), icon: UserCheck, flagKey: 'aml', feature: 'identity_verification' },
             { href: '/anti-bribery', label: t('item.antiBribery'),       icon: Handshake, flagKey: 'anti_bribery' },
           ],
         },

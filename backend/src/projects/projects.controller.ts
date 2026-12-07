@@ -12,10 +12,12 @@ import { UserRole, ProjectStatus } from '../generated/prisma/client';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { PermissionsService } from '../permissions/permissions.service';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Projects')
 @ApiBearerAuth('JWT')
 @UseGuards(PermissionsGuard)
+@RequireFeature('projects')
 @Controller('projects')
 export class ProjectsController {
   constructor(
@@ -30,6 +32,8 @@ export class ProjectsController {
     return this.service.create(dto, orgId);
   }
 
+  // The task, diagnostic and import screens of every plan pick a project from this list.
+  @RequireFeature('projects', 'tasks')
   @Get()
   @ApiQuery({ name: 'page', required: false })
   @ApiQuery({ name: 'limit', required: false })

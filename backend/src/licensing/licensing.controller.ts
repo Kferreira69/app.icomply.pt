@@ -6,8 +6,9 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { UserRole } from '../generated/prisma/client';
-import { LicensingService } from './licensing.service';
+import { LicensingService, MODULE_CATALOGUE, PLANS } from './licensing.service';
 import { LicenceAccessService } from './licence-access.service';
+import { EntitlementsService } from './entitlements.service';
 import { StripePaymentsService } from './stripe/stripe-payments.service';
 import { addonsForCustomer, eventsForCustomer, licenceForCustomer } from './client-view';
 
@@ -18,6 +19,7 @@ export class LicensingController {
     private readonly svc: LicensingService,
     private readonly payments: StripePaymentsService,
     private readonly access: LicenceAccessService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   // ── Catalogue ────────────────────────────────────────────────
@@ -54,6 +56,33 @@ export class LicensingController {
   @Roles(UserRole.ADMIN)
   getMyBillingPreview(@CurrentUser('organizationId') orgId: string) {
     return this.svc.billingPreview(orgId);
+  }
+
+  /** What this organisation may use (plan, licence modules, add-ons, grants): one answer for the menu, the screen and the API. */
+  @Get('my/entitlements')
+  getMyEntitlements(@CurrentUser('organizationId') orgId: string) {
+    return this.entitlements.mine(orgId);
+  }
+
+  /** Backoffice: what the plan rule would have refused since the server started. */
+  @Get('entitlements/would-block')
+  async wouldBlock(@Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.entitlements.wouldBlock();
+  }
+
+  /** Backoffice: who keeps access by an exception created when the rule arrived. */
+  @Get('entitlements/exceptions')
+  async keptExceptions(@Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.entitlements.keptExceptions();
+  }
+
+  /** Backoffice: where the plan flags and the modules each plan sells disagree. */
+  @Get('entitlements/reconciliation')
+  async reconciliation(@Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.entitlements.reconciliation(PLANS as any, MODULE_CATALOGUE.map(m => m.key));
   }
 
   /** What the licence allows right now, with the dates when a payment is missing. */

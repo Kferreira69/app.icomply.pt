@@ -10,10 +10,12 @@ import { GdprService } from './gdpr.service';
 import { CreateProcessingActivityDto } from './dto/create-processing-activity.dto';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('GDPR')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('gdpr_basic')
 @Controller('gdpr')
 export class GdprController {
   constructor(private readonly service: GdprService) {}

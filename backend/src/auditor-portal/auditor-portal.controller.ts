@@ -9,8 +9,10 @@ import { AuditorPortalService } from './auditor-portal.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { PermissionsService } from '../permissions/permissions.service';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Auditor Portal')
+@RequireFeature('auditor_sessions')
 @Controller('auditor-portal')
 export class AuditorPortalController {
   constructor(private svc: AuditorPortalService, private permissions: PermissionsService) {}

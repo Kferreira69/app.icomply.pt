@@ -3,8 +3,10 @@ import { TisaxService } from './tisax.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('tisax')
 @Controller('tisax')
 export class TisaxController {
   constructor(private readonly tisaxService: TisaxService) {}

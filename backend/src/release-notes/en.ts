@@ -2,6 +2,20 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.66': {
+    title: "Your plan and purchased modules now apply everywhere",
+    items: [[
+      "The menu, the screens and the server now follow the same rule: what your plan, extra modules and add-ons include is open; everything else shows a padlock and the plan it requires.",
+    ], [
+      "Policies and GDPR are now part of the Professional plan, and the Whistleblowing Channel and the Trust Center of the Enterprise plan (or of their own module). Organisations that already used Policies, GDPR or the Whistleblowing Channel keep their access.",
+      "A report you receive can always be read and handled, even without the plan that includes the Whistleblowing Channel.",
+      "The iComply team can open a feature to an organisation as an exception, with or without an end date.",
+      "Billing is reserved for the organisation’s administrators: other users no longer see it in search or in notices, which now ask them to contact their administrator.",
+    ], [
+      "The menu no longer locks modules and add-ons bought separately.",
+      "The AI Assistant opens for organisations with the module or the AI Copilot add-on.",
+    ]],
+  },
   '2026.12.65': {
     title: "Sign-in and sign-out improvements",
     items: [[

@@ -6,9 +6,11 @@ import { RaciService } from './raci.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole, RaciEntityType, RaciRole } from '../generated/prisma/client';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('RACI')
 @ApiBearerAuth('JWT')
+@RequireFeature('raci')
 @Controller('raci')
 export class RaciController {
   constructor(private service: RaciService) {}

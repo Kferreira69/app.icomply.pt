@@ -22,6 +22,7 @@ import { pt, enGB, es, fr } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
 import { TaskDetailPanel } from '@/components/tasks/task-detail-panel';
 import { HelpButton } from '@/components/help/HelpButton';
+import { useEntitlements } from '@/hooks/use-entitlements';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar, Cell,
@@ -631,6 +632,9 @@ export default function DashboardPage() {
   const locale = useLocale();
   const { user } = useAuthStore();
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
+  // The lists of modules the plan does not include are not asked for (the API would refuse them); their cards stay empty.
+  const { locked, entitlementsPending, flagsPending } = useEntitlements();
+  const may = (feature: string) => !entitlementsPending && !flagsPending && !locked(feature);
 
   // ── Data fetching ───────────────────────────────────────────────
   const { data: dashData, isLoading } = useQuery({
@@ -651,11 +655,13 @@ export default function DashboardPage() {
   const { data: capaListData } = useQuery({
     queryKey: ['capa', 'list', {}],
     queryFn: () => capaApi.list({ limit: 100 }).then(r => r.data),
+    enabled: may('capa'),
   });
 
   const { data: auditListData } = useQuery({
     queryKey: ['audits', 'list', {}],
     queryFn: () => auditsApi.list({ limit: 100 }).then(r => r.data),
+    enabled: may('audits'),
   });
 
   const riskList = rows(riskListData);

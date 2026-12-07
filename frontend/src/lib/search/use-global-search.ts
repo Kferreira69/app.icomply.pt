@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { searchApi } from '@/lib/api';
+import { useAuthStore } from '@/store/auth-store';
+import { BILLING_PATH, seesBilling } from '@/lib/billing-access';
 import { SearchResult, mergeResults, parseQuery, searchCatalog } from './catalog';
 import { Tier } from './text';
 
@@ -25,7 +27,12 @@ export function useGlobalSearch(query: string, limit = 30): GlobalSearch {
   const trimmed = query.trim();
   const active = trimmed.length >= MIN_CHARS;
   const parsed = useMemo(() => parseQuery(trimmed), [trimmed]);
-  const local = useMemo(() => (active ? searchCatalog(parsed) : []), [active, parsed]);
+  // the billing screen is only offered to who may open it
+  const billing = seesBilling(useAuthStore((s) => s.user?.role));
+  const local = useMemo(
+    () => (active ? searchCatalog(parsed).filter((r) => billing || !r.href.startsWith(BILLING_PATH)) : []),
+    [active, parsed, billing],
+  );
 
   const [remote, setRemote] = useState<{ q: string; hits: SearchResult[] }>({ q: '', hits: [] });
   const [loading, setLoading] = useState(false);

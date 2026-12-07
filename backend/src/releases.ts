@@ -18,6 +18,35 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.66',
+    date: '2026-12-07',
+    title: 'O plano e os módulos contratados valem em todo o lado',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'O menu, os ecrãs e o servidor passam a seguir a mesma regra: o que o plano, os módulos extra e os add-ons incluem abre; o resto aparece com cadeado e indica o plano necessário.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Políticas e RGPD passam a fazer parte do plano Professional, e o Canal de Denúncias e o Trust Center do plano Enterprise (ou do respetivo módulo). Quem já usava Políticas, RGPD ou o Canal de Denúncias mantém o acesso.',
+          'Uma denúncia recebida pode sempre ser lida e tratada, mesmo sem o plano que inclui o Canal de Denúncias.',
+          'A equipa iComply pode abrir uma funcionalidade a uma organização por exceção, com ou sem data de fim.',
+          'A faturação fica reservada a quem administra a organização: os restantes utilizadores deixam de a ver na pesquisa e nos avisos, que passam a indicar que falem com o administrador.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'O menu deixa de bloquear módulos e add-ons comprados à parte.',
+          'O Assistente de IA abre a quem tem o módulo ou o add-on AI Copilot.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.65',
     date: '2026-12-07',
     title: 'Melhorias no início e no fim de sessão',

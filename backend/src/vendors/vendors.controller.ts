@@ -6,10 +6,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { VendorsService } from './vendors.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Vendors')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('vendors')
 @Controller('vendors')
 export class VendorsController {
   constructor(private readonly service: VendorsService) {}

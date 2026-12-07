@@ -8,7 +8,7 @@ import { PanelLeftClose, PanelLeftOpen, Plus, Search, Star, History, SlidersHori
 import { cn } from '@/lib/utils';
 import { LocaleSwitcher } from '@/i18n/locale-switcher';
 import { APP_VERSION } from '@/lib/releases';
-import { PLAN_RANK, PLAN_BADGE, requiredPlanOf, type NavLeaf } from './nav-model';
+import { PLAN_BADGE, type NavLeaf } from './nav-model';
 import { useNavModel } from './use-nav-model';
 import { useStarred, useRecentPages, useAreaPrefs, orderAreas, MAX_STARRED } from './nav-prefs';
 import { QuickAddModal, ProToast, CustomizePanel } from './nav-widgets';
@@ -30,7 +30,7 @@ export function NavRail({ panelOpen, onTogglePanel }: {
 }) {
   const pathname = usePathname();
   const t = useTranslations('nav');
-  const { sections, allNavItems, flagsMap, userPlan } = useNavModel();
+  const { sections, allNavItems, access } = useNavModel();
   const { starred, toggle: toggleStar, limitReached } = useStarred();
   const recents = useRecentPages(pathname, allNavItems);
   const prefs = useAreaPrefs();
@@ -102,8 +102,8 @@ export function NavRail({ panelOpen, onTogglePanel }: {
 
   const row = (item: NavLeaf, keyPrefix = '') => {
     const Icon = item.icon;
-    const plan = requiredPlanOf(item, flagsMap);
-    const gated = PLAN_RANK[userPlan] < PLAN_RANK[plan];
+    const plan = access.planOf(item);
+    const gated = access.isLocked(item);
     const active = item.href === current;
     const isStarred = starred.includes(item.href);
     const label = item.label.replace(/^↳\s*/, '');

@@ -123,6 +123,8 @@ export function fakePrisma() {
     automationLog: table('log', () => ({ triggeredAt: new Date() })),
     organization: table('org'),
     planFeatureFlag: table('flag'),
+    featureFlag: table('grant'),
+    whistleblowReport: table('report'),
     user: table('user', () => ({ status: 'ACTIVE', role: 'ADMIN', permissions: [], orgRoleId: null, notificationSettings: null })),
     project: table('project', () => ({ status: 'ACTIVE', ragStatus: null })),
     task: table('task', () => ({ status: 'TODO', priority: 'MEDIUM', assigneeId: null, dueDate: null })),

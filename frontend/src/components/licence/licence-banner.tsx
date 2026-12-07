@@ -7,11 +7,14 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { licensingApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/auth-store';
+import { BILLING_PATH, seesBilling } from '@/lib/billing-access';
 
 /** Says that a payment is missing, or that access is restricted, and until when. Nothing otherwise. */
 export function LicenceBanner() {
   const t = useTranslations('licenceBanner');
   const locale = useLocale();
+  const role = useAuthStore((s) => s.user?.role);
   const { data } = useQuery({
     queryKey: ['my-access'],
     queryFn: () => licensingApi.myAccess().then(r => r.data),
@@ -43,7 +46,9 @@ export function LicenceBanner() {
       restricted ? 'bg-red-50 border-red-100 text-red-800' : 'bg-amber-50 border-amber-100 text-amber-900')}>
       <AlertTriangle className="w-4 h-4 flex-shrink-0" />
       <span>{message}</span>
-      <Link href="/settings/billing" className="font-medium underline">{t('viewBilling')}</Link>
+      {seesBilling(role)
+        ? <Link href={BILLING_PATH} className="font-medium underline">{t('viewBilling')}</Link>
+        : <span className="font-medium">{t('askAdmin')}</span>}
     </div>
   );
 }

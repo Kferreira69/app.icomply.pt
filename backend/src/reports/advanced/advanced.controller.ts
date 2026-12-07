@@ -8,10 +8,12 @@ import { RequireModule } from '../../permissions/require-module.decorator';
 import { translator } from '../report-i18n';
 import { ReportsService } from '../reports.service';
 import { AdvancedReportingService } from './advanced.service';
+import { RequireFeature } from '../../licensing/require-feature.decorator';
 
 @ApiTags('Reports — Advanced')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('reports')
 @Controller('reports/advanced')
 export class AdvancedReportingController {
   constructor(

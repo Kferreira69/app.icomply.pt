@@ -5,10 +5,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Soc2Service } from './soc2.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('SOC2')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('soc2')
 @Controller('soc2')
 export class Soc2Controller {
   constructor(private readonly service: Soc2Service) {}

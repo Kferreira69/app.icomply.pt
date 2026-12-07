@@ -5,10 +5,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { RegulatoryFeedService } from './regulatory-feed.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Regulatory Feed')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('regulatory_change')
 @Controller('regulatory-feed')
 export class RegulatoryFeedController {
   constructor(private readonly service: RegulatoryFeedService) {}

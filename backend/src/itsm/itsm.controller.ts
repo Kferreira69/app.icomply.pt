@@ -8,10 +8,12 @@ import { ItsmService } from './itsm.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { PermissionsService } from '../permissions/permissions.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('ITSM')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('itsm')
 @Controller('itsm')
 export class ItsmController {
   constructor(

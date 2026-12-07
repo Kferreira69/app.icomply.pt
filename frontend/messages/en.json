@@ -6309,6 +6309,10 @@
     "actionError": "The time could not be recorded. Please try again."
   },
   "settingsNav": {
+    "billingOnly": {
+      "title": "Billing is for administrators",
+      "body": "Prices, invoices and payments of the licence are handled by whoever administers iComply in your organisation. To get an invoice or change the plan, talk to that person."
+    },
     "organization": "Organisation",
     "users": "Users",
     "security": "Security",
@@ -6320,6 +6324,7 @@
     "legal": "Legal notices"
   },
   "licenceBanner": {
+    "askAdmin": "Talk to your organisation’s administrator.",
     "paymentFailed": "The last subscription payment failed.",
     "inactive": "The licence is not active. Contact support.",
     "blocked": "Access suspended for non-payment. Your data is kept.",
@@ -6794,7 +6799,34 @@
     "toggleOn": "Enable {name}",
     "toggleOff": "Disable {name}",
     "empty": "No features found.",
-    "total": "{count} features in total"
+    "total": "{count} features in total",
+    "rule": {
+      "keptTitle": "Exceptions created for those already using it",
+      "keptCount": "{count, plural, =1 {One organisation keeps access by exception.} other {# organisations keep access by exception.}}",
+      "keptEmpty": "No organisation has automatically created exceptions.",
+      "title": "Plan access rule",
+      "intro": "Who the server rule would refuse and where the menu flags and each plan's modules disagree.",
+      "show": "Show",
+      "hide": "Hide",
+      "wouldBlockTitle": "Requests that would be refused",
+      "mode": "Server mode: {mode} (since last start).",
+      "wouldBlockEmpty": "No request would have been refused since the last start.",
+      "organization": "Organisation",
+      "plan": "Plan",
+      "feature": "Feature",
+      "requests": "Requests",
+      "last": "Last",
+      "gapsTitle": "Menu flags against plan modules",
+      "gapsIntro": "The flag's plan decides access; the module is what the licence and billing sell. Only differences are shown.",
+      "gapsEmpty": "No differences.",
+      "module": "Module",
+      "flagPlan": "Flag plan",
+      "modulePlan": "Module plan",
+      "state": "State",
+      "flagLower": "The flag opens earlier than the module is sold",
+      "flagHigher": "The flag opens later than the module is sold",
+      "error": "Could not load."
+    }
   },
   "adminSupport": {
     "status": {
@@ -7279,7 +7311,16 @@
       "mrr": "MRR"
     },
     "noLicence": "NO LICENCE",
-    "manual": "Manual"
+    "manual": "Manual",
+    "grants": {
+      "title": "Features opened by exception",
+      "intro": "Opens a feature for this organisation whatever its plan: made-to-measure agreements. Also applies to CUSTOM licences.",
+      "customNote": "CUSTOM plan: it opens only what a module, an add-on or an exception in this list includes.",
+      "needs": "minimum plan {plan}",
+      "give": "Open",
+      "remove": "Remove",
+      "error": "Could not save the exception."
+    }
   },
   "environment": {
     "title": "ISO 14001 — Environmental Management",

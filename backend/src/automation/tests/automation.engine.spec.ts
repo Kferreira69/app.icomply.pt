@@ -76,6 +76,21 @@ describe('safety when a rule is switched on', () => {
     s.db.planFeatureFlag.rows[0].isActive = false;
     expect(await s.engine.eligible(ORG)).toBe(false);
   });
+
+  it('follows the access rule of the app: exceptions open it, an inactive organisation stays closed', async () => {
+    const s = setup();
+    const org = s.db.organization.rows[0];
+    org.plan = 'CUSTOM';
+    expect(await s.engine.eligible(ORG)).toBe(false);
+    // while the rule is only being recorded, nothing stops running
+    s.config.get.mockReturnValue('log');
+    expect(await s.engine.eligible(ORG)).toBe(true);
+    s.config.get.mockReturnValue('all');
+    org.license = { featureFlags: [{ key: 'automation', expiresAt: null }] };
+    expect(await s.engine.eligible(ORG)).toBe(true);
+    org.isActive = false;
+    expect(await s.engine.eligible(ORG)).toBe(false);
+  });
 });
 
 describe('once per occurrence', () => {
@@ -98,7 +113,7 @@ describe('once per occurrence', () => {
     const s = setup();
     await s.service.create(ORG, ADMIN, rule({ actions: [followUp] }));
     lateTask(s.db);
-    const second = new (s.engine.constructor as any)(s.db, s.permissions, s.licence, s.actions);
+    const second = new (s.engine.constructor as any)(s.db, s.permissions, s.licence, s.actions, s.entitlements);
     await Promise.all([s.engine.tick(), second.tick(), s.engine.tick()]);
     expect(s.rows('task')).toHaveLength(2);
   });
