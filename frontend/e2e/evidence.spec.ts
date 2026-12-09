@@ -82,7 +82,8 @@ test.describe('/evidence page', () => {
   });
 
   test('stat cards show counts per status', async ({ page }) => {
-    const statCards = page.locator('main .grid.grid-cols-4 > div');
+    // two columns on a small screen, four from `sm` up
+    const statCards = page.locator('main .grid.sm\\:grid-cols-4 > div');
     await expect(statCards).toHaveCount(4);
     // order of the cards: PENDING, APPROVED, REJECTED, EXPIRED
     await expect(statCards.locator('p:first-child')).toHaveText(['1', '1', '0', '0']);
