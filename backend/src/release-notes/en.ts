@@ -2,6 +2,19 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.67': {
+    title: "Trust Center: add-on, risk summary and more roles can configure it",
+    items: [[
+      "The Trust Center is now the add-on at €29/month or €290/year (excl. VAT), included in the Enterprise plan. Without the add-on, or with the licence suspended or cancelled, the public page is not visible; your settings are kept.",
+      "CISO, Compliance Manager and Consultant can now open and change the Trust Center settings.",
+      "Both views of the public page show “Implemented controls”; the Risks section, when switched on, shows totals by level and by status, without identifying any risk.",
+      "If the public page does not load, it says what is happening and offers a “Try again” button.",
+    ], [
+      "Saving the settings now shows a confirmation or the error.",
+      "The public address only appears once the page is published, and the hidden-page text says that nobody can see it.",
+      "On the public page, the organisation’s sector is written out in the visitor’s language instead of an internal code.",
+    ]],
+  },
   '2026.12.66': {
     title: "Your plan and purchased modules now apply everywhere",
     items: [[

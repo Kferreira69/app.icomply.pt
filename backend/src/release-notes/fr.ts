@@ -2,6 +2,19 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.67': {
+    title: "Trust Center : module, synthèse des risques et davantage de profils pour le configurer",
+    items: [[
+      "Le Trust Center devient le module à 29 €/mois ou 290 €/an (hors TVA), inclus dans la formule Enterprise. Sans le module, ou avec une licence suspendue ou résiliée, la page publique n’est pas visible ; vos paramètres sont conservés.",
+      "Les profils CISO, Responsable conformité et Consultant peuvent désormais ouvrir et modifier les paramètres du Trust Center.",
+      "Les deux vues de la page publique affichent « Contrôles mis en œuvre » ; la section Risques, lorsqu’elle est activée, affiche les totaux par niveau et par statut, sans identifier aucun risque.",
+      "Si la page publique ne se charge pas, elle explique ce qui se passe et propose le bouton « Réessayer ».",
+    ], [
+      "À l’enregistrement des paramètres, la confirmation ou l’erreur s’affiche.",
+      "L’adresse publique n’apparaît qu’une fois la page publiée, et le texte de page masquée indique que personne ne peut la voir.",
+      "Sur la page publique, le secteur de l’organisation est écrit en toutes lettres dans la langue du visiteur, au lieu d’un code interne.",
+    ]],
+  },
   '2026.12.66': {
     title: "La formule et les modules souscrits s’appliquent partout",
     items: [[
