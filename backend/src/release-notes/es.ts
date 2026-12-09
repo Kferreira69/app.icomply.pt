@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.65': {
+    title: "Mejoras en el inicio y el cierre de sesión",
+    items: [[
+      "Al cerrar la sesión o entrar con otra cuenta, la aplicación vuelve a cargar los datos desde cero.",
+    ]],
+  },
   '2026.12.64': {
     title: "Automatizaciones que se ejecutan solas, cuentas más protegidas y un menú único",
     items: [[

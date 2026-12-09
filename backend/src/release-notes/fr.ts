@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.65': {
+    title: "Améliorations de la connexion et de la déconnexion",
+    items: [[
+      "Lorsque vous vous déconnectez ou vous connectez avec un autre compte, l’application recharge les données depuis le début.",
+    ]],
+  },
   '2026.12.64': {
     title: "Des automatisations autonomes, des comptes mieux protégés et un menu unique",
     items: [[
