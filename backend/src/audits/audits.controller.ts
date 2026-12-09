@@ -9,10 +9,12 @@ import { AuditStatus } from '../generated/prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Audits')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('audits')
 @Controller('audits')
 export class AuditsController {
   constructor(private service: AuditsService) {}

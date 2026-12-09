@@ -10,6 +10,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { DsarWorkflowService, DSAR_FILE_MAX_BYTES, isAllowedDsarFile } from './dsar-workflow.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 const dsarUpload = FileInterceptor('file', {
   limits: { fileSize: DSAR_FILE_MAX_BYTES, files: 1, fields: 0 },
@@ -22,6 +23,7 @@ const dsarUpload = FileInterceptor('file', {
 @ApiTags('GDPR')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('gdpr_basic')
 @Controller('gdpr/dsar')
 export class DsarController {
   constructor(private readonly workflow: DsarWorkflowService) {}

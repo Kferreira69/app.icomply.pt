@@ -5,10 +5,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { ClientHubService } from './client-hub.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Client Hub')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('client_hub')
 @Controller('client-hub')
 export class ClientHubController {
   constructor(private svc: ClientHubService) {}

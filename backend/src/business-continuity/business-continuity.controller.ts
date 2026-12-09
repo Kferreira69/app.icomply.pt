@@ -7,10 +7,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { BusinessContinuityService } from './business-continuity.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Business Continuity')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('business_continuity')
 @Controller('business-continuity')
 export class BusinessContinuityController {
   constructor(private readonly service: BusinessContinuityService) {}

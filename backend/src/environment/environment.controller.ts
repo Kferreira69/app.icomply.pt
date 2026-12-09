@@ -5,10 +5,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { EnvironmentService } from './environment.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Environment (ISO 14001)')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('environment')
 @Controller('environment')
 export class EnvironmentController {
   constructor(private readonly service: EnvironmentService) {}

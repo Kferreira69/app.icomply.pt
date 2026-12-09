@@ -12,10 +12,12 @@ import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { CreateDecisionDto } from './dto/create-decision.dto';
 import { UpdateDecisionDto } from './dto/update-decision.dto';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Management Body')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('management_body')
 @Controller('management-body')
 export class ManagementBodyController {
   constructor(private svc: ManagementBodyService) {}

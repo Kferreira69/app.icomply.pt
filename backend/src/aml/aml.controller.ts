@@ -7,10 +7,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AmlService } from './aml.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('AML')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('aml')
 @Controller('aml')
 export class AmlController {
   constructor(private readonly service: AmlService) {}

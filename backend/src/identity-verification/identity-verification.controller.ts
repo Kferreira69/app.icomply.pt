@@ -16,6 +16,7 @@ import { ScreenSanctionsDto } from './dto/screen-sanctions.dto';
 import { RoutingDto } from './dto/routing.dto';
 import { DecisionDto } from './dto/decision.dto';
 import { AcceptTermsDto, ProposeTermsDto, SendLinkDto, SetupInvoicedDto } from './dto/terms.dto';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 // Paid checks: a loop or a misbehaving client must not be able to run up a bill. The organisation's monthly cap is the
 // money limit; this is the speed limit (per IP, per minute).
@@ -23,6 +24,7 @@ const PAID_REQUESTS = { short: { limit: 30, ttl: 60_000 } };
 
 @ApiTags('Identity Verification')
 @ApiBearerAuth('JWT')
+@RequireFeature('identity_verification')
 @Controller('identity-verification')
 export class IdentityVerificationController {
   constructor(

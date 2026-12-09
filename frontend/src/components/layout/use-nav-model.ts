@@ -4,8 +4,10 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/store/auth-store';
-import { featureFlagsApi, api } from '@/lib/api';
-import { buildNavModel, type NavT } from './nav-model';
+import { api } from '@/lib/api';
+import { useEntitlements } from '@/hooks/use-entitlements';
+import { featureOf, isLocked, requiredPlanOf } from '@/lib/entitlements';
+import { buildNavModel, type NavLeaf, type NavT } from './nav-model';
 
 /**
  * The entries of the menu for the signed-in user: labels, icons, plans and role rules (see nav-model.ts).
@@ -29,20 +31,19 @@ export function useNavModel() {
   });
   const supportWaiting = (supportStats?.open ?? 0) + (supportStats?.inProgress ?? 0);
 
-  const isDemoMode: boolean = (user?.organization as any)?.isDemoMode ?? false;
-  const userPlan: string = isDemoMode ? 'ENTERPRISE' : ((user?.organization as any)?.plan ?? 'FREE');
-
-  // Load feature flag plan requirements from DB
-  const { data: flagsMap = {}, isPending: flagsPending } = useQuery<Record<string, string>>({
-    queryKey: ['feature-flags-public'],
-    queryFn:  () => featureFlagsApi.getPublic().then(r => r.data),
-    staleTime: 5 * 60 * 1000,
-  });
+  // plan flags and the access rule of the organisation: the same answer the API applies
+  const { flags: flagsMap, flagsPending, entitlements, entitlementsPending, plan: userPlan } = useEntitlements();
 
   const model = useMemo(
     () => buildNavModel(t as unknown as NavT, { isCCAdmin, isSupportAgent, isSupportStaff, supportWaiting }, flagsMap),
     [t, isCCAdmin, isSupportAgent, isSupportStaff, supportWaiting, flagsMap],
   );
 
-  return { ...model, flagsMap, flagsPending, userPlan, isSupportAgent };
+  /** What each entry asks for and whether it is closed to this organisation. */
+  const access = {
+    planOf: (item: NavLeaf) => requiredPlanOf(featureOf(item), entitlements, flagsMap, item.flagKey),
+    isLocked: (item: NavLeaf) => isLocked(featureOf(item), entitlements, { plan: userPlan, flags: flagsMap, flagKey: item.flagKey }),
+  };
+
+  return { ...model, flagsMap, flagsPending, entitlements, entitlementsPending, userPlan, isSupportAgent, access };
 }

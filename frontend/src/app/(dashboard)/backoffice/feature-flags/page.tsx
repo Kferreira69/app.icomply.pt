@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { featureFlagsApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
 import { cn } from '@/lib/utils';
+import { PlanRuleReports } from '@/components/backoffice/plan-rule-reports';
 import { Flag, CheckCircle2, XCircle, Save, RefreshCw, Filter, Search, AlertCircle } from 'lucide-react';
 
 // ── Constants ─────────────────────────────────────────────────
@@ -168,6 +169,8 @@ export default function FeatureFlagsPage() {
           </span>
         ))}
       </div>
+
+      <PlanRuleReports />
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">

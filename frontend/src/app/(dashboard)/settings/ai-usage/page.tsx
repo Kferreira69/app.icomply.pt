@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { api } from '@/lib/api';
 import { OwnAiKeyCard } from './own-ai-key';
+import { useEntitlements } from '@/hooks/use-entitlements';
 
 // Fetch AI usage stats from the backend
 const aiUsageApi = {
@@ -29,6 +30,9 @@ const FEATURES = ['chat', 'generate-policy', 'gap-analysis', 'audit-prep'];
 export default function AiUsagePage() {
   const t = useTranslations('aiUsage');
   const numberLocale = intlLocale(useLocale());
+  const { locked, entitlementsPending, flagsPending } = useEntitlements();
+  // The key belongs to the AI assistant: a plan that does not include it has nothing to set here.
+  const hasAssistant = !entitlementsPending && !flagsPending && !locked('ai_assistant');
   const { data: stats, isLoading } = useQuery<AiUsage>({
     queryKey: ['ai-usage'],
     queryFn: () => aiUsageApi.getUsage().then(r => r.data),
@@ -36,7 +40,7 @@ export default function AiUsagePage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <OwnAiKeyCard />
+      {hasAssistant && <OwnAiKeyCard />}
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
         <div className="flex items-center gap-3 mb-6">

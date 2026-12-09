@@ -3,8 +3,10 @@ import { RegulatoryChangeService } from './regulatory-change.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('regulatory_change')
 @Controller('regulatory-change')
 export class RegulatoryChangeController {
   constructor(private readonly regulatoryChangeService: RegulatoryChangeService) {}

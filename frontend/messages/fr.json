@@ -6309,6 +6309,10 @@
     "actionError": "Impossible d’enregistrer le temps. Veuillez réessayer."
   },
   "settingsNav": {
+    "billingOnly": {
+      "title": "Facturation réservée à l’administration",
+      "body": "Les prix, les factures et les paiements de la licence sont gérés par la personne qui administre iComply dans votre organisation. Pour obtenir une facture ou changer d’offre, adressez-vous à elle."
+    },
     "organization": "Organisation",
     "users": "Utilisateurs",
     "security": "Sécurité",
@@ -6320,6 +6324,7 @@
     "legal": "Avis juridiques"
   },
   "licenceBanner": {
+    "askAdmin": "Contactez l’administrateur de votre organisation.",
     "paymentFailed": "Le dernier paiement de l'abonnement a échoué.",
     "inactive": "La licence n'est pas active. Contactez le support.",
     "blocked": "Accès suspendu pour défaut de paiement. Vos données sont conservées.",
@@ -6794,7 +6799,34 @@
     "toggleOn": "Activer {name}",
     "toggleOff": "Désactiver {name}",
     "empty": "Aucune fonctionnalité trouvée.",
-    "total": "{count} fonctionnalités au total"
+    "total": "{count} fonctionnalités au total",
+    "rule": {
+      "keptTitle": "Exceptions créées pour ceux qui l’utilisaient déjà",
+      "keptCount": "{count, plural, =1 {Une organisation conserve l’accès par exception.} other {# organisations conservent l’accès par exception.}}",
+      "keptEmpty": "Aucune organisation n’a d’exceptions créées automatiquement.",
+      "title": "Règle d'accès par plan",
+      "intro": "Qui la règle du serveur refuserait et où les flags du menu et les modules de chaque plan divergent.",
+      "show": "Afficher",
+      "hide": "Masquer",
+      "wouldBlockTitle": "Requêtes qui seraient refusées",
+      "mode": "Mode actuel du serveur : {mode} (depuis le dernier démarrage).",
+      "wouldBlockEmpty": "Aucune requête n'aurait été refusée depuis le dernier démarrage.",
+      "organization": "Organisation",
+      "plan": "Plan",
+      "feature": "Fonctionnalité",
+      "requests": "Requêtes",
+      "last": "Dernière",
+      "gapsTitle": "Flags du menu et modules du plan",
+      "gapsIntro": "Le plan de la flag décide de l'accès ; le module est ce que vendent la licence et la facturation. Seules les différences s'affichent.",
+      "gapsEmpty": "Aucune différence.",
+      "module": "Module",
+      "flagPlan": "Plan de la flag",
+      "modulePlan": "Plan du module",
+      "state": "État",
+      "flagLower": "La flag ouvre plus tôt que le module n'est vendu",
+      "flagHigher": "La flag ouvre plus tard que le module n'est vendu",
+      "error": "Chargement impossible."
+    }
   },
   "adminSupport": {
     "status": {
@@ -7279,7 +7311,16 @@
       "mrr": "MRR"
     },
     "noLicence": "SANS LICENCE",
-    "manual": "Manuel"
+    "manual": "Manuel",
+    "grants": {
+      "title": "Fonctionnalités ouvertes par exception",
+      "intro": "Ouvre une fonctionnalité à cette organisation quel que soit son plan : accords sur mesure. Vaut aussi pour les licences CUSTOM.",
+      "customNote": "Plan CUSTOM : n'ouvre que ce qu'un module, un add-on ou une exception de cette liste inclut.",
+      "needs": "plan minimum {plan}",
+      "give": "Ouvrir",
+      "remove": "Retirer",
+      "error": "Impossible d'enregistrer l'exception."
+    }
   },
   "environment": {
     "title": "ISO 14001 — Management environnemental",

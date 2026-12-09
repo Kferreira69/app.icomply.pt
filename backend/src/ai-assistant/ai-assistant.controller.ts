@@ -10,6 +10,7 @@ import { AiAssistantService } from './ai-assistant.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { chatMessages, promptField } from './chat-input';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 interface ChatMessage { role: 'user' | 'assistant'; content: string; }
 interface ChatDto { messages: ChatMessage[]; currentModule?: string; }
@@ -17,6 +18,7 @@ interface ChatDto { messages: ChatMessage[]; currentModule?: string; }
 @ApiTags('AI Assistant')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('ai_assistant', 'ai_tools')
 @Controller('ai-assistant')
 export class AiAssistantController {
   constructor(

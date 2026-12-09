@@ -8,10 +8,12 @@ import { EsgService } from './esg.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { queryYear } from '../common/utils/query';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('ESG')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('esg')
 @Controller('esg')
 export class EsgController {
   constructor(private readonly service: EsgService) {}

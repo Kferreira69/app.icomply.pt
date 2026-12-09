@@ -8,10 +8,12 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole } from '../generated/prisma/client';
 import { IntegrationHubService } from './integration-hub.service';
 import { UpsertIntegrationDto, TrutoKeyDto } from './dto/upsert-integration.dto';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Integration Hub')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard)
+@RequireFeature('integrations')
 @Controller('integration-hub')
 export class IntegrationHubController {
   constructor(private readonly svc: IntegrationHubService) {}

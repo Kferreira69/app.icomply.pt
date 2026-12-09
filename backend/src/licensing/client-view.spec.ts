@@ -23,6 +23,7 @@ const controller = new LicensingController(
   } as any,
   {} as any,
   {} as any,
+  {} as any,
 );
 
 const OTHERS = Object.values(UserRole).filter((r) => r !== 'ADMIN' && r !== 'SUPER_ADMIN');
@@ -53,7 +54,7 @@ describe('what the customer gets of its licence', () => {
   });
 
   it('answers as before when the organisation has no licence', async () => {
-    const none = new LicensingController({ getByOrg: async () => null } as any, {} as any, {} as any);
+    const none = new LicensingController({ getByOrg: async () => null } as any, {} as any, {} as any, {} as any);
     expect(await none.getMyLicense('org', 'VIEWER')).toBeNull();
   });
 

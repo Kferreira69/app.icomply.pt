@@ -6,10 +6,12 @@ import { Iso27701Service } from './iso27701.service';
 import { Iso27701RegistersService } from './iso27701-registers.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('ISO 27701')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('iso27701')
 @Controller('iso27701')
 export class Iso27701Controller {
   constructor(

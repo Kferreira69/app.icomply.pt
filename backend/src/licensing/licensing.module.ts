@@ -5,6 +5,8 @@ import { LicensingService } from './licensing.service';
 import { MailModule } from '../common/mail/mail.module';
 import { LicenceAccessInterceptor } from './licence-access.interceptor';
 import { LicenceAccessService } from './licence-access.service';
+import { EntitlementsService } from './entitlements.service';
+import { FeatureAccessInterceptor } from './feature-access.interceptor';
 import { StripePaymentsService } from './stripe/stripe-payments.service';
 
 @Module({
@@ -14,8 +16,10 @@ import { StripePaymentsService } from './stripe/stripe-payments.service';
     LicensingService,
     StripePaymentsService,
     LicenceAccessService,
+    EntitlementsService,
     { provide: APP_INTERCEPTOR, useClass: LicenceAccessInterceptor },
+    { provide: APP_INTERCEPTOR, useClass: FeatureAccessInterceptor },
   ],
-  exports:     [LicensingService],
+  exports:     [LicensingService, EntitlementsService],
 })
 export class LicensingModule {}

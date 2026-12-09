@@ -7,11 +7,13 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { BoardReportsService } from './board-reports.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 const language = (header?: string, asked?: string): Lang =>
   (LANGS as readonly string[]).includes(asked ?? '') ? (asked as Lang) : requestedLanguage(header) ?? 'pt';
 
 @ApiTags('Board Reports')
+@RequireFeature('board_reports')
 @Controller('board-reports')
 export class BoardReportsController {
   constructor(private svc: BoardReportsService) {}

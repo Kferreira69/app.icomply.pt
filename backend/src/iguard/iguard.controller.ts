@@ -32,8 +32,10 @@ import { DeviceTokenGuard } from './guards/device-token.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { PermissionsService } from '../permissions/permissions.service';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('iGuard')
+@RequireFeature('iguard')
 @Controller('iguard')
 export class IGuardController {
   constructor(

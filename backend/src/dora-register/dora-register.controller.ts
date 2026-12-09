@@ -6,10 +6,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { DoraRegisterService } from './dora-register.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('DORA Register of Information')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('dora')
 @Controller('dora-register')
 export class DoraRegisterController {
   constructor(private svc: DoraRegisterService) {}

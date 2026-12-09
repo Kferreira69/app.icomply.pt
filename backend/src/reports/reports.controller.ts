@@ -9,10 +9,12 @@ import { ReportType, ReportFormat } from '../generated/prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('Reports')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('reports')
 @Controller('reports')
 export class ReportsController {
   constructor(
@@ -38,6 +40,8 @@ export class ReportsController {
     return this.service.findAll(orgId, userId);
   }
 
+  // The compliance score on the dashboard, which every plan has.
+  @RequireFeature()
   @Get('summary')
   @RequireModule('reports', 1)
   @ApiOperation({ summary: 'Get live compliance summary (no export), with the same filters as the reports' })

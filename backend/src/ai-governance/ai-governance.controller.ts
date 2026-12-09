@@ -7,8 +7,10 @@ import { AiGovernanceService } from './ai-governance.service';
 import { AiInventoryService } from './ai-inventory.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('ai_governance')
 @Controller('ai-governance')
 export class AiGovernanceController {
   constructor(
