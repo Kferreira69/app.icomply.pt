@@ -9,6 +9,11 @@ import {
   DoraTestStatus,
 } from '../generated/prisma/client';
 
+/** A filter of the query string: absent or empty means "all", anything else must be one of the values. */
+function wanted<T extends string>(value: unknown, values: Record<string, T>, label: string): T | undefined {
+  return value === undefined || value === null || value === '' ? undefined : oneOf(value, Object.values(values), label);
+}
+
 // ── DTOs (inline) ─────────────────────────────────────────────
 
 export interface CreateDoraIncidentDto {
@@ -263,12 +268,16 @@ export class DoraService {
     organizationId: string,
     filters: { severity?: DoraIncidentSeverity; status?: DoraIncidentStatus; category?: DoraIncidentCategory },
   ) {
+    // the query string is not validated by the pipe: ?severity[not]=x would be read as a filter
+    const severity = wanted(filters.severity, DoraIncidentSeverity, 'Gravidade');
+    const status = wanted(filters.status, DoraIncidentStatus, 'Estado');
+    const category = wanted(filters.category, DoraIncidentCategory, 'Categoria');
     return this.prisma.doraIncident.findMany({
       where: {
         organizationId,
-        ...(filters.severity && { severity: filters.severity }),
-        ...(filters.status && { status: filters.status }),
-        ...(filters.category && { category: filters.category }),
+        ...(severity && { severity }),
+        ...(status && { status }),
+        ...(category && { category }),
       },
       orderBy: { detectedAt: 'desc' },
       include: { reportedBy: { select: { id: true, firstName: true, lastName: true } } },
@@ -321,11 +330,13 @@ export class DoraService {
     organizationId: string,
     filters: { testType?: DoraTestType; status?: DoraTestStatus },
   ) {
+    const testType = wanted(filters.testType, DoraTestType, 'Tipo de teste');
+    const status = wanted(filters.status, DoraTestStatus, 'Estado');
     return this.prisma.doraTest.findMany({
       where: {
         organizationId,
-        ...(filters.testType && { testType: filters.testType }),
-        ...(filters.status && { status: filters.status }),
+        ...(testType && { testType }),
+        ...(status && { status }),
       },
       orderBy: { plannedDate: 'asc' },
       include: { conductedBy: { select: { id: true, firstName: true, lastName: true } } },

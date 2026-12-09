@@ -7,7 +7,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { UserRole } from '../generated/prisma/client';
 import { IntegrationHubService } from './integration-hub.service';
-import { UpsertIntegrationDto } from './dto/upsert-integration.dto';
+import { UpsertIntegrationDto, TrutoKeyDto } from './dto/upsert-integration.dto';
 
 @ApiTags('Integration Hub')
 @ApiBearerAuth('JWT')
@@ -58,7 +58,7 @@ export class IntegrationHubController {
 
   @Post('truto/key')
   @Roles(UserRole.ADMIN)
-  saveTrutoKey(@Req() req: any, @Body() body: { apiKey: string }) {
+  saveTrutoKey(@Req() req: any, @Body() body: TrutoKeyDto) {
     return this.svc.saveTrutoKey(req.user.organizationId, body.apiKey);
   }
 }

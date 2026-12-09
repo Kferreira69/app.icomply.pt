@@ -9,6 +9,7 @@ function make() {
     findFirst: jest.fn().mockResolvedValue(null),
     create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'n1', ...data })),
     update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'n1', ...data })),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
   const prisma: any = { nis2IncidentNotification: model, user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) } };
   return { service: new Nis2IncidentsService(prisma, {} as any), prisma, model };
@@ -112,7 +113,7 @@ describe('Nis2IncidentsService — input handling', () => {
       await expect(service.submitNotification('n1', ORG, 'EARLY_WARNING')).rejects.toBeInstanceOf(NotFoundException);
       model.findFirst.mockResolvedValue({ id: 'n1', detectionDate: new Date(), authorityCountry: 'PT' });
       await service.submitNotification('n1', ORG, 'EARLY_WARNING');
-      const { data } = model.update.mock.calls[0][0];
+      const { data } = model.updateMany.mock.calls[0][0];
       expect(data.status).toBe('EARLY_WARNING_SENT');
       expect(data.earlyWarningAt).toBeInstanceOf(Date);
     });
@@ -128,23 +129,30 @@ describe('Nis2IncidentsService — input handling', () => {
       const nothing = on();
       await expect(nothing.service.submitNotification('n1', ORG, 'INITIAL_REPORT')).rejects.toBeInstanceOf(ConflictException);
       await expect(nothing.service.submitNotification('n1', ORG, 'FINAL_REPORT')).rejects.toBeInstanceOf(ConflictException);
-      expect(nothing.model.update).not.toHaveBeenCalled();
+      expect(nothing.model.updateMany).not.toHaveBeenCalled();
 
       const onlyEarly = on({ earlyWarningAt: when });
       await expect(onlyEarly.service.submitNotification('n1', ORG, 'FINAL_REPORT')).rejects.toThrow('relatório inicial');
-      expect(onlyEarly.model.update).not.toHaveBeenCalled();
+      expect(onlyEarly.model.updateMany).not.toHaveBeenCalled();
     });
 
     it('records each stage once, so the date of a sent notification is never overwritten', async () => {
       const { service, model } = on({ earlyWarningAt: when });
       await expect(service.submitNotification('n1', ORG, 'EARLY_WARNING')).rejects.toBeInstanceOf(ConflictException);
-      expect(model.update).not.toHaveBeenCalled();
+      expect(model.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses when another request registered the stage first (the write itself checks that it is still empty)', async () => {
+      const { service, model } = on({ earlyWarningAt: when });
+      model.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.submitNotification('n1', ORG, 'INITIAL_REPORT')).rejects.toBeInstanceOf(ConflictException);
+      expect(model.updateMany.mock.calls[0][0].where).toEqual({ id: 'n1', organizationId: ORG, initialReportAt: null });
     });
 
     it('closes the workflow with the final report once the other two are on record', async () => {
       const { service, model } = on({ earlyWarningAt: when, initialReportAt: when });
       await service.submitNotification('n1', ORG, 'FINAL_REPORT');
-      const { data } = model.update.mock.calls[0][0];
+      const { data } = model.updateMany.mock.calls[0][0];
       expect(data.status).toBe('FINAL_REPORT_SENT');
       expect(data.finalReportAt).toBeInstanceOf(Date);
       expect(data.submittedAt).toBe(data.finalReportAt);
@@ -153,9 +161,40 @@ describe('Nis2IncidentsService — input handling', () => {
     it('lets an old record with a gap be completed without moving its status back', async () => {
       const { service, model } = on({ finalReportAt: when });
       await service.submitNotification('n1', ORG, 'EARLY_WARNING');
-      const { data } = model.update.mock.calls[0][0];
+      const { data } = model.updateMany.mock.calls[0][0];
       expect(data.status).toBe('FINAL_REPORT_SENT');
       expect(data.submittedAt).toBeUndefined();
     });
+  });
+});
+
+describe('Nis2IncidentsService — reference and report', () => {
+  it('never reuses a reference of the organisation', async () => {
+    const { service, model } = make();
+    model.findFirst.mockResolvedValueOnce({ id: 'taken' }).mockResolvedValue(null);
+    await service.create(ORG, USER, valid());
+    // the first candidate was taken: a second one was looked up, and the stored one is free
+    expect(model.findFirst).toHaveBeenCalledTimes(2);
+    expect(model.findFirst.mock.calls[0][0].where).toMatchObject({ organizationId: ORG });
+    expect(model.create.mock.calls[0][0].data.incidentRef).toBe(`NIS2-INC-${model.findFirst.mock.calls[1][0].where.incidentRef.slice(-6)}`);
+  });
+
+  it('refuses a report type that does not exist instead of answering "Template not available"', async () => {
+    const { service, model } = make();
+    await expect(service.generateReport('n1', ORG, 'WHATEVER')).rejects.toBeInstanceOf(BadRequestException);
+    expect(model.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('writes a report without "undefined" when the incident has no responsible or description', async () => {
+    const { service, model, prisma } = make();
+    prisma.organization = { findUnique: jest.fn().mockResolvedValue({ name: 'ACME', vatNumber: null, country: 'PT' }) };
+    model.findFirst.mockResolvedValue({
+      id: 'n1', incidentRef: 'NIS2-INC-000001', title: 'T', severity: 'MAJOR', description: null, responsible: null,
+      detectionDate: new Date('2026-03-01T00:00:00Z'), incidentDate: new Date('2026-03-01T00:00:00Z'), authorityCountry: 'PT',
+    });
+    for (const type of ['EARLY_WARNING', 'INITIAL_REPORT', 'FINAL_REPORT']) {
+      const text = await service.generateReport('n1', ORG, type);
+      expect(text).not.toMatch(/undefined|null/);
+    }
   });
 });

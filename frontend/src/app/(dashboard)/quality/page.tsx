@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 // ── Config ────────────────────────────────────────────────────
 
@@ -102,7 +103,9 @@ function ControlEditModal({ initial, onClose, onSave }: { initial: any; onClose:
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence, notes: form.notes })}>{tCommon('save')}</Button>
+          <WriteOnly module="quality">
+            <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence, notes: form.notes })}>{tCommon('save')}</Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -214,17 +217,19 @@ function CapaModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button size="sm"
-            disabled={!isEdit && (!form.title || !form.description)}
-            onClick={() => onSave({
-              ...(isEdit
-                // Sent as typed: an emptied field is cleared on the server.
-                ? { status: form.status, rootCause: form.rootCause, correctiveAction: form.correctiveAction, preventiveAction: form.preventiveAction, effectivenessCheck: form.effectivenessCheck, notes: form.notes, dueDate: form.dueDate }
-                : { type: form.type, title: form.title, description: form.description, rootCause: form.rootCause || undefined, sourceType: form.sourceType, sourceRef: form.sourceRef || undefined, correctiveAction: form.correctiveAction || undefined, preventiveAction: form.preventiveAction || undefined, notes: form.notes || undefined, dueDate: form.dueDate || undefined }
-              ),
-            })}>
-            {tCommon('save')}
-          </Button>
+          <WriteOnly module="quality">
+            <Button size="sm"
+              disabled={!isEdit && (!form.title || !form.description)}
+              onClick={() => onSave({
+                ...(isEdit
+                  // Sent as typed: an emptied field is cleared on the server.
+                  ? { status: form.status, rootCause: form.rootCause, correctiveAction: form.correctiveAction, preventiveAction: form.preventiveAction, effectivenessCheck: form.effectivenessCheck, notes: form.notes, dueDate: form.dueDate }
+                  : { type: form.type, title: form.title, description: form.description, rootCause: form.rootCause || undefined, sourceType: form.sourceType, sourceRef: form.sourceRef || undefined, correctiveAction: form.correctiveAction || undefined, preventiveAction: form.preventiveAction || undefined, notes: form.notes || undefined, dueDate: form.dueDate || undefined }
+                ),
+              })}>
+              {tCommon('save')}
+            </Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -315,24 +320,26 @@ function NCModal({ initial, onClose, onSave }: { initial?: any; onClose: () => v
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button size="sm"
-            disabled={!form.title}
-            onClick={() => onSave({
-              title: form.title,
-              category: form.category,
-              severity: form.severity,
-              description: form.description || undefined,
-              rootCause: form.rootCause || undefined,
-              correctiveAction: form.correctiveAction || undefined,
-              responsiblePerson: form.responsiblePerson || undefined,
-              detectedAt: form.detectedAt || undefined,
-              ...(isEdit ? {
-                status: form.status,
-                closedAt: form.closedAt || undefined,
-              } : {}),
-            })}>
-            {tCommon('save')}
-          </Button>
+          <WriteOnly module="quality">
+            <Button size="sm"
+              disabled={!form.title}
+              onClick={() => onSave({
+                title: form.title,
+                category: form.category,
+                severity: form.severity,
+                description: form.description || undefined,
+                rootCause: form.rootCause || undefined,
+                correctiveAction: form.correctiveAction || undefined,
+                responsiblePerson: form.responsiblePerson || undefined,
+                detectedAt: form.detectedAt || undefined,
+                ...(isEdit ? {
+                  status: form.status,
+                  closedAt: form.closedAt || undefined,
+                } : {}),
+              })}>
+              {tCommon('save')}
+            </Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -497,14 +504,18 @@ export default function QualityPage() {
             <FileText className="w-4 h-4 text-cyan-600" /> {t('documentsLink')}
           </Link>
           {tab === 'capas' && (
-            <Button onClick={() => setShowNewCapa(true)}>
-              <Plus className="w-4 h-4 mr-1.5" />{t('newCapa')}
-            </Button>
+            <WriteOnly module="quality">
+              <Button onClick={() => setShowNewCapa(true)}>
+                <Plus className="w-4 h-4 mr-1.5" />{t('newCapa')}
+              </Button>
+            </WriteOnly>
           )}
           {tab === 'nc' && (
-            <Button onClick={() => setShowNewNC(true)}>
-              <Plus className="w-4 h-4 mr-1.5" />{t('newNcButton')}
-            </Button>
+            <WriteOnly module="quality">
+              <Button onClick={() => setShowNewNC(true)}>
+                <Plus className="w-4 h-4 mr-1.5" />{t('newNcButton')}
+              </Button>
+            </WriteOnly>
           )}
         </div>
       </div>

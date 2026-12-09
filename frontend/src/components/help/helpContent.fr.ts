@@ -461,7 +461,7 @@ const content: Record<string, HelpContent> = {
   'ai-assistant': {
     title: 'Assistant IA',
     description:
-      'Posez des questions sur la conformité de votre organisation et sur les normes. Dans le nouveau menu, l’assistant s’ouvre à côté de n’importe quelle page (Ctrl+J).',
+      'Posez des questions sur la conformité de votre organisation et sur les normes. L’assistant s’ouvre à côté de n’importe quelle page (Ctrl+J).',
     sections: [
       {
         heading: 'Ce qu’il sait',

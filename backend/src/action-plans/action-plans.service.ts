@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { ActionPlanStatus, ActionTaskStatus } from '../generated/prisma/client';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
 
 const PLAN_STATUSES = ['DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED'] as const;
 const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'DONE', 'BLOCKED'] as const;
@@ -80,9 +80,10 @@ export class ActionPlansService {
     });
   }
 
-  async findAll(organizationId: string, status?: ActionPlanStatus) {
+  async findAll(organizationId: string, status?: unknown) {
+    const wantedStatus = queryEnum(status, PLAN_STATUSES, 'Estado'); // from the query string: a plain, known status or a 400
     return this.prisma.actionPlan.findMany({
-      where: { organizationId, ...(status ? { status } : {}) },
+      where: { organizationId, ...(wantedStatus ? { status: wantedStatus } : {}) },
       include: {
         owner: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
         _count: { select: { tasks: true } },
@@ -129,9 +130,10 @@ export class ActionPlansService {
     });
   }
 
-  async updateTask(taskId: string, organizationId: string, dto: any) {
+  // With `planId` (the nested route) the task must also belong to that plan.
+  async updateTask(taskId: string, organizationId: string, dto: any, planId?: string) {
     const task = await this.prisma.actionTask.findFirst({
-      where: { id: taskId, plan: { organizationId } },
+      where: { id: taskId, ...(planId && { actionPlanId: planId }), plan: { organizationId } },
     });
     if (!task) throw new NotFoundException('Task not found');
 
@@ -150,9 +152,9 @@ export class ActionPlansService {
     });
   }
 
-  async removeTask(taskId: string, organizationId: string) {
+  async removeTask(taskId: string, organizationId: string, planId?: string) {
     const task = await this.prisma.actionTask.findFirst({
-      where: { id: taskId, plan: { organizationId } },
+      where: { id: taskId, ...(planId && { actionPlanId: planId }), plan: { organizationId } },
     });
     if (!task) throw new NotFoundException('Task not found');
     await this.prisma.actionTask.delete({ where: { id: taskId } });

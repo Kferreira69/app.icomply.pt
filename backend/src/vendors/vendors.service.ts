@@ -112,28 +112,27 @@ export class VendorsService {
     });
   }
 
-  async findAll(
-    organizationId: string,
-    params: {
-      status?: VendorStatus;
-      riskLevel?: VendorRiskLevel;
-      category?: string;
-      dataProcessor?: string;   // 'true' → Art. 28 only
-      unassessed?: string;      // 'true' → no riskScore yet
-      page?: string;
-      limit?: string;
-    },
-  ) {
-    const take   = Math.min(Number(params.limit) || 50, 200);
-    const skip   = (Math.max(Number(params.page) || 1, 1) - 1) * take;
+  // The filters come from the query string: only simple values are read, a bad one is a 400, never a database error.
+  async findAll(organizationId: string, params: Record<string, unknown> = {}) {
+    const given = (v: unknown) => v !== undefined && v !== null && v !== '';
+    const flag = (v: unknown, label: string) => given(v) && boolStrict(v, label);
+    const status = given(params?.status) ? oneOf(params.status, VENDOR_STATUSES, 'Estado') : undefined;
+    const riskLevel = given(params?.riskLevel) ? oneOf(params.riskLevel, VENDOR_RISK_LEVELS, 'Nível de risco') : undefined;
+    if (given(params?.category) && typeof params.category !== 'string') throw new BadRequestException('Categoria inválida');
+    const category = given(params?.category) ? text(params.category, 100) : undefined;
+    const dataProcessor = flag(params?.dataProcessor, 'Subcontratante (art. 28.º)');
+    const unassessed = flag(params?.unassessed, 'Por avaliar');
+    const take = given(params?.limit) ? intBetween(params.limit, 1, 200, 'Limite') : 50;
+    const page = given(params?.page) ? intBetween(params.page, 1, 100_000, 'Página') : 1;
+    const skip = (page - 1) * take;
 
     const where: any = {
       organizationId,
-      ...(params.status       && { status: params.status }),
-      ...(params.riskLevel    && { riskLevel: params.riskLevel }),
-      ...(params.category     && { category: params.category }),
-      ...(params.dataProcessor === 'true' && { dataProcessor: true }),
-      ...(params.unassessed   === 'true'  && { riskScore: null }),
+      ...(status && { status }),
+      ...(riskLevel && { riskLevel }),
+      ...(category && { category }),
+      ...(dataProcessor && { dataProcessor: true }),
+      ...(unassessed && { riskScore: null }),
     };
 
     const [total, items] = await Promise.all([
@@ -150,7 +149,7 @@ export class VendorsService {
       }),
     ]);
 
-    return { items, total, page: Math.max(Number(params.page) || 1, 1), limit: take };
+    return { items, total, page, limit: take };
   }
 
   // ── CSV Export ────────────────────────────────────────────────

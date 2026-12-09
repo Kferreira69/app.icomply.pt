@@ -73,8 +73,8 @@ const text: HelpKbText = {
           body: 'Yes. iComply accepts Excel (.xlsx) imports for Tasks, Risks and Controls. Go to Settings → Import data and download the matching template. Fill it in with your data and upload it. The system processes it asynchronously and sends a notification when it finishes.',
         },
         {
-          title: 'How to use the new menu and the side assistant',
-          body: 'At the bottom of the side menu, click "Try the new menu". The menu then has a bar of areas (each governance domain has its own) and a panel with the pages; hover over another area to peek at it. You return to the previous one with "Classic menu", at the bottom of the panel. With the new menu you have the assistant on the right (Ctrl+J): it suggests questions based on the page and has shortcuts starting with /. To read more comfortably, drag the left edge of the assistant or use the widen button. It only answers with text; it does not change data.',
+          title: 'How to move around the menu and use the side assistant',
+          body: 'On the left is the bar of areas (each governance has its own) and, beside it, the panel with the pages of the chosen area; hover over another area to peek at it. Click the star of a page to keep it in Favourites (the star in the bar) and use the sliders button at the bottom of the bar to hide or reorder areas. The panel button at the top of the panel collapses or pins it, and the menu remembers your choice. To go straight to a page, use search (Ctrl+K). The assistant is on the right (Ctrl+J): it suggests questions based on the page and has shortcuts starting with /. To read more comfortably, drag the left edge of the assistant or use the widen button. It only answers with text; it does not change data.',
         },
         {
           title: 'Accepting the DPA and reading legal notices',
@@ -398,7 +398,7 @@ const text: HelpKbText = {
         },
         {
           title: 'How to enable two-factor authentication (2FA)',
-          body: 'Each person turns on their own under Settings → Security, with an authenticator app (Google Authenticator, Authy, 1Password). From then on, signing in asks for the 6-digit code. If someone loses the app, an administrator resets it under Settings → Users → Reset 2FA.',
+          body: 'Each person enables 2FA in Settings → Security: start the setup, scan the QR code with an authenticator app (Google Authenticator, Authy, 1Password) and confirm with the 6-digit code. 10 recovery codes are shown, only once: keep them away from your phone. Each code works a single time. If 2FA was already on, you can generate the codes on the same screen.',
         },
         {
           title: 'How to customise the public Trust Center',
@@ -407,6 +407,18 @@ const text: HelpKbText = {
         {
           title: 'How to view the audit logs (Audit Trail)',
           body: 'In Settings → Audit Logs, you see the full history of actions: sign-in, creation/editing/deletion of risks, policy approval, report downloads. Each entry includes user, timestamp, IP address and user agent. You can filter by user, action type or period. Logs are immutable and retained for 12 months.',
+        },
+        {
+          title: 'I am locked out: how to recover the account',
+          body: 'Forgot your password: use the password recovery option on the sign-in screen. No phone: sign in with a recovery code. Alternatively, an administrator can, in Settings → Users, send you a link to set a new password (valid for 24 hours) or reset 2FA. If no administrator can sign in, contact support. We recommend at least two administrators per organisation.',
+        },
+        {
+          title: 'How to create and activate an automation',
+          body: 'In Tools → Automation Engine, create a rule with a trigger, conditions and actions, then save and activate it. Active rules are checked automatically. When you activate, records that already match are left out unless you choose to include them. Each rule acts once per record and the history shows everything that was done. Rules created before are shown as waiting to be activated.',
+        },
+        {
+          title: 'How to manage public links',
+          body: 'For intake forms, vendor questionnaires and auditor access, whoever manages them can copy the link, generate a new one (the previous one stops working), disable it, enable it again and set an expiry date. Read-only users do not see the link.',
         },
       ],
     },

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { amlApi, licensingApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Button } from '@/components/ui/button';
 import {
   Scale, Plus, Pencil, X, Shield, Search, FileText,
@@ -406,6 +407,9 @@ export default function AmlPage() {
   const codeLabel = useCodeLabel();
   const regSourceLabel = useRegSourceLabel();
   const qc = useQueryClient();
+  // read-only profiles see the data, not the buttons the server would refuse
+  const { can } = usePermissions();
+  const canWrite = can('aml', 2);
   const [tab, setTab] = useState('cases');
   const [showModal, setShowModal] = useState<string | null>(null);
   const [editItem, setEditItem] = useState<any>(null);
@@ -460,9 +464,11 @@ export default function AmlPage() {
             <p className="text-sm text-gray-500">{t('pageSubtitle')}</p>
           </div>
         </div>
-        <Button onClick={() => setShowModal(tab)}>
-          <Plus className="w-4 h-4 mr-1.5" />{newLabel[tab] ?? t('newGeneric')}
-        </Button>
+        {canWrite && (
+          <Button onClick={() => setShowModal(tab)}>
+            <Plus className="w-4 h-4 mr-1.5" />{newLabel[tab] ?? t('newGeneric')}
+          </Button>
+        )}
       </div>
 
       {/* KPI row */}
@@ -509,7 +515,7 @@ export default function AmlPage() {
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${risk.bg} ${risk.color}`}>{t(`risk.${riskKey}`)}</span></td>
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`caseStatus.${stKey}`)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{format(new Date(c.createdAt), 'dd/MM/yy')}</td>
-                    <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'case', data: c })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+                    <td className="px-4 py-3 text-right">{canWrite && <button onClick={() => setEditItem({ type: 'case', data: c })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}</td>
                   </tr>); })}
             </tbody></table>
           )}
@@ -578,7 +584,7 @@ export default function AmlPage() {
                     <td className="px-4 py-3 text-sm font-semibold text-gray-700">{r.score}</td>
                     <td className="px-4 py-3 text-xs text-gray-500">{r.nextReviewAt ? format(new Date(r.nextReviewAt), 'dd/MM/yyyy') : '—'}</td>
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full ${r.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{r.status === 'ACTIVE' ? t('policyStatus.ACTIVE') : r.status}</span></td>
-                    <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'risk', data: r })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+                    <td className="px-4 py-3 text-right">{canWrite && <button onClick={() => setEditItem({ type: 'risk', data: r })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}</td>
                   </tr>); })}
             </tbody></table>
           )}
@@ -605,7 +611,7 @@ export default function AmlPage() {
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`trainingStatus.${stKey}`)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{row.completedAt ? format(new Date(row.completedAt), 'dd/MM/yyyy') : '—'}</td>
                     <td className="px-4 py-3 text-xs text-gray-500">{row.expiresAt ? format(new Date(row.expiresAt), 'dd/MM/yyyy') : '—'}</td>
-                    <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'training', data: row })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+                    <td className="px-4 py-3 text-right">{canWrite && <button onClick={() => setEditItem({ type: 'training', data: row })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}</td>
                   </tr>); })}
             </tbody></table>
           )}
@@ -641,7 +647,7 @@ export default function AmlPage() {
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${impact.bg} ${impact.color}`}>{t(`risk.${impactKey}`)}</span>
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`regStatus.${stKey}`)}</span>
-                      <button onClick={() => setEditItem({ type: 'regulatory', data: r })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>
+                      {canWrite && <button onClick={() => setEditItem({ type: 'regulatory', data: r })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}
                     </div>
                   </div>
                 </div>); })
@@ -668,7 +674,7 @@ export default function AmlPage() {
                     <td className="px-4 py-3 text-xs text-gray-500 font-mono">{a.reference || '—'}</td>
                     <td className="px-4 py-3"><span className={`text-xs px-2 py-1 rounded-full font-medium ${st.bg} ${st.color}`}>{t(`auditStatus.${stKey}`)}</span></td>
                     <td className="px-4 py-3 text-xs text-gray-500">{a.dueDate ? format(new Date(a.dueDate), 'dd/MM/yyyy') : '—'}</td>
-                    <td className="px-4 py-3 text-right"><button onClick={() => setEditItem({ type: 'audit', data: a })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button></td>
+                    <td className="px-4 py-3 text-right">{canWrite && <button onClick={() => setEditItem({ type: 'audit', data: a })} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"><Pencil className="w-3.5 h-3.5" /></button>}</td>
                   </tr>); })}
             </tbody></table>
           )}

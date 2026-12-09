@@ -49,7 +49,7 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 # dist-tag on every container start.
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
 
-# Schema + migrations (needed for prisma migrate deploy)
+# Schema, seed and pre-push.js (run by the entrypoint before `prisma db push`; uses the `pg` production dependency)
 COPY --from=builder /app/prisma ./prisma
 
 # prisma.config.ts (v7: datasource URL + seed command live here, not in schema.prisma)

@@ -2,7 +2,9 @@ import { Injectable, NotFoundException, ServiceUnavailableException } from '@nes
 import { ConfigService } from '@nestjs/config';
 import { open, parseEncryptionKey, seal } from '../common/crypto/secret-box';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { isUniqueClash } from '../common/utils/reference';
 import { EvidenceProvider, SyncStatus, EvidenceStatus } from '../generated/prisma/client';
+import { eventKey } from './event-key';
 import { CreateIntegrationDto } from './dto/create-integration.dto';
 import { UpdateIntegrationDto } from './dto/update-integration.dto';
 import { fetchGitHubAuditLog, EvidenceItem } from './providers/github.provider';
@@ -174,10 +176,20 @@ export class EvidenceIntegrationsService {
     }
 
     let evidencesAdded = 0;
+    let alreadyCollected = 0;
 
     if (!error) {
       try {
-        for (const item of evidenceItems) {
+        const keys = evidenceItems.map((item) =>
+          eventKey(organizationId, integration.provider, item.metadata, item.collectedAt.toISOString()));
+        const known = await this.collectedKeys(organizationId, integration.provider, keys);
+
+        for (const [index, item] of evidenceItems.entries()) {
+          const dedupKey = keys[index];
+          if (known.has(dedupKey)) {
+            alreadyCollected++;
+            continue;
+          }
           // Use a system placeholder userId — the org's first admin user or a sentinel
           // We store evidence with uploadedById required, so we find or create a system user reference
           const orgUser = await this.prisma.user.findFirst({
@@ -188,8 +200,9 @@ export class EvidenceIntegrationsService {
 
           if (!orgUser) continue;
 
-          await this.prisma.evidence.create({
+          const evidence = {
             data: {
+              dedupKey,
               title: item.title.slice(0, 255),
               description: item.description,
               fileName: `auto-collected-${Date.now()}.json`,
@@ -207,8 +220,15 @@ export class EvidenceIntegrationsService {
                 ...item.metadata,
               },
             },
-          });
-          evidencesAdded++;
+          };
+          try {
+            await this.prisma.evidence.create(evidence);
+            evidencesAdded++;
+          } catch (err) {
+            if (!isUniqueClash(err)) throw err;
+            alreadyCollected++; // another collection running at the same time stored it
+          }
+          known.add(dedupKey);
         }
       } catch (err: any) {
         error = err?.message ?? 'Error persisting evidence items';
@@ -217,7 +237,7 @@ export class EvidenceIntegrationsService {
 
     const status: SyncStatus = error
       ? SyncStatus.FAILED
-      : evidencesAdded < evidenceItems.length
+      : evidencesAdded + alreadyCollected < evidenceItems.length
         ? SyncStatus.PARTIAL
         : SyncStatus.SUCCESS;
 
@@ -240,6 +260,30 @@ export class EvidenceIntegrationsService {
     });
 
     return updatedLog;
+  }
+
+  /** Which of these events the organisation already has. */
+  private async collectedKeys(organizationId: string, provider: EvidenceProvider, keys: string[]): Promise<Set<string>> {
+    if (!keys.length) return new Set();
+    const kept = await this.prisma.evidence.findMany({
+      where: { dedupKey: { in: keys } },
+      select: { dedupKey: true },
+    });
+    // Evidence collected before the key existed is recognised by the details stored with it.
+    const unkeyed = await this.prisma.evidence.findMany({
+      where: {
+        dedupKey: null,
+        uploadedBy: { organizationId },
+        tags: { hasEvery: ['auto-collected', provider.toLowerCase()] },
+      },
+      select: { metadata: true },
+      orderBy: { createdAt: 'desc' },
+      take: 5000,
+    });
+    return new Set([
+      ...kept.map((e) => e.dedupKey),
+      ...unkeyed.map((e: any) => eventKey(organizationId, provider, e.metadata, e.metadata?.collectedAt)),
+    ]);
   }
 
   async runAllActive(organizationId: string) {

@@ -74,7 +74,8 @@ export class BusinessContinuityService {
     const totalPlans = plans.length;
     const activePlans = plans.filter(p => p.status === 'ACTIVE').length;
     const lastTestDate = recentTests[0]?.testedAt ?? null;
-    const overduePlans = plans.filter(p => p.nextTestAt && new Date(p.nextTestAt) < now).length;
+    // a plan that is no longer in use has no test to do
+    const overduePlans = plans.filter(p => p.status !== 'OBSOLETE' && p.nextTestAt && new Date(p.nextTestAt) < now).length;
 
     return { totalPlans, activePlans, lastTestDate, overduePlans, recentTests };
   }
@@ -178,8 +179,8 @@ export class BusinessContinuityService {
           testedAt: fields.testedAt ?? new Date(),
         },
       }),
-      this.prisma.bcpPlan.update({ where: { id: planId }, data: { lastTestedAt: new Date() } }),
     ]);
+    await this.refreshLastTested(planId);
     return test;
   }
 
@@ -187,13 +188,23 @@ export class BusinessContinuityService {
     await this.assertPlan(planId, organizationId);
     const test = await this.prisma.bcpTest.findFirst({ where: { id: testId, planId, organizationId } });
     if (!test) throw new NotFoundException('BCP Test not found');
-    return this.prisma.bcpTest.update({ where: { id: testId }, data: testFields(dto, false) });
+    const updated = await this.prisma.bcpTest.update({ where: { id: testId }, data: testFields(dto, false) });
+    await this.refreshLastTested(planId);
+    return updated;
   }
 
   async removeTest(testId: string, planId: string, organizationId: string) {
     await this.assertPlan(planId, organizationId);
     const test = await this.prisma.bcpTest.findFirst({ where: { id: testId, planId, organizationId } });
     if (!test) throw new NotFoundException('BCP Test not found');
-    return this.prisma.bcpTest.delete({ where: { id: testId } });
+    const removed = await this.prisma.bcpTest.delete({ where: { id: testId } });
+    await this.refreshLastTested(planId);
+    return removed;
+  }
+
+  /** The plan's last test date is the date of its most recent test (a test recorded late must not move it forward). */
+  private async refreshLastTested(planId: string) {
+    const latest = await this.prisma.bcpTest.findFirst({ where: { planId }, orderBy: { testedAt: 'desc' }, select: { testedAt: true } });
+    await this.prisma.bcpPlan.update({ where: { id: planId }, data: { lastTestedAt: latest?.testedAt ?? null } });
   }
 }

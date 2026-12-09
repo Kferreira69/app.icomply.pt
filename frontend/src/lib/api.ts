@@ -18,17 +18,36 @@ export const api = axios.create({
  */
 const PROACTIVE_REFRESH_THRESHOLD_SEC = 10 * 60;
 
-/** Guards against concurrent refresh calls. */
-let isRefreshing = false;
-/** Queue of request resolvers waiting for the refresh to complete. */
-let refreshSubscribers: Array<(token: string) => void> = [];
+/** The refresh under way, shared by every request that needs it. */
+let refreshing: Promise<string | null> | null = null;
+/** Pending while this tab changes its own password: the answer brings the next session. */
+let nextSession: Promise<unknown> | null = null;
+
+type SessionConfig = InternalAxiosRequestConfig & { _retry?: boolean; _replacesSession?: boolean };
 
 /** The chosen language, sent with every request so the backend can answer in it. */
 const languageHeader = () => ({ 'Accept-Language': cookieLocale() });
 
-function onRefreshSuccess(token: string) {
-  refreshSubscribers.forEach((cb) => cb(token));
-  refreshSubscribers = [];
+function refreshOnce(): Promise<string | null> {
+  refreshing ??= doTokenRefresh().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+/** Runs a request that ends the current session and answers with a new one. */
+async function renewingSession(url: string, method: 'post' | 'patch', data: unknown) {
+  const request = api
+    .request<{ accessToken?: string; refreshToken?: string; message?: string }>({ url, method, data, _replacesSession: true } as object)
+    .then((res) => {
+      const { accessToken, refreshToken } = res.data;
+      if (accessToken && refreshToken) useAuthStore.getState().setTokens(accessToken, refreshToken);
+      return res;
+    });
+  nextSession = request.catch(() => undefined);
+  try {
+    return await request;
+  } finally {
+    nextSession = null;
+  }
 }
 
 /**
@@ -48,6 +67,11 @@ async function doTokenRefresh(): Promise<string | null> {
     markBrowserSession();
     return accessToken as string;
   } catch {
+    // The session may be in the middle of being replaced (own password change, here or in another tab).
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const current = useAuthStore.getState();
+    if (current.refreshToken !== refreshToken) return current.accessToken;
+    if (nextSession) return null;
     logout();
     if (typeof window !== 'undefined') window.location.href = '/login';
     return null;
@@ -66,21 +90,9 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   // Proactive refresh: if token expires in less than 10 minutes, refresh now
   // before attaching it to the request.
   const secsLeft = secondsUntilExpiry(accessToken);
-  if (secsLeft > 0 && secsLeft < PROACTIVE_REFRESH_THRESHOLD_SEC) {
-    if (!isRefreshing) {
-      isRefreshing = true;
-      const newToken = await doTokenRefresh();
-      isRefreshing = false;
-      if (newToken) {
-        onRefreshSuccess(newToken);
-        config.headers.Authorization = `Bearer ${newToken}`;
-        return config;
-      }
-    } else {
-      // Another request is already refreshing — wait for it
-      const newToken = await new Promise<string>((resolve) => {
-        refreshSubscribers.push(resolve);
-      });
+  if (secsLeft > 0 && secsLeft < PROACTIVE_REFRESH_THRESHOLD_SEC && !(config as SessionConfig)._replacesSession) {
+    const newToken = await refreshOnce();
+    if (newToken) {
       config.headers.Authorization = `Bearer ${newToken}`;
       return config;
     }
@@ -94,28 +106,20 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const original = error.config as InternalAxiosRequestConfig & {
-      _retry?: boolean;
-    };
+    const original = error.config as SessionConfig;
 
-    if (error.response?.status === 401 && !original._retry) {
+    // A refused sign-in is an answer about what was typed, not about a session.
+    if (error.response?.status === 401 && !original._retry && original.url !== '/auth/login') {
       original._retry = true;
 
-      if (isRefreshing) {
-        // Wait for the in-progress refresh and retry with new token
-        const newToken = await new Promise<string>((resolve) => {
-          refreshSubscribers.push(resolve);
-        });
-        original.headers.Authorization = `Bearer ${newToken}`;
-        return api(original);
-      }
+      if (nextSession && !original._replacesSession) await nextSession;
 
-      isRefreshing = true;
-      const newToken = await doTokenRefresh();
-      isRefreshing = false;
+      // The session may already have been replaced since this request left.
+      const current = useAuthStore.getState().accessToken;
+      const replaced = current && original.headers.Authorization !== `Bearer ${current}`;
+      const newToken = replaced ? current : await refreshOnce();
 
       if (newToken) {
-        onRefreshSuccess(newToken);
         original.headers.Authorization = `Bearer ${newToken}`;
         return api(original);
       }
@@ -152,12 +156,13 @@ export const authApi = {
   acceptInvite: (data: { token: string; password: string; firstName?: string; lastName?: string }) =>
     api.post('/auth/accept-invite', data),
   changePassword: (currentPassword: string, newPassword: string) =>
-    api.patch('/auth/change-password', { currentPassword, newPassword }),
+    renewingSession('/auth/change-password', 'patch', { currentPassword, newPassword }),
   // 2FA
   get2FAStatus:  ()              => api.get('/auth/2fa/status'),
   setup2FA:      ()              => api.post('/auth/2fa/setup', {}),
   verify2FA:     (token: string) => api.post('/auth/2fa/verify', { token }),
   disable2FA:    (token: string) => api.post('/auth/2fa/disable', { token }),
+  regenerateRecoveryCodes: (token: string) => api.post('/auth/2fa/recovery-codes', { token }),
   validate2FA:   (token: string) => api.post('/auth/2fa/validate', { token }),
 };
 
@@ -177,10 +182,20 @@ export const usersApi = {
   reactivate: (id: string) => api.patch(`/users/${id}/reactivate`),
   setOrgRole: (id: string, orgRoleId: string | null) => api.patch(`/users/${id}/org-role`, { orgRoleId }),
   remove: (id: string) => api.delete(`/users/${id}`),
-  setPassword: (id: string, password: string) => api.post(`/users/${id}/set-password`, { password }),
-  changePassword: (currentPassword: string, newPassword: string) => api.post('/users/me/change-password', { currentPassword, newPassword }),
+  seats: () => api.get<{ used: number; limit: number | null }>('/users/seats'),
+  /** currentPassword: the administrator's own, asked when the account is another administrator's. */
+  setPassword: (id: string, password: string, currentPassword?: string) => {
+    const data = { password, ...(currentPassword && { currentPassword }) };
+    // Setting one's own password this way also renews the session.
+    return id === useAuthStore.getState().user?.id
+      ? renewingSession(`/users/${id}/set-password`, 'post', data)
+      : api.post(`/users/${id}/set-password`, data);
+  },
+  sendPasswordLink: (id: string) => api.post(`/users/${id}/password-link`),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    renewingSession('/users/me/change-password', 'post', { currentPassword, newPassword }),
   resendInvite: (id: string) => api.post(`/users/${id}/resend-invite`),
-  reset2FA: (id: string) => api.patch(`/users/${id}/reset-2fa`),
+  reset2FA: (id: string, currentPassword?: string) => api.patch(`/users/${id}/reset-2fa`, currentPassword ? { currentPassword } : {}),
   uploadAvatar: (file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -365,6 +380,8 @@ export const notificationsApi = {
 export const vendorQuestionnaireApi = {
   create:       (vendorId: string, data: any) => api.post(`/vendor-questionnaires/vendors/${vendorId}`, data),
   list:         (vendorId: string)            => api.get(`/vendor-questionnaires/vendors/${vendorId}`),
+  rotateLink:   (id: string)                  => api.post(`/vendor-questionnaires/${id}/link/rotate`),
+  setLink:      (id: string, data: { enabled?: boolean; expiresAt?: string | null }) => api.patch(`/vendor-questionnaires/${id}/link`, data),
   getPublic:    (token: string)               => fetch(`${BASE_URL}/vendor-questionnaires/public/${token}`, { headers: languageHeader() }).then(r => r.json()),
   submitPublic: (token: string, data: any)    => fetch(`${BASE_URL}/vendor-questionnaires/public/${token}/submit`, {
     method: 'POST',
@@ -749,6 +766,8 @@ export const auditorPortalApi = {
   createSession:  (data: any)                     => api.post('/auditor-portal/sessions', data),
   deactivate:     (id: string)                    => api.delete(`/auditor-portal/sessions/${id}`),
   resendInvite:   (id: string)                    => api.post(`/auditor-portal/sessions/${id}/resend`),
+  rotateLink:     (id: string)                    => api.post(`/auditor-portal/sessions/${id}/link/rotate`),
+  setLink:        (id: string, data: { enabled?: boolean; expiresAt?: string | null }) => api.patch(`/auditor-portal/sessions/${id}/link`, data),
   respond:        (id: string, response: string)  => api.put(`/auditor-portal/requests/${id}/respond`, { response }),
   getPortal:      (token: string)                 => fetch(`${BASE_URL}/auditor-portal/public/${token}`, { headers: languageHeader() }).then(r => r.json()),
   createRequest:  (token: string, data: any)      => fetch(`${BASE_URL}/auditor-portal/public/${token}/request`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...languageHeader() }, body: JSON.stringify(data) }).then(r => r.json()),
@@ -1202,6 +1221,8 @@ export const intakeApi = {
   create:            (data: { title: string; description?: string; fields: IntakeField[] }) => api.post('/intake', data),
   update:            (id: string, data: any)                => api.patch(`/intake/${id}`, data),
   remove:            (id: string)                           => api.delete(`/intake/${id}`),
+  rotateLink:        (id: string)                           => api.post(`/intake/${id}/link/rotate`),
+  setLink:           (id: string, data: { enabled?: boolean; expiresAt?: string | null }) => api.patch(`/intake/${id}/link`, data),
   getSubmissions:    (id: string, page = 1, limit = 20)     => api.get(`/intake/${id}/submissions`, { params: { page, limit } }),
   getPublicForm:     (token: string)                        => publicApi.get(`/public/intake/${encodeURIComponent(token)}`),
   submitPublic:      (token: string, data: { answers: Record<string, any>; submitterName?: string; submitterEmail?: string }) =>
@@ -1240,6 +1261,8 @@ export const automationApi = {
   remove:     (id: string)               => api.delete(`/automation/${id}`),
   getLogs:    (id: string)               => api.get(`/automation/${id}/logs`),
   trigger:    (id: string)               => api.post(`/automation/${id}/trigger`),
+  getOptions: ()                         => api.get('/automation/options'),
+  preview:    (data: any)                => api.post('/automation/preview', data),
 };
 
 // ── iGuard — Endpoint Compliance Agent ───────────────────────

@@ -11,6 +11,7 @@ export class CreateOrgRoleDto {
   @ApiPropertyOptional({ example: 'Acesso de leitura a auditorias e evidências' })
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   description?: string;
 
   // Shape: { [moduleKey: string]: 'none' | 'read' | 'write' }

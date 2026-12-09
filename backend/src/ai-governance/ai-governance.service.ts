@@ -2,7 +2,9 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { PrismaService } from '../common/prisma/prisma.service';
 import { isUpToDate, planMigration, presentControls } from './iso42001.migration';
 import { boolStrict, date, intBetween, oneOf, required, text } from '../common/utils/input';
-import { systemFields } from './ai-inventory.rules';
+import { RISK_LEVELS as SYSTEM_RISK_LEVELS, SYSTEM_STATUSES, systemFields } from './ai-inventory.rules';
+import { queryEnum } from '../common/utils/query';
+import { listPaging } from '../common/utils/list-paging';
 
 const RISK_CATEGORIES = [
   'BIAS_DISCRIMINATION', 'PRIVACY_VIOLATION', 'SECURITY_VULNERABILITY', 'TRANSPARENCY_LACK', 'ACCOUNTABILITY_GAP',
@@ -53,14 +55,15 @@ export class AiGovernanceService {
       this.prisma.aiImpactAssessment.count({ where: { organizationId: orgId } }),
       this.prisma.ai42001Control.groupBy({
         by: ['status'],
-        where: { organizationId: orgId, retiredAt: null },
+        where: { organizationId: orgId, retiredAt: null, applicable: true },
         _count: { id: true },
       }),
     ]);
 
     const totalSystems   = systems.reduce((s, c) => s + c._count.id, 0);
     const highRiskSystems = systems.find(s => s.aiActRiskLevel === 'HIGH')?._count.id ?? 0;
-    const totalControls  = controls.reduce((s, c) => s + c._count.id, 0);
+    // A control that does not apply is not owed: it leaves the score instead of counting as undone.
+    const totalControls  = controls.filter(c => c.status !== 'NOT_APPLICABLE').reduce((s, c) => s + c._count.id, 0);
     const doneControls   = controls.find(c => c.status === 'IMPLEMENTED')?._count.id ?? 0;
     const compliance     = totalControls > 0 ? Math.round((doneControls / totalControls) * 100) : 0;
     const openRisks      = risks.filter(r => ['IDENTIFIED', 'MITIGATING'].includes(r.status))
@@ -72,7 +75,8 @@ export class AiGovernanceService {
   // ── AI System Inventory ──────────────────────────────────────
 
   async listSystems(orgId: string, query: any = {}) {
-    const { status, aiActRiskLevel } = query;
+    const status = queryEnum(query?.status, SYSTEM_STATUSES, 'Estado');
+    const aiActRiskLevel = queryEnum(query?.aiActRiskLevel, SYSTEM_RISK_LEVELS, 'Nível de risco');
     const { skip, take } = this.paging(query);
     return this.prisma.aiSystem.findMany({
       where: {
@@ -100,7 +104,8 @@ export class AiGovernanceService {
   // ── AI Risks ────────────────────────────────────────────────
 
   async listRisks(orgId: string, query: any = {}) {
-    const { status, category } = query;
+    const status = queryEnum(query?.status, RISK_STATUSES, 'Estado');
+    const category = queryEnum(query?.category, RISK_CATEGORIES, 'Categoria');
     const { skip, take } = this.paging(query);
     return this.prisma.aiRisk.findMany({
       where: {
@@ -230,14 +235,21 @@ export class AiGovernanceService {
 
   async bulkUpdateControls(orgId: string, updates: Array<{ id: string; [k: string]: any }>) {
     if (!Array.isArray(updates) || updates.length > 200) throw new BadRequestException('Lista de alterações inválida.');
-    for (const u of updates) await this.assertCurrentControl(orgId, u.id);
-    return Promise.all(updates.map((u) => this.prisma.ai42001Control.update({ where: { id: u.id }, data: editable(u) })));
+    // Everything is checked before anything is written, and the changes go in together or not at all.
+    const checked = updates.map((u) => {
+      if (u === null || typeof u !== 'object' || typeof u.id !== 'string' || !u.id) {
+        throw new BadRequestException('Lista de alterações inválida.');
+      }
+      return { id: u.id, data: editable(u) };
+    });
+    for (const { id } of checked) await this.assertCurrentControl(orgId, id);
+    return this.prisma.$transaction(checked.map(({ id, data }) => this.prisma.ai42001Control.update({ where: { id }, data })));
   }
 
   /** The control must belong to the organisation and not be a retired item (kept read-only). */
   private async assertCurrentControl(orgId: string, id: string) {
-    const rec = await (this.prisma as any).ai42001Control.findUnique({ where: { id } });
-    if (!rec || rec.organizationId !== orgId) throw new NotFoundException();
+    const rec = await (this.prisma as any).ai42001Control.findFirst({ where: { id, organizationId: orgId } });
+    if (!rec) throw new NotFoundException();
     if (rec.retiredAt) throw new BadRequestException('Este item é da lista anterior e fica só para consulta.');
   }
 
@@ -259,8 +271,6 @@ export class AiGovernanceService {
   }
 
   private paging(query: any) {
-    const page = Math.max(1, parseInt(query?.page, 10) || 1);
-    const take = Math.min(500, Math.max(1, parseInt(query?.limit, 10) || 20));
-    return { skip: (page - 1) * take, take };
+    return listPaging(query, 20, 500);
   }
 }

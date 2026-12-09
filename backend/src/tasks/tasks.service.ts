@@ -1,19 +1,31 @@
 import { emitDomainEvent } from '../common/events/domain-events';
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TaskStatus, TaskPriority, NotificationType } from '../generated/prisma/client';
-import { date, num, oneOf, required, text, textList } from '../common/utils/input';
+import { date, intBetween, num, oneOf, required, text, textList } from '../common/utils/input';
+import { pageWindow, queryEnum, queryString } from '../common/utils/query';
 import { activePeople } from '../common/utils/people';
 
 const TASK_STATUSES = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE', 'CANCELLED'] as const;
 const TASK_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 const MAX_BULK_TASKS = 200;
+const MAX_HOURS = 100_000;
+const MAX_PARENT_DEPTH = 50;
+
+// Hours are a non-negative amount within a sensible range (a Float column takes 1e308, a report does not).
+const hours = (v: unknown, label: string): number | null => {
+  const n = num(v, label);
+  if (n !== null && (n < 0 || n > MAX_HOURS)) throw new BadRequestException(`${label} deve estar entre 0 e ${MAX_HOURS}`);
+  return n;
+};
 
 @Injectable()
 export class TasksService {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     private prisma: PrismaService,
     private notifications: NotificationsService,
@@ -30,12 +42,10 @@ export class TasksService {
     if (dto?.priority !== undefined) data.priority = oneOf(dto.priority, TASK_PRIORITIES, 'Prioridade');
     if (dto?.startDate !== undefined) data.startDate = date(dto.startDate, 'Data de início');
     if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Prazo');
-    if (dto?.estimatedHours !== undefined) data.estimatedHours = num(dto.estimatedHours, 'Horas estimadas');
-    if (dto?.actualHours !== undefined) data.actualHours = num(dto.actualHours, 'Horas reais');
+    if (dto?.estimatedHours !== undefined) data.estimatedHours = hours(dto.estimatedHours, 'Horas estimadas');
+    if (dto?.actualHours !== undefined) data.actualHours = hours(dto.actualHours, 'Horas reais');
     if (dto?.sortOrder !== undefined && dto.sortOrder !== null) {
-      const n = Number(dto.sortOrder);
-      if (!Number.isInteger(n)) throw new BadRequestException('Ordem inválida');
-      data.sortOrder = n;
+      data.sortOrder = intBetween(dto.sortOrder, -1_000_000, 1_000_000, 'Ordem'); // an Int column: never past 32 bits
     }
     if (dto?.tags !== undefined) data.tags = textList(dto.tags, 'Tags', 50, 100);
 
@@ -59,8 +69,17 @@ export class TasksService {
       const parentId = text(dto.parentId, 100);
       if (parentId) {
         if (parentId === currentId) throw new BadRequestException('Uma tarefa não pode ser subtarefa de si própria');
-        const parent = await this.prisma.task.findFirst({ where: { id: parentId, project: { organizationId } }, select: { id: true } });
+        const parent = await this.prisma.task.findFirst({ where: { id: parentId, project: { organizationId } }, select: { id: true, parentId: true } });
         if (!parent) throw new BadRequestException('Tarefa-mãe inválida');
+        // Walking up from the new parent must never meet this task: A under B under A would drop both from the Gantt.
+        if (currentId) {
+          let up: string | null = parent.parentId ?? null;
+          for (let depth = 0; up && depth < MAX_PARENT_DEPTH; depth++) {
+            if (up === currentId) throw new BadRequestException('Uma tarefa não pode ser subtarefa de uma das suas subtarefas');
+            const next: { parentId: string | null } | null = await this.prisma.task.findFirst({ where: { id: up }, select: { parentId: true } });
+            up = next?.parentId ?? null;
+          }
+        }
       }
       data.parentId = parentId;
     }
@@ -97,45 +116,57 @@ export class TasksService {
     // Notify assignee (if different from creator)
     if (task.assigneeId && task.assigneeId !== createdById) {
       const taskWithProject = task as typeof task & { project?: { name: string } | null };
-      await this.notifications.create({
-        organizationId,
-        userId: task.assigneeId,
-        type: NotificationType.TASK_ASSIGNED,
-        title: 'Nova tarefa atribuída',
-        message: `Foi-lhe atribuída a tarefa "${task.title}" no projecto "${taskWithProject.project?.name}".`,
-        entityType: 'Task',
-        entityId: task.id,
-        sendEmail: false,
-      });
+      try {
+        await this.notifications.create({
+          organizationId,
+          userId: task.assigneeId,
+          type: NotificationType.TASK_ASSIGNED,
+          title: 'Nova tarefa atribuída',
+          message: `Foi-lhe atribuída a tarefa "${task.title}" no projecto "${taskWithProject.project?.name}".`,
+          entityType: 'Task',
+          entityId: task.id,
+          sendEmail: false,
+        });
+      } catch (e) {
+        // The task is saved: failing to notify must not turn the request into an error (the user would create it twice).
+        this.logger.error(`Notificação da tarefa ${task.id} não criada: ${(e as Error).message}`);
+      }
     }
 
     return task;
   }
 
+  // Filters come from the query string: only plain strings (and known statuses / priorities) become part of the query.
   async findAll(
     organizationId: string,
-    projectId?: string,
-    assigneeId?: string,
-    status?: TaskStatus,
-    priority?: TaskPriority,
+    projectId?: unknown,
+    assigneeId?: unknown,
+    status?: unknown,
+    priority?: unknown,
     overdue?: boolean,
-    page = 1,
-    limit = 50,
-    search?: string,
+    pageNumber: unknown = 1,
+    pageSize: unknown = 50,
+    search?: unknown,
   ) {
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = pageWindow(pageNumber, pageSize, { page: 1, limit: 50 });
+    const wantedProject = queryString(projectId, 'Projeto', 100);
+    const wantedAssignee = queryString(assigneeId, 'Responsável', 100);
+    const wantedStatus = queryEnum(status, TASK_STATUSES, 'Estado');
+    const wantedPriority = queryEnum(priority, TASK_PRIORITIES, 'Prioridade');
+    const wantedText = queryString(search, 'Pesquisa', 200);
     const where: any = {
       project: { organizationId },
-      ...(projectId && { projectId }),
-      ...(assigneeId && { assigneeId }),
-      ...(status && { status }),
-      ...(priority && { priority }),
+      ...(wantedProject && { projectId: wantedProject }),
+      ...(wantedAssignee && { assigneeId: wantedAssignee }),
+      ...(wantedStatus && { status: wantedStatus }),
+      ...(wantedPriority && { priority: wantedPriority }),
       ...(overdue && {
         dueDate: { lt: new Date() },
-        status: { notIn: ['DONE', 'CANCELLED'] },
+        // an overdue task is one still open: an explicit status filter is kept only inside that set
+        status: wantedStatus && !['DONE', 'CANCELLED'].includes(wantedStatus) ? wantedStatus : { notIn: ['DONE', 'CANCELLED'] },
       }),
-      ...(search && {
-        title: { contains: search, mode: 'insensitive' },
+      ...(wantedText && {
+        title: { contains: wantedText, mode: 'insensitive' },
       }),
     };
 
@@ -184,8 +215,8 @@ export class TasksService {
     const updateData: any = await this.taskChanges(dto, organizationId, false, id);
 
     if (updateData.status === TaskStatus.DONE) {
-      // Transition TO done — stamp completedAt if not already set
-      updateData.completedAt = updateData.completedAt ?? new Date();
+      // Transition TO done — stamp completedAt; saving a task that is already done keeps its date
+      updateData.completedAt = before.status === TaskStatus.DONE && before.completedAt ? before.completedAt : new Date();
     } else if (updateData.status !== undefined) {
       // Transition AWAY from done — clear completedAt
       updateData.completedAt = null;
@@ -206,7 +237,7 @@ export class TasksService {
 
   async addComment(taskId: string, organizationId: string, userId: string, content: string) {
     await this.findOne(taskId, organizationId);
-    const body = required(content, 'Comentário', 5000);
+    const body = required(typeof content === 'string' ? content : undefined, 'Comentário', 5000);
     return this.prisma.taskComment.create({
       data: { taskId, userId, content: body },
       include: {
@@ -229,6 +260,8 @@ export class TasksService {
       where: {
         id: { in: safeIds },
         project: { organizationId },
+        // a task that is already done keeps the date it was completed on
+        ...(newStatus === TaskStatus.DONE && { status: { not: TaskStatus.DONE } }),
       },
       data: { status: newStatus, completedAt },
     });
@@ -243,6 +276,8 @@ export class TasksService {
   // One request for the whole selection: one call per task would hit the request rate limit.
   async bulkAssign(ids: string[], assigneeId: unknown, organizationId: string) {
     const safeIds = this.bulkIds(ids);
+    // "No assignee" has to be asked for (null / ''): a request that forgets the field must not unassign everything.
+    if (assigneeId === undefined) throw new BadRequestException('Responsável é obrigatório');
     const data = await this.taskChanges({ assigneeId: assigneeId ?? null } as any, organizationId, false);
     return this.prisma.task.updateMany({
       where: { id: { in: safeIds }, project: { organizationId } },
@@ -253,7 +288,7 @@ export class TasksService {
   private bulkIds(ids: string[]) {
     if (!Array.isArray(ids) || ids.length === 0) throw new BadRequestException('Sem tarefas para atualizar');
     if (ids.length > MAX_BULK_TASKS) throw new BadRequestException(`No máximo ${MAX_BULK_TASKS} tarefas por pedido`);
-    return ids.map(id => required(id, 'Id da tarefa', 100));
+    return [...new Set(ids.map(id => required(typeof id === 'string' ? id : undefined, 'Id da tarefa', 100)))];
   }
 
   // ─── Dependencies ────────────────────────────────────────────
@@ -282,13 +317,19 @@ export class TasksService {
       throw new BadRequestException('Adding this dependency would create a circular dependency');
     }
 
-    return this.prisma.taskDependency.create({
-      data: { dependentTaskId, blockingTaskId },
-      include: {
-        dependentTask: { select: { id: true, title: true } },
-        blockingTask: { select: { id: true, title: true } },
-      },
-    });
+    try {
+      return await this.prisma.taskDependency.create({
+        data: { dependentTaskId, blockingTaskId },
+        include: {
+          dependentTask: { select: { id: true, title: true } },
+          blockingTask: { select: { id: true, title: true } },
+        },
+      });
+    } catch (e: any) {
+      // The pair is unique: adding it twice (or two clicks at once) is a refusal, not a server error.
+      if (e?.code === 'P2002') throw new ConflictException('Esta dependência já existe');
+      throw e;
+    }
   }
 
   /** BFS/DFS: does a path exist from `fromId` to `toId` in the dependency graph? */

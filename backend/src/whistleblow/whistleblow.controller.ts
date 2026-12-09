@@ -115,9 +115,8 @@ export class WhistleblowController {
   @Get('menac')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
-  async menacReport(@Request() req: any, @Query('year') year?: string) {
-    const y = year ? parseInt(year) : new Date().getFullYear();
-    return this.svc.getMenacReport(req.user.organizationId, y);
+  async menacReport(@Request() req: any, @Query('year') year?: unknown) {
+    return this.svc.getMenacReport(req.user.organizationId, year === undefined || year === '' ? new Date().getFullYear() : year);
   }
 
   // ── Code of Conduct ──────────────────────────────────────────
@@ -158,10 +157,11 @@ export class WhistleblowController {
     return this.svc.upsertCodeOfConduct(req.user.organizationId, body, id);
   }
 
-  // POST /whistleblow/conduct/:id/acknowledge
+  // POST /whistleblow/conduct/:id/acknowledge — each person records that they read it, only for themselves: reading
+  // access to the module is enough (it writes nothing else).
   @Post('conduct/:id/acknowledge')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequireModule('denuncias', 2)
+  @RequireModule('denuncias', 1)
   async acknowledgeConduct(
     @Request() req: any,
     @Param('id') id: string,

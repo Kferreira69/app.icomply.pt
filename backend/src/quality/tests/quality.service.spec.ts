@@ -9,12 +9,14 @@ function make() {
     capaRecord: {
       create: jest.fn().mockImplementation(echo),
       findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(null),
       update: jest.fn().mockImplementation(echo),
       delete: jest.fn().mockResolvedValue({}),
     },
     nonConformance: {
       create: jest.fn().mockImplementation(echo),
       findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(null),
       update: jest.fn().mockImplementation(echo),
     },
     qualityControl: {

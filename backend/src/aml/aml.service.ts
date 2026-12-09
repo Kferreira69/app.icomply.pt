@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AML_RESULT_OF_STATUS, IdentityVerificationService } from '../identity-verification/identity-verification.service';
 import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
+import { createWithReference } from '../common/utils/reference';
 
 const SUBJECT_TYPES = ['INDIVIDUAL', 'ENTITY', 'BUSINESS'] as const;
 const CASE_TYPES = ['KYC', 'SAR', 'SANCTIONS', 'TRANSACTION', 'PEP'] as const;
@@ -36,8 +38,10 @@ export class AmlService {
       highRiskEntities, pendingTraining, newRegulatoryUpdates, nonCompliantAuditItems,
     ] = await Promise.all([
       db.amlCase.count({ where: { organizationId: orgId } }),
-      db.amlCase.count({ where: { organizationId: orgId, status: 'OPEN' } }),
-      db.amlCase.count({ where: { organizationId: orgId, riskLevel: 'HIGH' } }),
+      // open = still being worked: a case under review or escalated is as open as a new one
+      db.amlCase.count({ where: { organizationId: orgId, status: { in: ['OPEN', 'UNDER_REVIEW', 'ESCALATED'] } } }),
+      // the same two levels that the risk assessments count as high
+      db.amlCase.count({ where: { organizationId: orgId, riskLevel: { in: ['HIGH', 'VERY_HIGH'] } } }),
       db.amlCase.count({ where: { organizationId: orgId, reportedToFIU: true } }),
       db.amlCase.findMany({
         where: { organizationId: orgId },
@@ -76,9 +80,12 @@ export class AmlService {
     riskLevel?: string,
   ) {
     const where: any = { organizationId: orgId };
-    if (status) where.status = status;
-    if (caseType) where.caseType = caseType;
-    if (riskLevel) where.riskLevel = riskLevel;
+    const wanted = {
+      status: queryEnum(status, CASE_STATUSES, 'Estado'),
+      caseType: queryEnum(caseType, CASE_TYPES, 'Tipo de caso'),
+      riskLevel: queryEnum(riskLevel, RISK_LEVELS, 'Nível de risco'),
+    };
+    for (const [k, v] of Object.entries(wanted)) if (v) where[k] = v;
 
     return (this.prisma as any).amlCase.findMany({
       where,
@@ -113,14 +120,17 @@ export class AmlService {
   }
 
   async createCase(orgId: string, dto: any) {
-    const caseId = 'AML-' + Date.now().toString().slice(-6);
     const data = await this.caseChanges(orgId, dto, true);
     if (data.status === 'CLOSED') data.closedAt = new Date();
     if (data.reportedToFIU === true) data.reportedAt = new Date();
 
-    return (this.prisma as any).amlCase.create({
-      data: { ...data, caseId, organizationId: orgId },
-    });
+    return createWithReference<any>(
+      'AML',
+      async (ref) => !!(await (this.prisma as any).amlCase.findFirst({ where: { organizationId: orgId, caseId: ref }, select: { id: true } })),
+      (caseId) => (this.prisma as any).amlCase.create({
+        data: { ...data, caseId, organizationId: orgId },
+      }),
+    );
   }
 
   async updateCase(id: string, orgId: string, dto: any) {
@@ -134,12 +144,18 @@ export class AmlService {
 
     const updateData = await this.caseChanges(orgId, dto, false);
 
+    // The screen sends the status and the FIU flag on every save: the dates are of the moment they were entered,
+    // and a case that is reopened, or no longer marked as reported, does not keep them.
     if (updateData.status === 'CLOSED') {
-      updateData.closedAt = new Date();
+      if (existing.status !== 'CLOSED' || !existing.closedAt) updateData.closedAt = new Date();
+    } else if (updateData.status && existing.closedAt) {
+      updateData.closedAt = null;
     }
 
     if (updateData.reportedToFIU === true) {
-      updateData.reportedAt = new Date();
+      if (!existing.reportedToFIU || !existing.reportedAt) updateData.reportedAt = new Date();
+    } else if (updateData.reportedToFIU === false && existing.reportedAt) {
+      updateData.reportedAt = null;
     }
 
     return (this.prisma as any).amlCase.update({
@@ -150,7 +166,8 @@ export class AmlService {
 
   async listScreenings(orgId: string, screeningType?: string) {
     const where: any = { organizationId: orgId };
-    if (screeningType) where.screeningType = screeningType;
+    const wanted = queryEnum(screeningType, SCREENING_TYPES, 'Tipo de screening');
+    if (wanted) where.screeningType = wanted;
 
     return (this.prisma as any).amlScreening.findMany({
       where,
@@ -185,7 +202,9 @@ export class AmlService {
       caseId = c.id;
     }
 
-    if (!dto?.automated) {
+    // 'false' typed as text is not an automated check
+    const automated = dto?.automated === undefined || dto?.automated === null ? false : boolStrict(dto.automated, 'Verificação automática');
+    if (!automated) {
       return db.amlScreening.create({
         data: {
           organizationId: orgId, screenedBy, screenedAt: new Date(), subjectName, subjectType, screeningType, notes, caseId,
@@ -276,7 +295,8 @@ export class AmlService {
 
   async listRiskAssessments(orgId: string, entityType?: string) {
     const where: any = { organizationId: orgId };
-    if (entityType) where.entityType = entityType;
+    const wanted = queryEnum(entityType, ENTITY_TYPES, 'Tipo de entidade');
+    if (wanted) where.entityType = wanted;
     return (this.prisma as any).amlRiskAssessment.findMany({
       where,
       orderBy: { assessedAt: 'desc' },
@@ -312,7 +332,8 @@ export class AmlService {
 
   async listTraining(orgId: string, status?: string) {
     const where: any = { organizationId: orgId };
-    if (status) where.status = status;
+    const wanted = queryEnum(status, TRAINING_STATUSES, 'Estado');
+    if (wanted) where.status = wanted;
     return (this.prisma as any).amlTrainingRecord.findMany({
       where,
       orderBy: { createdAt: 'desc' },
@@ -347,7 +368,8 @@ export class AmlService {
 
   async listRegulatoryUpdates(orgId: string, status?: string) {
     const where: any = { organizationId: orgId };
-    if (status) where.status = status;
+    const wanted = queryEnum(status, REG_STATUSES, 'Estado');
+    if (wanted) where.status = wanted;
     return (this.prisma as any).amlRegulatoryUpdate.findMany({
       where,
       orderBy: { publishedAt: 'desc' },
@@ -388,7 +410,8 @@ export class AmlService {
 
   async listAuditItems(orgId: string, category?: string) {
     const where: any = { organizationId: orgId };
-    if (category) where.category = category;
+    const wanted = queryEnum(category, AUDIT_CATEGORIES, 'Categoria');
+    if (wanted) where.category = wanted;
     return (this.prisma as any).amlAuditItem.findMany({
       where,
       orderBy: [{ category: 'asc' }, { createdAt: 'desc' }],

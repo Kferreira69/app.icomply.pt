@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { BadRequestException } from '@nestjs/common';
 import { PoliciesController } from '../policies.controller';
 import { PoliciesService } from '../policies.service';
 import { REQUIRE_MODULE_KEY } from '../../permissions/require-module.decorator';
@@ -45,10 +46,83 @@ describe('editing the text of a policy', () => {
 
   it('is not triggered by the same text with other line endings, nor by changing other fields', async () => {
     const { service, prisma } = make();
-    await service.update('p1', ORG, { content: 'linha 1\nlinha 2', title: 'Novo título' }, 'me');
-    expect(written(prisma)).toMatchObject({ version: '1.0', title: 'Novo título' });
+    await service.update('p1', ORG, { content: 'linha 1\nlinha 2', description: 'Outra descrição' }, 'me');
+    expect(written(prisma)).toMatchObject({ version: '1.0', description: 'Outra descrição' });
     expect(written(prisma)).not.toHaveProperty('status');
     expect(prisma.policyVersion.create).not.toHaveBeenCalled();
+  });
+
+  it('is not triggered by sending the same title back', async () => {
+    const { service, prisma } = make({ title: 'Política de acessos' });
+    await service.update('p1', ORG, { title: 'Política de acessos' }, 'me');
+    expect(written(prisma)).not.toHaveProperty('status');
+    expect(prisma.policyVersion.create).not.toHaveBeenCalled();
+  });
+
+  it('lets a draft be renamed without creating a version', async () => {
+    const { service, prisma } = make({ status: 'DRAFT', title: 'Antigo' });
+    await service.update('p1', ORG, { title: 'Novo' }, 'me');
+    expect(written(prisma)).toMatchObject({ title: 'Novo', version: '1.0' });
+    expect(prisma.policyVersion.create).not.toHaveBeenCalled();
+  });
+
+  it('treats a new title as a new version that needs approval again, keeping the text', async () => {
+    const { service, prisma } = make({ title: 'Política de acessos', content: 'texto atual', approverId: 'boss', approvedAt: new Date() });
+    await service.update('p1', ORG, { title: 'Política de controlo de acessos' }, 'me');
+    expect(written(prisma)).toMatchObject({ version: '1.1', status: 'DRAFT', approverId: null, approvedAt: null });
+    expect(prisma.policyVersion.create.mock.calls[0][0].data).toMatchObject({
+      policyId: 'p1',
+      version: '1.1',
+      content: 'texto atual',
+      changedById: 'me',
+      changeNote: 'Título alterado em v1.1 (voltou a rascunho: exige nova aprovação)',
+    });
+  });
+
+  it('writes in the history that the approval was withdrawn, after the note typed by the author', async () => {
+    const { service, prisma } = make();
+    await service.update('p1', ORG, { content: 'outro texto', changeNote: 'Prazo de 30 dias' }, 'me');
+    expect(prisma.policyVersion.create.mock.calls[0][0].data.changeNote).toBe(
+      'Prazo de 30 dias (voltou a rascunho: exige nova aprovação)',
+    );
+  });
+
+  it('does not add that remark to the history of a draft', async () => {
+    const { service, prisma } = make({ status: 'DRAFT' });
+    await service.update('p1', ORG, { content: 'outro texto' }, 'me');
+    expect(prisma.policyVersion.create.mock.calls[0][0].data.changeNote).toBe('Atualizado para v1.1');
+  });
+});
+
+describe('listing policies', () => {
+  const list = (status?: unknown, category?: unknown) => {
+    const prisma: any = { policy: { findMany: jest.fn().mockResolvedValue([]) } };
+    const service = new PoliciesService(prisma, {} as any);
+    return { promise: service.findAll(ORG, status, category), prisma };
+  };
+
+  it('filters by real states and categories, and an empty value means all', async () => {
+    const a = list('APPROVED', 'INFORMATION_SECURITY');
+    await a.promise;
+    expect(a.prisma.policy.findMany.mock.calls[0][0].where).toEqual({
+      organizationId: ORG,
+      status: 'APPROVED',
+      category: 'INFORMATION_SECURITY',
+    });
+    const b = list('', undefined);
+    await b.promise;
+    expect(b.prisma.policy.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG });
+  });
+
+  it.each([
+    ['PUBLISHED', undefined],
+    [undefined, 'MARKETING'],
+    [['APPROVED'], undefined],
+    [{ not: 'APPROVED' }, undefined],
+  ])('answers 400 (not a database error) to the filter %j / %j', async (status, category) => {
+    const { promise, prisma } = list(status, category);
+    await expect(promise).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.policy.findMany).not.toHaveBeenCalled();
   });
 });
 

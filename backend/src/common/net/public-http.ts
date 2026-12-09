@@ -21,7 +21,8 @@ const allowPrivate = () => process.env.NODE_ENV === 'development' && process.env
 
 export const isInternalHost = (hostname: string) => {
   if (allowPrivate()) return false;
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  // `localhost.` (a trailing dot) is the same name; so is the address of a literal IPv6 in brackets.
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   return host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')
     || isPrivateAddress(host);
 };

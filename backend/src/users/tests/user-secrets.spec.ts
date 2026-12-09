@@ -16,7 +16,12 @@ const setup = () => {
       findFirst: jest.fn().mockResolvedValue(stored),
       create: jest.fn().mockResolvedValue({ ...stored }),
       update: jest.fn().mockResolvedValue({ ...stored }),
+      count: jest.fn().mockResolvedValue(0),
     },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
+    organization: { findUnique: jest.fn().mockResolvedValue(null) },
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    $transaction: jest.fn(async (work: any): Promise<unknown> => work(prisma)),
   };
   const mail = { sendInvite: jest.fn() };
   return { service: new UsersService(prisma as any, mail as any, {} as any), mail };

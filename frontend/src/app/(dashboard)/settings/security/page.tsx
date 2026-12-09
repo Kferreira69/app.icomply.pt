@@ -16,13 +16,16 @@ export default function SecurityPage() {
   const qc = useQueryClient();
 
   const [showPassword, setShowPassword]   = useState(false);
-  const [twoFAStep, setTwoFAStep]         = useState<'idle' | 'setup' | 'verify' | 'disable'>('idle');
+  const [twoFAStep, setTwoFAStep]         = useState<'idle' | 'setup' | 'verify' | 'disable' | 'codes'>('idle');
   const [qrCodeUrl, setQrCodeUrl]         = useState<string | null>(null);
   const [otpSecret, setOtpSecret]         = useState<string | null>(null);
   const [totpToken, setTotpToken]         = useState('');
   const [secretCopied, setSecretCopied]   = useState(false);
   const [twoFAMsg, setTwoFAMsg]           = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [msg, setMsg]                     = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  // Shown once: the server keeps only their hashes.
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [codesCopied, setCodesCopied]     = useState(false);
 
   const { register, handleSubmit, reset, watch } = useForm<{
     currentPassword: string; newPassword: string; confirmPassword: string;
@@ -33,6 +36,12 @@ export default function SecurityPage() {
     queryFn: () => authApi.get2FAStatus().then(r => r.data),
   });
   const is2FAEnabled = status2FA?.enabled ?? false;
+  const codesLeft: number = status2FA?.recoveryCodesLeft ?? 0;
+  /** The message of the server (already in the chosen language), or the one of this screen. */
+  const reason = (error: any, fallback: string) => {
+    const message = error?.response?.data?.message;
+    return typeof message === 'string' ? message : fallback;
+  };
 
   const changePwMutation = useMutation({
     mutationFn: ({ currentPassword, newPassword }: any) =>
@@ -42,7 +51,7 @@ export default function SecurityPage() {
       reset();
       setTimeout(() => setMsg(null), 4000);
     },
-    onError: () => setMsg({ type: 'error', text: t('changeError') }),
+    onError: (e: any) => setMsg({ type: 'error', text: reason(e, t('changeError')) }),
   });
 
   const setup2FAMutation = useMutation({
@@ -52,16 +61,28 @@ export default function SecurityPage() {
 
   // The server says why a code was refused (wrong, already used, too many tries), in the chosen language.
   const showCodeError = (err: any) => {
-    const reason = [401, 429].includes(err?.response?.status) ? err.response.data?.message : undefined;
-    setTwoFAMsg({ type: 'error', text: reason || t('invalidCode') });
+    const known = [400, 401, 429].includes(err?.response?.status);
+    setTwoFAMsg({ type: 'error', text: known ? reason(err, t('invalidCode')) : t('invalidCode') });
   };
 
   const verify2FAMutation = useMutation({
     mutationFn: (token: string) => authApi.verify2FA(token),
-    onSuccess: () => {
+    onSuccess: (res: any) => {
       setTwoFAStep('idle'); setTwoFAMsg({ type: 'success', text: t('enabledMessage') });
+      setRecoveryCodes(res.data?.recoveryCodes ?? null);
+      setQrCodeUrl(null); setOtpSecret(null);
       qc.invalidateQueries({ queryKey: ['2fa-status'] }); setTotpToken('');
       setTimeout(() => setTwoFAMsg(null), 4000);
+    },
+    onError: showCodeError,
+  });
+
+  const newCodesMutation = useMutation({
+    mutationFn: (token: string) => authApi.regenerateRecoveryCodes(token),
+    onSuccess: (res: any) => {
+      setTwoFAStep('idle'); setTwoFAMsg(null); setTotpToken('');
+      setRecoveryCodes(res.data.recoveryCodes);
+      qc.invalidateQueries({ queryKey: ['2fa-status'] });
     },
     onError: showCodeError,
   });
@@ -70,6 +91,7 @@ export default function SecurityPage() {
     mutationFn: (token: string) => authApi.disable2FA(token),
     onSuccess: () => {
       setTwoFAStep('idle'); setTwoFAMsg({ type: 'success', text: t('disabledMessage') });
+      setRecoveryCodes(null);
       qc.invalidateQueries({ queryKey: ['2fa-status'] }); setTotpToken('');
       setTimeout(() => setTwoFAMsg(null), 4000);
     },
@@ -80,6 +102,10 @@ export default function SecurityPage() {
     if (data.newPassword !== data.confirmPassword) return;
     changePwMutation.mutate(data);
   });
+
+  const copyCodes = () => {
+    if (recoveryCodes) { navigator.clipboard.writeText(recoveryCodes.join('\n')); setCodesCopied(true); setTimeout(() => setCodesCopied(false), 2000); }
+  };
 
   const copySecret = () => {
     if (otpSecret) { navigator.clipboard.writeText(otpSecret); setSecretCopied(true); setTimeout(() => setSecretCopied(false), 2000); }
@@ -134,6 +160,8 @@ export default function SecurityPage() {
             </div>
           )}
 
+          <p className="text-xs text-gray-500">{t('otherSessionsEnd')}</p>
+
           <button type="submit" disabled={changePwMutation.isPending}
             className="w-full flex items-center justify-center gap-2 bg-primary text-white py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
             {changePwMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
@@ -167,6 +195,31 @@ export default function SecurityPage() {
             twoFAMsg.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700')}>
             {twoFAMsg.type === 'success' ? <CheckCircle className="w-4 h-4 flex-shrink-0" /> : <AlertCircle className="w-4 h-4 flex-shrink-0" />}
             {twoFAMsg.text}
+          </div>
+        )}
+
+        {recoveryCodes && (
+          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
+            <div>
+              <p className="text-sm font-semibold text-amber-900">{t('recoveryTitle')}</p>
+              <p className="text-xs text-amber-800 mt-1">{t('recoveryOnce')}</p>
+            </div>
+            <ul className="grid grid-cols-2 gap-2">
+              {recoveryCodes.map((code) => (
+                <li key={code} className="bg-white border border-amber-100 rounded px-2 py-1.5 text-center font-mono text-sm text-gray-800">{code}</li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={copyCodes}
+                className="flex items-center gap-2 text-sm border border-amber-300 bg-white text-amber-900 px-3 py-2 rounded-lg hover:bg-amber-100">
+                {codesCopied ? <CheckCircle className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
+                {t('recoveryCopy')}
+              </button>
+              <button type="button" onClick={() => setRecoveryCodes(null)}
+                className="text-sm bg-primary text-white px-3 py-2 rounded-lg hover:bg-primary/90">
+                {t('recoveryKept')}
+              </button>
+            </div>
           </div>
         )}
 
@@ -233,11 +286,47 @@ export default function SecurityPage() {
               <ShieldCheck className="w-5 h-5 text-green-600 flex-shrink-0" />
               <p className="text-sm text-green-700">{t('enabledInfo')}</p>
             </div>
-            <button onClick={() => { setTwoFAStep('disable'); setTotpToken(''); }}
-              className="flex items-center gap-2 text-sm text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 px-4 py-2 rounded-lg transition-colors">
-              <ShieldOff className="w-4 h-4" />
-              {t('disableButton')}
-            </button>
+            <p className={cn('text-sm', codesLeft <= 3 ? 'text-amber-700' : 'text-gray-600')}>
+              {t('recoveryLeft', { count: codesLeft })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => { setTwoFAStep('codes'); setTotpToken(''); setTwoFAMsg(null); }}
+                className="flex items-center gap-2 text-sm text-gray-700 border border-gray-200 hover:border-gray-300 px-4 py-2 rounded-lg transition-colors">
+                <Key className="w-4 h-4" />
+                {t('recoveryNew')}
+              </button>
+              <button onClick={() => { setTwoFAStep('disable'); setTotpToken(''); setTwoFAMsg(null); }}
+                className="flex items-center gap-2 text-sm text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 px-4 py-2 rounded-lg transition-colors">
+                <ShieldOff className="w-4 h-4" />
+                {t('disableButton')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* New recovery codes */}
+        {twoFAStep === 'codes' && (
+          <div className="space-y-4">
+            <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg text-sm text-amber-800">
+              {t('recoveryReplaceWarning')}
+            </div>
+            <p className="text-sm font-medium text-gray-700">{t('confirmCode')}</p>
+            <input type="text" inputMode="numeric" maxLength={6} value={totpToken}
+              onChange={e => setTotpToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="123456"
+              className="w-full border border-gray-200 rounded-lg px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+            <div className="flex gap-2">
+              <button onClick={() => { setTwoFAStep('idle'); setTotpToken(''); setTwoFAMsg(null); }}
+                className="flex-1 py-2.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
+                {t('cancel')}
+              </button>
+              <button onClick={() => newCodesMutation.mutate(totpToken)}
+                disabled={totpToken.length !== 6 || newCodesMutation.isPending}
+                className="flex-1 flex items-center justify-center gap-2 bg-primary text-white py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
+                {newCodesMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Key className="w-4 h-4" />}
+                {t('recoveryNew')}
+              </button>
+            </div>
           </div>
         )}
 
@@ -247,18 +336,18 @@ export default function SecurityPage() {
             <div className="p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-700">
               {t('disableWarning')}
             </div>
-            <p className="text-sm font-medium text-gray-700">{t('confirmCode')}</p>
-            <input type="text" inputMode="numeric" maxLength={6} value={totpToken}
-              onChange={e => setTotpToken(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            <p className="text-sm font-medium text-gray-700">{t('confirmCodeOrRecovery')}</p>
+            <input type="text" autoComplete="one-time-code" maxLength={20} value={totpToken}
+              onChange={e => setTotpToken(e.target.value.toUpperCase())}
               placeholder="123456"
-              className="w-full border border-gray-200 rounded-lg px-4 py-3 text-center text-2xl font-mono tracking-[0.5em] focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
+              className="w-full border border-gray-200 rounded-lg px-4 py-3 text-center text-xl font-mono tracking-widest focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none" />
             <div className="flex gap-2">
               <button onClick={() => { setTwoFAStep('idle'); setTotpToken(''); }}
                 className="flex-1 py-2.5 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50">
                 {t('cancel')}
               </button>
-              <button onClick={() => disable2FAMutation.mutate(totpToken)}
-                disabled={totpToken.length !== 6 || disable2FAMutation.isPending}
+              <button onClick={() => disable2FAMutation.mutate(totpToken.replace(/\s/g, ''))}
+                disabled={totpToken.replace(/\s/g, '').length < 6 || disable2FAMutation.isPending}
                 className="flex-1 flex items-center justify-center gap-2 bg-red-600 text-white py-2.5 rounded-lg text-sm font-medium hover:bg-red-700 disabled:opacity-50">
                 {disable2FAMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldOff className="w-4 h-4" />}
                 {t('confirmDisable')}
@@ -283,9 +372,9 @@ export default function SecurityPage() {
           {[
             { label: t('sessionExpiry'),     value: t('eightHours'),   color: 'bg-gray-100 text-gray-600'    },
             { label: t('hashAlgorithm'),     value: 'Argon2id',    color: 'bg-green-100 text-green-700'  },
-            { label: t('sessionTokens'),     value: 'JWT RS256',   color: 'bg-blue-100 text-blue-700'    },
+            { label: t('sessionTokens'),     value: 'JWT HS256',   color: 'bg-blue-100 text-blue-700'    },
             { label: t('minPasswordLength'), value: t('eightChars'),   color: 'bg-gray-100 text-gray-600'  },
-            { label: t('throttle'),          value: t('fiveAttempts'), color: 'bg-amber-100 text-amber-700' },
+            { label: t('throttle'),          value: t('attemptPause'), color: 'bg-amber-100 text-amber-700' },
           ].map(({ label, value, color }) => (
             <div key={label} className="flex items-center justify-between py-2.5">
               <span>{label}</span>

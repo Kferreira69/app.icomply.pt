@@ -40,11 +40,12 @@ async function getAzureAccessToken(config: AzureAdConfig): Promise<string | null
 export async function fetchAzureAdAuditLogs(config: AzureAdConfig): Promise<EvidenceItem[]> {
   const token = await getAzureAccessToken(config);
   if (!token) {
-    return [];
+    throw new Error('Azure AD recusou as credenciais. Verifique o tenant, o client ID e o segredo da aplicação.');
   }
 
+  let response: Response;
   try {
-    const response = await fetch(
+    response = await fetch(
       'https://graph.microsoft.com/v1.0/auditLogs/directoryAudits?$top=50',
       {
         headers: {
@@ -53,22 +54,22 @@ export async function fetchAzureAdAuditLogs(config: AzureAdConfig): Promise<Evid
         },
       },
     );
-
-    if (!response.ok) {
-      return [];
-    }
-
-    const data = await response.json();
-    const logs: any[] = data.value ?? [];
-
-    return logs.map((log): EvidenceItem => ({
-      title: `Azure AD Audit: ${log.activityDisplayName ?? 'unknown'}`,
-      description: `Operation: ${log.operationType ?? 'unknown'} | Initiated by: ${log.initiatedBy?.user?.userPrincipalName ?? log.initiatedBy?.app?.displayName ?? 'unknown'} | Result: ${log.result ?? 'unknown'}`,
-      source: `azure-ad:${config.tenantId}`,
-      collectedAt: log.activityDateTime ? new Date(log.activityDateTime) : new Date(),
-      metadata: log,
-    }));
   } catch {
-    return [];
+    throw new Error('Azure AD: não foi possível contactar o serviço');
   }
+
+  if (!response.ok) {
+    throw new Error(`Azure AD recusou o pedido (${response.status}). A aplicação precisa da permissão AuditLog.Read.All.`);
+  }
+
+  const data = await response.json().catch(() => ({}));
+  const logs: any[] = Array.isArray(data?.value) ? data.value : [];
+
+  return logs.map((log): EvidenceItem => ({
+    title: `Azure AD Audit: ${log.activityDisplayName ?? 'unknown'}`,
+    description: `Operation: ${log.operationType ?? 'unknown'} | Initiated by: ${log.initiatedBy?.user?.userPrincipalName ?? log.initiatedBy?.app?.displayName ?? 'unknown'} | Result: ${log.result ?? 'unknown'}`,
+    source: `azure-ad:${config.tenantId}`,
+    collectedAt: log.activityDateTime ? new Date(log.activityDateTime) : new Date(),
+    metadata: log,
+  }));
 }

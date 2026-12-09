@@ -143,39 +143,42 @@ export class WhistleblowService {
 
   private async createReport(organizationId: string, { data, persons }: ReturnType<WhistleblowService['parseReport']>) {
     const { isAnonymous } = data;
-    const referenceCode = generateReferenceCode();
     const secureToken = generateSecureToken();
 
     const now = new Date();
     const ackDeadline = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);   // +7 days
     const resolutionDeadline = new Date(now.getTime() + 91 * 24 * 60 * 60 * 1000); // +3 months
 
-    const report = await this.prisma.whistleblowReport.create({
-      data: {
-        ...data,
-        organizationId,
-        referenceCode,
-        secureToken,
-        ackDeadline,
-        resolutionDeadline,
-      },
-    });
-
-    // Create initial timeline entry
-    await this.prisma.whistleblowTimeline.create({
-      data: {
-        reportId: report.id,
-        event: WhistleblowTimelineEvent.SUBMITTED,
-        description: `Denúncia submetida. Referência: ${referenceCode}. Canal: ${isAnonymous ? 'Anónimo' : 'Identificado'}.`,
-        actorRole: 'REPORTER',
-      },
-    });
-
-    // Add accused/witness persons if provided
-    if (persons.length) {
-      await this.prisma.whistleblowPerson.createMany({
-        data: persons.map(p => ({ ...p, reportId: report.id })),
-      });
+    // One write for the report, its first timeline entry and the persons: either all of it exists or none, so a
+    // failure half way never leaves a report the reporter was not given the reference of. The reference is random:
+    // on the (very rare) clash with another one a new one is drawn.
+    let referenceCode = '';
+    for (let attempt = 1; ; attempt++) {
+      referenceCode = generateReferenceCode();
+      try {
+        await this.prisma.whistleblowReport.create({
+          data: {
+            ...data,
+            organizationId,
+            referenceCode,
+            secureToken,
+            ackDeadline,
+            resolutionDeadline,
+            timeline: {
+              create: {
+                event: WhistleblowTimelineEvent.SUBMITTED,
+                description: `Denúncia submetida. Referência: ${referenceCode}. Canal: ${isAnonymous ? 'Anónimo' : 'Identificado'}.`,
+                actorRole: 'REPORTER',
+              },
+            },
+            ...(persons.length && { persons: { createMany: { data: persons } } }),
+          },
+        });
+        break;
+      } catch (e: any) {
+        if (e?.code === 'P2002' && attempt < 3) continue;
+        throw e;
+      }
     }
 
     return {
@@ -311,10 +314,10 @@ export class WhistleblowService {
       const assignee = text(dto.assignedToId, 100);
       if (assignee) await this.assertOrgUser(organizationId, assignee, 'Responsável');
       data.assignedToId = assignee;
-      data.assignedAt = new Date();
+      data.assignedAt = assignee ? new Date() : null;
       timelineEntries.push({
         event: WhistleblowTimelineEvent.ASSIGNED,
-        description: `Denúncia atribuída a responsável.`,
+        description: assignee ? 'Denúncia atribuída a responsável.' : 'Atribuição removida.',
         actorId: userId,
         actorRole: 'MANAGER',
       });
@@ -349,21 +352,16 @@ export class WhistleblowService {
       if (reason) data.extensionReason = reason;
     }
 
-    // The page reads the report again after saving.
-    const updated = await this.prisma.whistleblowReport.update({
+    // The change and its timeline entries (immutable) are one write: a status never changes without its trace.
+    return this.prisma.whistleblowReport.update({
       where: { id },
-      data,
+      data: {
+        ...data,
+        ...(timelineEntries.length && { timeline: { createMany: { data: timelineEntries } } }),
+      },
+      // The page reads the report again after saving.
       select: { id: true, status: true },
     });
-
-    // Add timeline entries (immutable)
-    if (timelineEntries.length) {
-      await this.prisma.whistleblowTimeline.createMany({
-        data: timelineEntries.map(e => ({ ...e, reportId: id })),
-      });
-    }
-
-    return updated;
   }
 
   // ── Management: Add Internal Note ────────────────────────────
@@ -483,7 +481,9 @@ export class WhistleblowService {
 
   // ── MENAC Annual Report ───────────────────────────────────────
 
-  async getMenacReport(organizationId: string, year: number) {
+  async getMenacReport(organizationId: string, yearParam: unknown) {
+    // Comes from the query string: `year=abc` is a 400, not an invalid date reaching the database.
+    const year = intBetween(yearParam, 2000, 2100, 'Ano');
     const start = new Date(`${year}-01-01T00:00:00Z`);
     const end = new Date(`${year + 1}-01-01T00:00:00Z`);
 
@@ -584,9 +584,7 @@ export class WhistleblowService {
         where: { id, organizationId },
       });
       if (!existing) throw new NotFoundException('Código de conduta não encontrado.');
-      return this.prisma.codeOfConduct.update({
-        where: { id },
-        data: {
+      const changes = {
           title: dto?.title !== undefined ? required(dto.title, 'Título', 300) : undefined,
           content: dto?.content !== undefined ? required(dto.content, 'Conteúdo', 200000) : undefined,
           version: text(dto?.version, 50) ?? undefined,
@@ -594,31 +592,40 @@ export class WhistleblowService {
           reviewDate: date(dto?.reviewDate, 'Data de revisão') ?? undefined,
           publishedAt: bool(dto?.publish, 'publish') ? new Date() : undefined,
           isActive: bool(dto?.isActive, 'isActive'),
-        },
-      });
+      };
+      // One active version at a time: making this one active ends the others, in the same step.
+      if (changes.isActive) {
+        const [, updated] = await this.prisma.$transaction([
+          this.prisma.codeOfConduct.updateMany({ where: { organizationId, isActive: true, id: { not: id } }, data: { isActive: false } }),
+          this.prisma.codeOfConduct.update({ where: { id }, data: changes }),
+        ]);
+        return updated;
+      }
+      return this.prisma.codeOfConduct.update({ where: { id }, data: changes });
     }
     const title = required(dto?.title, 'Título', 300);
     const content = required(dto?.content, 'Conteúdo', 200000);
-    const isActive = bool(dto?.isActive, 'isActive');
-    // Deactivate previous active versions
-    if (isActive) {
-      await this.prisma.codeOfConduct.updateMany({
-        where: { organizationId, isActive: true },
-        data: { isActive: false },
-      });
-    }
-    return this.prisma.codeOfConduct.create({
+    // A new version is active unless it is said otherwise (the column defaults to it): the previous active versions
+    // stop being it, in the same step as the new one is written.
+    const isActive = bool(dto?.isActive, 'isActive') ?? true;
+    const created = this.prisma.codeOfConduct.create({
       data: {
         organizationId,
         title,
         content,
         version: text(dto?.version, 50) ?? '1.0',
         requiresAck: bool(dto?.requiresAck, 'requiresAck') ?? true,
-        isActive: isActive ?? true,
+        isActive,
         reviewDate: date(dto?.reviewDate, 'Data de revisão') ?? undefined,
         publishedAt: bool(dto?.publish, 'publish') ? new Date() : undefined,
       },
     });
+    if (!isActive) return created;
+    const [, version] = await this.prisma.$transaction([
+      this.prisma.codeOfConduct.updateMany({ where: { organizationId, isActive: true }, data: { isActive: false } }),
+      created,
+    ]);
+    return version;
   }
 
   async acknowledgeCodeOfConduct(organizationId: string, conductId: string, userId: string, ipAddress?: string) {
@@ -757,7 +764,8 @@ export class WhistleblowService {
       },
       update: {
         attended,
-        completedAt: attended ? new Date() : undefined,
+        // Not attended any more: the completion date goes with it.
+        completedAt: attended ? new Date() : null,
         score,
         certificateUrl,
       },

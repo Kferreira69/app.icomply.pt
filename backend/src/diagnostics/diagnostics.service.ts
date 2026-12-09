@@ -1,13 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { SubmitAnswersDto } from './dto/submit-answers.dto';
+import { text } from '../common/utils/input';
+
+const MAX_ANSWERS = 500;
+const MAX_ANSWER_JSON = 10_000;
 
 @Injectable()
 export class DiagnosticsService {
   constructor(private prisma: PrismaService) {}
 
   // ── Get all active diagnostic questions ─────────────────────
-  async getQuestions(category?: string, frameworkCodes?: string[]) {
+  async getQuestions(category?: unknown, frameworkCodes?: string[]) {
+    // ?category[not]=x would reach the database as a filter, not as a name
+    const categoryName = typeof category === 'string' && category ? category : undefined;
     // Build the framework filter: if codes are provided, only return questions
     // that are either unlinked to a framework OR linked to one of the selected codes.
     const frameworkFilter =
@@ -23,7 +29,7 @@ export class DiagnosticsService {
     return this.prisma.diagnosticQuestion.findMany({
       where: {
         isActive: true,
-        ...(category && { category }),
+        ...(categoryName && { category: categoryName }),
         ...frameworkFilter,
       },
       orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
@@ -32,7 +38,10 @@ export class DiagnosticsService {
   }
 
   // ── Start a new diagnostic run ───────────────────────────────
-  async startRun(organizationId: string, sector?: string, country?: string) {
+  async startRun(organizationId: string, sector?: unknown, country?: unknown) {
+    // The body is typed inline, so the pipe does not look at it
+    const sectorName = text(sector, 100) ?? undefined;
+    const countryName = text(country, 100) ?? undefined;
     // If there's already an IN_PROGRESS run, resume it instead of creating a duplicate
     const existingRun = await this.prisma.diagnosticRun.findFirst({
       where: { organizationId, status: 'IN_PROGRESS' },
@@ -43,8 +52,8 @@ export class DiagnosticsService {
     return this.prisma.diagnosticRun.create({
       data: {
         organizationId,
-        sector,
-        country,
+        sector: sectorName,
+        country: countryName,
         status: 'IN_PROGRESS',
       },
     });
@@ -57,14 +66,7 @@ export class DiagnosticsService {
     });
     if (!run) throw new NotFoundException('Diagnostic run not found');
 
-    // Upsert each answer
-    for (const answer of dto.answers) {
-      await this.prisma.diagnosticAnswer.upsert({
-        where: { runId_questionId: { runId, questionId: answer.questionId } },
-        create: { runId, questionId: answer.questionId, value: answer.value },
-        update: { value: answer.value },
-      });
-    }
+    await this.saveAnswers(runId, dto.answers);
 
     // If finalising, compute recommendations
     if (dto.complete) {
@@ -85,6 +87,33 @@ export class DiagnosticsService {
       where: { id: runId },
       include: { answers: { include: { question: true } } },
     });
+  }
+
+  /** Checks the answers before anything is written: a wrong one is a 400, and the others are not half saved. */
+  private async saveAnswers(runId: string, answers: SubmitAnswersDto['answers']) {
+    if (answers.length > MAX_ANSWERS) throw new BadRequestException(`No máximo ${MAX_ANSWERS} respostas por pedido`);
+    const byQuestion = new Map<string, unknown>();
+    for (const answer of answers) {
+      if (!answer.questionId || answer.value === undefined || answer.value === null) {
+        throw new BadRequestException('Cada resposta precisa de pergunta e valor');
+      }
+      if (JSON.stringify(answer.value).length > MAX_ANSWER_JSON) throw new BadRequestException('Resposta demasiado longa');
+      byQuestion.set(answer.questionId, answer.value);
+    }
+    const known = await this.prisma.diagnosticQuestion.findMany({
+      where: { id: { in: [...byQuestion.keys()] } },
+      select: { id: true },
+    });
+    if (known.length !== byQuestion.size) throw new BadRequestException('Há respostas a perguntas que não existem');
+    await this.prisma.$transaction(
+      [...byQuestion].map(([questionId, value]) =>
+        this.prisma.diagnosticAnswer.upsert({
+          where: { runId_questionId: { runId, questionId } },
+          create: { runId, questionId, value: value as any },
+          update: { value: value as any },
+        }),
+      ),
+    );
   }
 
   // ── Retrieve a run with answers ──────────────────────────────

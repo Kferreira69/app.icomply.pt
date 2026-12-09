@@ -8,6 +8,7 @@ import { HelpButton } from '@/components/help/HelpButton';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { aiGovernanceApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { signaturesApi } from '@/lib/signatures-api';
 import Link from 'next/link';
 import {
@@ -172,9 +173,11 @@ function QuickForm({ onCancel, onSubmit, ready, busy, error, children }: {
 function RisksTab() {
   const t = useTranslations('aiGovernance');
   const tCommon = useTranslations('common');
+  const canWrite = usePermissions().can('aiGovernance', 2);
   const { data: risks, isLoading } = useQuery({
     queryKey: ['ai-risks'],
-    queryFn: () => aiGovernanceApi.listRisks().then(r => r.data),
+    // the API pages its lists (20 by default): the register has to show every risk
+    queryFn: () => aiGovernanceApi.listRisks({ limit: 500 }).then(r => r.data),
   });
 
   const qc = useQueryClient();
@@ -213,10 +216,12 @@ function RisksTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('riskRegisterTitle')}</h3>
           <p className="text-sm text-gray-500">{t('riskRegisterDesc')}</p>
         </div>
-        <button type="button" onClick={() => { create.reset(); setForm({ title: '', description: '', category: 'OTHER', likelihood: 3, impact: 3, aiSystemId: '' }); }}
-          className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('newRisk')}
-        </button>
+        {canWrite && (
+          <button type="button" onClick={() => { create.reset(); setForm({ title: '', description: '', category: 'OTHER', likelihood: 3, impact: 3, aiSystemId: '' }); }}
+            className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('newRisk')}
+          </button>
+        )}
       </div>
 
       {form && (
@@ -297,6 +302,7 @@ function RisksTab() {
 
 function Iso42001Tab() {
   const t = useTranslations('aiGovernance');
+  const canWrite = usePermissions().can('aiGovernance', 2);
   const qc = useQueryClient();
   const { data: controls, isLoading } = useQuery({
     queryKey: ['ai-42001'],
@@ -315,7 +321,8 @@ function Iso42001Tab() {
   const previous = (controls || []).filter((c: any) => c.retiredAt);
   const clauses = [...new Set<string>(current.map((c: any) => String(c.clause)))];
   const implemented = current.filter((c: any) => c.status === 'IMPLEMENTED').length;
-  const total = current.filter((c: any) => c.applicable).length;
+  // a control marked "not applicable" is not owed: it stays out of the total, as in the dashboard
+  const total = current.filter((c: any) => c.applicable && c.status !== 'NOT_APPLICABLE').length;
 
   return (
     <div className="space-y-4">
@@ -364,6 +371,7 @@ function Iso42001Tab() {
                       <select
                         value={ctrl.status}
                         onChange={e => updateMutation.mutate({ id: ctrl.id, data: { status: e.target.value } })}
+                        disabled={!canWrite}
                         className={cn(
                           'border rounded-lg px-2 py-1 text-xs font-medium',
                           STATUS_COLORS[ctrl.status],
@@ -406,6 +414,7 @@ function AssessmentsTab() {
   const locale = useLocale();
   const t = useTranslations('aiGovernance');
   const tCommon = useTranslations('common');
+  const canWrite = usePermissions().can('aiGovernance', 2);
   const qc = useQueryClient();
   const systems = useSystemOptions();
   const [form, setForm] = useState<any>(null);
@@ -432,10 +441,12 @@ function AssessmentsTab() {
           <p className="text-sm text-gray-500">{t('aiiaDesc')}</p>
           <Link href="/fria" className="text-sm text-blue-700 hover:underline">{t('friaLink')}</Link>
         </div>
-        <button type="button" onClick={() => { create.reset(); setForm({ title: '', scope: '', aiSystemId: '' }); }}
-          className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('newAssessment')}
-        </button>
+        {canWrite && (
+          <button type="button" onClick={() => { create.reset(); setForm({ title: '', scope: '', aiSystemId: '' }); }}
+            className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('newAssessment')}
+          </button>
+        )}
       </div>
 
       {form && (

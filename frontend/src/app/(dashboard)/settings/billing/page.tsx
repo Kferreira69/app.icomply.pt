@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { licensingApi } from '@/lib/api';
+import { licensingApi, usersApi } from '@/lib/api';
 import {
   Loader2, Check, Mail, FileText, CreditCard, Package,
   ExternalLink, Users, HardDrive, Brain,
@@ -86,6 +86,12 @@ export default function BillingPage() {
     queryFn: () => licensingApi.myBillingPreview().then(r => r.data),
   });
 
+  // The limit that applies (the number kept in the licence is not it for every plan).
+  const { data: seats } = useQuery({
+    queryKey: ['user-seats'],
+    queryFn: () => usersApi.seats().then(r => r.data),
+    retry: false,
+  });
   const { data: payment } = useQuery({
     queryKey: ['my-payment'],
     queryFn: () => licensingApi.myPayment().then(r => r.data),
@@ -161,7 +167,12 @@ export default function BillingPage() {
 
         <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-white/75">
           <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />{isAnnual && license.commitmentYears ? t('commitment', { cycle: t('cycleAnnual'), years: license.commitmentYears }) : t(isAnnual ? 'cycleAnnual' : 'cycleMonthly')}</span>
-          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" />{t('users', { count: license.maxUsers })}</span>
+          {seats && (
+            <span className="flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5" />
+              {seats.limit === null ? t('usersUnlimited') : t('users', { count: seats.limit })}
+            </span>
+          )}
           {/* i18n-ignore */}
           <span className="flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" />{license.maxStorageGb ?? 5} GB</span>
           <span className="flex items-center gap-1.5"><Brain className="w-3.5 h-3.5" />{t('aiCredits', { count: license.maxAiCredits ?? 100 })}</span>

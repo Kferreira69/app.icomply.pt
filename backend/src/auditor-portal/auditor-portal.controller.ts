@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Res } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, UseGuards, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { sendAttachment } from '../common/storage/attachment';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -39,8 +39,31 @@ export class AuditorPortalController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('audits', 2)
   @Delete('sessions/:id')
-  deactivate(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {
-    return this.svc.deactivateSession(id, orgId);
+  deactivate(@Param('id') id: string, @CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.svc.deactivateSession(id, orgId, userId);
+  }
+
+  @ApiBearerAuth('JWT')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('audits', 2)
+  @Post('sessions/:id/link/rotate')
+  @ApiOperation({ summary: 'Give the access a new link; the previous one stops working' })
+  rotateLink(@Param('id') id: string, @CurrentUser('organizationId') orgId: string, @CurrentUser('id') userId: string) {
+    return this.svc.rotateLink(id, orgId, userId);
+  }
+
+  @ApiBearerAuth('JWT')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('audits', 2)
+  @Patch('sessions/:id/link')
+  @ApiOperation({ summary: 'Switch the access off or on, and move its end of validity' })
+  setLink(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: any,
+  ) {
+    return this.svc.setLink(id, orgId, userId, dto);
   }
 
   @ApiBearerAuth('JWT')
@@ -57,7 +80,7 @@ export class AuditorPortalController {
   @RequireModule('audits', 2)
   @Put('requests/:id/respond')
   respond(@Param('id') id: string, @CurrentUser('organizationId') orgId: string, @Body() body: { response: string }) {
-    return this.svc.respondToRequest(id, orgId, body.response);
+    return this.svc.respondToRequest(id, orgId, body?.response);
   }
 
   // ── Public (token-based, no auth) ─────────────────────────────

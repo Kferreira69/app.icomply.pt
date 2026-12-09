@@ -7,6 +7,7 @@ import { auditorPortalApi } from '@/lib/api';
 import { Shield, FileText, Loader2, AlertCircle, CheckCircle, MessageSquare, Download, Search, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import { saveBlobResponse } from '@/lib/download';
+import { LinkUnavailable } from '@/components/public-links/LinkUnavailable';
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 
@@ -19,6 +20,7 @@ export default function AuditorPortalPage() {
   const [data, setData]         = useState<any>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false); // the link does not open
   const [activeTab, setActiveTab] = useState<'evidence' | 'controls' | 'findings' | 'policies' | 'requests'>('evidence');
   const [search, setSearch]     = useState('');
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -28,7 +30,8 @@ export default function AuditorPortalPage() {
   useEffect(() => {
     auditorPortalApi.getPortal(params.token)
       .then((d: any) => {
-        if (d?.statusCode >= 400 || d?.error) setError(d.message || t('invalidAccess'));
+        if (d?.statusCode === 404) setUnavailable(true);
+        else if (d?.statusCode >= 400 || d?.error) setError(d.message || t('invalidAccess'));
         else setData(d);
         setLoading(false);
       })
@@ -39,7 +42,7 @@ export default function AuditorPortalPage() {
     if (!requestForm.subject) return;
     const sent: any = await auditorPortalApi.createRequest(params.token, requestForm);
     // the link expired or was revoked while the page was open
-    if (sent?.statusCode === 403) { setError(sent.message || t('invalidAccess')); return; }
+    if (sent?.statusCode === 404) { setUnavailable(true); return; }
     setShowRequestForm(false);
     setRequestForm({ subject: '', message: '', type: 'CLARIFICATION' });
     // Refresh
@@ -57,6 +60,7 @@ export default function AuditorPortalPage() {
   };
 
   if (loading) return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+  if (unavailable) return <LinkUnavailable />;
   if (error) return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow p-10 max-w-md text-center">

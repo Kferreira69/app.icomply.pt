@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
 import { ClipboardCheck, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import { gdprApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Button } from '@/components/ui/button';
 import { DpiaAssessmentModal } from './DpiaAssessmentModal';
 import { DPIA_STATUSES, DPIA_STATUS_STYLES, LEVEL_STYLES, Risk, residualLevel } from './dpia-shared';
@@ -82,6 +83,7 @@ export function DpiaTab() {
   const td = useTranslations('dpia');
   const locale = useLocale();
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('gdpr', 2);
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [assessing, setAssessing] = useState<string | null>(null);
@@ -116,6 +118,7 @@ export function DpiaTab() {
   const removeMutation = useMutation({
     mutationFn: (id: string) => gdprApi.dpias.remove(id),
     onSuccess: invalidate,
+    onError: (e: any) => alert(e?.response?.data?.message?.toString() ?? td('actionError')),
   });
 
   return (
@@ -124,9 +127,11 @@ export function DpiaTab() {
       <div className="space-y-4">
         <div className="flex justify-between items-center gap-3">
           <p className="text-sm text-gray-500">{t('dpiaDescription')}</p>
-          <Button onClick={() => open(() => setShowCreate(true))} className="gap-2" size="sm">
-            <Plus className="w-4 h-4" /> {t('addDpia')}
-          </Button>
+          {canWrite && (
+            <Button onClick={() => open(() => setShowCreate(true))} className="gap-2" size="sm">
+              <Plus className="w-4 h-4" /> {t('addDpia')}
+            </Button>
+          )}
         </div>
 
         {isLoading ? (
@@ -171,11 +176,15 @@ export function DpiaTab() {
                       <td className="px-4 py-3 whitespace-nowrap text-right">
                         <button type="button" onClick={() => setAssessing(d.id)} aria-label={td('guided')} title={td('guided')}
                           className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-blue-600"><ClipboardCheck className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => open(() => setEditing(d))} aria-label={t('editDpia')} title={t('editDpia')}
-                          className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700"><Pencil className="w-4 h-4" /></button>
-                        <button type="button" onClick={() => { if (confirm(t('deleteDpiaConfirm'))) removeMutation.mutate(d.id); }}
-                          aria-label={td('delete')} title={td('delete')}
-                          className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+                        {canWrite && (
+                          <>
+                            <button type="button" onClick={() => open(() => setEditing(d))} aria-label={t('editDpia')} title={t('editDpia')}
+                              className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700"><Pencil className="w-4 h-4" /></button>
+                            <button type="button" onClick={() => { if (confirm(t('deleteDpiaConfirm'))) removeMutation.mutate(d.id); }}
+                              aria-label={td('delete')} title={td('delete')}
+                              className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   );

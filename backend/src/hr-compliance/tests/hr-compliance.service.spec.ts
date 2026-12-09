@@ -5,6 +5,7 @@ const ORG = 'org-1';
 
 const model = () => ({
   findFirst: jest.fn().mockResolvedValue(null),
+  findUnique: jest.fn().mockResolvedValue(null),
   findMany: jest.fn().mockResolvedValue([]),
   create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'new', ...data })),
   update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'x', ...data })),

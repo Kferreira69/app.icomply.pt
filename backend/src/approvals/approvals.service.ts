@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { date, intBetween, oneOf, required, text } from '../common/utils/input';
+import { date, intBetween, oneOf, required, text, textList } from '../common/utils/input';
 import { organizationPeople } from '../common/utils/people';
 import { ApprovalEntityType, ApprovalDecision, ApprovalStatus } from '../generated/prisma/client';
 
@@ -27,8 +27,11 @@ export class ApprovalsService {
       dueDate?: string;
     },
   ) {
-    const { approverIds, threshold } = data;
-    if (!approverIds?.length) throw new BadRequestException('Pelo menos 1 aprovador é obrigatório');
+    const { threshold } = data;
+    // a text has a length too, and a list with repeated ids would be refused below as "invalid approvers"
+    if (!Array.isArray(data.approverIds) || !data.approverIds.length) throw new BadRequestException('Pelo menos 1 aprovador é obrigatório');
+    const approverIds = [...new Set(textList(data.approverIds, 'Aprovadores', 100, 100))];
+    if (!approverIds.length) throw new BadRequestException('Pelo menos 1 aprovador é obrigatório');
 
     // Validate all approvers belong to org
     const users = await this.prisma.user.findMany({
@@ -61,6 +64,7 @@ export class ApprovalsService {
 
   /** Get all approval requests for an entity */
   async getForEntity(entityType: ApprovalEntityType, entityId: string, organizationId: string) {
+    oneOf(entityType, Object.values(ApprovalEntityType), 'Tipo');
     return this.prisma.approvalRequest.findMany({
       where: { entityType, entityId, organizationId },
       include: this.fullInclude(),
@@ -83,6 +87,7 @@ export class ApprovalsService {
 
   /** Get all approvals for the org (manager view) */
   async getAll(organizationId: string, status?: ApprovalStatus) {
+    if (status) oneOf(status, Object.values(ApprovalStatus), 'Estado');
     return this.prisma.approvalRequest.findMany({
       where: { organizationId, ...(status ? { status } : {}) },
       include: this.fullInclude(),
@@ -98,6 +103,7 @@ export class ApprovalsService {
     decision: ApprovalDecision,
     comment?: string,
   ) {
+    oneOf(decision, Object.values(ApprovalDecision), 'Decisão');
     const request = await this.prisma.approvalRequest.findFirst({
       where: { id: requestId, organizationId },
       include: { votes: true },
@@ -109,21 +115,24 @@ export class ApprovalsService {
     if (!vote) throw new ForbiddenException('Não és aprovador deste pedido');
     if (vote.decision) throw new BadRequestException('Já votaste neste pedido');
 
-    // Update the vote
-    await this.prisma.approvalVote.update({
-      where: { id: vote.id },
-      data: { decision, comment, votedAt: new Date() },
+    // Update the vote. Only a vote still without decision is written: two requests of the same approver at once
+    // would otherwise both count.
+    const written = await this.prisma.approvalVote.updateMany({
+      where: { id: vote.id, decision: null },
+      data: { decision, comment: text(comment), votedAt: new Date() },
     });
+    if (written.count === 0) throw new BadRequestException('Já votaste neste pedido');
 
     // Recount to see if request is now resolved
     const updatedVotes = await this.prisma.approvalVote.findMany({ where: { approvalRequestId: requestId } });
     const approvedCount = updatedVotes.filter(v => v.decision === 'APPROVED').length;
-    const rejectedCount = updatedVotes.filter(v => v.decision === 'REJECTED').length;
-    const totalVoters = updatedVotes.length;
+    const pendingCount = updatedVotes.filter(v => !v.decision).length;
 
     let newStatus: ApprovalStatus | null = null;
     if (approvedCount >= request.threshold) newStatus = 'APPROVED';
-    else if (rejectedCount > totalVoters - request.threshold) newStatus = 'REJECTED';
+    // The minimum can no longer be reached: the ones still to vote, even all approving, are too few. An abstention
+    // counts for neither side, so it must not keep the request open forever.
+    else if (approvedCount + pendingCount < request.threshold) newStatus = 'REJECTED';
 
     if (newStatus) {
       await this.prisma.approvalRequest.update({

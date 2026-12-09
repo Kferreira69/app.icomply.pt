@@ -11,10 +11,10 @@ export class LoginDto {
   @MinLength(8)
   password: string;
 
-  @ApiPropertyOptional({ description: 'Code of the authenticator app, for accounts with 2FA' })
+  @ApiPropertyOptional({ description: 'Code of the authenticator app (or a recovery code), for accounts with 2FA' })
   @IsOptional()
   @IsString()
-  @MaxLength(10)
+  @MaxLength(20)
   totpCode?: string;
 
   @ApiPropertyOptional({ description: '"Remember me": the session lasts 30 days' })

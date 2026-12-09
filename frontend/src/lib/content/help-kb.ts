@@ -85,8 +85,8 @@ export const KB_CATEGORIES = [
         body: 'Sim. O iComply aceita importação via Excel (.xlsx) para Tarefas, Riscos e Controlos. Vai a Definições → Importar dados e descarrega o template correspondente. Preenche com os teus dados e faz upload. O sistema processa de forma assíncrona e envia notificação quando termina.',
       },
       {
-        title: 'Como usar o menu novo e o assistente lateral',
-        body: 'No fundo do menu lateral, carrega em "Experimentar o menu novo". O menu passa a ter uma barra de áreas (cada governação tem a sua) e um painel com as páginas; passa o rato noutra área para a espreitar. Voltas ao anterior com "Menu clássico", no fundo do painel. Com o menu novo tens o assistente à direita (Ctrl+J): sugere perguntas conforme a página e tem atalhos começados por /. Para ler melhor, arrasta a margem esquerda do assistente ou usa o botão de alargar. Só responde com texto, não altera dados.',
+        title: 'Como navegar no menu e usar o assistente lateral',
+        body: 'À esquerda tens a barra de áreas (cada governação tem a sua) e, ao lado, o painel com as páginas da área escolhida; passa o rato noutra área para a espreitar. Carrega na estrela de uma página para a guardar nos Favoritos (a estrela da barra) e usa o botão dos cursores, no fundo da barra, para esconder ou reordenar áreas. O botão de painel, no topo do painel, recolhe-o ou fixa-o, e o menu lembra a tua escolha. Para ir direto a uma página, usa a pesquisa (Ctrl+K). O assistente está à direita (Ctrl+J): sugere perguntas conforme a página e tem atalhos começados por /. Para ler melhor, arrasta a margem esquerda do assistente ou usa o botão de alargar. Só responde com texto, não altera dados.',
       },
       {
         title: 'Aceitar o DPA e ler avisos legais',
@@ -446,7 +446,7 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como ativar a autenticação de dois fatores (2FA)',
-        body: 'Cada pessoa liga a sua em Configurações → Segurança, com uma aplicação autenticadora (Google Authenticator, Authy, 1Password). A partir daí o início de sessão pede o código de 6 dígitos. Se alguém perder a aplicação, um administrador repõe em Configurações → Utilizadores → Repor 2FA.',
+        body: 'Cada pessoa ativa o 2FA em Configurações → Segurança: carrega em ativar, lê o código QR com uma aplicação de autenticação (Google Authenticator, Authy, 1Password) e confirma com o código de 6 dígitos. São mostrados 10 códigos de recuperação, uma única vez: guarda-os fora do telemóvel. Cada código serve uma só vez. Quem já tinha o 2FA ativo pode gerar os códigos no mesmo ecrã.',
       },
       {
         title: 'Como personalizar o Trust Center público',
@@ -455,6 +455,18 @@ export const KB_CATEGORIES = [
       {
         title: 'Como ver os logs de auditoria (Audit Trail)',
         body: 'Em Definições → Logs de Auditoria, vês o histórico completo de ações: login, criação/edição/eliminação de riscos, aprovação de políticas, download de relatórios. Cada entrada inclui utilizador, timestamp, endereço IP e user-agent. Podes filtrar por utilizador, tipo de ação ou período. Os logs são imutáveis e retidos por 12 meses.',
+      },
+      {
+        title: 'Fiquei sem acesso: como recuperar a conta',
+        body: 'Esqueceste a palavra-passe: no ecrã de entrada, usa a opção de recuperar a palavra-passe. Sem o telemóvel: entra com um código de recuperação. Em alternativa, um administrador pode, em Configurações → Utilizadores, enviar-te um link para definires uma palavra-passe nova (válido 24 horas) ou repor o 2FA. Se nenhum administrador conseguir entrar, contacta o suporte. Recomendamos pelo menos dois administradores por organização.',
+      },
+      {
+        title: 'Como criar e ativar uma automação',
+        body: 'Em Ferramentas → Motor de Automações, cria uma regra com um gatilho, condições e ações, e carrega em «Guardar e ativar». As regras ativas são verificadas automaticamente. Ao ativar, os registos que já cumprem as condições ficam de fora, salvo se os quiseres incluir. Cada regra atua uma vez por registo e o histórico mostra tudo o que foi feito. As regras criadas antes aparecem como «Por ativar».',
+      },
+      {
+        title: 'Como gerir as ligações públicas',
+        body: 'Nos formulários de recolha, nos questionários de fornecedores e nos acessos de auditor, quem os gere pode copiar a ligação, gerar uma nova (a anterior deixa de funcionar), desativar, reativar e definir a validade. Quem só consulta não vê a ligação.',
       },
     ],
   },

@@ -62,7 +62,7 @@ export class TranslationsController {
   @RequireModule('translations', 2)
   async translate(@Body() body: { text: string; targetLang: string }, @Request() req: any) {
     await this.translationsService.assertAdmin(req.user?.id);
-    const translated = await this.translationsService.translateOne(body.text, body.targetLang);
+    const translated = await this.translationsService.translateOne(body?.text, body?.targetLang);
     return { translated };
   }
 
@@ -76,7 +76,7 @@ export class TranslationsController {
   ) {
     await this.translationsService.assertAdmin(req.user?.id);
     const results = await this.translationsService.translate(
-      body.texts, body.targetLang, body.sourceLang,
+      body?.texts, body?.targetLang, body?.sourceLang,
     );
     return { results };
   }

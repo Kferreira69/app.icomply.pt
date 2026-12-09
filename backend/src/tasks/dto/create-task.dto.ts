@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsUUID, IsDateString, IsNumber, IsArray } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsUUID, IsDateString, IsNumber, IsArray, IsNotEmpty, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TaskStatus, TaskPriority } from '../../generated/prisma/client';
@@ -11,7 +11,10 @@ const emptyToNull = ({ value }: { value: any }) => (value === '' ? null : value)
 
 export class CreateTaskDto {
   @ApiProperty()
-  @IsUUID()
+  // Not IsUUID: the demonstration project has a readable id. The service checks it belongs to the organisation.
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
   projectId: string;
 
   @ApiProperty()

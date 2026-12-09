@@ -7,6 +7,7 @@ import { intlLocale } from '@/i18n/format';
 import { vendorQuestionnaireApi } from '@/lib/api';
 import { CheckCircle, Loader2, Shield, ChevronRight, ChevronLeft, AlertCircle, Paperclip, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { LinkUnavailable } from '@/components/public-links/LinkUnavailable';
 
 // ─────────────────────────────────────────────────────────────
 
@@ -21,6 +22,7 @@ export default function VendorAssessmentPage() {
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState<string | null>(null); // the form cannot be shown
   const [submitError, setSubmitError] = useState<string | null>(null); // keeps the answers on screen
+  const [unavailable, setUnavailable] = useState(false); // the link does not open
   const [step, setStep]           = useState(0); // 0 = intro, 1..N = sections, N+1 = done
   const [answers, setAnswers]     = useState<Record<string, Record<string, string>>>({});
   const [meta, setMeta]           = useState({ vendorName: '', vendorContact: '' });
@@ -34,7 +36,9 @@ export default function VendorAssessmentPage() {
   useEffect(() => {
     vendorQuestionnaireApi.getPublic(params.token)
       .then((data: any) => {
-        if (data?.statusCode >= 400) {
+        if (data?.statusCode === 404) {
+          setUnavailable(true);
+        } else if (data?.statusCode >= 400) {
           setError(data.message || t('notAvailable'));
         } else {
           setForm(data);
@@ -89,6 +93,7 @@ export default function VendorAssessmentPage() {
         vendorContact: meta.vendorContact,
       });
       if (result.success) { setScore(result.score); setSubmitted(true); }
+      else if (result.statusCode === 404) setUnavailable(true);
       else setSubmitError(result.message || t('submitError'));
     } catch { setSubmitError(t('submitFailed')); }
     finally { setSubmitting(false); }
@@ -99,6 +104,8 @@ export default function VendorAssessmentPage() {
       <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
     </div>
   );
+
+  if (unavailable) return <LinkUnavailable />;
 
   if (error) return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">

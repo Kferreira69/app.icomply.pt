@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, oneOf, required, text, textList } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
+import { createWithReference } from '../common/utils/reference';
 
 export const REG_CHANGE_STATUSES = [
   'DETECTED', 'UNDER_ANALYSIS', 'IMPACT_ASSESSED', 'IMPLEMENTATION_PLANNED', 'IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE',
@@ -18,45 +20,47 @@ export class RegulatoryChangeService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getDashboard(organizationId: string) {
-    const [changes, calendarItems] = await Promise.all([
-      (this.prisma as any).regulatoryChange.findMany({
+    const db = this.prisma as any;
+    const [recent, byStatusRows, criticalChanges, calendarItems] = await Promise.all([
+      // only the latest are listed; every total below counts all of the organisation's changes
+      db.regulatoryChange.findMany({
         where: { organizationId },
         orderBy: { createdAt: 'desc' },
-        take: 50,
+        take: 10,
       }),
-      (this.prisma as any).complianceCalendarItem.findMany({
+      db.regulatoryChange.groupBy({ by: ['status'], where: { organizationId }, _count: { _all: true } }),
+      db.regulatoryChange.count({ where: { organizationId, impact: { in: ['HIGH', 'CRITICAL'] } } }),
+      db.complianceCalendarItem.findMany({
         where: { organizationId },
         orderBy: { eventDate: 'asc' },
       }),
     ]);
 
+    const byStatus: Record<string, number> = {};
+    for (const row of byStatusRows) byStatus[row.status] = row._count._all;
+    const totalChanges = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
+    const closedChanges = ['IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE'].reduce((sum, st) => sum + (byStatus[st] ?? 0), 0);
+
+    // A deadline dated today is still ahead until the day is over; done or cancelled ones are neither upcoming nor late.
     const now = new Date();
-    const upcoming30 = calendarItems.filter((i: any) => {
+    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const pending = calendarItems.filter((i: any) => i.status !== 'COMPLETED' && i.status !== 'CANCELLED');
+    const upcoming30 = pending.filter((i: any) => {
       const d = new Date(i.eventDate);
-      return d >= now && d <= new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      return d >= today && d <= new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     });
-
-    const overdue = calendarItems.filter((i: any) =>
-      new Date(i.eventDate) < now && i.status !== 'COMPLETED' && i.status !== 'CANCELLED'
-    );
-
-    const byStatus = changes.reduce((acc: any, c: any) => {
-      acc[c.status] = (acc[c.status] || 0) + 1;
-      return acc;
-    }, {});
-
-    const critical = changes.filter((c: any) => c.impact === 'CRITICAL' || c.impact === 'HIGH');
+    const overdue = pending.filter((i: any) => new Date(i.eventDate) < today);
 
     return {
       summary: {
-        totalChanges: changes.length,
-        openChanges: changes.filter((c: any) => !['IMPLEMENTED', 'VERIFIED', 'NOT_APPLICABLE'].includes(c.status)).length,
+        totalChanges,
+        openChanges: totalChanges - closedChanges,
         upcomingDeadlines: upcoming30.length,
         overdueItems: overdue.length,
-        criticalChanges: critical.length,
+        criticalChanges,
       },
       byStatus,
-      recentChanges: changes.slice(0, 10),
+      recentChanges: recent,
       upcomingCalendar: upcoming30.slice(0, 10),
       overdueCalendar: overdue.slice(0, 5),
     };
@@ -65,8 +69,10 @@ export class RegulatoryChangeService {
   // Regulatory Changes
   async listChanges(organizationId: string, status?: string, impact?: string) {
     const where: any = { organizationId };
-    if (status) where.status = status;
-    if (impact) where.impact = impact;
+    const wantedStatus = queryEnum(status, REG_CHANGE_STATUSES, 'Estado');
+    const wantedImpact = queryEnum(impact, REG_CHANGE_IMPACTS, 'Impacto');
+    if (wantedStatus) where.status = wantedStatus;
+    if (wantedImpact) where.impact = wantedImpact;
     return (this.prisma as any).regulatoryChange.findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 
@@ -98,19 +104,35 @@ export class RegulatoryChangeService {
   }
 
   async createChange(organizationId: string, userId: string, dto: any) {
-    const referenceId = 'REG-' + Date.now().toString().slice(-6);
     const fields = await this.changeFields(organizationId, dto, true);
-    return (this.prisma as any).regulatoryChange.create({
-      data: { responsibleId: userId, ...fields, organizationId, referenceId },
-    });
+    return createWithReference<any>(
+      'REG',
+      async (ref) => !!(await (this.prisma as any).regulatoryChange.findFirst({ where: { organizationId, referenceId: ref }, select: { id: true } })),
+      (referenceId) => (this.prisma as any).regulatoryChange.create({
+        data: { responsibleId: userId, ...fields, organizationId, referenceId },
+      }),
+    );
   }
 
   async updateChange(organizationId: string, id: string, dto: any) {
     const change = await (this.prisma as any).regulatoryChange.findFirst({ where: { id, organizationId } });
     if (!change) throw new NotFoundException('Regulatory change not found');
     const data = await this.changeFields(organizationId, dto, false);
-    if (data.status === 'IMPLEMENTED' && !change.implementedAt) data.implementedAt = new Date();
-    if (data.status === 'VERIFIED' && !change.verifiedAt) data.verifiedAt = new Date();
+    // The dates follow the status: a verified change was also implemented, and one taken back loses the dates of
+    // the stages it is no longer in.
+    if (data.status) {
+      const implemented = data.status === 'IMPLEMENTED' || data.status === 'VERIFIED';
+      if (implemented) {
+        if (!change.implementedAt) data.implementedAt = new Date();
+      } else if (change.implementedAt) {
+        data.implementedAt = null;
+      }
+      if (data.status === 'VERIFIED') {
+        if (!change.verifiedAt) data.verifiedAt = new Date();
+      } else if (change.verifiedAt) {
+        data.verifiedAt = null;
+      }
+    }
     return (this.prisma as any).regulatoryChange.update({ where: { id }, data });
   }
 
@@ -174,7 +196,11 @@ export class RegulatoryChangeService {
     const item = await (this.prisma as any).complianceCalendarItem.findFirst({ where: { id, organizationId } });
     if (!item) throw new NotFoundException('Calendar item not found');
     const data = await this.calendarFields(organizationId, dto, false);
-    if (data.status === 'COMPLETED' && !item.completedAt) data.completedAt = new Date();
+    if (data.status === 'COMPLETED') {
+      if (!item.completedAt) data.completedAt = new Date();
+    } else if (data.status && item.completedAt) {
+      data.completedAt = null;
+    }
     return (this.prisma as any).complianceCalendarItem.update({ where: { id }, data });
   }
 

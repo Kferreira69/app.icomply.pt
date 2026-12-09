@@ -12,6 +12,7 @@ import {
   TrendingUp, BarChart2,
 } from 'lucide-react';
 import { cn, instantOf } from '@/lib/utils';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // ── Status colors only (labels via t()) ───────────────────────
 
@@ -462,6 +463,8 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
 }) {
   const t = useTranslations('denuncias');
   const intl = intlLocale(useLocale());
+  // Reading the reports is open to more people than handling them: the server refuses their changes.
+  const canWrite = usePermissions().can('denuncias', 2);
 
   return (
     <div>
@@ -589,7 +592,7 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
         </div>
 
         {/* Actions panel */}
-        <div className="space-y-4">
+        {canWrite && <div className="space-y-4">
           {/* Status update */}
           <div className="bg-white border rounded-xl p-5">
             <h3 className="font-semibold text-gray-900 mb-3">{t('updateStatus')}</h3>
@@ -618,7 +621,7 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
 
           {/* Internal note */}
           <NotePanel reportId={selectedId} onAdded={onNoteAdded} />
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -1138,6 +1141,7 @@ function StatsTab({ dash, statsData, previousStatsData, currentYear }: {
 function ConductTab() {
   const t = useTranslations('denuncias');
   const intl = intlLocale(useLocale());
+  const canWrite = usePermissions().can('denuncias', 2);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ title: '', content: '', version: '1.0', requiresAck: true });
   const qc = useQueryClient();
@@ -1165,12 +1169,14 @@ function ConductTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-gray-900">{t('conductTitle')}</h2>
-        <button
-          onClick={() => setCreating(true)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
-        >
-          {t('newVersion')}
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => setCreating(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+          >
+            {t('newVersion')}
+          </button>
+        )}
       </div>
 
       {creating && (
@@ -1256,6 +1262,7 @@ function ConductTab() {
 function TrainingTab() {
   const t = useTranslations('denuncias');
   const intl = intlLocale(useLocale());
+  const canWrite = usePermissions().can('denuncias', 2);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({
     title: '', description: '', trainingDate: '', durationMinutes: 60,
@@ -1286,12 +1293,14 @@ function TrainingTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-gray-900">{t('trainingPlan')}</h2>
-        <button
-          onClick={() => setCreating(true)}
-          className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
-        >
-          {t('newTraining')}
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => setCreating(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
+          >
+            {t('newTraining')}
+          </button>
+        )}
       </div>
 
       {creating && (
@@ -1413,10 +1422,12 @@ function TrainingTab() {
                       {a.user?.firstName} {a.user?.lastName}
                     </span>
                     <button
+                      disabled={!canWrite}
                       onClick={() => markAttMutation.mutate({
                         trainingId: tr.id, userId: a.userId, attended: !a.attended,
                       })}
                       className={cn(
+                        !canWrite && 'cursor-default',
                         'text-xs px-3 py-1 rounded-full transition-colors',
                         a.attended
                           ? 'bg-green-100 text-green-700 hover:bg-green-200'

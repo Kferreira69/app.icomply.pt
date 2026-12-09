@@ -1,7 +1,9 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { TasksService } from '../tasks.service';
 import { UpdateTaskDto } from '../dto/update-task.dto';
+import { CreateTaskDto } from '../dto/create-task.dto';
+import { validate } from 'class-validator';
 import { onDomainEvent } from '../../common/events/domain-events';
 
 const ORG = 'org-1';
@@ -115,7 +117,8 @@ describe('TasksService input handling', () => {
       const { service, prisma } = make();
       await service.bulkUpdateStatus(['a', 'b'], 'DONE', ORG);
       const call = prisma.task.updateMany.mock.calls[0][0];
-      expect(call.where).toEqual({ id: { in: ['a', 'b'] }, project: { organizationId: ORG } });
+      // a task that is already done is left alone, so it keeps the date it was completed on
+      expect(call.where).toEqual({ id: { in: ['a', 'b'] }, project: { organizationId: ORG }, status: { not: 'DONE' } });
       expect(call.data.status).toBe('DONE');
       expect(call.data.completedAt).toBeInstanceOf(Date);
 
@@ -195,5 +198,135 @@ describe('TasksService assignment', () => {
     expect(body({ assigneeId: null }).assigneeId).toBeNull();
     expect(body({ assigneeId: '' }).assigneeId).toBeNull();
     expect(body({ title: 't' }).assigneeId).toBeUndefined();
+  });
+});
+
+describe('TasksService — query string, paging, robustness', () => {
+  const lastWhere = (prisma: any) => prisma.task.findMany.mock.calls[0][0];
+
+  it('only plain strings and known values become filters (?status[not]=DONE is a 400, never a Prisma operator)', async () => {
+    const { service, prisma } = make();
+    prisma.task.count = jest.fn().mockResolvedValue(0);
+    await expect(service.findAll(ORG, { in: ['a'] } as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.findAll(ORG, undefined, ['a', 'b'] as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.findAll(ORG, undefined, undefined, { not: 'DONE' } as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.findAll(ORG, undefined, undefined, 'NOPE' as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.findAll(ORG, undefined, undefined, undefined, 'URGENT' as any)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.findAll(ORG, undefined, undefined, undefined, undefined, false, 1, 50, { contains: 'x' } as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.task.findMany).not.toHaveBeenCalled();
+    await service.findAll(ORG, 'p1', 'u1', 'TODO', 'HIGH', false, 1, 50, ' ISO ');
+    expect(lastWhere(prisma).where).toEqual({
+      project: { organizationId: ORG }, projectId: 'p1', assigneeId: 'u1', status: 'TODO', priority: 'HIGH',
+      title: { contains: 'ISO', mode: 'insensitive' },
+    });
+  });
+
+  it('page 0, a negative page, a huge limit or NaN never reach Prisma as a negative skip / unbounded take', async () => {
+    const { service, prisma } = make();
+    prisma.task.count = jest.fn().mockResolvedValue(0);
+    const r = await service.findAll(ORG, undefined, undefined, undefined, undefined, false, 0, 1_000_000);
+    expect(lastWhere(prisma)).toMatchObject({ skip: 0, take: 200 });
+    expect(r).toMatchObject({ page: 1, limit: 200 });
+    await service.findAll(ORG, undefined, undefined, undefined, undefined, false, -5, NaN);
+    expect(prisma.task.findMany.mock.calls[1][0]).toMatchObject({ skip: 0, take: 50 });
+    await service.findAll(ORG, undefined, undefined, undefined, undefined, false, 3, 10);
+    expect(prisma.task.findMany.mock.calls[2][0]).toMatchObject({ skip: 20, take: 10 });
+  });
+
+  it('overdue keeps only open tasks, even when a finished status is asked for', async () => {
+    const { service, prisma } = make();
+    prisma.task.count = jest.fn().mockResolvedValue(0);
+    await service.findAll(ORG, undefined, undefined, 'DONE', undefined, true);
+    expect(lastWhere(prisma).where.status).toEqual({ notIn: ['DONE', 'CANCELLED'] });
+    await service.findAll(ORG, undefined, undefined, 'TODO', undefined, true);
+    expect(prisma.task.findMany.mock.calls[1][0].where.status).toBe('TODO');
+  });
+
+  it('saving a task that is already done keeps its completion date', async () => {
+    const { service, prisma } = make();
+    const done = new Date('2026-01-10T00:00:00Z');
+    prisma.task.findFirst.mockResolvedValue({ id: 't1', status: 'DONE', completedAt: done });
+    await service.update('t1', ORG, { status: 'DONE', title: 'x' } as any, 'me');
+    expect(prisma.task.update.mock.calls[0][0].data.completedAt).toBe(done);
+  });
+
+  it('bulk assignment has to say who (null / empty = nobody): a request that forgets the field unassigns nothing', async () => {
+    const { service, prisma } = make();
+    await expect(service.bulkAssign(['t1'], undefined, ORG)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.task.updateMany).not.toHaveBeenCalled();
+    await service.bulkAssign(['t1'], '', ORG);
+    expect(prisma.task.updateMany.mock.calls[0][0].data).toEqual({ assigneeId: null });
+  });
+
+  it('the ids of a bulk request must be strings, and repeated ones count once', async () => {
+    const { service, prisma } = make();
+    await expect(service.bulkUpdateStatus([{ a: 1 }] as any, 'DONE', ORG)).rejects.toBeInstanceOf(BadRequestException);
+    await service.bulkUpdateStatus(['a', 'a', 'b'], 'TODO', ORG);
+    expect(prisma.task.updateMany.mock.calls[0][0].where.id).toEqual({ in: ['a', 'b'] });
+  });
+
+  it('refuses negative or absurd hours and an order that does not fit the column', async () => {
+    const { service } = make();
+    await expect(service.update('t1', ORG, { estimatedHours: -1 } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update('t1', ORG, { actualHours: 1e12 } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update('t1', ORG, { sortOrder: 1e12 } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.update('t1', ORG, { sortOrder: 1.5 } as any, 'me')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('a comment has to be text', async () => {
+    const { service, prisma } = make();
+    await expect(service.addComment('t1', ORG, 'me', { x: 1 } as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.taskComment.create).not.toHaveBeenCalled();
+  });
+
+  it('a task whose notification fails is still saved and returned (the request is not an error)', async () => {
+    const { service, notifications } = make();
+    notifications.create.mockRejectedValue(new Error('db down'));
+    await expect(service.create({ projectId: 'p1', title: 't', assigneeId: 'u2' } as any, 'me', ORG)).resolves.toMatchObject({ id: 't-new' });
+  });
+
+  describe('parent task', () => {
+    it('cannot be one of its own descendants (A under B under A would vanish from the Gantt)', async () => {
+      const { service, prisma } = make();
+      // asked parent = b; b's parent = c; c's parent = t1 (the task being edited)
+      const rows: Record<string, any> = { b: { id: 'b', parentId: 'c' }, c: { parentId: 't1' } };
+      prisma.task.findFirst.mockImplementation(async ({ where }: any) => {
+        if (where.project) return where.id === 't1' ? { id: 't1', status: 'TODO' } : rows[where.id] ?? null;
+        return rows[where.id] ?? null;
+      });
+      await expect(service.update('t1', ORG, { parentId: 'b' } as any, 'me')).rejects.toThrow('subtarefas');
+      expect(prisma.task.update).not.toHaveBeenCalled();
+    });
+
+    it('a normal chain is accepted', async () => {
+      const { service, prisma } = make();
+      const rows: Record<string, any> = { b: { id: 'b', parentId: 'c' }, c: { parentId: null } };
+      prisma.task.findFirst.mockImplementation(async ({ where }: any) => (where.id === 't1' ? { id: 't1', status: 'TODO' } : rows[where.id] ?? null));
+      await service.update('t1', ORG, { parentId: 'b' } as any, 'me');
+      expect(prisma.task.update.mock.calls[0][0].data.parentId).toBe('b');
+    });
+  });
+
+  describe('dependencies', () => {
+    it('adding the same dependency twice is a 409, not a 500', async () => {
+      const { service, prisma } = make();
+      prisma.task.findFirst.mockResolvedValue({ id: 'x' });
+      prisma.taskDependency = {
+        findMany: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })),
+      };
+      await expect(service.addDependency('a', 'b', ORG)).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('request body', () => {
+    const errors = async (body: object) => (await validate(Object.assign(new CreateTaskDto(), body))).map(e => e.property);
+
+    it('accepts the id of the demonstration project (not a UUID) and still refuses an empty or absurd one', async () => {
+      expect(await errors({ projectId: 'demo-project-001', title: 't' })).toEqual([]);
+      expect(await errors({ projectId: '', title: 't' })).toContain('projectId');
+      expect(await errors({ projectId: 'x'.repeat(101), title: 't' })).toContain('projectId');
+      expect(await errors({ projectId: 123 as any, title: 't' })).toContain('projectId');
+    });
   });
 });

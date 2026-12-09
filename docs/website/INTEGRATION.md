@@ -22,6 +22,7 @@ A fonte única do catálogo é `backend/src/public-catalog/catalog.data.ts`. **R
   "totals": { "domains": 11, "standardsAvailable": "<n>", "standardsPartial": "<n>", "standardsRoadmap": "<n>" },
   "domains": [
     { "id": "esg", "number": "07", "name": "Governança ESG e Sustentabilidade",
+      "icon": "leaf", "color": "#059669",
       "tagline": "…", "capabilities": ["…"],
       "standards": [
         { "name": "ISO 14001", "status": "available", "note": "…" },
@@ -32,6 +33,7 @@ A fonte única do catálogo é `backend/src/public-catalog/catalog.data.ts`. **R
 ```
 
 - `status`: `available` (existe na aplicação), `partial` (existe em parte — ver `note`), `roadmap` (prometido, ainda não existe).
+- `icon` e `color`: **o ícone e a cor da governança são os do menu da aplicação** (`useNavModel()` em `frontend/src/components/layout/` (hoje `sidebar.tsx`; `nav-model.ts` se o modelo for separado)), guardados em `catalog.data.ts`. `icon` é o nome Lucide em kebab-case (`leaf`, `shield-check`) e `color` o hex do tom 600 do Tailwind usado no menu. Um teste do backend falha se divergirem. Os cartões do site devem usar estes ícones: SVG prontos e instruções em `20261206_icones-governancas.md` e `icones-governancas/` (campos acrescentados, retrocompatíveis).
 - `number: null` = domínio que existe na aplicação mas ainda não tem cartão no site (hoje: *Continuidade e Resiliência*, ISO 22301).
 - O site **não deve** apresentar `roadmap` como disponível; deve usar "em breve" ou omitir.
 - Uso recomendado: renderizar as listas de normas dos cartões/páginas de domínio a partir deste endpoint (com texto estático como alternativa se o pedido falhar).

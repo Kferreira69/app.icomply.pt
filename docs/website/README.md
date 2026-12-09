@@ -11,6 +11,7 @@ Uma pasta com os textos prontos a publicar no website (PT-PT + EN), **um ficheir
 | `assinaturas-politica-de-ia.md` | Aceitação assinada da política de IA (add-on Evidência Assinada), no domínio de Governança de IA. **Não publicar antes de estar em produção** | 2026.12.20 |
 | `PACOTE-COWORK-COMPLETO.md` | **Tudo num só ficheiro** (brief + textos + integração + lacunas) para entregar ao Claude Co-work sem dependências | 1.1.0 |
 | `BRIEF-COWORK.md` | **Brief autónomo para o Claude Co-work**: regras, alterações por página, correções de lacunas (Taxonomia UE, ePrivacy/RGPC, Continuidade/ISO 22301) e lista de verificação | 1.1.0 |
+| `20261206_icones-governancas.md` (+ pasta `icones-governancas/`) | **Ícones das governanças = os do menu da app**: tabela ícone/cor/SVG por governança, o que o site tem hoje e como trocar nos cartões (PT + EN/WPML). Fonte: `catalog.data.ts` (`icon`, `color`) | 2026.12 |
 | `INTEGRATION.md` | Ligação site ↔ aplicação: catálogo público e receção de leads/sugestões (API, CORS, RGPD) | 1.1.0 |
 | `lacunas-site-vs-app.md` | Registo do que o site diz vs o que a aplicação faz (e vice-versa) | 1.1.0 |
 

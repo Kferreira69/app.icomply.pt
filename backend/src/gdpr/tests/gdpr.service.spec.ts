@@ -63,11 +63,11 @@ describe('GdprService', () => {
       await expect(service.getPublicDsarInfo('unknown-slug')).rejects.toThrow(NotFoundException);
     });
 
-    it('should return org info and 6 GDPR right types', async () => {
+    it('should return org info and 7 GDPR right types (including Art. 22)', async () => {
       mockPrisma.organization.findUnique.mockResolvedValue({ id: 'org1', name: 'Test Org', logoUrl: null, country: 'PT' });
       const result = await service.getPublicDsarInfo('test-org');
       expect(result.orgName).toBe('Test Org');
-      expect(result.requestTypes).toHaveLength(6);
+      expect(result.requestTypes).toHaveLength(7);
     });
   });
 

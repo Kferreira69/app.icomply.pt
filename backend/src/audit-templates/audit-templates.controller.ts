@@ -17,7 +17,7 @@ export class AuditTemplatesController {
   @RequireModule('audits', 1)
   findAll(
     @CurrentUser('organizationId') orgId: string,
-    @Query('framework') framework?: string,
+    @Query('framework') framework?: unknown,
   ) {
     return this.svc.findAll(orgId, framework);
   }

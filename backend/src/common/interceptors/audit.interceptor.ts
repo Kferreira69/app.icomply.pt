@@ -15,6 +15,7 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
+import { maskTokenInUrl } from './audit-log.interceptor';
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -94,10 +95,8 @@ export class AuditInterceptor implements NestInterceptor {
     const userId: string | undefined = user?.id;
     const organizationId: string | undefined = user?.organizationId;
 
-    const ipAddress =
-      ((req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim()) ??
-      req.ip ??
-      null;
+    // behind the proxy ('trust proxy'): the raw X-Forwarded-For can be typed by the caller, and this is the audit trail
+    const ipAddress = req.ip ?? null;
     const userAgent = (req.headers['user-agent'] as string) ?? null;
 
     const action = methodToAction(method);
@@ -115,7 +114,7 @@ export class AuditInterceptor implements NestInterceptor {
         userAgent,
         metadata: {
           method,
-          url,
+          url: maskTokenInUrl(url),
         },
       },
     });

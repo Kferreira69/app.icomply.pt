@@ -1,0 +1,53 @@
+# Ícones das governanças: o site passa a usar os do menu da aplicação
+
+**Data:** 2026-12-06 · **Pedido:** «os ícones do site para cada uma das governanças devem ter os mesmos ícones que são usados no novo menu da app.»
+**Estado:** **publicado em 2026-12-07** (página inicial PT e EN), com OK do utilizador. Ver a secção 3.
+
+## 1. Fonte única
+
+Os ícones e as cores das governanças vivem em `backend/src/public-catalog/catalog.data.ts` (campos `icon` e `color` de cada domínio, expostos em `GET /api/v1/public/catalog`) e são **os do menu da aplicação** (`useNavModel()` em `frontend/src/components/layout/` (hoje `sidebar.tsx`; `nav-model.ts` se o modelo for separado), o mesmo que alimenta a coluna estreita do menu de duas colunas).
+
+- `icon`: nome do ícone [Lucide](https://lucide.dev) em kebab-case (`shield-check`). No menu é o componente `lucide-react` equivalente (`ShieldCheck`).
+- `color`: hex do tom 600 do Tailwind que o menu usa (`bg-blue-600` = `#2563eb`). No menu o ícone é **branco sobre um quadrado arredondado dessa cor**.
+- Um teste do backend (`public-catalog.spec.ts`) garante que todos os domínios têm ícone e cor e que são **exatamente** os do menu (lê os ficheiros de `frontend/src/components/layout/`; só é ignorado quando o frontend não está no checkout). Se alguém mudar o ícone no menu, o teste falha até o catálogo ser atualizado, e o site passa a ter o novo ícone.
+- Os SVG abaixo foram copiados de `lucide-react` 1.23.0 (a versão instalada), sem alterações aos traçados. Licença ISC (uso livre, incluindo comercial).
+
+## 2. Tabela: governança, ícone, cor e SVG
+
+Ordem do menu (bloco de governanças) mais Auditoria. Os nomes PT/EN são os dos cartões do site; o nome do menu pode diferir ligeiramente (coluna «Menu»).
+
+| # site | Governança (site PT / EN) | Chave catálogo ↔ menu | Menu (PT / EN) | Ícone Lucide | Cor (menu) | SVG inline (24x24, `stroke="currentColor"`) |
+|---|---|---|---|---|---|---|
+| 01 | Governança de Segurança / Security Governance | `security` ↔ `security` | Governação de Segurança / Security Governance | `shield-check` (ShieldCheck) | `bg-blue-600` = `#2563eb` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>` |
+| 02 | Governança de Privacidade / Privacy Governance | `privacy` ↔ `privacy` | Governação de Privacidade / Privacy Governance | `eye` (Eye) | `bg-purple-600` = `#9333ea` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>` |
+| 03 | Governança de IA / AI Governance | `ai` ↔ `ai` | Governação de IA / AI Governance | `brain` (Brain) | `bg-violet-600` = `#7c3aed` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"/><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.464"/><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.464"/><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"/></svg>` |
+| 04 | Governança de Ética & Integridade / Ethics & Integrity Governance | `ethics` ↔ `ethics` | Ética & Speak-Up / Ethics & Speak-Up | `scale` (Scale) | `bg-orange-600` = `#ea580c` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/></svg>` |
+| 05 | Governança de Pessoas / Workforce Governance | `people` ↔ `workforce` | Governação de Pessoas / Workforce Governance | `briefcase` (Briefcase) | `bg-green-600` = `#16a34a` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg>` |
+| 06 | Governança de Terceiros / Third-Party Governance | `third-parties` ↔ `thirdparty` | Governação de Terceiros / Third-Party Governance | `building-2` (Building2) | `bg-teal-600` = `#0d9488` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/></svg>` |
+| 07 | Governança ESG e Sustentabilidade / ESG Governance & Sustainability | `esg` ↔ `esg` | ESG & Sustentabilidade / ESG & Sustainability | `leaf` (Leaf) | `bg-emerald-600` = `#059669` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>` |
+| 08 | Governança de Qualidade e Operações / Quality & Operations Governance | `quality` ↔ `quality` | Qualidade & Operações / Quality & Operations | `clipboard-list` (ClipboardList) | `bg-cyan-600` = `#0891b2` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>` |
+| 09 | Governança de Auditoria & Garantia de Conformidade / Audit Governance & Compliance Assurance | `audit` ↔ `audit (área, sem bloco de governança)` | Auditoria & Garantia / Audit & Assurance | `shield` (Shield) | `bg-indigo-600` = `#4f46e5` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>` |
+| 10 | Governança de Mudança Regulatória / Regulatory Change Governance | `regulatory-change` ↔ `regulatory` | Mudança Regulatória / Regulatory Change | `calendar-days` (CalendarDays) | `bg-pink-600` = `#db2777` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>` |
+| — | Continuidade e Resiliência (sem cartão no site) / Continuity & Resilience (no card on the site) | `resilience` ↔ `resilience` | Resiliência & Continuidade / Resilience & Continuity | `shield-alert` (ShieldAlert) | `bg-amber-600` = `#d97706` | `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>` |
+
+Notas:
+- **Auditoria (09)** não tem bloco próprio no menu das governanças: no menu é a área «Auditoria» (ícone `Shield`, em `nav-areas.ts`) e, no menu clássico, o domínio «Auditoria & Garantia» (cor `indigo-600`). Usámos esse par ícone + cor.
+- **Continuidade e Resiliência** existe no menu (`ShieldAlert`, âmbar) mas **ainda não tem cartão no site** (`number: null` no catálogo). Os ficheiros ficam prontos para quando o cartão existir; não é preciso criar o cartão agora.
+- O menu mostra **o ícone dentro de um quadrado arredondado colorido**. Por isso, para cada governança há dois ficheiros em `docs/website/icones-governancas/`:
+  - `<chave>.svg`: só o ícone, traço na cor da governança (24x24).
+  - `<chave>-badge.svg`: o ícone branco sobre o quadrado arredondado colorido, **igual ao que se vê no menu** (recomendado para os cartões).
+  Chaves: `security`, `privacy`, `ai`, `ethics`, `people`, `third-parties`, `esg`, `quality`, `audit`, `regulatory-change`, `resilience`.
+
+## 3. O que foi feito no site (2026-12-07)
+
+- Só os **10 cartões da página inicial** (PT, página 58; EN, página 520) são ícones de governança. As formas geométricas nas páginas de domínio, em «Sobre» e em «Documentação» são marcadores de funcionalidades e **ficaram como estavam** (o levantamento de 2026-12-06 dizia, por engano, que repetiam a grelha).
+- Os 10 `-badge.svg` estão na biblioteca de média como `governanca-<chave>.svg` (IDs 4260 a 4269, pela ordem dos cartões).
+- A troca fez-se widget a widget no Elementor (PT) e o EN foi concluído no editor de tradução do WPML (10 segmentos novos: os títulos das imagens).
+- Em Personalizar → CSS adicional foi acrescentada uma regra para os ícones preencherem a caixa de 36 px (os anteriores eram desenhados a 15 px):
+  `.img-345345345 img[src*="/governanca-"] { min-width: 36px !important; max-width: 36px !important; }`
+- Cache purgada pelo fluxo n8n e verificado em PT e EN.
+
+
+## 5. Regra daqui para a frente
+
+Uma governança nova, ou um ícone alterado no menu, implica na mesma alteração: (1) o modelo do menu (`useNavModel()`), (2) `catalog.data.ts` (`icon` e `color`; o teste falha se divergirem), (3) um SVG novo nesta pasta e uma linha nesta tabela, (4) o cartão no site.

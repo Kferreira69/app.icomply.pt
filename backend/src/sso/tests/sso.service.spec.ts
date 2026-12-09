@@ -51,3 +51,20 @@ describe('SsoService.upsertConfig', () => {
     await expect(service.upsertConfig(ORG, { provider: 'SAML', metadata: [1, 2] })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+describe('SsoService domain and answers', () => {
+  it('accepts a bare domain in lower case and refuses a URL, a path or garbage', async () => {
+    const { service, prisma } = make();
+    await service.upsertConfig(ORG, { provider: 'OKTA', domain: ' Empresa.PT. ' });
+    expect(prisma.ssoConfig.upsert.mock.calls[0][0].update.domain).toBe('empresa.pt');
+    for (const domain of ['https://empresa.pt', 'empresa.pt/login', 'localhost', 'a b.pt', '<script>.pt']) {
+      await expect(service.upsertConfig(ORG, { provider: 'OKTA', domain })).rejects.toBeInstanceOf(BadRequestException);
+    }
+  });
+
+  it('does not hand the full client id back when saving, as when reading', async () => {
+    const { service } = make();
+    const saved = await service.upsertConfig(ORG, { provider: 'AZURE_AD', clientId: 'abcd-1234-secret-part' });
+    expect(saved.clientId).toBe('abcd****');
+  });
+});

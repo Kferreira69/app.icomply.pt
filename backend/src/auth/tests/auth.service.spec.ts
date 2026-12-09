@@ -16,6 +16,7 @@ const mockPrisma = {
     create: jest.fn(),
   },
   auditLog: { create: jest.fn() },
+  userRecoveryCode: { count: jest.fn().mockResolvedValue(0) },
 };
 
 const mockJwt = {

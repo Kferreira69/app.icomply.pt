@@ -77,7 +77,7 @@ describe('PoliciesService input handling', () => {
       const { service, prisma } = make();
       await service.update('p1', ORG, { content: 'new text', changeNote: ' revisão ', status: 'ARCHIVED' } as any, 'me');
       expect(prisma.policyVersion.create.mock.calls[0][0].data).toMatchObject({
-        policyId: 'p1', version: '1.1', content: 'new text', changedById: 'me', changeNote: 'revisão',
+        policyId: 'p1', version: '1.1', content: 'new text', changedById: 'me', changeNote: 'revisão (voltou a rascunho: exige nova aprovação)',
       });
       const data = prisma.policy.update.mock.calls[0][0].data;
       // the approval did not cover the new text, so the policy is a draft again

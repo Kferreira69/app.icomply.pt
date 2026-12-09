@@ -20,8 +20,11 @@ const ROLE_HIERARCHY: Record<UserRole, number> = {
 };
 
 /** Routes a SUPPORT agent may call: the support desk plus what the app shell needs to log in and render. */
-const SUPPORT_ALLOWED = /^\/api\/v\d+\/(support-tickets|auth|permissions|notifications|health|users\/me|licensing\/my|feature-flags\/my|organizations\/me|translations)(\/|\?|$)/;
-export const supportMayCall = (url: string) => SUPPORT_ALLOWED.test(url);
+const SUPPORT_ALLOWED = /^\/api\/v\d+\/(support-tickets|auth|permissions|notifications|health|users\/me|licensing\/my|feature-flags\/my|translations)(\/|\?|$)/;
+// The app shell reads the agent's own organisation (name, logo): that one read, not the dashboard and not changes.
+const SUPPORT_READS = /^\/api\/v\d+\/organizations\/my\/?(\?|$)/;
+export const supportMayCall = (url: string, method = 'GET') =>
+  SUPPORT_ALLOWED.test(url) || (method === 'GET' && SUPPORT_READS.test(url));
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -31,7 +34,7 @@ export class RolesGuard implements CanActivate {
     // A support agent has no module access; everything outside the support desk and the app shell is refused,
     // including routes that carry no @RequireModule (those are otherwise open to any authenticated user).
     const req = context.switchToHttp().getRequest();
-    if (req?.user?.role === 'SUPPORT' && !supportMayCall(String(req.originalUrl ?? req.url ?? ''))) {
+    if (req?.user?.role === 'SUPPORT' && !supportMayCall(String(req.originalUrl ?? req.url ?? ''), req.method)) {
       throw new ForbiddenException('Acesso restrito ao suporte');
     }
 

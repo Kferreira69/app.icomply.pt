@@ -16,6 +16,12 @@ interface Props {
     title: string;
     riskLevel?: string;
     inherentScore?: number;
+    treatmentType?: string | null;
+    treatmentPlan?: string | null;
+    treatmentStatus?: string | null;
+    treatmentOwnerName?: string | null;
+    treatmentDueDate?: string | null;
+    targetResidualLevel?: string | null;
   };
   onClose: () => void;
   onSuccess?: () => void;
@@ -42,11 +48,12 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
   const t = useTranslations('risks');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
-  const [type, setType]               = useState<TreatmentType>('MITIGATE');
-  const [description, setDescription] = useState('');
-  const [responsible, setResponsible] = useState('');
-  const [dueDate, setDueDate]         = useState('');
-  const [residualLevel, setResidualLevel] = useState<ResidualLevel | ''>('');
+  // Reviewing a treatment starts from what was recorded, and keeps its progress.
+  const [type, setType]               = useState<TreatmentType>((risk.treatmentType as TreatmentType) || 'MITIGATE');
+  const [description, setDescription] = useState(risk.treatmentPlan ?? '');
+  const [responsible, setResponsible] = useState(risk.treatmentOwnerName ?? '');
+  const [dueDate, setDueDate]         = useState(risk.treatmentDueDate ? risk.treatmentDueDate.split('T')[0] : '');
+  const [residualLevel, setResidualLevel] = useState<ResidualLevel | ''>((risk.targetResidualLevel as ResidualLevel) || '');
   const [errors, setErrors]           = useState<Record<string, string>>({});
 
   const mutation = useMutation({
@@ -57,6 +64,9 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
       onClose();
     },
   });
+  const failure = mutation.isError
+    ? ((mutation.error as any)?.response?.data?.message?.toString() ?? t('saveError'))
+    : null;
 
   function validate(): boolean {
     const e: Record<string, string> = {};
@@ -73,7 +83,7 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
     mutation.mutate({
       treatmentType:   type,
       treatmentPlan:   description.trim() || undefined,
-      treatmentStatus: 'PLANNED',
+      treatmentStatus: risk.treatmentStatus || 'PLANNED',
       treatmentDueDate: dueDate || undefined,
       treatmentOwnerName:  responsible.trim() || undefined,
       targetResidualLevel: residualLevel || undefined,
@@ -189,6 +199,8 @@ export function RiskTreatmentModal({ risk, onClose, onSuccess }: Props) {
               ))}
             </select>
           </div>
+
+          {failure && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{failure}</p>}
 
           {/* Actions */}
           <div className="flex gap-3 pt-2">

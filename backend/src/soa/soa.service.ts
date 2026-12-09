@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { SoaImplementationStatus } from '../generated/prisma/client';
 import { boolStrict, date, oneOf, required, text } from '../common/utils/input';
+import { queryString } from '../common/utils/query';
+import { csvCell } from '../common/utils/csv-cell';
 
 const SOA_STATUSES = ['NOT_STARTED', 'PLANNED', 'PARTIALLY_IMPLEMENTED', 'IMPLEMENTED', 'NOT_APPLICABLE'] as const;
 const MAX_BULK = 200;
@@ -147,7 +149,8 @@ export class SoaService {
 
     const controls = await this.prisma.soaControl.findMany({ where: { organizationId } });
 
-    const applicable = controls.filter(c => c.applicable);
+    // Not applicable is a status too: a control marked as such never counts against the score.
+    const applicable = controls.filter(c => c.applicable && c.status !== 'NOT_APPLICABLE');
     const byStatus = applicable.reduce((acc, c) => {
       acc[c.status] = (acc[c.status] ?? 0) + 1;
       return acc;
@@ -183,12 +186,13 @@ export class SoaService {
 
   // ── Controls ──────────────────────────────────────────────────
 
-  async findAll(organizationId: string, theme?: string) {
+  async findAll(organizationId: string, theme?: unknown) {
+    const wantedTheme = queryString(theme, 'Tema', 100);
     await this.initOrganization(organizationId);
     return this.prisma.soaControl.findMany({
       where: {
         organizationId,
-        ...(theme && { theme }),
+        ...(wantedTheme && { theme: wantedTheme }),
       },
       orderBy: { controlCode: 'asc' },
     });
@@ -210,6 +214,8 @@ export class SoaService {
     if (dto?.implementationNotes !== undefined) data.implementationNotes = text(dto.implementationNotes);
     if (dto?.owner !== undefined) data.owner = text(dto.owner, 200);
     if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    // A control that is not applicable is out of the score: the two columns must say the same.
+    if (data.status === 'NOT_APPLICABLE' && data.applicable === undefined) data.applicable = false;
     return data;
   }
 
@@ -245,10 +251,17 @@ export class SoaService {
       code: required(u?.controlCode, 'Código', 100),
       data: this.controlChanges(u),
     }));
-    const results = await Promise.all(
-      prepared.map(p => this.applyChanges(p.code, organizationId, p.data)),
+    // All or nothing: a code that does not exist must not leave the others half applied.
+    const codes = [...new Set(prepared.map(p => p.code))];
+    const rows = await this.prisma.soaControl.findMany({
+      where: { organizationId, controlCode: { in: codes } },
+      select: { id: true, controlCode: true },
+    });
+    const idOf = new Map(rows.map(r => [r.controlCode, r.id]));
+    if (codes.some(c => !idOf.has(c))) throw new NotFoundException('Control not found');
+    return this.prisma.$transaction(
+      prepared.map(p => this.prisma.soaControl.update({ where: { id: idOf.get(p.code)! }, data: p.data })),
     );
-    return results;
   }
 
   async getStats(organizationId: string) {
@@ -272,8 +285,7 @@ export class SoaService {
       NOT_APPLICABLE:        'Not Applicable',
     };
 
-    const esc = (v: string | null | undefined) =>
-      `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const esc = csvCell; // text typed by people: a leading = + - @ must not be read as a formula
 
     const header = [
       'Control Code', 'Theme', 'Title', 'Description',
@@ -286,7 +298,7 @@ export class SoaService {
       esc(c.theme),
       esc(c.title),
       esc(c.description),
-      esc(c.applicable ? 'Yes' : 'No'),
+      esc(c.applicable && c.status !== 'NOT_APPLICABLE' ? 'Yes' : 'No'),
       esc(STATUS_LABEL[c.status] ?? c.status),
       esc(c.owner),
       esc(c.targetDate ? c.targetDate.toISOString().split('T')[0] : null),

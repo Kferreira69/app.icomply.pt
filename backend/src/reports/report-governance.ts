@@ -296,7 +296,7 @@ export const POLICY_CATEGORY_PT: Record<string, string> = {
   INFORMATION_SECURITY: 'Segurança da informação', DATA_PROTECTION: 'Proteção de dados', BUSINESS_CONTINUITY: 'Continuidade de negócio',
   HUMAN_RESOURCES: 'Recursos humanos', PHYSICAL_SECURITY: 'Segurança física', ACCESS_CONTROL: 'Controlo de acessos',
   INCIDENT_MANAGEMENT: 'Gestão de incidentes', SUPPLIER_MANAGEMENT: 'Gestão de fornecedores', COMPLIANCE: 'Conformidade',
-  OPERATIONAL: 'Operacional', OTHER: 'Outra',
+  OPERATIONAL: 'Operacional', FINANCE: 'Financeira', OTHER: 'Outra',
 };
 
 export async function policyStatus(c: Ctx): Promise<ReportDoc> {
@@ -533,6 +533,7 @@ register({
   'Gestão de fornecedores': ['Supplier management', 'Gestión de proveedores', 'Gestion des fournisseurs'],
   'Conformidade': ['Compliance', 'Cumplimiento', 'Conformité'],
   'Operacional': ['Operational', 'Operativa', 'Opérationnelle'],
+  'Financeira': ['Financial', 'Financiera', 'Financière'],
   'Outra': ['Other', 'Otra', 'Autre'],
   'Políticas em vigor ou em preparação: {n}, das quais {approved} aprovadas.': ['Policies in force or being prepared: {n}, of which {approved} approved.', 'Políticas vigentes o en preparación: {n}, de ellas {approved} aprobadas.', 'Politiques en vigueur ou en préparation : {n}, dont {approved} approuvées.'],
   'Aceitação das políticas aprovadas: {rate}% ({given} de {expected} aceitações esperadas, com {people} utilizadores ativos).': ['Acknowledgement of approved policies: {rate}% ({given} of {expected} expected, with {people} active users).', 'Aceptación de las políticas aprobadas: {rate}% ({given} de {expected} esperadas, con {people} usuarios activos).', 'Acceptation des politiques approuvées : {rate} % ({given} sur {expected} attendues, avec {people} utilisateurs actifs).'],

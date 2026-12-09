@@ -23,3 +23,19 @@ export function chatMessages(input: unknown): ChatInputMessage[] {
     return { role: m.role, content: m.content };
   });
 }
+
+/**
+ * A short value that the server writes into a prompt (norm, type of policy...): text only, no line breaks (so that it
+ * cannot start new instructions) and within a length. `required` false lets it be missing.
+ */
+export function promptField(value: unknown, label: string, max: number, required = true): string {
+  if (value === undefined || value === null || value === '') {
+    if (required) throw new BadRequestException(`${label} é obrigatório`);
+    return '';
+  }
+  if (typeof value !== 'string') throw new BadRequestException(`${label} inválido`);
+  const clean = value.replace(/\s+/g, ' ').trim();
+  if (!clean && required) throw new BadRequestException(`${label} é obrigatório`);
+  if (clean.length > max) throw new BadRequestException(`${label}: no máximo ${max} caracteres`);
+  return clean;
+}

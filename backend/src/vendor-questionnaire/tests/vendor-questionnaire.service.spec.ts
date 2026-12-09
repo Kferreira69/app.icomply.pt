@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { VendorQuestionnaireService, QUESTIONNAIRE_SECTIONS, EVIDENCE_MAX_FILES } from '../vendor-questionnaire.service';
+import { LINK_UNAVAILABLE } from '../../common/security/public-link';
 
 const OPEN = { id: 'q1', vendorId: 'v1', status: 'PENDING', expiresAt: null, createdById: 'u1', vendor: { name: 'ACME', organizationId: 'org-1' } };
 
@@ -54,23 +55,29 @@ describe('VendorQuestionnaireService', () => {
       await service.create('v1', 'org-1', 'u1', { title: ' T ', token: 'chosen', status: 'COMPLETED', vendorId: 'other', sendEmail: false });
       const data = prisma.vendorQuestionnaire.create.mock.calls[0][0].data;
       expect(data).toMatchObject({ vendorId: 'v1', createdById: 'u1', title: 'T' });
-      expect(data).not.toHaveProperty('token');
+      expect(data.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(data).not.toHaveProperty('status');
       expect(data).not.toHaveProperty('sections');
       await expect(service.create('v1', 'org-1', 'u1', { expiresAt: 'garbage' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('refuses a validity that has already passed (it would reach the vendor as expired)', async () => {
+      const { service, prisma } = make();
+      await expect(service.create('v1', 'org-1', 'u1', { expiresAt: '2000-01-01' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.vendorQuestionnaire.create).not.toHaveBeenCalled();
     });
 
     it('says whether the email actually left', async () => {
       const { service, mail } = make();
       await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: true });
       mail.sendVendorQuestionnaire.mockRejectedValue(new Error('smtp down'));
-      await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: false, token: 'tok' });
+      await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: false, token: expect.any(String) });
     });
 
     it('does not claim the email left when there is no mail provider', async () => {
       const { service, mail } = make();
       mail.getMode = () => 'stub';
-      await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: false, token: 'tok' });
+      await expect(service.create('v1', 'org-1', 'u1', {})).resolves.toMatchObject({ emailSent: false, token: expect.any(String) });
       expect(mail.sendVendorQuestionnaire).not.toHaveBeenCalled();
     });
 
@@ -140,7 +147,7 @@ describe('VendorQuestionnaireService', () => {
 
     it('refuses completed, expired or unknown questionnaires, and a second simultaneous submission', async () => {
       await expect(make({ ...OPEN, status: 'COMPLETED' }).service.submit('tok', { responses: [] })).rejects.toBeInstanceOf(BadRequestException);
-      await expect(make({ ...OPEN, expiresAt: new Date(0) }).service.submit('tok', { responses: [] })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(make({ ...OPEN, expiresAt: new Date(0) }).service.submit('tok', { responses: [] })).rejects.toBeInstanceOf(NotFoundException);
       await expect(make(null).service.submit('tok', { responses: [] })).rejects.toBeInstanceOf(NotFoundException);
       const race = make();
       race.prisma.vendorQuestionnaire.updateMany.mockResolvedValue({ count: 0 });
@@ -225,5 +232,67 @@ describe('VendorQuestionnaireService', () => {
       await service.applyScore('q1', 'org-1');
       expect(prisma.vendor.update.mock.calls[0][0].data).toMatchObject({ riskScore: 0, riskLevel: 'CRITICAL' });
     });
+  });
+});
+
+describe('the link sent to the vendor', () => {
+  const withTrail = (questionnaire: any = { ...OPEN, title: 'Q', token: 'old-token' }) => {
+    const t = make(questionnaire);
+    t.prisma.auditLog = { create: jest.fn().mockResolvedValue({}) };
+    t.prisma.$transaction = jest.fn((operations: Promise<unknown>[]) => Promise.all(operations));
+    return t;
+  };
+
+  it('gives the same answer to an unknown, switched off or expired link', async () => {
+    const closed = [
+      make(null),
+      make({ ...OPEN, linkDisabledAt: new Date() }),
+      make({ ...OPEN, expiresAt: new Date(0) }),
+      make({ ...OPEN, vendor: { ...OPEN.vendor, organization: { isActive: false } } }),
+    ];
+    for (const { service, storage } of closed) {
+      for (const call of [
+        () => service.getPublicForm('tok'),
+        () => service.submit('tok', { responses: [] }),
+        () => service.addAttachment('tok', undefined),
+        () => service.removeAttachment('tok', 'f1'),
+      ]) {
+        await expect(call()).rejects.toBeInstanceOf(NotFoundException);
+        await expect(call()).rejects.toThrow(LINK_UNAVAILABLE);
+      }
+      expect(storage.uploadFile).not.toHaveBeenCalled();
+    }
+  });
+
+  it('is replaced, switched off and on and given an end, each written in the trail', async () => {
+    const { service, prisma } = withTrail({ ...OPEN, title: 'Q', token: 'old-token', linkDisabledAt: null });
+    const { token } = await service.rotateLink('q1', 'org-1', 'u1');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await service.setLink('q1', 'org-1', 'u1', { enabled: false });
+    await service.setLink('q1', 'org-1', 'u1', { enabled: true }); // already on: nothing to write
+    const end = new Date(Date.now() + 86_400_000).toISOString();
+    await service.setLink('q1', 'org-1', 'u1', { expiresAt: end });
+    const trail = prisma.auditLog.create.mock.calls.map((c: any) => c[0].data);
+    expect(trail.map((d: any) => d.action)).toEqual(['LINK_ROTATED', 'LINK_DISABLED', 'LINK_EXPIRY_CHANGED']);
+    expect(trail[0]).toMatchObject({ organizationId: 'org-1', userId: 'u1', entity: 'vendor-questionnaires', entityId: 'q1' });
+    expect(JSON.stringify(trail)).not.toContain(token);
+    expect(prisma.vendorQuestionnaire.update.mock.calls[2][0].data).toEqual({ expiresAt: new Date(end), status: 'PENDING' });
+  });
+
+  it('cannot be managed once answered, nor by another organisation, nor with a past end', async () => {
+    const done = withTrail({ ...OPEN, status: 'COMPLETED' });
+    await expect(done.service.rotateLink('q1', 'org-1', 'u1')).rejects.toBeInstanceOf(BadRequestException);
+    const other = withTrail(null);
+    await expect(other.service.setLink('q1', 'org-2', 'u1', { enabled: false })).rejects.toBeInstanceOf(NotFoundException);
+    expect(other.prisma.vendorQuestionnaire.findFirst.mock.calls[0][0].where).toEqual({ id: 'q1', vendor: { organizationId: 'org-2' } });
+    const open = withTrail();
+    await expect(open.service.setLink('q1', 'org-1', 'u1', { expiresAt: '2000-01-01' })).rejects.toBeInstanceOf(BadRequestException);
+    for (const t of [done, other, open]) expect(t.prisma.vendorQuestionnaire.update).not.toHaveBeenCalled();
+  });
+
+  it('is listed only to who can send questionnaires', async () => {
+    const { service } = make({ ...OPEN, token: 'secret-link', responses: [] });
+    expect((await service.list('v1', 'org-1', false))[0].token).toBeUndefined();
+    expect((await service.list('v1', 'org-1', true))[0].token).toBe('secret-link');
   });
 });

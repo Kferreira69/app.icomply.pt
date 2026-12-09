@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { soc2Api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { usePermissions } from '@/hooks/use-permissions';
 import {
   Award, CheckCircle2, XCircle, AlertCircle, Circle, MinusCircle, Pencil, X,
 } from 'lucide-react';
@@ -28,7 +29,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string; 
 // Imports and older records say IMPLEMENTED / VERIFIED for what this page calls "Conforme".
 const asShown = (status: string) => (status === 'IMPLEMENTED' || status === 'VERIFIED' ? 'COMPLIANT' : status);
 
-function EditModal({ criterion, onClose, onSave }: { criterion: any; onClose: () => void; onSave: (d: any) => void }) {
+function EditModal({ criterion, onClose, onSave, error, saving }: { criterion: any; onClose: () => void; onSave: (d: any) => void; error?: string | null; saving?: boolean }) {
   const t = useTranslations('soc2');
   const tCommon = useTranslations('common');
   const [form, setForm] = useState({ status: asShown(criterion.status), evidence: criterion.evidence ?? '', notes: criterion.notes ?? '' });
@@ -59,9 +60,10 @@ function EditModal({ criterion, onClose, onSave }: { criterion: any; onClose: ()
           <div><label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm resize-none" rows={2} value={form.notes} onChange={e => s('notes', e.target.value)} /></div>
         </div>
+        {error && <p role="alert" className="mx-5 mb-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tCommon('cancel')}</Button>
-          <Button size="sm" onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}>{tCommon('save')}</Button>
+          <Button size="sm" disabled={saving} onClick={() => onSave({ status: form.status, evidence: form.evidence || null, notes: form.notes || null })}>{tCommon('save')}</Button>
         </div>
       </div>
     </div>
@@ -72,6 +74,7 @@ export default function Soc2Page() {
   const t = useTranslations('soc2');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('soc2', 2);
   const [editCriterion, setEditCriterion] = useState<any>(null);
 
   const { data: dashboard, isLoading } = useQuery({
@@ -83,6 +86,9 @@ export default function Soc2Page() {
     mutationFn: ({ code, data }: { code: string; data: any }) => soc2Api.updateCriterion(code, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['soc2-dashboard'] }); setEditCriterion(null); },
   });
+  const saveError = updateMut.isError
+    ? ((updateMut.error as any)?.response?.data?.message?.toString() ?? t('saveError'))
+    : null;
 
   const allCriteria = dashboard?.criteria ?? [];
   const byCategory: Record<string, any[]> = {};
@@ -109,7 +115,7 @@ export default function Soc2Page() {
             </div>
             <div className="bg-green-50 rounded-xl p-4">
               <div className="text-xs font-medium text-green-600 uppercase mb-2">{t('compliantPlural')}</div>
-              <div className="text-3xl font-bold text-green-700">{allCriteria.filter((c: any) => asShown(c.status) === 'COMPLIANT').length}</div>
+              <div className="text-3xl font-bold text-green-700">{dashboard.compliant ?? allCriteria.filter((c: any) => asShown(c.status) === 'COMPLIANT').length}</div>
             </div>
             <div className="bg-gray-50 rounded-xl p-4">
               <div className="text-xs font-medium text-gray-600 uppercase mb-2">{t('totalCriteria')}</div>
@@ -121,14 +127,17 @@ export default function Soc2Page() {
           <div className="grid grid-cols-5 gap-3">
             {Object.entries(CATEGORIES).map(([cat, cfg]) => {
               const items = byCategory[cat] || [];
-              const compliant = items.filter((c: any) => asShown(c.status) === 'COMPLIANT').length;
-              const pct = items.length > 0 ? Math.round((compliant / items.length) * 100) : 0;
+              // The server counts what each state is worth (compliant in full, partial by half, N/A left out).
+              const tally = dashboard.categories?.[cat];
+              const compliant = tally?.compliant ?? items.filter((c: any) => asShown(c.status) === 'COMPLIANT').length;
+              const applicable = tally?.applicable ?? items.length;
+              const pct = tally?.score ?? (applicable > 0 ? Math.round((compliant / applicable) * 100) : 0);
               return (
                 <div key={cat} className={`${cfg.bg} rounded-xl p-3 text-center`}>
                   <div className={`text-sm font-bold ${cfg.color}`}>{cat}</div>
                   <div className={`text-xs ${cfg.color} mb-2`}>{t(cfg.label)}</div>
                   <div className={`text-2xl font-bold ${cfg.color}`}>{pct}%</div>
-                  <div className={`text-xs ${cfg.color}`}>{compliant}/{items.length}</div>
+                  <div className={`text-xs ${cfg.color}`}>{compliant}/{applicable}</div>
                 </div>
               );
             })}
@@ -158,9 +167,11 @@ export default function Soc2Page() {
                         <span className={`text-xs px-2 py-1 rounded-full flex items-center gap-1 font-medium flex-shrink-0 ${st.bg} ${st.color}`}>
                           <StatusIcon className="w-3 h-3" />{t(st.label)}
                         </span>
-                        <button onClick={() => setEditCriterion(c)} className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 flex-shrink-0">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
+                        {canWrite && (
+                          <button onClick={() => { updateMut.reset(); setEditCriterion(c); }} className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400 flex-shrink-0" title={tCommon('edit') as string}>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     );
                   })}
@@ -176,6 +187,8 @@ export default function Soc2Page() {
           criterion={editCriterion}
           onClose={() => setEditCriterion(null)}
           onSave={d => updateMut.mutate({ code: editCriterion.criterionCode, data: d })}
+          error={saveError}
+          saving={updateMut.isPending}
         />
       )}
     </div>

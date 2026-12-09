@@ -148,7 +148,7 @@ function AttachmentZone({ attachments, onAdd, onRemove }: {
           id="attachment-input"
           type="file"
           multiple
-          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+          accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.doc,.docx,.odt,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.txt,.log,.zip"
           className="hidden"
           onChange={e => { const f = Array.from(e.target.files || []); if (f.length) onAdd(f); e.target.value = ''; }}
         />
@@ -183,16 +183,28 @@ function AttachmentList({ attachments }: { attachments?: TicketAttachment[] }) {
   );
 }
 
-const uploadAttachments = async (ticketId: string, files: File[], replyId?: string) => {
+// One file refused (type, size) must not lose the request that was already sent: returns the names that did not go.
+const uploadAttachments = async (ticketId: string, files: File[], replyId?: string): Promise<string[]> => {
+  const failed: string[] = [];
   for (const file of files) {
     const formData = new FormData();
     formData.append('file', file);
-    await api.post(
-      `/support-tickets/${ticketId}/attachments${replyId ? `?replyId=${replyId}` : ''}`,
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
-    );
+    try {
+      await api.post(
+        `/support-tickets/${ticketId}/attachments${replyId ? `?replyId=${replyId}` : ''}`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      );
+    } catch {
+      failed.push(file.name);
+    }
   }
+  return failed;
+};
+
+const apiMessage = (e: any): string | null => {
+  const m = e?.response?.data?.message;
+  return (Array.isArray(m) ? m.join('. ') : m) || null;
 };
 
 const handlePaste = (e: React.ClipboardEvent, onAdd: (files: File[]) => void) => {
@@ -218,23 +230,27 @@ function TicketDetailView({
   const [replyBody, setReplyBody] = useState('');
   const [replyAttachments, setReplyAttachments] = useState<File[]>([]);
   const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<TicketDetail>(ticket);
 
   const sendReply = async () => {
     if (!replyBody.trim()) return;
     setSending(true);
+    setError(null);
     try {
       const { data: reply } = await api.post(`/support-tickets/${detail.id}/replies`, {
         body: replyBody,
         isInternal: false,
       });
-      if (replyAttachments.length > 0) {
-        await uploadAttachments(detail.id, replyAttachments, reply.id);
-      }
+      const failed = replyAttachments.length > 0 ? await uploadAttachments(detail.id, replyAttachments, reply.id) : [];
       const { data } = await api.get(`/support-tickets/${detail.id}`);
       setDetail(data);
       setReplyBody('');
       setReplyAttachments([]);
+      if (failed.length > 0) setError(t('attachmentsFailed', { files: failed.join(', ') }));
+    } catch (e: any) {
+      // the text typed stays in the box
+      setError(apiMessage(e) ?? t('sendError'));
     } finally {
       setSending(false);
     }
@@ -334,6 +350,7 @@ function TicketDetailView({
           onAdd={files => setReplyAttachments(prev => [...prev, ...files])}
           onRemove={i => setReplyAttachments(prev => prev.filter((_, idx) => idx !== i))}
         />
+        {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
         <button
           onClick={sendReply}
           disabled={sending || !replyBody.trim()}
@@ -357,6 +374,7 @@ function SupportSection() {
   const [description, setDescription] = useState('');
   const [ticketAttachments, setTicketAttachments] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<{ ticketNumber: string } | null>(null);
   const [tickets, setTickets] = useState<any[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
@@ -366,16 +384,19 @@ function SupportSection() {
   const submitTicket = async () => {
     if (!subject.trim() || !description.trim()) return;
     setSubmitting(true);
+    setError(null);
     try {
       const { data } = await api.post('/support-tickets', { category, priority, subject, description });
       if (data?.id) {
-        if (ticketAttachments.length > 0) {
-          await uploadAttachments(data.id, ticketAttachments);
-        }
+        const failed = ticketAttachments.length > 0 ? await uploadAttachments(data.id, ticketAttachments) : [];
         setSubmitted({ ticketNumber: data.ticketNumber });
         setSubject(''); setDescription(''); setCategory('OTHER'); setPriority('MEDIUM');
         setTicketAttachments([]);
+        if (failed.length > 0) setError(t('attachmentsFailed', { files: failed.join(', ') }));
       }
+    } catch (e: any) {
+      // nothing was sent: what was typed stays in the form
+      setError(apiMessage(e) ?? t('sendError'));
     } finally {
       setSubmitting(false);
     }
@@ -472,8 +493,9 @@ function SupportSection() {
                   })}
                 </p>
               </div>
+              {error && <p role="alert" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 max-w-md">{error}</p>}
               <div className="flex gap-4 mt-2">
-                <button onClick={() => setSubmitted(null)} className="text-sm text-indigo-600 hover:underline">
+                <button onClick={() => { setSubmitted(null); setError(null); }} className="text-sm text-indigo-600 hover:underline">
                   {t('openAnother')}
                 </button>
                 <button onClick={switchToTickets} className="text-sm text-gray-500 hover:underline">
@@ -538,6 +560,7 @@ function SupportSection() {
                 onAdd={files => setTicketAttachments(prev => [...prev, ...files])}
                 onRemove={i => setTicketAttachments(prev => prev.filter((_, idx) => idx !== i))}
               />
+              {error && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
               <button
                 onClick={submitTicket}
                 disabled={submitting || !subject.trim() || !description.trim()}

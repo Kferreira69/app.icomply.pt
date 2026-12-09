@@ -22,6 +22,7 @@ const SKIP_BODY_LOG = [
   '/auth/accept-invite',
   '/ai-assistant/key', // the customer's AI API key
   '/evidence-integrations', // the connection settings carry the customer's credentials
+  '/integration-hub', // the credentials of each integration
   '/public/intake/', // answers typed by people outside the platform
   '/iguard/probe-report', // the customer's internal network: addresses, ports, firmware
   '/iguard/report', // the security state of an employee's device
@@ -31,12 +32,30 @@ const SKIP_BODY_LOG = [
 // and the status URL carries the reporter's secret token.
 const NEVER_LOG = /\/whistleblow\/(submit|status)\//i;
 
-// Campos a redactar no body antes de logar
-const SENSITIVE_FIELDS = [
-  'password', 'passwordHash', 'currentPassword', 'newPassword',
-  'token', 'secret', 'accessToken', 'refreshToken',
-  'creditCard', 'nif', 'iban', 'inviteToken', 'apiKey',
-];
+// Campos a redactar no body antes de logar (em qualquer nível do body)
+const SENSITIVE_FIELDS = new Set([
+  'password', 'passwordhash', 'currentpassword', 'newpassword',
+  'token', 'secret', 'accesstoken', 'refreshtoken',
+  'creditcard', 'nif', 'iban', 'invitetoken', 'apikey',
+  'credentials', 'clientsecret', 'privatekey', 'secretkey', 'secretaccesskey', 'authorization',
+]);
+
+/** The link of a public page is the credential of whoever has it: the log keeps the route, not the token. */
+export const maskTokenInUrl = (url: string) =>
+  url.replace(/(\/(?:auditor-portal\/public|vendor-questionnaires?\/public|public\/intake)\/)[^/?#]+/i, '$1:token');
+
+/** A copy of the body that is safe to write to the log: the sensitive fields are hidden at any depth. */
+export function redactBody(body: unknown, depth = 0): unknown {
+  if (!body || typeof body !== 'object') return body;
+  if (depth > 5) return '[TRUNCATED]';
+  if (Array.isArray(body)) return body.slice(0, 50).map((item) => redactBody(item, depth + 1));
+  return Object.fromEntries(
+    Object.entries(body as Record<string, unknown>).map(([key, value]) => [
+      key,
+      SENSITIVE_FIELDS.has(key.toLowerCase()) ? '[REDACTED]' : redactBody(value, depth + 1),
+    ]),
+  );
+}
 
 @Injectable()
 export class AuditLogInterceptor implements NestInterceptor {
@@ -45,7 +64,8 @@ export class AuditLogInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const request = context.switchToHttp().getRequest<Request>();
     const response = context.switchToHttp().getResponse<Response>();
-    const { method, url, ip } = request;
+    const { method, ip } = request;
+    const url = maskTokenInUrl(request.url);
     const userId = (request as any).user?.id || 'anonymous';
     const requestId = uuidv4();
     const startTime = Date.now();
@@ -53,7 +73,7 @@ export class AuditLogInterceptor implements NestInterceptor {
     // X-Request-Id no header — útil para correlacionar logs com o cliente
     response.setHeader('X-Request-Id', requestId);
 
-    if (NEVER_LOG.test(url)) return next.handle();
+    if (NEVER_LOG.test(request.url)) return next.handle();
 
     const shouldLogBody = !SKIP_BODY_LOG.some(path => url.includes(path));
     const sanitizedBody = shouldLogBody
@@ -102,12 +122,7 @@ export class AuditLogInterceptor implements NestInterceptor {
 
   /** Remove campos sensíveis antes de logar o body */
   private sanitizeBody(body: any): any {
-    if (!body || typeof body !== 'object') return body;
-    const sanitized = { ...body };
-    for (const field of SENSITIVE_FIELDS) {
-      if (field in sanitized) sanitized[field] = '[REDACTED]';
-    }
-    return sanitized;
+    return redactBody(body);
   }
 
   /**

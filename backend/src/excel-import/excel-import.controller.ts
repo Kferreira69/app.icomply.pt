@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Body, Param, Query,
-  UploadedFile, UseInterceptors, Res, UseGuards,
+  UploadedFile, UseInterceptors, Res, UseGuards, BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiConsumes } from '@nestjs/swagger';
@@ -10,6 +10,20 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+
+/** The column mapping arrives as JSON text in a form field: bad JSON is the caller's mistake (400), not a crash (500). */
+export function parseMapping(raw: unknown): Record<string, string> {
+  if (raw === undefined || raw === null || raw === '') return {};
+  let parsed: unknown;
+  try {
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    throw new BadRequestException('Mapeamento inválido');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new BadRequestException('Mapeamento inválido');
+  if (JSON.stringify(parsed).length > 10_000) throw new BadRequestException('Mapeamento demasiado grande');
+  return parsed as Record<string, string>;
+}
 
 @ApiTags('Excel Import')
 @ApiBearerAuth('JWT')
@@ -29,8 +43,7 @@ export class ExcelImportController {
     @CurrentUser('organizationId') orgId: string,
     @CurrentUser('id') userId: string,
   ) {
-    const mapping = body.mapping ? JSON.parse(body.mapping) : {};
-    return this.service.importFile(file, body.type, mapping, orgId, body.projectId, userId);
+    return this.service.importFile(file, body?.type, parseMapping(body?.mapping), orgId, body?.projectId, userId);
   }
 
   @Get('history')
@@ -47,9 +60,11 @@ export class ExcelImportController {
     @Res() res: Response,
   ) {
     const buffer = await this.service.downloadTemplate(type || 'TASKS');
+    // the type comes from the query string: only a plain name goes into the header
+    const name = /^[A-Z0-9_]{1,40}$/.test(String(type)) ? type : 'TASKS';
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="icomply_${type}_template.xlsx"`,
+      'Content-Disposition': `attachment; filename="icomply_${name}_template.xlsx"`,
     });
     res.send(buffer);
   }

@@ -18,6 +18,47 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.64',
+    date: '2026-12-07',
+    title: 'Automações que correm sozinhas, contas mais protegidas e um menu único',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'As automações passam a correr sozinhas: escolha quando atuam e o que fazem, ative a regra e acompanhe no histórico tudo o que foi feito. As regras que já tinha ficam à espera da sua ativação.',
+          'Há códigos de recuperação para a autenticação de dois fatores e um link para definir uma palavra-passe nova, para ser mais difícil ficar sem acesso.',
+          'Pode gerar uma ligação nova, desativar e dar validade às ligações públicas de formulários, questionários de fornecedores e acessos de auditor.',
+          'Nos controlos unificados pode indicar a data da próxima revisão, e as políticas ganham a categoria Finanças.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'Fica um único menu, o das áreas, com as páginas, os favoritos, as recentes e a ordem à sua escolha.',
+          'Os ícones das áreas de governação são os mesmos na aplicação e no site.',
+          'O número de utilizadores incluído no plano passa a estar à vista e é respeitado nos convites e nas reativações.',
+          'O assistente (Ctrl+J) fica disponível para todos os utilizadores da organização.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Alterar o título ou o texto de uma política aprovada volta a exigir aprovação, e o ecrã avisa antes de gravar.',
+          'Um risco só pode ser fechado depois de concluído o tratamento, e aceitar um risco exige uma justificação.',
+          'No SOC 2, um critério parcial conta meio e os não aplicáveis ficam fora da pontuação.',
+          'Quando não é possível gravar, os ecrãs explicam o motivo e mantêm o que escreveu, e deixam de poder surgir referências ou números de versão repetidos.',
+        ],
+      },
+      {
+        kind: 'seguranca',
+        items: [
+          'Reforçámos a proteção das contas e dos dados: quando os dados de acesso mudam, as outras sessões terminam de imediato.',
+          'Só quem gere as ligações públicas as consegue ver.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.63',
     date: '2026-12-07',
     title: 'Pedidos de documentação, DORA, painel, iGuard e definições',

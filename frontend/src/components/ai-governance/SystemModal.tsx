@@ -412,9 +412,11 @@ function LinksTab({ system, onSaved, onDirty }: TabProps) {
 interface TabProps { system: any; onSaved: () => Promise<void>; onDirty: (dirty: boolean) => void }
 
 // ── Window ────────────────────────────────────────────────────
-export function SystemModal({ id, addon, onClose, onChanged }: {
-  id: string; addon: boolean | undefined; onClose: () => void; onChanged: () => void;
+export function SystemModal({ id, addon: addonActive, canEdit = true, onClose, onChanged }: {
+  id: string; addon: boolean | undefined; canEdit?: boolean; onClose: () => void; onChanged: () => void;
 }) {
+  // A read-only profile gets the summary of the file, never the forms it could not save.
+  const addon = addonActive === undefined ? undefined : addonActive && canEdit;
   const t = useTranslations('aiInventory');
   const qc = useQueryClient();
   const [tab, setTab] = useState<(typeof TABS)[number]>('data');
@@ -465,7 +467,7 @@ export function SystemModal({ id, addon, onClose, onChanged }: {
           ) : !props || addon === undefined ? (
             <p className="text-sm text-gray-400">{t('loading')}</p>
           ) : !addon ? (
-            <div className="space-y-5"><AddonNotice /><Summary system={system} /></div>
+            <div className="space-y-5">{!addonActive && <AddonNotice />}<Summary system={system} /></div>
           ) : tab === 'data' ? (
             <DataTab {...props} />
           ) : tab === 'classification' ? (

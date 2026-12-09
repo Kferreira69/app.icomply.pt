@@ -127,5 +127,127 @@ describe('RisksService input handling', () => {
       prisma.risk.findFirst.mockResolvedValue(null);
       await expect(service.acceptRisk('r1', ORG, 'me', {})).rejects.toBeInstanceOf(NotFoundException);
     });
+
+    it('asks for the reasons of the acceptance, and does not accept a closed risk', async () => {
+      const { service, prisma } = make();
+      for (const rationale of [undefined, '', '   ']) {
+        await expect(service.acceptRisk('r1', ORG, 'me', { rationale })).rejects.toThrow('Motivo da aceitação é obrigatório');
+      }
+      prisma.risk.findFirst.mockResolvedValue(existing({ status: 'CLOSED' }));
+      await expect(service.acceptRisk('r1', ORG, 'me', { rationale: 'ok' })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.risk.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the state of a risk', () => {
+    const update = (service: RisksService, status: string) => service.update('r1', ORG, { status } as any, 'me');
+
+    it('is never set to ACCEPTED by an edit: the message points to the accept action', async () => {
+      const { service, prisma } = make();
+      await expect(update(service, 'ACCEPTED')).rejects.toThrow('Aceitar risco');
+      await expect(service.create({ title: 't', likelihood: 'LIKELY', impact: 'MAJOR', status: 'ACCEPTED' } as any, ORG, 'me'))
+        .rejects.toThrow('Aceitar risco');
+      expect(prisma.risk.update).not.toHaveBeenCalled();
+      expect(prisma.risk.create).not.toHaveBeenCalled();
+    });
+
+    it('can only be CLOSED once the treatment is completed', async () => {
+      const { service, prisma } = make();
+      await expect(update(service, 'CLOSED')).rejects.toThrow('conclua primeiro o tratamento');
+      prisma.risk.findFirst.mockResolvedValue(existing({ treatmentType: 'MITIGATE', treatmentStatus: 'IN_PROGRESS' }));
+      await expect(update(service, 'CLOSED')).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.create({ title: 't', likelihood: 'LIKELY', impact: 'MAJOR', status: 'CLOSED' } as any, ORG, 'me'))
+        .rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.risk.update).not.toHaveBeenCalled();
+
+      prisma.risk.findFirst.mockResolvedValue(existing({ treatmentType: 'MITIGATE', treatmentStatus: 'COMPLETED' }));
+      await update(service, 'CLOSED');
+      const data = prisma.risk.update.mock.calls[0][0].data;
+      expect(data.status).toBe('CLOSED');
+      expect(data.closedAt).toBeInstanceOf(Date);
+    });
+
+    it('clears the closing date when a closed risk is reopened', async () => {
+      const { service, prisma } = make();
+      prisma.risk.findFirst.mockResolvedValue(existing({ status: 'CLOSED', treatmentStatus: 'COMPLETED', closedAt: new Date() }));
+      await update(service, 'ASSESSED');
+      expect(prisma.risk.update.mock.calls[0][0].data).toMatchObject({ status: 'ASSESSED', closedAt: null });
+    });
+
+    it('keeps an accepted risk accepted when the screen sends the same state back', async () => {
+      const { service, prisma } = make();
+      prisma.risk.findFirst.mockResolvedValue(existing({ status: 'ACCEPTED', treatmentType: 'ACCEPT', treatmentStatus: 'COMPLETED' }));
+      await service.update('r1', ORG, { status: 'ACCEPTED', title: 'Novo' } as any, 'me');
+      const data = prisma.risk.update.mock.calls[0][0].data;
+      expect(data).toEqual({ title: 'Novo' });
+    });
+
+    it('withdraws the acceptance (who, when, why) when an accepted risk goes back to another state', async () => {
+      const { service, prisma } = make();
+      prisma.risk.findFirst.mockResolvedValue(existing({ status: 'ACCEPTED', treatmentType: 'ACCEPT', treatmentStatus: 'COMPLETED' }));
+      await update(service, 'ASSESSED');
+      expect(prisma.risk.update.mock.calls[0][0].data).toMatchObject({
+        status: 'ASSESSED', acceptedAt: null, acceptedById: null, acceptanceRationale: null,
+        treatmentType: null, treatmentStatus: null, treatmentCompletedAt: null,
+      });
+    });
+
+    it('lets the other states be chosen freely', async () => {
+      const { service, prisma } = make();
+      for (const status of ['ASSESSED', 'MITIGATED']) {
+        prisma.risk.update.mockClear();
+        await update(service, status);
+        expect(prisma.risk.update.mock.calls[0][0].data.status).toBe(status);
+      }
+      await expect(update(service, 'DONE')).rejects.toThrow('Estado inválido');
+    });
+  });
+
+  describe('findAll', () => {
+    const list = (service: RisksService, ...args: any[]) => (service.findAll as any)(ORG, ...args);
+
+    function withList() {
+      const made = make();
+      made.prisma.risk.findMany = jest.fn().mockResolvedValue([]);
+      made.prisma.risk.count = jest.fn().mockResolvedValue(0);
+      return made;
+    }
+
+    it('filters by a real state, searches by title and pages from the first page', async () => {
+      const { service, prisma } = withList();
+      await list(service, 'p1', 'ASSESSED', undefined, undefined, ' vpn ');
+      const call = prisma.risk.findMany.mock.calls[0][0];
+      expect(call.where).toEqual({ organizationId: ORG, projectId: 'p1', status: 'ASSESSED', title: { contains: 'vpn', mode: 'insensitive' } });
+      expect(call).toMatchObject({ skip: 0, take: 50 });
+    });
+
+    it('treats empty filters as "all"', async () => {
+      const { service, prisma } = withList();
+      await list(service, '', '', '', '', '');
+      expect(prisma.risk.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG });
+    });
+
+    it.each([
+      ['an unknown state', [undefined, 'NOPE']],
+      ['a list of states', [undefined, ['ASSESSED', 'CLOSED']]],
+      ['an object as the project', [{ id: 1 }]],
+      ['an object as the search', [undefined, undefined, undefined, undefined, { a: 1 }]],
+      ['page 0', [undefined, undefined, '0']],
+      ['a negative page', [undefined, undefined, '-3']],
+      ['a page that is not a number', [undefined, undefined, 'abc']],
+      ['a limit of 0', [undefined, undefined, undefined, '0']],
+      ['a limit over the maximum', [undefined, undefined, undefined, '100000']],
+      ['a search that is too long', [undefined, undefined, undefined, undefined, 'x'.repeat(201)]],
+    ])('answers 400 to %s', async (_label, args) => {
+      const { service, prisma } = withList();
+      await expect(list(service, ...(args as any[]))).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.risk.findMany).not.toHaveBeenCalled();
+    });
+
+    it('takes the page and the limit sent as text', async () => {
+      const { service, prisma } = withList();
+      await list(service, undefined, undefined, '3', '25');
+      expect(prisma.risk.findMany.mock.calls[0][0]).toMatchObject({ skip: 50, take: 25 });
+    });
   });
 });
