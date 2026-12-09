@@ -2,6 +2,19 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.67': {
+    title: "Trust Center: add-on, resumen de riesgos y más perfiles para configurarlo",
+    items: [[
+      "El Trust Center pasa a ser el add-on de 29 €/mes o 290 €/año (sin IVA), incluido en el plan Enterprise. Sin el add-on, o con la licencia suspendida o cancelada, la página pública no es visible; la configuración se conserva.",
+      "CISO, Gestor de Cumplimiento y Consultor ya pueden abrir y cambiar la configuración del Trust Center.",
+      "Las dos vistas de la página pública muestran «Controles implementados»; la sección Riesgos, cuando está activada, muestra los totales por nivel y por estado, sin identificar ningún riesgo.",
+      "Si la página pública no se carga, explica qué ocurre y ofrece el botón «Volver a intentar».",
+    ], [
+      "Al guardar la configuración aparece la confirmación o el error.",
+      "La dirección pública solo aparece cuando la página está publicada, y el texto de página oculta indica que nadie puede verla.",
+      "En la página pública, el sector de la organización aparece escrito en el idioma del visitante, en lugar del código interno.",
+    ]],
+  },
   '2026.12.66': {
     title: "El plan y los módulos contratados se aplican en todas partes",
     items: [[

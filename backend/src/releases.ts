@@ -18,6 +18,30 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.67',
+    date: '2026-12-07',
+    title: 'Trust Center: add-on, resumo dos riscos e mais perfis a configurar',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'O Trust Center passa a ser o add-on de 29 €/mês ou 290 €/ano (sem IVA), incluído no plano Enterprise. Sem o add-on, ou com a licença suspensa ou cancelada, a página pública não fica visível; as definições mantêm-se.',
+          'CISO, Gestor Compliance e Consultor passam a poder abrir e alterar as definições do Trust Center.',
+          'As duas apresentações da página pública mostram «Controlos implementados»; a secção Riscos, quando ligada, mostra os totais por nível e por estado, sem identificar nenhum risco.',
+          'Se a página pública não carregar, diz o que se passa e tem o botão «Tentar novamente».',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Ao guardar as definições aparece a confirmação ou o erro.',
+          'O endereço público só aparece depois de a página estar publicada, e o texto de página oculta diz que ninguém a consegue ver.',
+          'Na página pública, o setor da organização aparece por extenso, no idioma de quem a consulta, em vez do código interno.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.66',
     date: '2026-12-09',
     title: 'O plano e os módulos contratados valem em todo o lado',
