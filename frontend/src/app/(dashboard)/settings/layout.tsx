@@ -29,6 +29,7 @@ const FEATURE_OF: Record<string, string> = { '/settings/integrations': 'evidence
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const t = useTranslations('settingsNav');
+  const tc = useTranslations('trustCenter');
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuthStore();
@@ -47,6 +48,8 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   }, [user, pathname, router, loadingPermissions, editsTrustCenter]);
 
   const feature = Object.entries(FEATURE_OF).find(([href]) => pathname?.includes(href))?.[1];
+  // The Trust Center is sold as an add-on: say so, instead of asking for a plan.
+  const lockedText = feature === 'trust_center' ? { title: tc('addonTitle'), body: tc('addonBody') } : undefined;
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -82,7 +85,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
             <h2 className="mt-3 text-lg font-semibold text-gray-900">{t('billingOnly.title')}</h2>
             <p className="mt-1 text-sm text-gray-600 max-w-md mx-auto">{t('billingOnly.body')}</p>
           </div>
-        ) : feature ? <FeatureLock feature={feature}>{children}</FeatureLock> : children}
+        ) : feature ? <FeatureLock feature={feature} text={lockedText}>{children}</FeatureLock> : children}
       </div>
     </div>
   );
