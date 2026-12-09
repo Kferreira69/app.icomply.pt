@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.65': {
+    title: "Sign-in and sign-out improvements",
+    items: [[
+      "When you sign out or sign in with another account, the application now loads its data afresh.",
+    ]],
+  },
   '2026.12.64': {
     title: "Automations that run on their own, better protected accounts and a single menu",
     items: [[

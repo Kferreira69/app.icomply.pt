@@ -1,8 +1,9 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Toaster, showError } from '@/components/ui/toaster';
+import { useAuthStore } from '@/store/auth-store';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
@@ -18,6 +19,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
     },
   }));
+
+  // The cache belongs to one session: start empty when the session ends or its user changes.
+  useEffect(() => useAuthStore.subscribe((state, previous) => {
+    if (state.user?.id !== previous.user?.id || state.user?.organizationId !== previous.user?.organizationId) {
+      queryClient.clear();
+    }
+  }), [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
