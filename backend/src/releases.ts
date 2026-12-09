@@ -19,7 +19,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '2026.12.66',
-    date: '2026-12-07',
+    date: '2026-12-09',
     title: 'O plano e os módulos contratados valem em todo o lado',
     changes: [
       {
