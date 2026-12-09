@@ -585,4 +585,6 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Escolha pelo menos um destinatário': ['Choose at least one recipient', 'Elija al menos un destinatario', 'Choisissez au moins un destinataire'],
   'Escolha o projeto cujo estado RAG é atualizado': ['Choose the project whose RAG status is updated', 'Elija el proyecto cuyo estado RAG se actualiza', 'Choisissez le projet dont le statut RAG est mis à jour'],
   'Escolha a pessoa a atribuir': ['Choose the person to assign', 'Elija la persona que se va a asignar', 'Choisissez la personne à attribuer'],
+  'Esta funcionalidade está desativada.': ['This feature is switched off.', 'Esta funcionalidad está desactivada.', 'Cette fonctionnalité est désactivée.'],
+  'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.': ['This feature is not included in the plan of the organisation. Contact iComply to activate it.', 'Esta funcionalidad no está incluida en el plan de la organización. Hable con iComply para activarla.', 'Cette fonctionnalité n’est pas incluse dans le plan de l’organisation. Contactez iComply pour l’activer.'],
 };

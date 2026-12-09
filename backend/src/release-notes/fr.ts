@@ -2,6 +2,20 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.66': {
+    title: "La formule et les modules souscrits s’appliquent partout",
+    items: [[
+      "Le menu, les écrans et le serveur suivent désormais la même règle : ce que comprennent la formule, les modules supplémentaires et les options est ouvert ; le reste apparaît avec un cadenas et indique la formule nécessaire.",
+    ], [
+      "Les Politiques et le RGPD font désormais partie de la formule Professional, et le Canal d’alerte et le Trust Center de la formule Enterprise (ou de leur propre module). Les organisations qui utilisaient déjà les Politiques, le RGPD ou le Canal d’alerte conservent leur accès.",
+      "Un signalement reçu peut toujours être lu et traité, même sans la formule qui comprend le Canal d’alerte.",
+      "L’équipe iComply peut ouvrir une fonctionnalité à une organisation à titre d’exception, avec ou sans date de fin.",
+      "La facturation est réservée aux administrateurs de l’organisation : les autres utilisateurs ne la voient plus dans la recherche ni dans les avis, qui les invitent désormais à contacter leur administrateur.",
+    ], [
+      "Le menu ne bloque plus les modules et options achetés séparément.",
+      "L’Assistant IA s’ouvre aux organisations qui ont le module ou l’option AI Copilot.",
+    ]],
+  },
   '2026.12.65': {
     title: "Améliorations de la connexion et de la déconnexion",
     items: [[

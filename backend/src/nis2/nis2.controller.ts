@@ -5,10 +5,12 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Nis2Service } from './nis2.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('NIS2')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('nis2')
 @Controller('nis2')
 export class Nis2Controller {
   constructor(private readonly service: Nis2Service) {}

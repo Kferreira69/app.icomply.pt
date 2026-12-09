@@ -19,11 +19,13 @@ import { WhistleblowService } from './whistleblow.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 // ─────────────────────────────────────────────────────────────
 // PUBLIC routes (no auth) — for anonymous/identified reporters
 // ─────────────────────────────────────────────────────────────
 
+@RequireFeature('whistleblow')
 @Controller('whistleblow')
 export class WhistleblowController {
   constructor(private readonly svc: WhistleblowService) {}
@@ -65,6 +67,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/dashboard
   @Get('dashboard')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async dashboard(@Request() req: any) {
@@ -73,6 +76,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/reports
   @Get('reports')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async listReports(@Request() req: any, @Query() query: any) {
@@ -81,6 +85,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/reports/:id
   @Get('reports/:id')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async getReport(@Request() req: any, @Param('id') id: string) {
@@ -89,6 +94,7 @@ export class WhistleblowController {
 
   // PATCH /whistleblow/reports/:id
   @Patch('reports/:id')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 2)
   async updateReport(
@@ -101,6 +107,7 @@ export class WhistleblowController {
 
   // POST /whistleblow/reports/:id/notes
   @Post('reports/:id/notes')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 2)
   async addNote(
@@ -113,6 +120,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/menac?year=2024
   @Get('menac')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async menacReport(@Request() req: any, @Query('year') year?: unknown) {

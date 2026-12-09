@@ -13,6 +13,7 @@ import { VendorQuestionnaireService, EVIDENCE_MAX_BYTES, isAllowedEvidence } fro
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { PermissionsService } from '../permissions/permissions.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 const evidenceUpload = FileInterceptor('file', {
   limits: { fileSize: EVIDENCE_MAX_BYTES, files: 1, fields: 0 },
@@ -23,6 +24,7 @@ const evidenceUpload = FileInterceptor('file', {
 });
 
 @ApiTags('Vendor Questionnaires')
+@RequireFeature('vendors')
 @Controller('vendor-questionnaires')
 export class VendorQuestionnaireController {
   constructor(private svc: VendorQuestionnaireService, private permissions: PermissionsService) {}

@@ -14,6 +14,7 @@ import { CreatePolicyDto } from './dto/create-policy.dto';
 import { PolicyStatus } from '../generated/prisma/client';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 const attachmentUpload = FileInterceptor('file', {
   limits: { fileSize: DOC_MAX_BYTES, files: 1 },
@@ -28,6 +29,7 @@ const attachmentUpload = FileInterceptor('file', {
 @ApiTags('Policies')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('policies')
 @Controller('policies')
 export class PoliciesController {
   constructor(

@@ -7,6 +7,7 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { TasksService } from '../../tasks/tasks.service';
 import { ApprovalsService } from '../../approvals/approvals.service';
 import { PermissionsService } from '../../permissions/permissions.service';
+import { EntitlementsService } from '../../licensing/entitlements.service';
 import { fakePrisma } from './fake-prisma';
 
 export const ORG = 'org-1';
@@ -44,11 +45,20 @@ export function setup() {
   const tasks = new TasksService(prisma, notifications);
   const approvals = new ApprovalsService(prisma);
   const actions = new AutomationActions(prisma, notifications, tasks, approvals, permissions);
-  const engine = new AutomationEngine(prisma, permissions, licence as any, actions);
+  // the real access rule; its short caches are emptied so a test can change a plan between two cycles
+  const config = { get: jest.fn().mockReturnValue('all') };
+  const entitlements = new EntitlementsService(prisma, config as any);
+  const decide = entitlements.decide.bind(entitlements);
+  entitlements.decide = (organizationId, features) => {
+    entitlements.invalidate(organizationId);
+    (entitlements as any).flagCache = undefined;
+    return decide(organizationId, features);
+  };
+  const engine = new AutomationEngine(prisma, permissions, licence as any, actions, entitlements);
   const service = new AutomationService(prisma, engine);
 
   const rows = (name: keyof typeof db) => db[name].rows;
-  return { db, rows, service, engine, actions, tasks, notifications, mail, licence, permissions };
+  return { db, rows, service, engine, actions, tasks, notifications, mail, licence, permissions, config, entitlements };
 }
 
 export const notifyAdmin = { type: 'SEND_NOTIFICATION', params: { message: 'Atenção', userIds: [ADMIN] } };

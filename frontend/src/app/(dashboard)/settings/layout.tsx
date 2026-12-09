@@ -8,6 +8,8 @@ import { Building2, Users, Lock, CreditCard, Plug, ScrollText, KeyRound, Webhook
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { canOpenSettings } from '@/lib/settings-access';
+import { FeatureLock } from '@/components/layout/feature-lock';
+import { BILLING_PATH, seesBilling } from '@/lib/billing-access';
 
 const SETTINGS_TABS = [
   { href: '/settings/organization',  key: 'organization', icon: Building2  },
@@ -21,16 +23,25 @@ const SETTINGS_TABS = [
   { href: '/settings/legal',         key: 'legal',        icon: ScrollText },
 ];
 
+// Sub-pages that belong to a feature the plan, a module or an add-on must include.
+const FEATURE_OF: Record<string, string> = { '/settings/integrations': 'evidence', '/settings/trust-center': 'trust_center' };
+
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const t = useTranslations('settingsNav');
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuthStore();
+  const billing = seesBilling(user?.role);
+  // typed address: say why instead of sending the person elsewhere without a word
+  const billingClosed = Boolean(user) && !billing && Boolean(pathname?.startsWith(BILLING_PATH));
 
   useEffect(() => {
     if (!user) return;
-    if (!canOpenSettings(user.role, pathname ?? '')) router.push('/dashboard');
+    // the billing address stays, to say who may see it
+    if (!canOpenSettings(user.role, pathname ?? '') && !pathname?.startsWith(BILLING_PATH)) router.push('/dashboard');
   }, [user, pathname, router]);
+
+  const feature = Object.entries(FEATURE_OF).find(([href]) => pathname?.includes(href))?.[1];
 
   return (
     <div className="flex flex-col lg:flex-row gap-6">
@@ -60,7 +71,13 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
       {/* Page content */}
       <div className="flex-1 min-w-0">
-        {children}
+        {billingClosed ? (
+          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+            <Lock className="w-8 h-8 mx-auto text-gray-300" />
+            <h2 className="mt-3 text-lg font-semibold text-gray-900">{t('billingOnly.title')}</h2>
+            <p className="mt-1 text-sm text-gray-600 max-w-md mx-auto">{t('billingOnly.body')}</p>
+          </div>
+        ) : feature ? <FeatureLock feature={feature}>{children}</FeatureLock> : children}
       </div>
     </div>
   );

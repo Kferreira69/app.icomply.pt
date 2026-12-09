@@ -2,15 +2,14 @@
 
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Users, X } from 'lucide-react';
 import { ApprovalPanel } from '@/components/approvals/approval-panel';
 import { RaciPanel } from '@/components/raci/raci-panel';
-import { PLAN_RANK } from '@/components/layout/nav-model';
+import { useEntitlements } from '@/hooks/use-entitlements';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/store/auth-store';
-import { featureFlagsApi, type ApprovalEntityType, type RaciEntityType } from '@/lib/api';
+import { type ApprovalEntityType, type RaciEntityType } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 /** Who may give RACI roles (the server decides; this only hides what it would refuse). */
@@ -27,18 +26,14 @@ interface RecordProps {
 function useGovernance({ approvalType, raciType }: RecordProps) {
   const { user } = useAuthStore();
   const { can } = usePermissions();
-  const { data: flags } = useQuery<Record<string, string>>({
-    queryKey: ['feature-flags-public'],
-    queryFn: () => featureFlagsApi.getPublic().then(r => r.data),
-    staleTime: 5 * 60 * 1000,
-  });
-  const organization = user?.organization as any;
-  const plan: string = organization?.isDemoMode ? 'ENTERPRISE' : (organization?.plan ?? 'FREE');
+  const { flags, locked } = useEntitlements();
+  // RACI follows the same rule as its screen and its API; until the flags arrive nothing is offered
+  const raciOpen = !!raciType && Object.keys(flags).length > 0 && !locked('raci');
 
   return {
     approvals: !!approvalType && can('approvals', 1),
     canRequest: can('approvals', 2),
-    raci: !!raciType && !!flags && PLAN_RANK[plan] >= PLAN_RANK[flags.raci ?? 'FREE'],
+    raci: raciOpen,
     canAssign: RACI_ASSIGNERS.includes(user?.role ?? ''),
   };
 }

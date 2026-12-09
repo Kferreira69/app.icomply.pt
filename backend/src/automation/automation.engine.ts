@@ -7,11 +7,12 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { LicenceAccessService } from '../licensing/licence-access.service';
+import { EntitlementsService } from '../licensing/entitlements.service';
+import { refuses } from '../licensing/entitlements';
 import { Action, Condition, parseActions, parseConditions, requiredPermissions, Trigger } from './automation.rules';
 import { matchingRecords, SourceRecord, startOfDay } from './automation.sources';
 import { ActionResult, AutomationActions } from './automation.actions';
 
-const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PROFESSIONAL: 2, ENTERPRISE: 3 };
 const MAX_ATTEMPTS = 3;
 const STALE_CLAIM_MS = 15 * 60 * 1000;
 const FIRST_RUN_MS = 60_000;
@@ -49,6 +50,7 @@ export class AutomationEngine implements OnApplicationBootstrap, OnModuleDestroy
     private permissions: PermissionsService,
     private licence: LicenceAccessService,
     private actions: AutomationActions,
+    private entitlements: EntitlementsService,
   ) {}
 
   private get db(): any {
@@ -130,17 +132,15 @@ export class AutomationEngine implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * The only place here that reads the plan. The cycle has no request, so no guard covers it: when the app gets a
-   * single access rule (plan, extra modules, add-ons and exceptions), this method must ask that rule instead.
+   * The only place here that asks about the plan. The cycle has no request, so no interceptor covers it: it asks the
+   * same rule (plan, extra modules, add-ons and exceptions) and softens it the way the rollout setting softens a write.
    */
   private async planAllows(organizationId: string): Promise<boolean> {
-    const [flag, org] = await Promise.all([
-      this.db.planFeatureFlag.findUnique({ where: { key: 'automation' }, select: { isActive: true, requiredPlan: true } }),
-      this.db.organization.findUnique({ where: { id: organizationId }, select: { isActive: true, plan: true, isDemoMode: true } }),
-    ]);
-    if (!org?.isActive || flag?.isActive === false) return false;
-    // as on the screen: a demonstration organisation sees everything and an unknown plan (CUSTOM) is never locked
-    return org.isDemoMode || !flag || !(org.plan in PLAN_RANK) || PLAN_RANK[org.plan] >= PLAN_RANK[flag.requiredPlan];
+    const org = await this.db.organization.findUnique({ where: { id: organizationId }, select: { isActive: true } });
+    if (!org?.isActive) return false;
+    const decision = await this.entitlements.decide(organizationId, ['automation']);
+    if (decision.allowed) return true;
+    return !decision.disabled && !refuses(this.entitlements.mode(), 'POST');
   }
 
   private async runRule(rule: Rule, now: Date, eligible: boolean, budget: number): Promise<number> {

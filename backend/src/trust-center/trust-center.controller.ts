@@ -6,7 +6,9 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
+@RequireFeature('trust_center')
 @Controller('trust-center')
 export class TrustCenterController {
   constructor(private readonly trustCenterService: TrustCenterService) {}

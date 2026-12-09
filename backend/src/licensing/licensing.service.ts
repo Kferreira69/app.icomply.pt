@@ -17,6 +17,7 @@ import {
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
+import { EntitlementsService } from './entitlements.service';
 import { withoutUserSecrets } from '../common/security/user-secrets';
 import { effectiveUserLimit, seatFilter, seatsOf, takesSeat } from './user-limit';
 
@@ -150,6 +151,7 @@ export class LicensingService {
     private config: ConfigService,
     private mail: MailService,
     private access?: LicenceAccessService,
+    private entitlements?: EntitlementsService,
   ) {}
 
   // ── Guard ────────────────────────────────────────────────────
@@ -364,6 +366,7 @@ export class LicensingService {
       include: {
         modules:  true,
         addons:   true,
+        featureFlags: true,
         invoices: { orderBy: { createdAt: 'desc' } },
         events:   { orderBy: { createdAt: 'desc' }, take: 20 },
       },
@@ -492,6 +495,8 @@ export class LicensingService {
         pastDueSince,
       },
     });
+    // exceptions held by the organisation while it had no licence record move to the licence
+    await (this.prisma as any).featureFlag.updateMany({ where: { organizationId, licenseId: null }, data: { licenseId: license.id } });
     this.access?.invalidate(organizationId);
 
     // Log subscription event if plan changed
@@ -566,6 +571,7 @@ export class LicensingService {
       }
     }
 
+    this.entitlements?.invalidate(organizationId);
     return this.getByOrg(organizationId);
   }
 
@@ -900,6 +906,7 @@ export class LicensingService {
       },
     });
 
+    this.entitlements?.invalidate(organizationId);
     return result;
   }
 
@@ -1120,10 +1127,12 @@ export class LicensingService {
   async setFeatureFlag(organizationId: string, key: string, enabled: boolean, expiresAt?: Date) {
     const license = await this.prisma.license.findUnique({ where: { organizationId } });
     if (!license) throw new NotFoundException('License not found');
-    return (this.prisma as any).featureFlag.upsert({
+    const saved = await (this.prisma as any).featureFlag.upsert({
       where: { licenseId_key: { licenseId: license.id, key } },
       create: { licenseId: license.id, organizationId, key, enabled, expiresAt },
       update: { enabled, expiresAt },
     });
+    this.entitlements?.invalidate(organizationId);
+    return saved;
   }
 }

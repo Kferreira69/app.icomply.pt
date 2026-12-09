@@ -6,10 +6,12 @@ import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { friaPdf } from './fria-report';
 import { FriaService } from './fria.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @ApiTags('FRIA')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('fria')
 @Controller('fria')
 export class FriaController {
   constructor(private readonly service: FriaService) {}

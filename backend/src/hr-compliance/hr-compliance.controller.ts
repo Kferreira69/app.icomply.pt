@@ -5,8 +5,10 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { HrComplianceService } from './hr-compliance.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('hr_compliance')
 @Controller('hr-compliance')
 export class HrComplianceController {
   constructor(private readonly svc: HrComplianceService) {}

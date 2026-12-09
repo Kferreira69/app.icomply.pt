@@ -5,8 +5,10 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { UnifiedControlsService } from './unified-controls.service';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('unified_controls')
 @Controller('unified-controls')
 export class UnifiedControlsController {
   constructor(private readonly svc: UnifiedControlsService) {}

@@ -6,8 +6,10 @@ import { AutomationService } from './automation.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { RequireFeature } from '../licensing/require-feature.decorator';
 
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequireFeature('automation')
 @Controller('automation')
 export class AutomationController {
   constructor(private readonly svc: AutomationService) {}

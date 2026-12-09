@@ -2,6 +2,20 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.66': {
+    title: "El plan y los módulos contratados se aplican en todas partes",
+    items: [[
+      "El menú, las pantallas y el servidor siguen ahora la misma regla: lo que incluyen el plan, los módulos adicionales y los complementos está abierto; el resto aparece con un candado e indica el plan necesario.",
+    ], [
+      "Políticas y RGPD pasan a formar parte del plan Professional, y el Canal de Denuncias y el Trust Center del plan Enterprise (o de su propio módulo). Quien ya usaba Políticas, RGPD o el Canal de Denuncias mantiene el acceso.",
+      "Una denuncia recibida siempre se puede leer y tratar, incluso sin el plan que incluye el Canal de Denuncias.",
+      "El equipo de iComply puede abrir una funcionalidad a una organización como excepción, con o sin fecha de fin.",
+      "La facturación queda reservada a quien administra la organización: los demás usuarios dejan de verla en la búsqueda y en los avisos, que ahora les indican que hablen con el administrador.",
+    ], [
+      "El menú ya no bloquea los módulos y complementos comprados por separado.",
+      "El Asistente de IA se abre a quien tiene el módulo o el complemento AI Copilot.",
+    ]],
+  },
   '2026.12.65': {
     title: "Mejoras en el inicio y el cierre de sesión",
     items: [[

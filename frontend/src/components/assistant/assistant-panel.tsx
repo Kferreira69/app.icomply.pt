@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { useHelp } from '@/components/help/HelpContext';
 import { useNavModel } from '@/components/layout/use-nav-model';
-import { PLAN_RANK, PLAN_LABEL } from '@/components/layout/nav-model';
+import { PLAN_LABEL } from '@/components/layout/nav-model';
+import { useEntitlements } from '@/hooks/use-entitlements';
 import { DISABLED } from '@/lib/nav-flags';
 import { activeHref } from '@/components/layout/nav-areas';
 import { AssistantMascot } from './mascot';
@@ -54,7 +55,8 @@ export function AssistantPanel() {
   const pathname = usePathname();
   const t = useTranslations('aiAssistant');
   const { user } = useAuthStore();
-  const { allNavItems, flagsMap, userPlan } = useNavModel();
+  const { allNavItems } = useNavModel();
+  const { flags: flagsMap, entitlements, locked } = useEntitlements();
   const { openHelp } = useHelp();
   const { width, wide, dragging, toggleWide, handle } = usePanelWidth();
   const [open, setOpen] = useState(false);
@@ -78,8 +80,10 @@ export function AssistantPanel() {
     ? COMMANDS.map(id => ({ id, command: t(`command.${id}.command`), label: t(`command.${id}.label`), prompt: t(`command.${id}.prompt`) }))
         .filter(c => c.command.startsWith(input.trim().toLowerCase()))
     : [];
-  const requiredPlan = flagsMap['ai_assistant'] ?? 'FREE';
-  const gated = PLAN_RANK[userPlan] < PLAN_RANK[requiredPlan];
+  // same rule as the API: the plan, or the AI Assistant module, or the AI Copilot add-on
+  const answer = entitlements?.features?.['ai_assistant'];
+  const requiredPlan = answer?.requiredPlan ?? flagsMap['ai_assistant'] ?? 'FREE';
+  const gated = locked('ai_assistant');
 
   useEffect(() => { try { setOpen(localStorage.getItem(OPEN_KEY) === 'true'); } catch { /* ignore */ } }, []);
 
