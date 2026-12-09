@@ -402,7 +402,7 @@ const text: HelpKbText = {
         },
         {
           title: 'How to customise the public Trust Center',
-          body: "In Settings → Trust Center, configure what is publicly visible on your organisation's /trust page: compliance score, active frameworks, approved policies, last audit. You can also add a custom message and the company logo. The public link can be shared with customers, partners and auditors.",
+          body: "In Settings → Trust Center, configure what is publicly visible on your organisation's /trust page: compliance score, active frameworks, approved policies, last audit. You can also set the title, message, colour and contact email. The page is only visible to the public with the Trust Center add-on (€29/month, included in the Enterprise plan); once saved, the link can be shared with customers, partners and auditors. The Administrator, CISO, Compliance Manager and Consultant can configure the Trust Center. With the Risks section on, the page shows totals by level and by status, without identifying any risk.",
         },
         {
           title: 'How to view the audit logs (Audit Trail)',

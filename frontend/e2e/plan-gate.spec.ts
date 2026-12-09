@@ -7,6 +7,8 @@
  *   npm run build && npm run test:session
  */
 
+import fs from 'fs';
+import path from 'path';
 import { test, expect, type Page } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -136,9 +138,25 @@ test('a settings tab of a feature the plan lacks says so instead of opening', as
   test.slow();
   const asked = await open(page, '/settings/trust-center', 'FREE',
     entitlements('FREE', { trust_center: { allowed: false, requiredPlan: 'ENTERPRISE', via: null } }, 'all'));
-  await expect(locked(page, 'Enterprise')).toBeVisible();
+  // sold as an add-on: the card says so (and the price), instead of asking for a plan
+  await expect(page.getByRole('heading', { name: 'Trust Center: add-on pago' })).toBeVisible();
+  await expect(page.getByText('29 €/mês')).toBeVisible();
   expect(asked.filter((p) => p.includes('/trust-center/settings'))).toEqual([]);
 });
+
+for (const lang of ['pt', 'en', 'es', 'fr']) {
+  test(`the Trust Center card says it is a paid add-on, in ${lang}`, async ({ page, context, baseURL }) => {
+    test.slow();
+    const t = JSON.parse(fs.readFileSync(path.join(__dirname, `../messages/${lang}.json`), 'utf8')).trustCenter;
+    await context.addCookies([{ name: 'locale', value: lang, url: baseURL! }]);
+    const asked = await open(page, '/settings/trust-center', 'FREE',
+      entitlements('FREE', { trust_center: { allowed: false, requiredPlan: 'ENTERPRISE', via: null } }, 'all'));
+    await expect(page.getByRole('heading', { name: t.addonTitle })).toBeVisible();
+    await expect(page.getByText(t.addonBody)).toBeVisible();
+    await expect(page.getByRole('link', { name: /info@icomply.pt/ })).toBeVisible();
+    expect(asked.filter((p) => p.includes('/trust-center/settings'))).toEqual([]);
+  });
+}
 
 test('a plan that includes policies opens them; one that does not stays locked', async ({ page }) => {
   test.slow();

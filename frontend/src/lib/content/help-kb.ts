@@ -450,7 +450,7 @@ export const KB_CATEGORIES = [
       },
       {
         title: 'Como personalizar o Trust Center público',
-        body: 'Em Definições → Trust Center, configura o que é visível publicamente na página /trust da tua organização: score de conformidade, frameworks ativos, políticas aprovadas, última auditoria. Podes também adicionar uma mensagem personalizada e o logotipo da empresa. O link público pode ser partilhado com clientes, parceiros e auditores.',
+        body: 'Em Definições → Trust Center, configura o que é visível publicamente na página /trust da tua organização: score de conformidade, frameworks ativos, políticas aprovadas, última auditoria. Podes também definir o título, a mensagem, a cor e o email de contacto. A página só fica visível ao público com o add-on Trust Center (29 €/mês, incluído no plano Enterprise); depois de guardares, o link pode ser partilhado com clientes, parceiros e auditores. Configuram o Trust Center o Administrador, o CISO, o Gestor Compliance e o Consultor. Com a secção Riscos ligada, a página mostra os totais por nível e por estado, sem identificar nenhum risco.',
       },
       {
         title: 'Como ver os logs de auditoria (Audit Trail)',

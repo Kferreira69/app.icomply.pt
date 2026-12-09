@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { isPlatformAdminUser } from '@/lib/platform-admin';
 import { canOpenSettings } from '@/lib/settings-access';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // Map URL path segments to nav translation keys
 const PATH_TO_KEY: Record<string, string> = {
@@ -69,6 +70,7 @@ export function Topbar({ onMenuClick, menuOpen }: TopbarProps = {}) {
   }, []);
 
   const isPlatformAdmin = isPlatformAdminUser(user);
+  const { can } = usePermissions();
 
   const settingsLinks = [
     { href: '/settings/profile',      label: t('top.profile'),     icon: UserCircle },
@@ -84,7 +86,7 @@ export function Topbar({ onMenuClick, menuOpen }: TopbarProps = {}) {
     { href: '/settings/trust-center',  label: t('trustCenter'),   icon: Globe },
     // the texts are shared by every customer: only the platform's administrators edit them
     ...(isPlatformAdmin ? [{ href: '/settings/translations', label: t('translations'), icon: ScrollText }] : []),
-  ].filter(item => canOpenSettings(user?.role, item.href));
+  ].filter(item => canOpenSettings(user?.role, item.href, can('trustCenter', 2)));
 
   return (
     <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0">

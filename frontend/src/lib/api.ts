@@ -606,7 +606,7 @@ export const whistleblowApi = {
 };
 
 export const trustCenterApi = {
-  getPublic: (slug: string) => api.get(`/trust-center/public/${slug}`),
+  getPublic: (slug: string) => publicApi.get(`/trust-center/public/${slug}`),
   getSettings: () => api.get('/trust-center/settings'),
   updateSettings: (data: any) => api.patch('/trust-center/settings', data),
 };

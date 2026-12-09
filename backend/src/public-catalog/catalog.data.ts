@@ -223,7 +223,7 @@ export const CATALOG_PLATFORM_FEATURES: string[] = [
   'Relatórios em PDF, Excel e JSON em português, inglês, espanhol e francês: conformidade, riscos, tarefas, evidências, normas e SoA, fornecedores, políticas, RGPD, incidentes e auditorias; Board Pack em PDF com aprovação registada na aplicação',
   'Add-on Advanced Reporting: painel executivo, auditorias, constatações e CAPA consolidados, relatórios à medida, evolução face ao período anterior e envio do ficheiro em anexo; 59 €/mês (sem IVA)',
   'Permissões por função e por módulo e autenticação de dois fatores (2FA)',
-  'Portal de confiança (Trust Center) público',
+  'Add-on Trust Center: portal de confiança público; 29 €/mês ou 290 €/ano (sem IVA), incluído no plano Enterprise',
   'Assistente de IA ao lado de qualquer página, com a possibilidade de usar a chave de IA da própria organização (Anthropic ou OpenAI)',
   'Add-on AI Copilot: 99 €/mês; 49 €/mês com a chave de IA da própria organização (valores sem IVA)',
   'Add-on Verificação de Identidade automática: 15 €/mês com 15 € de consumo incluído; no pack: pessoa (KYC) 1,20 €, empresa (KYB) 4,40 €, rastreio de sanções/PEP 0,40 €; fora do pack: 2,50 €, 9,00 € e 0,75 €; sem taxa de arranque; teto mensal ajustável (valores sem IVA). O modo manual não tem custo',

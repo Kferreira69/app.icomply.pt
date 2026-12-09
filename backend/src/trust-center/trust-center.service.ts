@@ -1,7 +1,23 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { boolStrict, text } from '../common/utils/input';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
+import { licenceAccess } from '../licensing/collection';
+
+// Sold on its own (29 €/month, 290 €/year); the Enterprise plan includes every module.
+export const TRUST_CENTER_MODULE = 'trustCenter';
+export const NO_TRUST_CENTER = 'Disponível com o add-on Trust Center.';
+
+/** Totals by level (same bands as the risk register) and by state; both add up to the number of risks. */
+function summariseRisks(risks: { inherentScore: number; status: string }[]) {
+  const levels = { critical: 0, high: 0, medium: 0, low: 0 };
+  const status = { open: 0, mitigated: 0, accepted: 0, closed: 0 };
+  for (const risk of risks) {
+    levels[risk.inherentScore >= 20 ? 'critical' : risk.inherentScore >= 12 ? 'high' : risk.inherentScore >= 6 ? 'medium' : 'low']++;
+    status[risk.status === 'MITIGATED' ? 'mitigated' : risk.status === 'ACCEPTED' ? 'accepted' : risk.status === 'CLOSED' ? 'closed' : 'open']++;
+  }
+  return { levels, status };
+}
 
 @Injectable()
 export class TrustCenterService {
@@ -9,6 +25,19 @@ export class TrustCenterService {
     private prisma: PrismaService,
     private complianceMetrics: ComplianceMetricsService,
   ) {}
+
+  async isLicensed(organizationId: string): Promise<boolean> {
+    const license = await this.prisma.license.findUnique({
+      where: { organizationId },
+      select: {
+        plan: true, status: true, pastDueSince: true,
+        modules: { where: { module: TRUST_CENTER_MODULE, enabled: true }, select: { id: true } },
+      },
+    });
+    // Suspended, cancelled or expired (also 30 days of failed renewal): no longer paid for, so no longer public.
+    if (!license || licenceAccess(license).level === 'BLOCKED') return false;
+    return license.plan === 'ENTERPRISE' || license.modules.length > 0;
+  }
 
   // ── Public: get org profile by slug ──────────────────────────
 
@@ -25,13 +54,16 @@ export class TrustCenterService {
       },
     });
 
-    // One answer for both, so that an anonymous visitor cannot find out which organisations exist.
-    if (!org?.trustCenter?.isPublic) throw new NotFoundException('Trust Center not enabled');
+    // One answer for all three (unknown, switched off, not licensed), so that an anonymous visitor cannot find out
+    // which organisations exist or what they pay for.
+    if (!org?.trustCenter?.isPublic || !(await this.isLicensed(org.id))) {
+      throw new NotFoundException('Trust Center not enabled');
+    }
 
     const tc = org.trustCenter;
 
     // Gather stats. These numbers are published: each one has to be what its label on the page says.
-    const [evidenceCount, auditCount, policyCount, vendorCount, lastAudit, controlsImplemented] = await Promise.all([
+    const [evidenceCount, auditCount, policyCount, vendorCount, lastAudit, controlsImplemented, risks] = await Promise.all([
       this.prisma.evidence.count({
         where: {
           uploadedBy: { organizationId: org.id },
@@ -49,6 +81,8 @@ export class TrustCenterService {
         select: { completedAt: true, title: true },
       }),
       this.complianceMetrics.getImplementedControlsCount(org.id),
+      // Only what totals need: no title, description or owner of a risk is ever read for this page.
+      this.prisma.risk.findMany({ where: { organizationId: org.id }, select: { inherentScore: true, status: true } }),
     ]);
 
     // Compute per-project compliance: task DONE ratio per project
@@ -109,6 +143,8 @@ export class TrustCenterService {
         audits: tc.showAudits ? auditCount : null,
         policies: tc.showPolicies ? policyCount : null,
         vendors: tc.showVendors ? vendorCount : null,
+        risks: tc.showRisks ? risks.length : null,
+        riskSummary: tc.showRisks ? summariseRisks(risks) : null,
         lastAudit: tc.showAudits ? lastAudit : null,
       },
       projects: tc.showFrameworks ? projectStats : [],
@@ -119,13 +155,15 @@ export class TrustCenterService {
   // ── Protected: get settings ───────────────────────────────────
 
   async getSettings(organizationId: string) {
-    const settings = await this.prisma.trustCenterSettings.findUnique({
-      where: { organizationId },
-    });
+    const [settings, licensed] = await Promise.all([
+      this.prisma.trustCenterSettings.findUnique({ where: { organizationId } }),
+      this.isLicensed(organizationId),
+    ]);
 
     if (!settings) {
       // Return defaults (not yet created)
       return {
+        licensed,
         isPublic: false,
         showFrameworks: true,
         showEvidence: true,
@@ -141,7 +179,7 @@ export class TrustCenterService {
       };
     }
 
-    return settings;
+    return { ...settings, licensed };
   }
 
   // ── Protected: update settings ────────────────────────────────
@@ -176,6 +214,10 @@ export class TrustCenterService {
 
   async updateSettings(organizationId: string, dto: any) {
     const changes = this.settingsChanges(dto);
+    // Without the add-on the page can be prepared or switched off, never published.
+    if (changes.isPublic === true && !(await this.isLicensed(organizationId))) {
+      throw new ForbiddenException(NO_TRUST_CENTER);
+    }
     return this.prisma.trustCenterSettings.upsert({
       where: { organizationId },
       create: { ...changes, organizationId },

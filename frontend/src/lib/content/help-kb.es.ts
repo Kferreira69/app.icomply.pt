@@ -398,7 +398,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Cómo personalizar el Trust Center público',
-          body: 'En Configuración → Trust Center, configure lo que se muestra públicamente en la página /trust de su organización: puntuación de cumplimiento, marcos activos, políticas aprobadas, última auditoría. También puede añadir un mensaje personalizado y el logotipo de la empresa. El enlace público puede compartirse con clientes, socios y auditores.',
+          body: 'En Configuración → Trust Center, configure lo que se muestra públicamente en la página /trust de su organización: puntuación de cumplimiento, marcos activos, políticas aprobadas, última auditoría. También puede definir el título, el mensaje, el color y el correo de contacto. La página solo es visible al público con el add-on Trust Center (29 €/mes, incluido en el plan Enterprise); una vez guardada, el enlace puede compartirse con clientes, socios y auditores. Pueden configurar el Trust Center el Administrador, el CISO, el Gestor de Cumplimiento y el Consultor. Con la sección Riesgos activada, la página muestra los totales por nivel y por estado, sin identificar ningún riesgo.',
         },
         {
           title: 'Cómo ver los registros de auditoría (Audit Trail)',

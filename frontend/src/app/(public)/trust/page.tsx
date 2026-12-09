@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { TrustCenterAuthRedirect, CopyLinkButton } from './trust-center-client';
+import { LoadProblem } from './load-problem';
+import { RiskSummary, type RiskTotals } from './risk-summary';
 import { serverTranslator } from '@/i18n/server-translator';
 import { intlLocale } from '@/i18n/format';
 
@@ -51,6 +53,8 @@ interface TrustData {
     audits: number | null;
     policies: number | null;
     vendors: number | null;
+    risks?: number | null;
+  riskSummary?: RiskTotals | null;
     lastAudit: { completedAt: string; title: string } | null;
   };
   projects: TrustProject[];
@@ -281,8 +285,10 @@ function PolicyRow({ policy, t, dateLocale }: { policy: typeof DEMO_POLICIES[num
 
 // ─── Fetch helper ─────────────────────────────────────────────────────────────
 
-// unavailable: no public Trust Center at that address. failed: we could not find out (try again later).
-type TrustResult = { data: TrustData } | { error: 'unavailable' | 'failed' };
+// unavailable: no public Trust Center at that address. busy: too many requests right now.
+// failed: we could not find out. The last two clear by trying again.
+type TrustError = 'unavailable' | 'busy' | 'failed';
+type TrustResult = { data: TrustData } | { error: TrustError };
 
 async function fetchTrustData(slug: string, locale: string): Promise<TrustResult> {
   try {
@@ -291,10 +297,11 @@ async function fetchTrustData(slug: string, locale: string): Promise<TrustResult
     const res = await fetch(`${baseUrl}/trust-center/public/${encodeURIComponent(slug)}`, {
       headers: { 'Accept-Language': locale },
       // Never cached: Next keeps the last 200 when a later answer is 404, so a page taken off the
-      // public would go on showing the organisation's data.
+      // public (switched off, add-on gone) would go on showing the organisation's data.
       cache: 'no-store',
     });
     if (res.status === 404) return { error: 'unavailable' };
+    if (res.status === 429) return { error: 'busy' };
     if (!res.ok) return { error: 'failed' };
     return { data: await res.json() };
   } catch {
@@ -303,16 +310,21 @@ async function fetchTrustData(slug: string, locale: string): Promise<TrustResult
 }
 
 /** A real organisation was asked for and there is nothing to show: never the demo in its place. */
-function TrustError({ error, t }: { error: 'unavailable' | 'failed'; t: Translator }) {
+function TrustProblem({ error, t }: { error: TrustError; t: Translator }) {
+  if (error !== 'unavailable') {
+    return (
+      <LoadProblem
+        title={t(error === 'busy' ? 'busy' : 'loadError')}
+        text={t(error === 'busy' ? 'busyText' : 'loadErrorText')}
+        retry={t('retry')}
+      />
+    );
+  }
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center px-6">
       <div className="text-center max-w-md" role="alert">
-        <h1 className="text-xl font-semibold text-gray-700 mb-2">
-          {t(error === 'unavailable' ? 'unavailable' : 'loadError')}
-        </h1>
-        <p className="text-gray-500 text-sm">
-          {t(error === 'unavailable' ? 'unavailableText' : 'loadErrorText')}
-        </p>
+        <h1 className="text-xl font-semibold text-gray-700 mb-2">{t('unavailable')}</h1>
+        <p className="text-gray-500 text-sm">{t('unavailableText')}</p>
       </div>
     </div>
   );
@@ -329,8 +341,9 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
   const slug = resolvedSearchParams?.org ?? '';
   const { t, locale } = await serverTranslator('trustCenter.public');
   const dateLocale = intlLocale(locale);
+  const { t: tSector } = await serverTranslator('orgPage.industry');
   const result = slug ? await fetchTrustData(slug, locale) : null;
-  if (result && 'error' in result) return <TrustError error={result.error} t={t} />;
+  if (result && 'error' in result) return <TrustProblem error={result.error} t={t} />;
 
   // The demo is only for the address without ?org=
   const isDemo = !result;
@@ -393,7 +406,7 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
                 <h1 className="text-3xl font-extrabold text-white leading-tight">{title}</h1>
                 <p className="text-white/70 text-sm mt-0.5">
                   {t('name')}
-                  {org.industry && ` · ${org.industry}`}
+                  {org.industry && ` · ${tSector.has(org.industry) ? tSector(org.industry) : org.industry}`}
                   {org.country && ` · ${org.country}`}
                 </p>
               </div>
@@ -481,8 +494,13 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
             {settings.showEvidence && (
               <StatCard value={stats.evidence ?? 0} label={t('evidenceVerified')} color={accent} />
             )}
+            {typeof stats.risks === 'number' && (
+              <StatCard value={stats.risks} label={t('risksRecorded')} color={accent} />
+            )}
           </div>
         </section>
+
+        {stats.riskSummary && <RiskSummary totals={stats.riskSummary} t={t} />}
 
         {/* Active Frameworks */}
         {settings.showFrameworks && projects.length > 0 && (
