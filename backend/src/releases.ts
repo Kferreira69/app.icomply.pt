@@ -19,7 +19,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '2026.12.67',
-    date: '2026-12-07',
+    date: '2026-12-09',
     title: 'Trust Center: add-on, resumo dos riscos e mais perfis a configurar',
     changes: [
       {
