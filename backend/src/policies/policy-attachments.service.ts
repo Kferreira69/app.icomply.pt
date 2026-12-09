@@ -2,8 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import {
-  DOC_ALLOWED_EXT, DOC_MAX_BYTES, isAllowedDocFile, nextMinorVersion,
+  DOC_ALLOWED_EXT, DOC_MAX_BYTES, isAllowedDocFile,
 } from '../common/storage/upload-rules';
+import { nextFreeVersion, writeVersion } from '../common/utils/reference';
 import { PolicyStatus } from '../generated/prisma/client';
 
 const USER_SELECT = { select: { id: true, firstName: true, lastName: true } };
@@ -113,16 +114,16 @@ export class PolicyAttachmentsService {
     const att = await this.getAttachment(policyId, attachmentId, organizationId);
     const policy = await this.getPolicy(policyId, organizationId);
     const f = this.assertFile(file);
-    const version = String(body?.version ?? '').trim() || nextMinorVersion(att.currentVersion);
-    if (att.versions.some(v => v.version === version)) {
-      throw new BadRequestException(`A versão ${version} já existe`);
+    const typed = String(body?.version ?? '').trim();
+    if (typed && att.versions.some(v => v.version === typed)) {
+      throw new BadRequestException(`A versão ${typed} já existe`);
     }
     this.assertEditable(policy);
 
     const { key, size } = await this.storage.uploadFile(
       f.buffer, f.originalname, f.mimetype, `policy-attachments/${organizationId}`,
     );
-    await this.prisma.$transaction([
+    const write = (version: string) => this.prisma.$transaction([
       this.prisma.policyAttachmentVersion.create({
         data: {
           attachmentId,
@@ -137,6 +138,19 @@ export class PolicyAttachmentsService {
       }),
       this.prisma.policyAttachment.update({ where: { id: attachmentId }, data: { currentVersion: version } }),
     ]);
+    const used = async () =>
+      (await this.prisma.policyAttachmentVersion.findMany({ where: { attachmentId }, select: { version: true } }))
+        .map(v => v.version);
+    try {
+      await writeVersion(
+        typed || nextFreeVersion(att.currentVersion, att.versions.map(v => v.version)),
+        write,
+        typed ? undefined : used,
+      );
+    } catch (error) {
+      await this.storage.deleteFile(key).catch(() => undefined); // nothing was recorded for this file
+      throw error;
+    }
     await this.revertIfNeeded(policy);
     return this.getAttachment(policyId, attachmentId, organizationId);
   }

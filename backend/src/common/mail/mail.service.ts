@@ -183,6 +183,55 @@ export class MailService {
     `);
   }
 
+  /** An administrator asks the person to choose a new password: nobody else gets to know it. */
+  async sendPasswordLink(email: string, token: string, data: { name: string; by: string; orgName: string; hours: number }): Promise<void> {
+    const resetUrl = `${this.frontendUrl}/reset-password?token=${token}`;
+    await this.send(email, 'Definir nova palavra-passe — iComply', `
+      <div style="font-family: Montserrat, Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #1a56db;">Definir nova palavra-passe</h2>
+        <p>Olá ${escapeHtml(data.name)},</p>
+        <p><b>${escapeHtml(data.by)}</b>, administrador de <b>${escapeHtml(data.orgName)}</b>, enviou-lhe este link para definir uma nova palavra-passe.</p>
+        <p style="margin: 24px 0;">
+          <a href="${resetUrl}" style="background: #1a56db; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: bold;">
+            Definir palavra-passe
+          </a>
+        </p>
+        <p style="color: #666; font-size: 14px;">O link é válido durante ${data.hours} horas e só funciona uma vez.<br>Enquanto não o usar, a palavra-passe atual continua a funcionar.</p>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+        <p style="color: #999; font-size: 12px;">iComply Compliance Operating System</p>
+      </div>
+    `);
+  }
+
+  /** Tells the person that an administrator changed how they sign in. */
+  async sendCredentialsChanged(
+    email: string,
+    data: { name: string; by: string; orgName: string; what: 'password' | 'second-factor' },
+  ): Promise<void> {
+    const [title, text, next] = data.what === 'password'
+      ? [
+          'A sua palavra-passe foi alterada',
+          'definiu uma nova palavra-passe para a sua conta',
+          'Peça-lhe a nova palavra-passe ou use «Esqueceu a password?» no ecrã de entrada para escolher a sua.',
+        ]
+      : [
+          'A autenticação de dois fatores foi desativada',
+          'desativou a autenticação de dois fatores (2FA) da sua conta',
+          'Passa a entrar só com a palavra-passe. Volte a ativar o 2FA em Definições → Segurança.',
+        ];
+    await this.send(email, `${title} — iComply`, `
+      <div style="font-family: Montserrat, Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #1a56db;">${title}</h2>
+        <p>Olá ${escapeHtml(data.name)},</p>
+        <p><b>${escapeHtml(data.by)}</b>, administrador de <b>${escapeHtml(data.orgName)}</b>, ${text}. As sessões que tinha abertas foram terminadas.</p>
+        <p>${next}</p>
+        <p style="color: #666; font-size: 14px;">Se não pediu esta alteração, fale já com o administrador da sua organização ou com o suporte (support@icomply.pt).</p>
+        <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+        <p style="color: #999; font-size: 12px;">iComply Compliance Operating System</p>
+      </div>
+    `);
+  }
+
   async sendInvite(email: string, token: string, invitedBy: string, orgName: string): Promise<void> {
     const inviteUrl = `${this.frontendUrl}/accept-invite?token=${token}`;
     await this.send(email, `Convite para ${orgName} — iComply`, `

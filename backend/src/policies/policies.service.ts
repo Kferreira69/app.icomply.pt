@@ -5,8 +5,13 @@ import { CreatePolicyDto } from './dto/create-policy.dto';
 import { PolicyCategory, PolicyStatus } from '../generated/prisma/client';
 import { PolicyAttachmentsService } from './policy-attachments.service';
 import { date, oneOf, required, text, textList } from '../common/utils/input';
+import { writeVersion } from '../common/utils/reference';
 
 const POLICY_CATEGORIES = Object.values(PolicyCategory) as readonly PolicyCategory[];
+const POLICY_STATUSES = Object.values(PolicyStatus) as readonly PolicyStatus[];
+/** A filter in the query string: empty means "all"; anything that is not a valid value is a 400, never a database error. */
+const filterOf = <T extends string>(v: unknown, allowed: readonly T[], label: string): T | undefined =>
+  v === undefined || v === null || v === '' ? undefined : oneOf(v, allowed, label);
 
 @Injectable()
 export class PoliciesService {
@@ -73,12 +78,14 @@ export class PoliciesService {
 
   // ── Read ─────────────────────────────────────────────────────
 
-  async findAll(organizationId: string, status?: PolicyStatus, category?: string) {
+  async findAll(organizationId: string, status?: unknown, category?: unknown) {
+    const wantedStatus = filterOf(status, POLICY_STATUSES, 'Estado');
+    const wantedCategory = filterOf(category, POLICY_CATEGORIES, 'Categoria');
     return this.prisma.policy.findMany({
       where: {
         organizationId,
-        ...(status && { status }),
-        ...(category && { category: category as any }),
+        ...(wantedStatus && { status: wantedStatus }),
+        ...(wantedCategory && { category: wantedCategory }),
       },
       orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
       include: {
@@ -121,28 +128,43 @@ export class PoliciesService {
     const policyData = await this.policyChanges(data, false);
     const changeNote = text(data?.changeNote, 500);
 
-    // If content changed, bump version and save snapshot. A browser sends the text back with its own line endings.
-    const lines = (s: string) => s.replace(/\r\n?/g, '\n');
+    // A new text or a new title is a new version: bump it and keep a snapshot. A browser sends the text back
+    // with its own line endings.
+    const lines = (v: string) => v.split('\r\n').join('\n').split('\r').join('\n');
     const contentChanged = !!policyData.content && lines(policyData.content) !== lines(policy.content);
+    const titleChanged = policyData.title !== undefined && policyData.title !== policy.title;
+    // The approval (or the review under way) was of the previous document: same rule as for the attached files.
+    const approved = policy.status === PolicyStatus.APPROVED || policy.status === PolicyStatus.IN_REVIEW;
+    const backToDraft = approved && (contentChanged || titleChanged);
+    // A draft can be renamed freely; a new title only becomes a version of its own when it withdraws an approval.
+    const newVersionNeeded = contentChanged || backToDraft;
     let newVersion = policy.version;
-    if (contentChanged) {
+    if (newVersionNeeded) {
       const parts = policy.version.split('.');
       const minor = parseInt(parts[1] ?? '0') + 1;
       newVersion = `${parts[0]}.${minor}`;
 
-      await this.prisma.policyVersion.create({
-        data: {
-          policyId: id,
-          version: newVersion,
-          content: policyData.content,
-          changedById: userId,
-          changeNote: changeNote || `Actualizado para v${newVersion}`,
+      await writeVersion(
+        newVersion,
+        async (version) => {
+          newVersion = version;
+          const note = changeNote || (contentChanged ? `Atualizado para v${version}` : `Título alterado em v${version}`);
+          await this.prisma.policyVersion.create({
+            data: {
+              policyId: id,
+              version,
+              content: policyData.content ?? policy.content,
+              changedById: userId,
+              // the history says that the approval was withdrawn, and by which edit
+              changeNote: backToDraft ? `${note} (voltou a rascunho: exige nova aprovação)` : note,
+            },
+          });
         },
-      });
+        async () =>
+          (await this.prisma.policyVersion.findMany({ where: { policyId: id }, select: { version: true } }))
+            .map((v) => v.version),
+      );
     }
-
-    // The approval (or the review under way) was of the previous text: same rule as for the attached files.
-    const backToDraft = contentChanged && (policy.status === PolicyStatus.APPROVED || policy.status === PolicyStatus.IN_REVIEW);
 
     return this.prisma.policy.update({
       where: { id },

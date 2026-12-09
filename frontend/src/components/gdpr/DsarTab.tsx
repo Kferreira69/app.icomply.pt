@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { differenceInDays, isAfter } from 'date-fns';
 import { FolderOpen, Pencil, Plus, UserCheck } from 'lucide-react';
 import { gdprApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 import { Button } from '@/components/ui/button';
 import { PublicFormCard, useDsarFeatures } from './DsarAddon';
 import { DsarManageModal } from './DsarManageModal';
@@ -129,6 +130,7 @@ export function DsarTab() {
   const locale = useLocale();
   const qc = useQueryClient();
   const features = useDsarFeatures();
+  const canWrite = usePermissions().can('gdpr', 2);
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [managing, setManaging] = useState<string | null>(null);
@@ -197,9 +199,11 @@ export function DsarTab() {
 
       <div className="flex justify-between items-center gap-3">
         <p className="text-sm text-gray-500">{t('intro')}</p>
-        <Button onClick={() => { setError(null); setShowCreate(true); }} className="gap-2" size="sm">
-          <Plus className="w-4 h-4" /> {t('newRequest')}
-        </Button>
+        {canWrite && (
+          <Button onClick={() => { setError(null); setShowCreate(true); }} className="gap-2" size="sm">
+            <Plus className="w-4 h-4" /> {t('newRequest')}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -256,8 +260,10 @@ export function DsarTab() {
                     <td className="px-4 py-3 whitespace-nowrap text-right">
                       <button type="button" onClick={() => setManaging(d.id)} aria-label={t('manage')} title={t('manage')}
                         className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-blue-600"><FolderOpen className="w-4 h-4" /></button>
-                      <button type="button" onClick={() => { setError(null); setEditing(d); }} aria-label={t('edit')} title={t('edit')}
-                        className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700"><Pencil className="w-4 h-4" /></button>
+                      {canWrite && (
+                        <button type="button" onClick={() => { setError(null); setEditing(d); }} aria-label={t('edit')} title={t('edit')}
+                          className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700"><Pencil className="w-4 h-4" /></button>
+                      )}
                     </td>
                   </tr>
                 );

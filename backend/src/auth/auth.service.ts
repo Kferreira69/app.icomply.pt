@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   UnauthorizedException,
   BadRequestException,
   NotFoundException,
@@ -24,12 +25,25 @@ import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { LoginProtectionService } from './login-protection.service';
+import { hashRecoveryCode, looksLikeRecoveryCode, newRecoveryCodes, normalizeCode } from './recovery-codes';
+import { REMEMBER_ME_DAYS } from './session-cookies';
+import { endSessions, sessionEnded, sessionMark } from '../common/security/session';
 
 // A reset link or an old invitation must not bring back an account that an administrator closed.
 const CLOSED_ACCOUNT = ['SUSPENDED', 'DELETED'];
 
-// What "Remember me for 30 days" on the sign-in screen promises.
-export const REMEMBER_ME_DAYS = 30;
+export { REMEMBER_ME_DAYS };
+
+const WRONG_CODE = 'Código 2FA inválido';
+const USED_CODE = 'Código 2FA já utilizado. Aguarde pelo código seguinte.';
+
+type SecondFactorAccount = {
+  id: string;
+  organizationId: string;
+  totpSecret: string | null;
+  sessionsValidFrom?: Date | null;
+};
 
 // A code is accepted for at most three 30-second steps (90 s): its mark outlives that.
 const SPENT_CODE_SECONDS = 120;
@@ -42,6 +56,7 @@ export class AuthService {
     private config: ConfigService,
     private mail: MailService,
     private blacklist: TokenBlacklistService,
+    @Optional() private protection?: LoginProtectionService,
   ) {}
 
   // ── Password helpers ──────────────────────────────────────────
@@ -108,14 +123,17 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
+    const attemptKey = await this.protection?.passwordKey(dto.email, ipAddress);
+    if (attemptKey) await this.protection!.attempt('password', attemptKey);
     const user = await this.validateUser(dto.email, dto.password);
+    if (attemptKey) await this.protection!.succeeded('password', attemptKey);
 
     // With 2FA on, the password alone opens no session: no token is issued until the code is right.
     if (user.totpEnabled && user.totpSecret) {
       if (!dto.totpCode) return { mfaRequired: true as const };
-      if (!(await this.acceptCode(user.id, dto.totpCode, user.totpSecret))) {
-        throw new UnauthorizedException('Código 2FA inválido');
-      }
+      const result = await this.checkSecondFactor(user, dto.totpCode, { recovery: true, ipAddress, userAgent });
+      if (result === 'used') throw new UnauthorizedException(USED_CODE);
+      if (result === 'wrong') throw new UnauthorizedException(WRONG_CODE);
     }
 
     await this.prisma.user.update({
@@ -136,34 +154,65 @@ export class AuthService {
       },
     });
 
-    const jti = uuid(); // unique token ID — used for blacklisting
+    const {
+      passwordHash, totpSecret, inviteToken, inviteExpiresAt, passwordResetToken, passwordResetExpiresAt,
+      sessionsValidFrom, ...safeUser
+    } = user;
 
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      organizationId: user.organizationId,
-      jti,
-    };
+    const { accessToken, refreshToken } = this.signSession(user, dto.rememberMe);
+    return { accessToken, refreshToken, user: safeUser };
+  }
 
-    const expiresIn = this.config.get<string>('JWT_EXPIRES_IN', '8h') as StringValue;
-    const accessToken = this.jwt.sign(payload, { expiresIn });
+  // ── Session tokens ────────────────────────────────────────────
+
+  private accessToken(
+    user: { id: string; email: string; role: string; organizationId: string; sessionsValidFrom?: Date | null },
+    rememberMe?: boolean,
+  ): string {
+    return this.jwt.sign(
+      {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+        organizationId: user.organizationId,
+        jti: uuid(), // unique token ID — used for blacklisting
+        sv: sessionMark(user.sessionsValidFrom),
+        ...(rememberMe && { rm: true }),
+      },
+      { expiresIn: this.config.get<string>('JWT_EXPIRES_IN', '8h') as StringValue },
+    );
+  }
+
+  private signSession(
+    user: {
+      id: string; email: string; role: string; organizationId: string;
+      passwordHash: string | null; sessionsValidFrom?: Date | null;
+    },
+    rememberMe?: boolean,
+  ) {
     const refreshToken = this.jwt.sign(
-      { sub: user.id, jti: uuid(), pwv: this.passwordVersion(user.passwordHash) },
+      {
+        sub: user.id,
+        jti: uuid(),
+        pwv: this.passwordVersion(user.passwordHash),
+        sv: sessionMark(user.sessionsValidFrom),
+        ...(rememberMe && { rm: true }),
+      },
       {
         secret: this.config.get('JWT_REFRESH_SECRET'),
-        expiresIn: dto.rememberMe
+        expiresIn: rememberMe
           ? (`${REMEMBER_ME_DAYS}d` as StringValue)
           : (this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d') as StringValue),
       },
     );
+    return { accessToken: this.accessToken(user, rememberMe), refreshToken };
+  }
 
-    const {
-      passwordHash, totpSecret, inviteToken, inviteExpiresAt, passwordResetToken, passwordResetExpiresAt,
-      ...safeUser
-    } = user;
-
-    return { accessToken, refreshToken, user: safeUser };
+  /** A new session for the person who has just changed their own credentials: all the others have ended. */
+  async issueSession(userId: string, rememberMe?: boolean) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('User account is not active');
+    return this.signSession(user, rememberMe);
   }
 
   async logout(token: string, refreshToken?: string) {
@@ -202,16 +251,11 @@ export class AuthService {
       if (payload.pwv && payload.pwv !== this.passwordVersion(user.passwordHash)) {
         throw new UnauthorizedException('Invalid refresh token');
       }
+      if (sessionEnded(payload, user.sessionsValidFrom)) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
 
-      const newPayload = {
-        sub: user.id,
-        email: user.email,
-        role: user.role,
-        organizationId: user.organizationId,
-        jti: uuid(),
-      };
-
-      return { accessToken: this.jwt.sign(newPayload) };
+      return { accessToken: this.accessToken(user, payload.rm === true) };
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -256,26 +300,31 @@ export class AuthService {
         passwordResetToken: null,
         passwordResetExpiresAt: null,
         status: 'ACTIVE',
+        ...endSessions(),
       },
     });
+    await this.protection?.forgetPasswordAttempts(user.email);
 
     return { message: 'Password reset successful' };
   }
 
-  async changePassword(userId: string, dto: ChangePasswordDto) {
+  async changePassword(userId: string, dto: ChangePasswordDto, rememberMe?: boolean) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
+    // An account that signs in through its company's identity provider has no password of its own.
+    if (!user.passwordHash) throw new BadRequestException('Esta conta não tem palavra-passe própria');
 
-    const valid = await this.verifyPassword(dto.currentPassword, user.passwordHash!);
+    const valid = await this.verifyPassword(dto.currentPassword, user.passwordHash);
     if (!valid) throw new BadRequestException('Current password is incorrect');
 
     const hash = await this.hashPassword(dto.newPassword);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: hash },
+      // Every other session ends; this one is issued again below.
+      data: { passwordHash: hash, passwordResetToken: null, passwordResetExpiresAt: null, ...endSessions() },
     });
 
-    return { message: 'Password changed successfully' };
+    return { message: 'Password changed successfully', ...(await this.issueSession(userId, rememberMe)) };
   }
 
   async acceptInvite(
@@ -318,7 +367,7 @@ export class AuthService {
       include: { organization: true },
     });
     if (!user) throw new NotFoundException('User not found');
-    const { passwordHash, inviteToken, passwordResetToken, totpSecret, ...safe } = user;
+    const { passwordHash, inviteToken, passwordResetToken, totpSecret, sessionsValidFrom, ...safe } = user;
     return safe;
   }
 
@@ -326,16 +375,12 @@ export class AuthService {
 
   /**
    * Checks a code of the authenticator app and spends it: each one is good for a single use (RFC 6238, 5.2).
-   * False when it is wrong; a right one that was already used is refused with its own message.
    */
-  private async acceptCode(userId: string, token: string, secret: string): Promise<boolean> {
-    if (!authenticator.verify({ token, secret })) return false;
+  private async spendCode(userId: string, token: string, secret: string): Promise<'ok' | 'used' | 'wrong'> {
+    if (!authenticator.verify({ token, secret })) return 'wrong';
     // Tied to the secret, so that setting 2FA up again starts afresh.
     const mark = createHmac('sha256', secret).update(token).digest('base64url');
-    if (!(await this.blacklist.useOnce(`2fa:${userId}:${mark}`, SPENT_CODE_SECONDS))) {
-      throw new UnauthorizedException('Código 2FA já utilizado. Aguarde pelo código seguinte.');
-    }
-    return true;
+    return (await this.blacklist.useOnce(`2fa:${userId}:${mark}`, SPENT_CODE_SECONDS)) ? 'ok' : 'used';
   }
 
   /** Generate a new TOTP secret and return the QR code data URL + secret */
@@ -365,38 +410,131 @@ export class AuthService {
     return { secret, qrCodeUrl, otpAuthUrl };
   }
 
-  /** Verify a TOTP token and activate 2FA */
-  async verify2FA(userId: string, token: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { totpSecret: true },
+  /**
+   * The second factor: a code of the authenticator app (accepted once) or, where allowed, a recovery code.
+   * Attempts are counted per account.
+   */
+  private async checkSecondFactor(
+    account: SecondFactorAccount,
+    input: string,
+    options: { recovery?: boolean; ipAddress?: string; userAgent?: string } = {},
+  ): Promise<'ok' | 'used' | 'wrong'> {
+    const key = `${account.id}:${sessionMark(account.sessionsValidFrom)}`;
+    await this.protection?.attempt('factor', key);
+    const code = normalizeCode(input);
+
+    if (/^\d{6}$/.test(code) && account.totpSecret) {
+      const spent = await this.spendCode(account.id, code, account.totpSecret);
+      if (spent !== 'ok') return spent;
+    } else {
+      if (!options.recovery || !looksLikeRecoveryCode(code)) return 'wrong';
+      if (!(await this.useRecoveryCode(account, code, options))) return 'wrong';
+    }
+
+    await this.protection?.succeeded('factor', key);
+    return 'ok';
+  }
+
+  /** Marks the code as used (once only) and leaves it in the audit log. */
+  private async useRecoveryCode(
+    account: SecondFactorAccount,
+    code: string,
+    request: { ipAddress?: string; userAgent?: string },
+  ): Promise<boolean> {
+    const codeHash = await hashRecoveryCode(account.id, code);
+    const { count } = await this.prisma.userRecoveryCode.updateMany({
+      where: { userId: account.id, codeHash, usedAt: null },
+      data: { usedAt: new Date() },
     });
+    if (count !== 1) return false;
+
+    const remaining = await this.prisma.userRecoveryCode.count({ where: { userId: account.id, usedAt: null } });
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId: account.organizationId,
+        userId: account.id,
+        action: 'USER_2FA_RECOVERY_CODE_USED',
+        entity: 'User',
+        entityId: account.id,
+        ipAddress: request.ipAddress ?? null,
+        userAgent: request.userAgent ?? null,
+        metadata: { remaining },
+      },
+    });
+    return true;
+  }
+
+  /** Replaces the recovery codes. The codes themselves are returned here and nowhere else. */
+  private async replaceRecoveryCodes(userId: string, organizationId: string): Promise<string[]> {
+    const codes = newRecoveryCodes();
+    const data = await Promise.all(codes.map(async (code) => ({ userId, codeHash: await hashRecoveryCode(userId, code) })));
+    await this.prisma.$transaction([
+      this.prisma.userRecoveryCode.deleteMany({ where: { userId } }),
+      this.prisma.userRecoveryCode.createMany({ data }),
+    ]);
+    await this.prisma.auditLog.create({
+      data: {
+        organizationId,
+        userId,
+        action: 'USER_2FA_RECOVERY_CODES_GENERATED',
+        entity: 'User',
+        entityId: userId,
+        metadata: { count: codes.length },
+      },
+    });
+    return codes;
+  }
+
+  /** A wrong code from someone already signed in is a bad request: it says nothing about the session. */
+  private async requireSecondFactor(account: SecondFactorAccount, input: string, recovery = false): Promise<void> {
+    const result = await this.checkSecondFactor(account, input, { recovery });
+    if (result === 'used') throw new BadRequestException(USED_CODE);
+    if (result === 'wrong') throw new BadRequestException(WRONG_CODE);
+  }
+
+  private secondFactorOf(userId: string) {
+    return this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, organizationId: true, totpSecret: true, totpEnabled: true, sessionsValidFrom: true },
+    });
+  }
+
+  /** Verify a TOTP token and activate 2FA */
+  async verify2FA(userId: string, token: string): Promise<{ recoveryCodes: string[] }> {
+    const user = await this.secondFactorOf(userId);
     if (!user?.totpSecret) throw new BadRequestException('2FA setup not started');
 
-    const isValid = await this.acceptCode(userId, token, user.totpSecret);
-    if (!isValid) throw new UnauthorizedException('Código 2FA inválido');
+    await this.requireSecondFactor(user, token);
 
     await this.prisma.user.update({
       where: { id: userId },
       data: { totpEnabled: true, totpVerifiedAt: new Date() },
     });
+    return { recoveryCodes: await this.replaceRecoveryCodes(userId, user.organizationId) };
   }
 
-  /** Disable 2FA (requires valid TOTP token) */
+  /** New recovery codes (the old ones stop working). Asks for a code of the authenticator app. */
+  async regenerateRecoveryCodes(userId: string, token: string): Promise<{ recoveryCodes: string[] }> {
+    const user = await this.secondFactorOf(userId);
+    if (!user?.totpEnabled) throw new BadRequestException('2FA não está activo');
+    await this.requireSecondFactor(user, token);
+    return { recoveryCodes: await this.replaceRecoveryCodes(userId, user.organizationId) };
+  }
+
+  /** Disable 2FA (a code of the app, or a recovery code for whoever lost the phone) */
   async disable2FA(userId: string, token: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { totpSecret: true, totpEnabled: true },
-    });
+    const user = await this.secondFactorOf(userId);
     if (!user?.totpEnabled) throw new BadRequestException('2FA não está activo');
 
-    const isValid = await this.acceptCode(userId, token, user.totpSecret!);
-    if (!isValid) throw new UnauthorizedException('Código 2FA inválido');
+    await this.requireSecondFactor(user, token, true);
 
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { totpEnabled: false, totpSecret: null, totpVerifiedAt: null },
-    });
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { totpEnabled: false, totpSecret: null, totpVerifiedAt: null },
+      }),
+      this.prisma.userRecoveryCode.deleteMany({ where: { userId } }),
+    ]);
   }
 
   /** Validate TOTP during login — called after password verification */
@@ -406,15 +544,21 @@ export class AuthService {
       select: { totpSecret: true, totpEnabled: true },
     });
     if (!user?.totpEnabled || !user.totpSecret) return true; // 2FA not enabled — pass through
-    return this.acceptCode(userId, token, user.totpSecret);
+    const result = await this.spendCode(userId, token, user.totpSecret);
+    if (result === 'used') throw new UnauthorizedException(USED_CODE);
+    return result === 'ok';
   }
 
   /** Check if a user has 2FA enabled (used during login to decide if token is needed) */
-  async get2FAStatus(userId: string): Promise<{ enabled: boolean }> {
+  async get2FAStatus(userId: string): Promise<{ enabled: boolean; recoveryCodesLeft: number }> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { totpEnabled: true },
     });
-    return { enabled: user?.totpEnabled ?? false };
+    const enabled = user?.totpEnabled ?? false;
+    const recoveryCodesLeft = enabled
+      ? await this.prisma.userRecoveryCode.count({ where: { userId, usedAt: null } })
+      : 0;
+    return { enabled, recoveryCodesLeft };
   }
 }

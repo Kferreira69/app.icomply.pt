@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { PowerOff } from 'lucide-react';
 import { activeHref } from './nav-areas';
-import { useNavModel } from './sidebar';
+import { useNavModel } from './use-nav-model';
 
 /** A page of a feature that was switched off says so instead of opening, however the user got there. */
 export function FeatureGate({ children }: { children: React.ReactNode }) {

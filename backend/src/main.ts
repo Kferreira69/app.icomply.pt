@@ -12,6 +12,8 @@ import { useBodyParsers } from './common/body-parsers';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
 import { docsNeedSession, onServer } from './common/security/docs-and-metrics';
+import { useVisitorIp } from './common/security/client-ip';
+import { swaggerEnabled } from './common/security/swagger-enabled';
 
 // ── Sentry (initialise before anything else if DSN is set) ────
 if (process.env.SENTRY_DSN) {
@@ -49,6 +51,7 @@ async function bootstrap() {
 
   // ── Trust proxy — required behind Traefik/nginx ───────────────
   app.set('trust proxy', 1);
+  app.use(useVisitorIp); // before anything that reads req.ip
 
   // ── Preserve Express 4's nested/bracket query parsing ─────────
   // Express 5 (bundled by @nestjs/platform-express v11) defaults to the
@@ -133,7 +136,8 @@ async function bootstrap() {
   );
 
   // ── Swagger ───────────────────────────────────────────────────
-  if (configService.get<string>('ENABLE_SWAGGER') !== 'false') {
+  const swagger = swaggerEnabled(configService.get<string>('ENABLE_SWAGGER'), isProd);
+  if (swagger) {
     const config = new DocumentBuilder()
       .setTitle('iComply API')
       .setDescription('iComply Compliance Operating System — REST API v1')
@@ -174,7 +178,7 @@ async function bootstrap() {
 ╔══════════════════════════════════════════════════════╗
 ║         iComply Compliance Operating System          ║
 ║         API running on http://localhost:${port}        ║
-║         Swagger: http://localhost:${port}/api/docs     ║
+║         Swagger: ${(swagger ? '/api/docs' : 'desligado').padEnd(34)}║
 ║         Environment: ${nodeEnv.padEnd(30)}║
 ╚══════════════════════════════════════════════════════╝
   `);

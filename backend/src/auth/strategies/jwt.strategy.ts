@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TokenBlacklistService } from '../../common/security/token-blacklist.service';
+import { sessionEnded } from '../../common/security/session';
 
 /** Extract JWT from HttpOnly cookie first, then fall back to Bearer header. */
 function cookieOrBearer(req: Request): string | null {
@@ -35,6 +36,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     role: string;
     organizationId: string;
     jti?: string;
+    sv?: number;
+    iat?: number;
+    rm?: boolean;
   }) {
     // Reject blacklisted tokens (explicit logout)
     if (payload.jti && await this.blacklist.isRevoked(payload.jti)) {
@@ -47,6 +51,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User account is not active');
     }
 
+    // The credentials changed after this token was issued.
+    if (sessionEnded(payload, user.sessionsValidFrom)) {
+      throw new UnauthorizedException('Token has been revoked');
+    }
+
     return {
       userId: user.id,
       id: user.id,         // alias kept for backwards-compat
@@ -55,6 +64,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       organizationId: user.organizationId,
       firstName: user.firstName,
       lastName: user.lastName,
+      rememberMe: payload.rm === true,
     };
   }
 }

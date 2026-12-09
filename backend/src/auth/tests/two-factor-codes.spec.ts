@@ -31,7 +31,9 @@ const setup = (enabled: boolean) => {
       findUnique: jest.fn(async () => ({ ...account })),
       update: jest.fn(async ({ data }: { data: Record<string, unknown> }) => Object.assign(account, data)),
     },
+    userRecoveryCode: { deleteMany: jest.fn(), createMany: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
     auditLog: { create: jest.fn() },
+    $transaction: jest.fn(async (work: Promise<unknown>[]) => Promise.all(work)),
   };
   const jwt = { sign: jest.fn().mockReturnValue('t') };
   const config = { get: jest.fn((_: string, def?: unknown) => def) };
@@ -117,7 +119,7 @@ describe('A code of the authenticator app', () => {
     await service.disable2FA('u1', codeAt(0));
 
     account.totpSecret = authenticator.generateSecret();
-    await expect(service.verify2FA('u1', codeAt(0))).resolves.toBeUndefined();
+    await expect(service.verify2FA('u1', codeAt(0))).resolves.toHaveProperty('recoveryCodes');
   });
 
   it.each([undefined, '', 'abcdef'])('is needed to turn 2FA off: %p changes nothing', async (token) => {

@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { ScrollText, Plus, Search, AlertTriangle, Clock, CheckCircle2, X } from 'lucide-react';
 import { unifiedControlsApi } from '@/lib/api';
 import { showError } from '@/components/ui/toaster';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // One entry per status the API accepts (OBLIGATION_STATUSES).
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
@@ -159,6 +160,7 @@ export default function ObligationsPage() {
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const canWrite = usePermissions().can('soa', 2);
 
   const load = async () => {
     try {
@@ -210,13 +212,15 @@ export default function ObligationsPage() {
             <p className="text-gray-500 text-sm">{t('horizonSubtitle')}</p>
           </div>
         </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-medium transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          {t('addObligation')}
-        </button>
+        {canWrite && (
+          <button
+            onClick={() => setShowCreate(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-medium transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            {t('addObligation')}
+          </button>
+        )}
       </div>
 
       {/* Stats */}
@@ -263,7 +267,7 @@ export default function ObligationsPage() {
           <p className="text-gray-600">
             {obligations.length === 0 ? t('noObligations') : tCommon('noResults')}
           </p>
-          {obligations.length === 0 && (
+          {obligations.length === 0 && canWrite && (
             <button
               onClick={() => setShowCreate(true)}
               className="mt-3 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm rounded-xl transition-colors"
@@ -310,6 +314,7 @@ export default function ObligationsPage() {
                   <select
                     value={obl.status}
                     onChange={e => handleStatusChange(obl.id, e.target.value)}
+                    disabled={!canWrite}
                     className={`text-xs border rounded-lg px-2 py-1 bg-transparent cursor-pointer flex-shrink-0 ${statusCfg.color}`}
                   >
                     {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (

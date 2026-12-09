@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { CreateDecisionDto } from './dto/create-decision.dto';
@@ -94,6 +95,8 @@ export class ManagementBodyService {
       where: { id: actionId, member: { organizationId } },
     });
     if (!action) throw new NotFoundException();
+    // Acknowledging again keeps the date of the first time: it is the evidence of when it was read.
+    if (action.acknowledgedAt) return action;
     return (this.prisma as any).managementBodyAction.update({ where: { id: actionId }, data: { acknowledgedAt: new Date() } });
   }
 
@@ -114,8 +117,10 @@ export class ManagementBodyService {
 
   async getMeetings(orgId: string, filters?: { status?: string; type?: string }) {
     const where: any = { organizationId: orgId };
-    if (filters?.status) where.status = filters.status;
-    if (filters?.type)   where.type   = filters.type;
+    const status = queryEnum(filters?.status, MEETING_STATUSES, 'Estado');
+    const type = queryEnum(filters?.type, MEETING_TYPES, 'Tipo');
+    if (status) where.status = status;
+    if (type)   where.type   = type;
 
     return (this.prisma as any).meeting.findMany({
       where,
@@ -198,13 +203,16 @@ export class ManagementBodyService {
   // ─── Minutes ─────────────────────────────────────────────────
 
   async saveMinutes(id: string, orgId: string, minutes: string) {
-    await this.getMeeting(id, orgId);
+    const meeting = await this.getMeeting(id, orgId);
     if (typeof minutes !== 'string') throw new BadRequestException('A ata deve ser texto');
     if (minutes.length > MAX_MINUTES) throw new BadRequestException(`A ata não pode exceder ${MAX_MINUTES} caracteres`);
+    // Minutes of a meeting that did not take place would bring it back to life as "completed".
+    if (meeting.status === 'CANCELLED') throw new BadRequestException('Reunião cancelada: não é possível guardar a ata');
     return (this.prisma as any).meeting.update({
       where: { id },
       data: {
-        minutes,
+        // the database does not store the NUL character
+        minutes: minutes.replace(/\u0000/g, ''),
         minutesSavedAt: new Date(),
         status: 'COMPLETED',
       },
@@ -236,7 +244,8 @@ export class ManagementBodyService {
 
   async getDecisions(orgId: string, filters?: { status?: string }) {
     const where: any = { meeting: { organizationId: orgId } };
-    if (filters?.status) where.status = filters.status;
+    const status = queryEnum(filters?.status, DECISION_STATUSES, 'Estado');
+    if (status) where.status = status;
 
     return (this.prisma as any).meetingDecision.findMany({
       where,

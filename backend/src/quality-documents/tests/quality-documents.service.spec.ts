@@ -9,10 +9,16 @@ const viewer = { quality: 0, environment: 0, workforce: 1, soa: 0, bcp: 0, antiB
 const nobody = { quality: 0, environment: 0, workforce: 0, soa: 0, bcp: 0, antiBribery: 0, iso27701: 0, aiGovernance: 0, policies: 0 };
 
 function make(perms: Record<string, number>, doc?: any) {
+  let current: any = doc ?? null;
   const prisma: any = {
     qualityDocument: {
       findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(doc ?? null),
+      findFirst: jest.fn().mockImplementation(async () => current),
+      // The guarded write of a state change: applies to the document the test holds.
+      updateMany: jest.fn().mockImplementation(async ({ data }: any) => {
+        current = { ...current, ...data };
+        return { count: 1 };
+      }),
       create: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'd1', ...data })),
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'd1', ...data })),
       delete: jest.fn(),

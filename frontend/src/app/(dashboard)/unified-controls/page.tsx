@@ -10,6 +10,14 @@ import {
   User, Calendar,
 } from 'lucide-react';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
+import { usePermissions } from '@/hooks/use-permissions';
+import { showError } from '@/components/ui/toaster';
+
+// The sentence the server gave for a refused save (a list becomes one sentence), or nothing: the caller has its own fallback.
+const apiError = (e: any): string | null => {
+  const m = e?.response?.data?.message;
+  return (Array.isArray(m) ? m.join('. ') : m) || null;
+};
 
 // ── Constantes ────────────────────────────────────────────────────────────────
 
@@ -105,11 +113,13 @@ function ControlModal({
   onClose,
   onSave,
   saving,
+  error,
 }: {
   initial?: any;
   onClose: () => void;
   onSave: (data: any) => void;
   saving: boolean;
+  error?: string | null;
 }) {
   const t = useTranslations('unifiedControls');
   const tCommon = useTranslations('common');
@@ -124,6 +134,7 @@ function ControlModal({
     status:           initial?.status           ?? 'NOT_STARTED',
     owner:            initial?.owner            ?? '',
     testingFrequency: initial?.testingFrequency ?? '',
+    nextReviewAt:     initial?.nextReviewAt?.slice(0, 10) ?? '',
     implementationNotes: initial?.implementationNotes ?? '',
   });
 
@@ -281,6 +292,18 @@ function ControlModal({
             </div>
           </div>
 
+          {/* Próxima revisão */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="control-next-review">{t('nextReview')}</label>
+            <input
+              id="control-next-review"
+              type="date"
+              value={form.nextReviewAt}
+              onChange={e => s('nextReviewAt', e.target.value)}
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
+
           {/* Notas de implementação */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{tCommon('notes')}</label>
@@ -294,7 +317,9 @@ function ControlModal({
         </div>
 
         {/* Footer */}
-        <div className="p-5 border-t flex justify-end gap-2 sticky bottom-0 bg-white">
+        <div className="sticky bottom-0 bg-white border-t">
+        {error && <p role="alert" className="mx-5 mt-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
+        <div className="p-5 flex justify-end gap-2">
           <button
             onClick={onClose}
             className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
@@ -309,6 +334,7 @@ function ControlModal({
             {saving ? t('saving') : tCommon('save')}
           </button>
         </div>
+        </div>
       </div>
     </div>
   );
@@ -321,11 +347,13 @@ function AssignModal({
   onClose,
   onSave,
   saving,
+  error,
 }: {
   control: any;
   onClose: () => void;
   onSave: (data: { owner: string; targetDate: string }) => void;
   saving: boolean;
+  error?: string | null;
 }) {
   const tCommon = useTranslations('common');
   const t = useTranslations('unifiedControls');
@@ -366,6 +394,7 @@ function AssignModal({
             />
           </div>
         </div>
+        {error && <p role="alert" className="mx-5 mb-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
         <div className="p-5 border-t flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">
             {tCommon('cancel')}
@@ -405,6 +434,7 @@ function BibliotecaTab() {
   const qc = useQueryClient();
   const [showModal, setShowModal]     = useState(false);
   const [editControl, setEditControl] = useState<any>(null);
+  const canWrite = usePermissions().can('soa', 2);
   const [fwFilter, setFwFilter]       = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -421,6 +451,7 @@ function BibliotecaTab() {
       setShowModal(false);
     },
   });
+  const saveError = (m: { isError: boolean; error: unknown }) => (m.isError ? apiError(m.error) ?? t('saveError') : null);
 
   const updateMut = useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => unifiedControlsApi.update(id, data),
@@ -438,6 +469,7 @@ function BibliotecaTab() {
       // The gaps tab keeps its answer for a minute: "no controls" must not outlive the import.
       qc.invalidateQueries({ queryKey: ['unified-controls-gaps'] });
     },
+    onError: showError,
   });
 
   const filtered = (controls as any[]).filter(c => {
@@ -488,7 +520,7 @@ function BibliotecaTab() {
         </div>
 
         <div className="flex gap-2 ml-auto">
-          {!isLoading && !isLoadingError && (controls as any[]).length === 0 && (
+          {canWrite && !isLoading && !isLoadingError && (controls as any[]).length === 0 && (
             <button
               onClick={() => seedMut.mutate()}
               disabled={seedMut.isPending}
@@ -498,13 +530,15 @@ function BibliotecaTab() {
               {seedMut.isPending ? t('importing') : t('importCatalogue')}
             </button>
           )}
-          <button
-            onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
-          >
-            <Plus className="w-4 h-4" />
-            {t('newControl')}
-          </button>
+          {canWrite && (
+            <button
+              onClick={() => { createMut.reset(); setShowModal(true); }}
+              className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
+            >
+              <Plus className="w-4 h-4" />
+              {t('newControl')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -579,12 +613,14 @@ function BibliotecaTab() {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <RecordGovernanceButton entityId={c.id} entityName={c.title} raciType="CONTROL" />
-                      <button
-                        onClick={() => setEditControl(c)}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      {canWrite && (
+                        <button
+                          onClick={() => { updateMut.reset(); setEditControl(c); }}
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 hover:bg-gray-200 rounded text-gray-400"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -600,6 +636,7 @@ function BibliotecaTab() {
           onClose={() => setShowModal(false)}
           onSave={data => createMut.mutate(data)}
           saving={createMut.isPending}
+          error={saveError(createMut)}
         />
       )}
       {editControl && (
@@ -608,6 +645,7 @@ function BibliotecaTab() {
           onClose={() => setEditControl(null)}
           onSave={data => updateMut.mutate({ id: editControl.id, data })}
           saving={updateMut.isPending}
+          error={saveError(updateMut)}
         />
       )}
     </>
@@ -772,6 +810,7 @@ function GapsTab() {
   const t = useTranslations('unifiedControls');
   const qc = useQueryClient();
   const [assignControl, setAssignControl] = useState<any>(null);
+  const canWrite = usePermissions().can('soa', 2);
 
   const { data: gapData, isLoading } = useQuery({
     queryKey: ['unified-controls-gaps'],
@@ -880,12 +919,14 @@ function GapsTab() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          onClick={() => setAssignControl(gap)}
-                          className="text-xs px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-medium transition-colors"
-                        >
-                          {t('assign')}
-                        </button>
+                        {canWrite && (
+                          <button
+                            onClick={() => { updateMut.reset(); setAssignControl(gap); }}
+                            className="text-xs px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg font-medium transition-colors"
+                          >
+                            {t('assign')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -905,6 +946,7 @@ function GapsTab() {
             updateMut.mutate({ id: assignControl.id, data: { owner, targetDate: targetDate || null } })
           }
           saving={updateMut.isPending}
+          error={updateMut.isError ? apiError(updateMut.error) ?? t('saveError') : null}
         />
       )}
     </>

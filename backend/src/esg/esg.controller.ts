@@ -7,6 +7,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { EsgService } from './esg.service';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
+import { queryYear } from '../common/utils/query';
 
 @ApiTags('ESG')
 @ApiBearerAuth('JWT')
@@ -18,8 +19,7 @@ export class EsgController {
   @Get('dashboard')
   @RequireModule('esg', 1)
   getDashboard(@CurrentUser() user: any, @Query('year') year?: string) {
-    const y = year ? parseInt(year) : new Date().getFullYear();
-    return this.service.getDashboard(user.organizationId, y);
+    return this.service.getDashboard(user.organizationId, queryYear(year, 'Ano'));
   }
 
   @Get('reports')
@@ -48,27 +48,26 @@ export class EsgController {
     @Query('pillar') pillar?: string,
     @Query('framework') framework?: string,
   ) {
-    const y = year ? parseInt(year) : new Date().getFullYear();
-    return this.service.listMetrics(user.organizationId, y, pillar, framework);
+    return this.service.listMetrics(user.organizationId, queryYear(year, 'Ano'), pillar, framework);
   }
 
   @Post('metrics')
   @RequireModule('esg', 2)
   upsertMetric(@Body() dto: any, @CurrentUser() user: any) {
-    return this.service.upsertMetric(user.organizationId, dto);
+    return this.service.upsertMetric(user.organizationId, dto, user.id);
   }
 
   @Patch('metrics/:id')
   @RequireModule('esg', 2)
   updateMetric(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
-    return this.service.updateMetric(id, user.organizationId, data);
+    return this.service.updateMetric(id, user.organizationId, data, user.id);
   }
 
   @Post('seed')
   @RequireModule('esg', 2)
   @ApiOperation({ summary: 'Initialize CSRD/GRI metrics for a year' })
   seed(@Body() body: { year?: number }, @CurrentUser() user: any) {
-    const y = body.year ?? new Date().getFullYear();
+    const y = queryYear(body?.year === undefined || body.year === null ? undefined : String(body.year), 'Ano');
     return this.service.initOrganization(user.organizationId, y);
   }
 }

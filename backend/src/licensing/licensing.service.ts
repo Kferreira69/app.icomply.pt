@@ -18,6 +18,7 @@ import { mergeCatalogue, sellPrices } from './addon-catalogue';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
 import { withoutUserSecrets } from '../common/security/user-secrets';
+import { effectiveUserLimit, seatFilter, seatsOf, takesSeat } from './user-limit';
 
 // ── Module catalogue ─────────────────────────────────────────
 
@@ -227,7 +228,14 @@ export class LicensingService {
       orderBy: { createdAt: 'desc' },
     });
     const list = await this.priceList();
-    return orgs.map(o => ({ ...o, mrr: o.license ? this.monthlyValue(o.license, list) : 0 }));
+    const taken = await this.prisma.user.groupBy({ by: ['organizationId'], where: seatFilter, _count: { _all: true } });
+    const seats = new Map(taken.map(t => [t.organizationId, t._count._all]));
+    return orgs.map(o => ({
+      ...o,
+      mrr: o.license ? this.monthlyValue(o.license, list) : 0,
+      seatsUsed: seats.get(o.id) ?? 0,
+      userLimit: effectiveUserLimit(o),
+    }));
   }
 
   /** O que a licença fatura, por mês. */
@@ -331,7 +339,10 @@ export class LicensingService {
     });
 
     await this.mail.sendInvite(user.email, inviteToken, dto.firstName || user.email, org.name);
-    return withoutUserSecrets(user);
+    // The backoffice is not stopped by the limit of the plan, but is told when the organisation goes over it.
+    const seats = await seatsOf(this.prisma, organizationId);
+    const overLimit = takesSeat(user.role) && seats.limit !== null && seats.used > seats.limit;
+    return { ...withoutUserSecrets(user), seats, overLimit };
   }
 
   // ── List users of an org (backoffice) ────────────────────────

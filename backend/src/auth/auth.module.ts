@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
+import { LoginProtectionService } from './login-protection.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { TokenBlacklistService } from '../common/security/token-blacklist.service';
@@ -29,10 +30,11 @@ import { TokenBlacklistService } from '../common/security/token-blacklist.servic
     JwtStrategy,
     LocalStrategy,
     TokenBlacklistService,
+    LoginProtectionService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
   controllers: [AuthController],
-  exports: [AuthService, JwtModule, TokenBlacklistService],
+  exports: [AuthService, JwtModule, TokenBlacklistService, LoginProtectionService],
 })
 export class AuthModule {}

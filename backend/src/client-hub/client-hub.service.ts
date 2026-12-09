@@ -1,5 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { oneOf } from '../common/utils/input';
+
+export const HUB_ROLES = ['MANAGER', 'VIEWER', 'AUDITOR'] as const;
 
 @Injectable()
 export class ClientHubService {
@@ -37,6 +40,7 @@ export class ClientHubService {
     const slug = typeof dto?.clientSlug === 'string' ? dto.clientSlug.trim() : '';
     const name = typeof dto?.clientName === 'string' ? dto.clientName.trim() : '';
     if (!slug && !name) throw new BadRequestException('Indique o identificador ou o nome completo da organização.');
+    const role = dto?.role === undefined || dto?.role === null || dto?.role === '' ? 'MANAGER' : oneOf(dto.role, HUB_ROLES, 'Papel');
     const clientOrg = await this.prisma.organization.findFirst({
       where: slug ? { slug } : { name: { equals: name, mode: 'insensitive' } },
     });
@@ -44,8 +48,8 @@ export class ClientHubService {
     if (clientOrg.id === consultancyOrgId) throw new ForbiddenException('Não é possível ligar a própria organização.');
     return (this.prisma as any).clientHubMembership.upsert({
       where: { hubOrgId_clientOrgId: { hubOrgId: consultancyOrgId, clientOrgId: clientOrg.id } },
-      create: { hubOrgId: consultancyOrgId, clientOrgId: clientOrg.id, role: dto.role || 'MANAGER', addedById: userId },
-      update: { isActive: true, role: dto.role || 'MANAGER' },
+      create: { hubOrgId: consultancyOrgId, clientOrgId: clientOrg.id, role, addedById: userId },
+      update: { isActive: true, role },
     });
   }
 

@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { boolStrict, date, intBetween, num, oneOf, required, text, webUrl } from '../common/utils/input';
+import { queryEnum, queryString } from '../common/utils/query';
+import { listPaging } from '../common/utils/list-paging';
 
 const SHST_SEVERITIES = ['NEAR_MISS', 'MINOR', 'MODERATE', 'SERIOUS', 'FATAL'] as const;
 const SHST_STATUSES = ['REPORTED', 'INVESTIGATING', 'CORRECTIVE_ACTION', 'CLOSED'] as const;
@@ -10,6 +12,16 @@ const REMOTE_TYPES = ['FULL_REMOTE', 'HYBRID', 'OCCASIONAL'] as const;
 const TRAINING_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'EXPIRED'] as const;
 
 const MAX_MONEY = 9_999_999_999.99; // Decimal(12,2)
+
+function addMonths(from: Date, months: number): Date {
+  const d = new Date(from);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  // 31 Jan + 1 month is the last day of February, not early March
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d;
+}
 
 @Injectable()
 export class HrComplianceService {
@@ -47,7 +59,8 @@ export class HrComplianceService {
       this.prisma.hrTraining.count({ where: { organizationId: orgId, status: 'COMPLETED', employeeName: { not: null } } }),
     ]);
 
-    const openIncidents = shstIncidents.find(s => s.status === 'REPORTED')?._count.id ?? 0;
+    // open = not closed yet: an incident under investigation or waiting for its corrective action is still open
+    const openIncidents = shstIncidents.filter(s => s.status !== 'CLOSED').reduce((sum, s) => sum + s._count.id, 0);
     const activeContracts = contracts.find(c => c.status === 'ACTIVE')?._count.id ?? 0;
 
     return {
@@ -65,9 +78,7 @@ export class HrComplianceService {
   // ids, reportedAt/closedAt and the rest of the body are ignored.
 
   private paging(query: any) {
-    const page = Math.max(1, parseInt(query?.page, 10) || 1);
-    const limit = Math.min(200, Math.max(1, parseInt(query?.limit, 10) || 20));
-    return { skip: (page - 1) * limit, take: limit };
+    return listPaging(query, 20, 200);
   }
 
   private link(v: unknown, label: string): string | null {
@@ -116,9 +127,7 @@ export class HrComplianceService {
     if (creating || dto?.jobLevel !== undefined) data.jobLevel = text(dto?.jobLevel, 200) ?? '';
     if (creating || dto?.minSalary !== undefined) data.minSalary = this.requiredMoney(dto?.minSalary, 'Salário mínimo');
     if (creating || dto?.maxSalary !== undefined) data.maxSalary = this.requiredMoney(dto?.maxSalary, 'Salário máximo');
-    if (data.minSalary !== undefined && data.maxSalary !== undefined && data.minSalary > data.maxSalary) {
-      throw new BadRequestException('Salário mínimo não pode ser superior ao máximo');
-    }
+    this.assertBandRange(data.minSalary, data.maxSalary);
     if (dto?.midSalary !== undefined) data.midSalary = this.money(dto.midSalary, 'Salário intermédio');
     if (dto?.currency !== undefined) data.currency = (text(dto.currency, 10) ?? 'EUR').toUpperCase();
     if (dto?.country !== undefined) data.country = text(dto.country, 10) ?? 'PT';
@@ -129,6 +138,12 @@ export class HrComplianceService {
     return data;
   }
 
+  private assertBandRange(min?: number, max?: number) {
+    if (min !== undefined && max !== undefined && min > max) {
+      throw new BadRequestException('Salário mínimo não pode ser superior ao máximo');
+    }
+  }
+
   async createSalaryBand(orgId: string, dto: any) {
     return this.prisma.hrSalaryBand.create({
       data: { ...this.salaryBandChanges(dto, true), organizationId: orgId },
@@ -136,8 +151,12 @@ export class HrComplianceService {
   }
 
   async updateSalaryBand(orgId: string, id: string, dto: any) {
-    await this.assertBelongsToOrg(orgId, 'hrSalaryBand', id);
-    return this.prisma.hrSalaryBand.update({ where: { id }, data: this.salaryBandChanges(dto, false) });
+    const current = await this.prisma.hrSalaryBand.findFirst({ where: { id, organizationId: orgId }, select: { minSalary: true, maxSalary: true } });
+    if (!current) throw new NotFoundException();
+    const data = this.salaryBandChanges(dto, false);
+    // Changing only one end must not turn the band upside down against the other, stored end.
+    this.assertBandRange(data.minSalary ?? Number(current.minSalary), data.maxSalary ?? Number(current.maxSalary));
+    return this.prisma.hrSalaryBand.update({ where: { id }, data });
   }
 
   async deleteSalaryBand(orgId: string, id: string) {
@@ -183,7 +202,8 @@ export class HrComplianceService {
   // ── SHST Incidents ───────────────────────────────────────────
 
   async listShstIncidents(orgId: string, query: any = {}) {
-    const { status, severity } = query;
+    const status = queryEnum(query?.status, SHST_STATUSES, 'Estado');
+    const severity = queryEnum(query?.severity, SHST_SEVERITIES, 'Gravidade');
     return this.prisma.hrShstIncident.findMany({
       where: {
         organizationId: orgId,
@@ -239,7 +259,7 @@ export class HrComplianceService {
   // ── HR Training ──────────────────────────────────────────────
 
   async listTrainings(orgId: string, query: any = {}) {
-    const { category } = query;
+    const category = queryString(query?.category, 'Categoria', 100);
     return this.prisma.hrTraining.findMany({
       where: {
         organizationId: orgId,
@@ -324,6 +344,9 @@ export class HrComplianceService {
     await this.assertBelongsToOrg(orgId, 'hrTraining', trainingId);
     const enrolled = await this.userInOrg(orgId, userId, 'Utilizador');
     if (!enrolled) throw new BadRequestException('Utilizador é obrigatório');
+    const existing = await this.prisma.hrTrainingEnrollment.findUnique({ where: { trainingId_userId: { trainingId, userId: enrolled } } });
+    // Enrolling someone again must not wipe a completion that is still valid; one that has expired may be taken again.
+    if (existing?.status === 'COMPLETED' && (!existing.expiresAt || existing.expiresAt.getTime() > Date.now())) return existing;
     return this.prisma.hrTrainingEnrollment.upsert({
       where: { trainingId_userId: { trainingId, userId: enrolled } },
       create: { trainingId, userId: enrolled, status: 'ENROLLED' },
@@ -335,23 +358,27 @@ export class HrComplianceService {
     // Enrollments have no organizationId of their own: scope through the training.
     const enrollment = await this.prisma.hrTrainingEnrollment.findFirst({
       where: { id: enrollmentId, training: { organizationId: orgId } },
-      select: { id: true },
+      select: { id: true, training: { select: { expiresAfterMonths: true } } },
     });
     if (!enrollment) throw new NotFoundException();
 
     const score = dto?.score === undefined || dto?.score === null || dto?.score === ''
       ? undefined : intBetween(dto.score, 0, 100, 'Pontuação');
-    const months = dto?.expiresAfterMonths === undefined || dto?.expiresAfterMonths === null || dto?.expiresAfterMonths === ''
+    const sent = dto?.expiresAfterMonths === undefined || dto?.expiresAfterMonths === null || dto?.expiresAfterMonths === ''
       ? undefined : intBetween(dto.expiresAfterMonths, 1, 600, 'Validade (meses)');
+    // Without a validity in the request, the course's own validity applies.
+    const months = sent ?? enrollment.training?.expiresAfterMonths ?? undefined;
+    const completedAt = new Date();
     return this.prisma.hrTrainingEnrollment.update({
       where: { id: enrollmentId },
       data: {
         status: 'COMPLETED',
-        completedAt: new Date(),
+        completedAt,
         score,
         certificateUrl: dto?.certificateUrl !== undefined ? this.link(dto.certificateUrl, 'URL do certificado') ?? undefined : undefined,
         notes: dto?.notes !== undefined ? text(dto.notes) ?? undefined : undefined,
-        expiresAt: months ? new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000) : undefined,
+        // calendar months: 24 months from 5 Dec 2026 is 5 Dec 2028, not 720 days later
+        expiresAt: months ? addMonths(completedAt, months) : undefined,
       },
     });
   }
@@ -359,7 +386,8 @@ export class HrComplianceService {
   // ── Employment Contracts ──────────────────────────────────────
 
   async listContracts(orgId: string, query: any = {}) {
-    const { status, contractType } = query;
+    const status = queryEnum(query?.status, CONTRACT_STATUSES, 'Estado');
+    const contractType = queryEnum(query?.contractType, CONTRACT_TYPES, 'Tipo de contrato');
     return this.prisma.hrContract.findMany({
       where: {
         organizationId: orgId,

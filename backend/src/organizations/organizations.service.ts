@@ -11,6 +11,7 @@ import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { SOC2_DONE_STATUSES } from '../soc2/soc2.service';
 import { DORA_OPEN_INCIDENT_STATUSES, doraComplianceScore } from '../dora/dora.service';
+import { required, text, webUrl } from '../common/utils/input';
 
 // Only these columns can be written from a request. slug, plan, maxUsers, isActive, isDemoMode,
 // aiProvider/aiModel, parentId, id… are platform-controlled and never come from the body.
@@ -22,9 +23,18 @@ export interface OrgCaller { role?: string; organizationId?: string }
 export class OrganizationsService {
   constructor(private prisma: PrismaService) {}
 
+  // Whatever is accepted is also read back by other screens and e-mails: trimmed, limited, and the address of the
+  // website is a real http(s) one (it is shown as a link).
   private editable(dto: any) {
     const data: Record<string, any> = {};
-    for (const k of ORG_EDITABLE_FIELDS) if (dto?.[k] !== undefined) data[k] = dto[k];
+    for (const k of ORG_EDITABLE_FIELDS) {
+      if (dto?.[k] === undefined) continue;
+      if (k === 'name') data.name = required(dto.name, 'Nome da organização', 200);
+      else if (k === 'website') data.website = webUrl(dto.website, 'Website');
+      else if (k === 'billingEmail') data.billingEmail = text(dto.billingEmail, 254);
+      else if (k === 'country') data.country = text(dto.country, 100) ?? 'PT'; // not nullable: an emptied field is the default
+      else data[k] = text(dto[k], k === 'address' ? 500 : 200);
+    }
     return data;
   }
 
@@ -36,16 +46,25 @@ export class OrganizationsService {
   }
 
   async create(dto: CreateOrganizationDto) {
-    const slug = this.generateSlug(dto.name);
+    const data = this.editable(dto);
+    const slug = this.generateSlug(data.name ?? '');
+    // The slug is the public address of the organisation (Trust Center, reporting channel): it cannot be empty.
+    if (!slug) throw new BadRequestException('O nome da organização deve ter letras ou números');
     const exists = await this.prisma.organization.findUnique({ where: { slug } });
     if (exists) throw new ConflictException('Organization with this name already exists');
 
-    return this.prisma.organization.create({
-      data: { ...this.editable(dto), slug } as any,
-    });
+    try {
+      return await this.prisma.organization.create({ data: { ...data, slug } as any });
+    } catch (e) {
+      // Two creations of the same name at once: the unique slug refuses the second.
+      if ((e as any)?.code === 'P2002') throw new ConflictException('Organization with this name already exists');
+      throw e;
+    }
   }
 
-  async findAll(page = 1, limit = 20) {
+  async findAll(pageParam: unknown = 1, limitParam: unknown = 20) {
+    const limit = Math.min(Math.max(Math.trunc(Number(limitParam)) || 20, 1), 200);
+    const page = Math.min(Math.max(Math.trunc(Number(pageParam)) || 1, 1), 100_000);
     const skip = (page - 1) * limit;
     const [data, total] = await Promise.all([
       this.prisma.organization.findMany({

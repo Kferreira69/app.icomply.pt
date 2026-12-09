@@ -4,7 +4,6 @@ import { Suspense, useEffect, useState, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
 import { markBrowserSession } from '@/lib/browser-session';
-import { Sidebar } from '@/components/layout/sidebar';
 import { NavRail } from '@/components/layout/nav-rail';
 import { PlanGate } from '@/components/layout/plan-gate';
 import { AssistantPanel } from '@/components/assistant/assistant-panel';
@@ -17,34 +16,25 @@ import { LegalGate } from '@/components/legal/legal-gate';
 import { FeatureGate } from '@/components/layout/feature-gate';
 import { LicenceBanner } from '@/components/licence/licence-banner';
 
-const PIN_KEY = 'icomply-nav-pinned';
-// 'rail' = the new two-column menu + the side assistant, switched on by each user; anything else = classic
-const NAV_STYLE_KEY = 'icomply-nav-style';
+// The menu panel: open (pages next to the rail) or closed (only the rail; the pages float over the content on demand).
+// It is remembered per browser; on small screens it is always closed after going to a page.
+const PANEL_KEY = 'icomply-nav-panel';
+// Keys of the menus that existed before this one: nothing reads them any more, so they are cleaned up.
+const LEGACY_KEYS = ['icomply-nav-style', 'icomply-nav-pinned'];
+const isSmallScreen = () => window.innerWidth < 768;
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
 
-  // collapsed = icon-only (56px) | expanded = full labels (256px)
-  const [collapsed, setCollapsed] = useState(false);
-  const [pinned, setPinned]       = useState(false);
-  const [rail, setRail]           = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
 
   useEffect(() => {
-    try { setRail(localStorage.getItem(NAV_STYLE_KEY) === 'rail'); } catch { /* ignore */ }
-  }, []);
-
-  const chooseRail = useCallback((next: boolean) => {
-    setRail(next);
-    setCollapsed(next && window.innerWidth < 768);
-    try { localStorage.setItem(NAV_STYLE_KEY, next ? 'rail' : 'classic'); } catch { /* ignore */ }
-  }, []);
-
-  // Load pin preference — pinned = always expanded
-  useEffect(() => {
-    const stored = typeof window !== 'undefined' ? localStorage.getItem(PIN_KEY) : null;
-    if (stored === 'true') { setPinned(true); setCollapsed(false); }
+    try {
+      LEGACY_KEYS.forEach(k => localStorage.removeItem(k));
+      setPanelOpen(!isSmallScreen() && localStorage.getItem(PANEL_KEY) !== 'closed');
+    } catch { setPanelOpen(!isSmallScreen()); }
   }, []);
 
   // Remember that this browser is signed in (matters without "remember me").
@@ -69,26 +59,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [user?.role, pathname, router]);
 
-  // On mobile (<768px) collapse after navigation
+  // On small screens the panel closes after going to a page
   useEffect(() => {
-    if (!pinned && window.innerWidth < 768) setCollapsed(true);
-  }, [pathname, pinned]);
+    if (isSmallScreen()) setPanelOpen(false);
+  }, [pathname]);
 
-  const toggleCollapsed = useCallback(() => {
-    if (pinned && !rail) return; // pinned = always expanded, hamburger does nothing
-    setCollapsed(c => !c);
-  }, [pinned, rail]);
-
-  const togglePin = useCallback(() => {
-    const next = !pinned;
-    setPinned(next);
-    localStorage.setItem(PIN_KEY, String(next));
-    if (next) setCollapsed(false);  // pin → expand
-  }, [pinned]);
+  const togglePanel = useCallback(() => {
+    const next = !panelOpen;
+    setPanelOpen(next);
+    if (!isSmallScreen()) {
+      try { localStorage.setItem(PANEL_KEY, next ? 'open' : 'closed'); } catch { /* ignore */ }
+    }
+  }, [panelOpen]);
 
   if (!isAuthenticated) return null;
-
-  const expanded = !collapsed;
 
   return (
     <HelpProvider>
@@ -96,25 +80,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <CommandPalette />
         <Suspense fallback={null}><SearchHighlight /></Suspense>
 
-        {/* Sidebar — ALWAYS visible, never hides */}
-        {rail
-          ? <NavRail panelOpen={!collapsed} onTogglePanel={toggleCollapsed} onUseClassic={() => chooseRail(false)} />
-          : <Sidebar collapsed={collapsed} pinned={pinned} onTogglePin={togglePin} onTryRail={() => chooseRail(true)} />}
+        {/* Menu — the rail is always visible, never hides */}
+        <NavRail panelOpen={panelOpen} onTogglePanel={togglePanel} />
 
         {/* Main area */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          <Topbar
-            onMenuClick={toggleCollapsed}
-            menuOpen={expanded}
-            pinned={pinned && !rail}
-          />
+          <Topbar onMenuClick={togglePanel} menuOpen={panelOpen} />
           <LicenceBanner />
           <main className="flex-1 overflow-y-auto p-6">
             <FeatureGate><PlanGate>{children}</PlanGate></FeatureGate>
           </main>
         </div>
 
-        {rail && user?.role !== 'SUPPORT' && <AssistantPanel />}
+        {user?.role !== 'SUPPORT' && <AssistantPanel />}
 
         <HelpSidebar />
         <LegalGate />

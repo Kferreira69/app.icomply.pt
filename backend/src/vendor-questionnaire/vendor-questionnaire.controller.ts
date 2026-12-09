@@ -107,6 +107,33 @@ export class VendorQuestionnaireController {
   @ApiBearerAuth('JWT')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('vendors', 2)
+  @Post(':id/link/rotate')
+  @ApiOperation({ summary: 'Give the questionnaire a new link; the previous one stops working' })
+  rotateLink(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.svc.rotateLink(id, orgId, userId);
+  }
+
+  @ApiBearerAuth('JWT')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('vendors', 2)
+  @Patch(':id/link')
+  @ApiOperation({ summary: 'Switch the link off or on, and set or remove its end of validity' })
+  setLink(
+    @Param('id') id: string,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: any,
+  ) {
+    return this.svc.setLink(id, orgId, userId, dto);
+  }
+
+  @ApiBearerAuth('JWT')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('vendors', 2)
   @Post(':id/apply-score')
   @ApiOperation({ summary: 'Recalculate the score of a completed questionnaire and set it on the vendor' })
   applyScore(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) {

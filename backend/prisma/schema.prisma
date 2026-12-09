@@ -223,6 +223,7 @@ enum PolicyCategory {
   SUPPLIER_MANAGEMENT
   COMPLIANCE
   OPERATIONAL
+  FINANCE
   OTHER
 }
 
@@ -467,11 +468,14 @@ model User {
   totpSecret       String?
   totpEnabled      Boolean    @default(false)
   totpVerifiedAt   DateTime?
+  // sessions opened before this moment are no longer accepted (empty = never ended)
+  sessionsValidFrom DateTime?
   organizationId   String
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
 
   organization     Organization @relation(fields: [organizationId], references: [id])
+  recoveryCodes    UserRecoveryCode[]
   orgRole          OrgRole?     @relation(fields: [orgRoleId], references: [id])
   assignedTasks    Task[]       @relation("TaskAssignee")
   createdTasks     Task[]       @relation("TaskCreator")
@@ -553,6 +557,20 @@ model User {
   frias Fria[] @relation("FriaOwner")
 
   @@map("users")
+}
+
+// Single-use codes that replace the authenticator app when the phone is lost. Only hashes are stored.
+model UserRecoveryCode {
+  id        String    @id @default(uuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_recovery_codes")
 }
 
 // ─── User Permissions ─────────────────────────────────────────
@@ -832,6 +850,7 @@ model TimeEntry {
   startedAt       DateTime
   endedAt         DateTime?
   durationMinutes Int?      // null = timer still running; set on stop
+  runningKey      String?   @unique // organisation:user while the timer runs, so there is only one; null once stopped
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -950,6 +969,7 @@ model Evidence {
   s3Url           String?        // pre-signed or public URL
   version         Int            @default(1)
   previousVersion String?        // previous evidence id
+  dedupKey        String?        @unique // event collected by an integration, so it is not collected twice
   status          EvidenceStatus @default(PENDING)
   expiresAt       DateTime?
   reviewedAt      DateTime?
@@ -1312,6 +1332,7 @@ model PolicyAttachmentVersion {
   attachment PolicyAttachment @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
   uploadedBy User             @relation("PolicyAttachmentVersionUploader", fields: [uploadedById], references: [id])
 
+  @@unique([attachmentId, version])
   @@index([attachmentId])
   @@map("policy_attachment_versions")
 }
@@ -1513,6 +1534,7 @@ model QualityDocumentVersion {
   document   QualityDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   uploadedBy User            @relation("QualityDocVersionUploader", fields: [uploadedById], references: [id])
 
+  @@unique([documentId, version])
   @@index([documentId])
   @@map("quality_document_versions")
 }
@@ -1529,6 +1551,7 @@ model PolicyVersion {
   policy    Policy @relation(fields: [policyId], references: [id], onDelete: Cascade)
   changedBy User   @relation(fields: [changedById], references: [id])
 
+  @@unique([policyId, version])
   @@map("policy_versions")
 }
 
@@ -1832,6 +1855,7 @@ model VendorQuestionnaire {
   instructions String?
   status       String   @default("PENDING")  // PENDING, COMPLETED, EXPIRED
   expiresAt    DateTime?
+  linkDisabledAt DateTime? // the link was switched off by a manager
   completedAt  DateTime?
   vendorName   String?   // vendor-provided name during submission
   vendorContact String?
@@ -3556,6 +3580,7 @@ model ItsmChangeRequest {
   requester      User         @relation("ChangeRequester", fields: [requesterId], references: [id])
   approver       User?        @relation("ChangeApprover", fields: [approverId], references: [id])
 
+  @@unique([organizationId, changeId])
   @@index([organizationId, status])
   @@map("itsm_change_requests")
 }
@@ -3589,6 +3614,7 @@ model ItsmIncident {
   assignee       User?        @relation("IncidentAssignee", fields: [assigneeId], references: [id])
   doraIncident   DoraIncident? @relation(fields: [doraIncidentId], references: [id], onDelete: SetNull)
 
+  @@unique([organizationId, incidentId])
   @@index([organizationId, status])
   @@map("itsm_incidents")
 }
@@ -3615,6 +3641,7 @@ model ItsmProblem {
   organization   Organization @relation(fields: [organizationId], references: [id])
   owner          User         @relation("ProblemOwner", fields: [ownerId], references: [id])
 
+  @@unique([organizationId, problemId])
   @@index([organizationId, status])
   @@map("itsm_problems")
 }
@@ -3644,6 +3671,7 @@ model AmlCase {
   organization    Organization @relation(fields: [organizationId], references: [id])
   assignee        User?        @relation("AmlAssignee", fields: [assigneeId], references: [id])
 
+  @@unique([organizationId, caseId])
   @@index([organizationId, status])
   @@map("aml_cases")
 }
@@ -4207,6 +4235,7 @@ model RegulatoryChange {
 
   @@index([organizationId, status])
   @@index([organizationId, deadlineDate])
+  @@unique([organizationId, referenceId])
   @@map("regulatory_changes")
 }
 
@@ -4312,6 +4341,7 @@ model Nis2IncidentNotification {
 
   @@index([organizationId, status])
   @@index([organizationId, incidentDate])
+  @@unique([organizationId, incidentRef])
   @@map("nis2_incident_notifications")
 }
 
@@ -4642,6 +4672,7 @@ model IntakeForm {
   fields         Json      // Array of { id, type, label, required, options? }
   publicToken    String    @unique @default(uuid())
   isActive       Boolean   @default(true)
+  linkExpiresAt  DateTime? // end of validity of the public link; null = no end
   createdById    String
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
@@ -4823,13 +4854,41 @@ model AutomationRule {
   createdById    String
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
+  // Only a rule with this date is run by the scheduler: set when a person switches it on.
+  activatedAt    DateTime?
+  activatedById  String?              // in whose name the actions are carried out
+  lastCheckedAt  DateTime?
+  limitHitAt     DateTime?            // the daily ceiling was reached; the rest waits
 
-  organization Organization    @relation(fields: [organizationId], references: [id])
-  createdBy    User            @relation("AutomationRuleCreator", fields: [createdById], references: [id])
+  organization Organization           @relation(fields: [organizationId], references: [id])
+  createdBy    User                   @relation("AutomationRuleCreator", fields: [createdById], references: [id])
   logs         AutomationLog[]
+  occurrences  AutomationOccurrence[]
 
   @@index([organizationId, isActive])
   @@map("automation_rules")
+}
+
+// One line per record (or event) a rule has dealt with: the unique key is what stops it acting twice.
+model AutomationOccurrence {
+  id               String   @id @default(uuid())
+  automationRuleId String
+  organizationId   String
+  key              String
+  status           String   // BASELINE | CLAIMED | DONE | FAILED | RETRY
+  attempts         Int      @default(0)
+  doneActions      Int[]    @default([])
+  createdIds       String[] @default([]) // tasks / approvals the rule created, so they do not set off another chain
+  source           Json?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  rule AutomationRule @relation(fields: [automationRuleId], references: [id], onDelete: Cascade)
+
+  @@unique([automationRuleId, key])
+  @@index([automationRuleId, status, createdAt])
+  @@index([organizationId])
+  @@map("automation_occurrences")
 }
 
 model AutomationLog {

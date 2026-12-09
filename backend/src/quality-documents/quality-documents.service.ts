@@ -3,9 +3,10 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import {
-  DOC_ALLOWED_EXT, DOC_MAX_BYTES, isAllowedDocFile, nextMinorVersion,
+  DOC_ALLOWED_EXT, DOC_MAX_BYTES, isAllowedDocFile, safeFileName,
 } from '../common/storage/upload-rules';
-import { text } from '../common/utils/input';
+import { nextFreeVersion, writeVersion } from '../common/utils/reference';
+import { date, text } from '../common/utils/input';
 import { DEFAULT_DOC_STANDARD, DOC_STANDARDS, DOC_STANDARD_KEYS, standardLabel } from './document-standards';
 
 export const QUALITY_DOC_TYPES = ['MANUAL', 'PROCEDURE', 'INSTRUCTION', 'FORM', 'RECORD', 'OTHER'] as const;
@@ -109,15 +110,23 @@ export class QualityDocumentsService {
   }
 
   private parseTags(raw: unknown): string[] {
-    if (Array.isArray(raw)) return raw.map(String).map(t => t.trim()).filter(Boolean);
-    if (typeof raw === 'string') return raw.split(',').map(t => t.trim()).filter(Boolean);
-    return [];
+    const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+    if (list.length > 50) throw new BadRequestException('Tags: no máximo 50 itens');
+    return list.map(t => text(t, 100)).filter((t): t is string => !!t);
   }
 
-  private parseDate(raw: unknown): Date | null {
-    if (!raw || typeof raw !== 'string') return null;
-    const d = new Date(raw);
-    return isNaN(d.getTime()) ? null : d;
+  /** '' / missing clears the date; anything that is not a date is a 400 (it used to clear the date silently). */
+  private parseDate(raw: unknown, label: string): Date | null {
+    return date(raw, label);
+  }
+
+  /** A docType that is sent has to be a known one; not sent means the default. */
+  private parseDocType(raw: unknown): string | undefined {
+    if (raw === undefined || raw === null || raw === '') return undefined;
+    if (!QUALITY_DOC_TYPES.includes(raw as any)) {
+      throw new BadRequestException(`Tipo inválido. Permitidos: ${QUALITY_DOC_TYPES.join(', ')}`);
+    }
+    return raw as string;
   }
 
   // ── queries ──
@@ -197,14 +206,20 @@ export class QualityDocumentsService {
     const also = this.parseAlso(body?.alsoStandards, standard);
     await this.assertCanShare(userId, also);
     const f = this.assertFile(file);
-    const title = String(body?.title ?? '').trim();
+    const title = text(body?.title, 300);
     const clause = String(body?.clause ?? '').trim();
     if (!title) throw new BadRequestException('Título obrigatório');
     if (!/^\d+(\.\d+)*$/.test(clause)) {
       throw new BadRequestException('Cláusula inválida (ex.: 4, 5.3, 7.5, 8.2)');
     }
-    const docType = QUALITY_DOC_TYPES.includes(body?.docType) ? body.docType : 'OTHER';
-    const version = String(body?.version ?? '1.0').trim() || '1.0';
+    const docType = this.parseDocType(body?.docType) ?? 'OTHER';
+    const version = text(body?.version, 30) ?? '1.0';
+    // Everything that can be refused is refused before the file is stored.
+    const code = text(body?.code, 100);
+    const description = text(body?.description, 4000);
+    const effectiveDate = this.parseDate(body?.effectiveDate, 'Data de entrada em vigor');
+    const reviewDate = this.parseDate(body?.reviewDate, 'Próxima revisão');
+    const tags = this.parseTags(body?.tags);
 
     const { key, size } = await this.storage.uploadFile(
       f.buffer, f.originalname, f.mimetype, `quality-documents/${orgId}`,
@@ -216,19 +231,19 @@ export class QualityDocumentsService {
         standard,
         alsoStandards: also,
         clause,
-        code: body?.code ? String(body.code).trim() : null,
+        code,
         title,
         docType,
-        description: body?.description ? String(body.description) : null,
+        description,
         currentVersion: version,
         ownerId: userId,
-        effectiveDate: this.parseDate(body?.effectiveDate),
-        reviewDate: this.parseDate(body?.reviewDate),
-        tags: this.parseTags(body?.tags),
+        effectiveDate,
+        reviewDate,
+        tags,
         versions: {
           create: {
             version,
-            fileName: f.originalname,
+            fileName: safeFileName(f.originalname),
             fileSize: size,
             mimeType: f.mimetype,
             s3Key: key,
@@ -243,6 +258,7 @@ export class QualityDocumentsService {
 
   async update(id: string, orgId: string, userId: string, body: any) {
     const current = await this.open(id, orgId, userId, 2);
+    body = body ?? {};
     const data: any = {};
     if (body.standard !== undefined) {
       data.standard = this.assertStandard(body.standard);
@@ -260,13 +276,16 @@ export class QualityDocumentsService {
     }
     if (body.code !== undefined) data.code = text(body.code, 100);
     if (body.description !== undefined) data.description = text(body.description, 4000);
-    if (body.docType !== undefined && QUALITY_DOC_TYPES.includes(body.docType)) data.docType = body.docType;
+    if (body.docType !== undefined) {
+      const docType = this.parseDocType(body.docType);
+      if (docType) data.docType = docType;
+    }
     if (body.clause !== undefined) {
       if (!/^\d+(\.\d+)*$/.test(String(body.clause))) throw new BadRequestException('Cláusula inválida');
       data.clause = String(body.clause);
     }
-    if (body.effectiveDate !== undefined) data.effectiveDate = this.parseDate(body.effectiveDate);
-    if (body.reviewDate !== undefined) data.reviewDate = this.parseDate(body.reviewDate);
+    if (body.effectiveDate !== undefined) data.effectiveDate = this.parseDate(body.effectiveDate, 'Data de entrada em vigor');
+    if (body.reviewDate !== undefined) data.reviewDate = this.parseDate(body.reviewDate, 'Próxima revisão');
     if (body.tags !== undefined) data.tags = this.parseTags(body.tags);
     return this.prisma.qualityDocument.update({
       where: { id },
@@ -279,33 +298,49 @@ export class QualityDocumentsService {
   async addVersion(id: string, orgId: string, userId: string, body: any, file?: Express.Multer.File) {
     const doc = await this.open(id, orgId, userId, 2);
     const f = this.assertFile(file);
-    const version = String(body?.version ?? '').trim() || nextMinorVersion(doc.currentVersion);
-    if (doc.versions.some(v => v.version === version)) {
-      throw new BadRequestException(`A versão ${version} já existe`);
+    const typed = text(body?.version, 30);
+    if (typed && doc.versions.some(v => v.version === typed)) {
+      throw new BadRequestException(`A versão ${typed} já existe`);
     }
+    const changeNote = text(body?.changeNote, 2000);
     const { key, size } = await this.storage.uploadFile(
       f.buffer, f.originalname, f.mimetype, `quality-documents/${orgId}`,
     );
-    const [, updated] = await this.prisma.$transaction([
-      this.prisma.qualityDocumentVersion.create({
-        data: {
-          documentId: id,
-          version,
-          fileName: f.originalname,
-          fileSize: size,
-          mimeType: f.mimetype,
-          s3Key: key,
-          changeNote: body?.changeNote ? String(body.changeNote) : null,
-          uploadedById: userId,
-        },
-      }),
-      this.prisma.qualityDocument.update({
-        where: { id },
-        data: { currentVersion: version, status: 'DRAFT', approverId: null, approvedAt: null },
-        include: { owner: USER_SELECT },
-      }),
-    ]);
-    return updated;
+    const write = async (version: string) => {
+      const [, updated] = await this.prisma.$transaction([
+        this.prisma.qualityDocumentVersion.create({
+          data: {
+            documentId: id,
+            version,
+            fileName: safeFileName(f.originalname),
+            fileSize: size,
+            mimeType: f.mimetype,
+            s3Key: key,
+            changeNote,
+            uploadedById: userId,
+          },
+        }),
+        this.prisma.qualityDocument.update({
+          where: { id },
+          data: { currentVersion: version, status: 'DRAFT', approverId: null, approvedAt: null },
+          include: { owner: USER_SELECT },
+        }),
+      ]);
+      return updated;
+    };
+    const used = async () =>
+      (await this.prisma.qualityDocumentVersion.findMany({ where: { documentId: id }, select: { version: true } }))
+        .map(v => v.version);
+    try {
+      return await writeVersion(
+        typed ?? nextFreeVersion(doc.currentVersion, doc.versions.map(v => v.version)),
+        write,
+        typed ? undefined : used,
+      );
+    } catch (error) {
+      await this.storage.deleteFile(key).catch(() => undefined); // nothing was recorded for this file
+      throw error;
+    }
   }
 
   private async transition(id: string, orgId: string, userId: string, from: string[], data: any) {
@@ -313,9 +348,18 @@ export class QualityDocumentsService {
     if (!from.includes(doc.status)) {
       throw new BadRequestException(`Transição inválida a partir do estado ${doc.status}`);
     }
-    return this.prisma.qualityDocument.update({
-      where: { id },
+    // The state is checked again by the write itself: two people moving the same document at once
+    // (approve / revert, submit / obsolete) cannot both succeed from the state each of them saw.
+    const { count } = await this.prisma.qualityDocument.updateMany({
+      where: { id, organizationId: orgId, status: { in: from } },
       data,
+    });
+    if (!count) {
+      const now = await this.prisma.qualityDocument.findFirst({ where: { id, organizationId: orgId }, select: { status: true } });
+      throw new BadRequestException(`Transição inválida a partir do estado ${now?.status ?? doc.status}`);
+    }
+    return this.prisma.qualityDocument.findFirst({
+      where: { id, organizationId: orgId },
       include: { owner: USER_SELECT, approver: USER_SELECT },
     });
   }
@@ -371,10 +415,11 @@ export class QualityDocumentsService {
 
   async remove(id: string, orgId: string, userId: string) {
     const doc = await this.open(id, orgId, userId, 2);
+    // The record goes first: if it cannot be deleted the files must still be there to download.
+    await this.prisma.qualityDocument.delete({ where: { id } });
     for (const v of doc.versions) {
       await this.storage.deleteFile(v.s3Key).catch(() => undefined);
     }
-    await this.prisma.qualityDocument.delete({ where: { id } });
     return { deleted: true };
   }
 }

@@ -8,7 +8,8 @@ import { aiAssistantApi } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { useHelp } from '@/components/help/HelpContext';
-import { useNavModel, PLAN_RANK, PLAN_LABEL } from '@/components/layout/sidebar';
+import { useNavModel } from '@/components/layout/use-nav-model';
+import { PLAN_RANK, PLAN_LABEL } from '@/components/layout/nav-model';
 import { DISABLED } from '@/lib/nav-flags';
 import { activeHref } from '@/components/layout/nav-areas';
 import { AssistantMascot } from './mascot';
@@ -16,7 +17,7 @@ import { usePanelWidth } from './use-panel-width';
 import { PAGE_SUGGESTIONS, DEFAULT_SUGGESTIONS, COMMANDS } from './suggestions';
 
 /*
- * Assistant docked on the right (opt-in with the rail menu). It uses the existing /ai-assistant/chat endpoint:
+ * Assistant docked on the right, beside any page. It uses the existing /ai-assistant/chat endpoint:
  * the server adds a summary of the ORGANISATION's data (projects, risks, tasks, audits, evidence) and the
  * current module. It only answers with text: it changes nothing.
  */

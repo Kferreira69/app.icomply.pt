@@ -13,6 +13,7 @@ function make() {
       upsert: jest.fn().mockResolvedValue({}),
     },
     user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+    $transaction: jest.fn().mockImplementation(async (ops: any[]) => Promise.all(ops)),
   };
   return { service: new WorkforceService(prisma), prisma, model: prisma.workforceCompliance };
 }

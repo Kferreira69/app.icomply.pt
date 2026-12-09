@@ -15,6 +15,12 @@ const TREATMENT_STATUSES = ['PLANNED', 'IN_PROGRESS', 'COMPLETED'] as const;
 const RISK_APPETITES = ['ABOVE', 'AT', 'BELOW'] as const;
 const RESIDUAL_LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'NEGLIGIBLE'] as const;
 const MAX_FRAMEWORKS_PER_RISK = 50;
+const MAX_PAGE_SIZE = 200;
+
+// ACCEPTED carries who accepted, when and why, so it is only reached through the "accept" action.
+// CLOSED means the work is over: it needs a treatment that was recorded and completed.
+const ACCEPT_VIA_ACTION = 'O estado «Aceite» só se define com a ação «Aceitar risco», que regista a justificação';
+const CLOSE_NEEDS_TREATMENT = 'Para fechar o risco, conclua primeiro o tratamento (estado do tratamento «Concluído»)';
 
 // '' / null mean "not provided" for the optional treatment fields (the forms send empty strings).
 const present = (v: unknown) => v !== undefined && v !== null && v !== '';
@@ -56,14 +62,38 @@ export class RisksService {
   // The DTO classes are whitelisted by the ValidationPipe, but what reaches Prisma is built field by field:
   // organizationId / ownerId / scores / accepted* / closedAt never come from the body, and every reference
   // (project, frameworks) must exist in the caller's organisation.
-  private async riskChanges(dto: any, organizationId: string, creating: boolean) {
+  private async riskChanges(dto: any, organizationId: string, creating: boolean, existing?: any) {
     const data: any = {};
     if (creating || dto?.title !== undefined) data.title = required(dto?.title, 'Título', 300);
     if (dto?.description !== undefined) data.description = text(dto.description);
     if (dto?.category !== undefined) data.category = text(dto.category, 200);
     if (creating || dto?.likelihood !== undefined) data.likelihood = oneOf(dto?.likelihood, RISK_LIKELIHOODS, 'Probabilidade');
     if (creating || dto?.impact !== undefined) data.impact = oneOf(dto?.impact, RISK_IMPACTS, 'Impacto');
-    if (dto?.status !== undefined) data.status = oneOf(dto.status, RISK_STATUSES, 'Estado');
+    if (dto?.status !== undefined) {
+      const wanted = oneOf(dto.status, RISK_STATUSES, 'Estado');
+      // The form sends the current state back with every save: that changes nothing.
+      if (creating || wanted !== existing?.status) {
+        if (wanted === 'ACCEPTED') throw new BadRequestException(ACCEPT_VIA_ACTION);
+        if (wanted === 'CLOSED' && (creating || existing?.treatmentStatus !== 'COMPLETED')) {
+          throw new BadRequestException(CLOSE_NEEDS_TREATMENT);
+        }
+        data.status = wanted;
+        if (!creating) {
+          data.closedAt = wanted === 'CLOSED' ? new Date() : null;
+          // Leaving "accepted" withdraws the acceptance, with the decision it recorded.
+          if (existing?.status === 'ACCEPTED') {
+            data.acceptedAt = null;
+            data.acceptedById = null;
+            data.acceptanceRationale = null;
+            if (existing.treatmentType === 'ACCEPT') {
+              data.treatmentType = null;
+              data.treatmentStatus = null;
+              data.treatmentCompletedAt = null;
+            }
+          }
+        }
+      }
+    }
     if (dto?.mitigationPlan !== undefined) data.mitigationPlan = text(dto.mitigationPlan);
     if (dto?.dueDate !== undefined) data.dueDate = date(dto.dueDate, 'Prazo');
     if (dto?.reviewDate !== undefined) data.reviewDate = date(dto.reviewDate, 'Data de revisão');
@@ -97,10 +127,9 @@ export class RisksService {
   async create(dto: CreateRiskDto, organizationId: string, ownerId: string) {
     const riskData = await this.riskChanges(dto, organizationId, true);
     const frameworkIds = await this.frameworkIdsOf(dto.frameworkIds);
-    dto = { ...dto, likelihood: riskData.likelihood, impact: riskData.impact };
     const inherentScore =
-      (LIKELIHOOD_VALUES[dto.likelihood] ?? 1) * (IMPACT_VALUES[dto.impact] ?? 1);
-    const riskLevel = calcRiskLevel(dto.likelihood, dto.impact);
+      (LIKELIHOOD_VALUES[riskData.likelihood] ?? 1) * (IMPACT_VALUES[riskData.impact] ?? 1);
+    const riskLevel = calcRiskLevel(riskData.likelihood, riskData.impact);
 
     const risk = await this.prisma.risk.create({
       data: {
@@ -145,16 +174,24 @@ export class RisksService {
   async findAll(
     organizationId: string,
     projectId?: string,
-    status?: RiskStatus,
-    page = 1,
-    limit = 50,
-    search?: string,
+    status?: unknown,
+    pageRaw: unknown = 1,
+    limitRaw: unknown = 50,
+    searchRaw?: unknown,
   ) {
+    // Simple strings, real states and a bounded page: anything else is a 400, never a database error.
+    const wantedStatus = present(status) ? oneOf(status, RISK_STATUSES, 'Estado') : undefined;
+    const wantedProject = present(projectId) && typeof projectId === 'string' ? text(projectId, 100) : undefined;
+    if (present(projectId) && typeof projectId !== 'string') throw new BadRequestException('Projeto inválido');
+    if (present(searchRaw) && typeof searchRaw !== 'string') throw new BadRequestException('Pesquisa inválida');
+    const search = present(searchRaw) ? text(searchRaw, 200) : undefined;
+    const page = intBetween(present(pageRaw) ? pageRaw : 1, 1, 100_000, 'Página');
+    const limit = intBetween(present(limitRaw) ? limitRaw : 50, 1, MAX_PAGE_SIZE, 'Limite');
     const skip = (page - 1) * limit;
     const where: any = {
       organizationId,
-      ...(projectId && { projectId }),
-      ...(status && { status }),
+      ...(wantedProject && { projectId: wantedProject }),
+      ...(wantedStatus && { status: wantedStatus }),
       ...(search && {
         title: { contains: search, mode: 'insensitive' },
       }),
@@ -216,7 +253,7 @@ export class RisksService {
       },
     }).catch(() => {}); // non-blocking
 
-    const updateData: any = await this.riskChanges(dto, organizationId, false);
+    const updateData: any = await this.riskChanges(dto, organizationId, false, existing);
     const frameworkIds = await this.frameworkIdsOf(dto.frameworkIds);
     const effectiveLikelihood = updateData.likelihood ?? existing.likelihood;
     const effectiveImpact = updateData.impact ?? existing.impact;
@@ -315,16 +352,20 @@ export class RisksService {
   }
 
   async acceptRisk(id: string, organizationId: string, userId: string, dto: any) {
-    await this.findOne(id, organizationId);
+    const existing = await this.findOne(id, organizationId);
+    // Accepting a risk is a decision that has to be justified.
+    const rationale = required(dto?.rationale, 'Motivo da aceitação', 5000);
+    if (existing.status === 'CLOSED') throw new BadRequestException('Reabra o risco antes de o aceitar');
     const accepted = await this.prisma.risk.update({
       where: { id },
       data: {
         treatmentType:        'ACCEPT',
         acceptedAt:           new Date(),
         acceptedById:         userId,
-        acceptanceRationale:  text(dto?.rationale) ?? undefined,
+        acceptanceRationale:  rationale,
         treatmentStatus:      'COMPLETED',
         status:               'ACCEPTED' as any,
+        closedAt:             null,
       },
     });
     emitDomainEvent(organizationId, 'risk.treatment_updated', {

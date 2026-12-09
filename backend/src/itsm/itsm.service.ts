@@ -3,6 +3,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from '../common/prisma/prisma.service';
 import { DoraIncidentCategory, DoraIncidentSeverity } from '../generated/prisma/client';
 import { date, intBetween, oneOf, required, text } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
+import { createWithReference } from '../common/utils/reference';
 
 export const CHANGE_TYPES = ['STANDARD', 'NORMAL', 'EMERGENCY', 'MAJOR'] as const;
 export const CHANGE_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
@@ -132,11 +134,13 @@ export class ItsmService {
   // ---------------------------------------------------------------------------
 
   async listChanges(organizationId: string, status?: string, changeType?: string) {
+    const wantedStatus = queryEnum(status, CHANGE_STATUSES, 'Estado');
+    const wantedType = queryEnum(changeType, CHANGE_TYPES, 'Tipo');
     return (this.prisma as any).itsmChangeRequest.findMany({
       where: {
         organizationId,
-        ...(status && { status }),
-        ...(changeType && { changeType }),
+        ...(wantedStatus && { status: wantedStatus }),
+        ...(wantedType && { changeType: wantedType }),
       },
       include: {
         requester: { select: { id: true, firstName: true, lastName: true } },
@@ -147,14 +151,17 @@ export class ItsmService {
   }
 
   async createChange(organizationId: string, dto: any, requesterId: string) {
-    const changeId = 'CHG-' + Date.now().toString().slice(-6);
     const data = this.changeFields(dto, true);
-    return (this.prisma as any).itsmChangeRequest.create({
-      data: { ...data, changeId, requesterId, organizationId },
-    });
+    return createWithReference<any>(
+      'CHG',
+      async (ref) => !!(await (this.prisma as any).itsmChangeRequest.findFirst({ where: { organizationId, changeId: ref }, select: { id: true } })),
+      (changeId) => (this.prisma as any).itsmChangeRequest.create({
+        data: { ...data, changeId, requesterId, organizationId },
+      }),
+    );
   }
 
-  async updateChange(id: string, organizationId: string, dto: any) {
+  async updateChange(id: string, organizationId: string, dto: any, actorId?: string) {
     const existing = await (this.prisma as any).itsmChangeRequest.findFirst({
       where: { id, organizationId },
     });
@@ -166,10 +173,21 @@ export class ItsmService {
     const entered = enteredStatus(data, existing);
     if (entered === 'CAB_APPROVED') {
       data.approvedAt = new Date();
+      // whoever moves it to "approved" is its approver
+      if (actorId) data.approverId = actorId;
     } else if (entered === 'COMPLETED') {
       data.implementedAt = new Date();
     } else if (entered === 'CANCELLED' || entered === 'REJECTED') {
       data.closedAt = new Date();
+    }
+    // sent back for review or reopened: the dates of the stages it is no longer in go away
+    if (entered && ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW'].includes(entered)) {
+      if (existing.approvedAt) data.approvedAt = null;
+      if (existing.approverId) data.approverId = null;
+    }
+    if (entered && !['COMPLETED', 'CANCELLED', 'REJECTED'].includes(entered)) {
+      if (existing.implementedAt) data.implementedAt = null;
+      if (existing.closedAt) data.closedAt = null;
     }
 
     return (this.prisma as any).itsmChangeRequest.update({
@@ -201,11 +219,13 @@ export class ItsmService {
   // ---------------------------------------------------------------------------
 
   async listIncidents(organizationId: string, status?: string, priority?: string) {
+    const wantedStatus = queryEnum(status, INCIDENT_STATUSES, 'Estado');
+    const wantedPriority = queryEnum(priority, INCIDENT_PRIORITIES, 'Prioridade');
     return (this.prisma as any).itsmIncident.findMany({
       where: {
         organizationId,
-        ...(status && { status }),
-        ...(priority && { priority }),
+        ...(wantedStatus && { status: wantedStatus }),
+        ...(wantedPriority && { priority: wantedPriority }),
       },
       include: {
         reporter: { select: { id: true, firstName: true, lastName: true } },
@@ -216,11 +236,15 @@ export class ItsmService {
   }
 
   async createIncident(organizationId: string, dto: any, reporterId: string) {
-    const incidentId = 'INC-' + Date.now().toString().slice(-6);
     const data = await this.incidentFields(organizationId, dto, true);
-    const incident = await (this.prisma as any).itsmIncident.create({
-      data: { ...data, incidentId, reporterId, organizationId },
-    });
+    let incidentId = '';
+    const incident: any = await createWithReference<any>(
+      'INC',
+      async (ref) => !!(await (this.prisma as any).itsmIncident.findFirst({ where: { organizationId, incidentId: ref }, select: { id: true } })),
+      (ref) => (this.prisma as any).itsmIncident.create({
+        data: { ...data, incidentId: (incidentId = ref), reporterId, organizationId },
+      }),
+    );
     emitDomainEvent(organizationId, 'incident.created', {
       id: incident?.id, incidentId, title: incident?.title, priority: incident?.priority, status: incident?.status,
     });
@@ -241,6 +265,10 @@ export class ItsmService {
       data.resolvedAt = new Date();
     } else if (entered === 'CLOSED') {
       data.closedAt = new Date();
+    } else if (entered && ['NEW', 'ASSIGNED', 'IN_PROGRESS'].includes(entered)) {
+      // reopened
+      if (existing.resolvedAt) data.resolvedAt = null;
+      if (existing.closedAt) data.closedAt = null;
     }
 
     const updated = await (this.prisma as any).itsmIncident.update({
@@ -283,10 +311,11 @@ export class ItsmService {
   // ---------------------------------------------------------------------------
 
   async listProblems(organizationId: string, status?: string) {
+    const wantedStatus = queryEnum(status, PROBLEM_STATUSES, 'Estado');
     return (this.prisma as any).itsmProblem.findMany({
       where: {
         organizationId,
-        ...(status && { status }),
+        ...(wantedStatus && { status: wantedStatus }),
       },
       include: {
         owner: { select: { id: true, firstName: true, lastName: true } },
@@ -296,12 +325,15 @@ export class ItsmService {
   }
 
   async createProblem(organizationId: string, dto: any, ownerId: string) {
-    const problemId = 'PRB-' + Date.now().toString().slice(-6);
     const data = await this.problemFields(organizationId, dto, true);
     // The creator owns the problem unless the (validated) body names another user of the organisation.
-    return (this.prisma as any).itsmProblem.create({
-      data: { ownerId, ...data, problemId, organizationId },
-    });
+    return createWithReference<any>(
+      'PRB',
+      async (ref) => !!(await (this.prisma as any).itsmProblem.findFirst({ where: { organizationId, problemId: ref }, select: { id: true } })),
+      (problemId) => (this.prisma as any).itsmProblem.create({
+        data: { ownerId, ...data, problemId, organizationId },
+      }),
+    );
   }
 
   async updateProblem(id: string, organizationId: string, dto: any) {
@@ -318,6 +350,10 @@ export class ItsmService {
       data.resolvedAt = new Date();
     } else if (entered === 'CLOSED') {
       data.closedAt = new Date();
+    } else if (entered && ['NEW', 'UNDER_INVESTIGATION', 'ROOT_CAUSE_IDENTIFIED', 'KNOWN_ERROR'].includes(entered)) {
+      // reopened
+      if (existing.resolvedAt) data.resolvedAt = null;
+      if (existing.closedAt) data.closedAt = null;
     }
 
     return (this.prisma as any).itsmProblem.update({

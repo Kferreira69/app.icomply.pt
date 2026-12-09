@@ -70,7 +70,7 @@ describe('Sessions and password changes', () => {
     const { refreshToken } = await signIn(service);
     const claims = jwt.decode(refreshToken) as Record<string, unknown>;
 
-    expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'jti', 'pwv', 'sub']);
+    expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'jti', 'pwv', 'sub', 'sv']);
     expect(JSON.stringify(claims)).not.toContain('argon2');
   });
 });

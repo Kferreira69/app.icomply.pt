@@ -257,6 +257,84 @@ describe('SupportTicketsService — updates and attachments', () => {
   });
 });
 
+describe('SupportTicketsService — who can download an attachment', () => {
+  const attachment = { s3Key: 'k', fileName: 'erro.png', ticket: { userId: 'author' }, reply: null };
+
+  it("the platform super-admin downloads the attachments of any customer's ticket, the author only those of the own ticket", async () => {
+    const { service, prisma, storage } = make();
+    prisma.ticketAttachment.findUnique.mockResolvedValue(attachment);
+    await expect(service.downloadAttachment('a1', 'boss')).resolves.toMatchObject({ fileName: 'erro.png' });
+    await expect(service.downloadAttachment('a1', 'author')).resolves.toMatchObject({ fileName: 'erro.png' });
+    expect(storage.readFile).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['rogue', 'rogueAgent', 'suspendedAgent', 'other'])('%s cannot download them: it is a 404, and the storage is not touched', async (who) => {
+    const { service, prisma, storage } = make();
+    prisma.ticketAttachment.findUnique.mockResolvedValue(attachment);
+    await expect(service.downloadAttachment('a1', who)).rejects.toBeInstanceOf(NotFoundException);
+    // not even the files of an internal note
+    prisma.ticketAttachment.findUnique.mockResolvedValue({ ...attachment, reply: { isInternal: true } });
+    await expect(service.downloadAttachment('a1', who)).rejects.toBeInstanceOf(NotFoundException);
+    expect(storage.readFile).not.toHaveBeenCalled();
+  });
+
+  it('an unknown attachment is a 404 for everybody, the super-admin included', async () => {
+    const { service, prisma } = make();
+    prisma.ticketAttachment.findUnique.mockResolvedValue(null);
+    await expect(service.downloadAttachment('a1', 'boss')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('SupportTicketsService — what an update can change', () => {
+  it('writes the status, the priority and the assignee, and nothing else the body carries', async () => {
+    const { service, prisma } = make();
+    await service.update('t1', 'boss', 'SUPER_ADMIN' as any, {
+      status: 'IN_PROGRESS', priority: 'URGENT', assignedToId: 'agent',
+      organizationId: 'org-x', userId: 'someone', ticketNumber: '#9999', subject: 'other', id: 'z', resolvedAt: '2000-01-01',
+    } as any);
+    const data = prisma.supportTicket.update.mock.calls[0][0].data;
+    expect(Object.keys(data).sort()).toEqual(['assignedToId', 'priority', 'resolvedAt', 'status']);
+    expect(data).toMatchObject({ status: 'IN_PROGRESS', priority: 'URGENT', assignedToId: 'agent', resolvedAt: null });
+  });
+
+  it('dates the resolution when it is resolved, and clears the date when the ticket is reopened', async () => {
+    const { service, prisma } = make();
+    await service.update('t1', 'boss', 'SUPER_ADMIN' as any, { status: 'RESOLVED' } as any);
+    expect(prisma.supportTicket.update.mock.calls[0][0].data.resolvedAt).toBeInstanceOf(Date);
+    await service.update('t1', 'boss', 'SUPER_ADMIN' as any, { status: 'OPEN' } as any);
+    expect(prisma.supportTicket.update.mock.calls[1][0].data.resolvedAt).toBeNull();
+    await service.update('t1', 'boss', 'SUPER_ADMIN' as any, { status: 'CLOSED' } as any);
+    expect(prisma.supportTicket.update.mock.calls[2][0].data).not.toHaveProperty('resolvedAt');
+    await service.update('t1', 'boss', 'SUPER_ADMIN' as any, { priority: 'LOW' } as any);
+    expect(prisma.supportTicket.update.mock.calls[3][0].data).toEqual({ priority: 'LOW' });
+  });
+});
+
+describe('SupportTicketsService — uploading an attachment', () => {
+  const upload = (name: string) => ({ buffer: Buffer.from('x'), originalname: name, mimetype: 'application/octet-stream', size: 1 } as any);
+
+  it('stores the file under the customer of the ticket, also when support staff attach it', async () => {
+    const { service, prisma, storage } = make();
+    storage.uploadFile = jest.fn().mockResolvedValue({ key: 'tickets/t1/x' });
+    prisma.supportTicket.findUnique.mockResolvedValue(ticket({ organization: { id: 'org-cliente', name: 'Cliente SA' } }));
+    prisma.ticketAttachment.create = jest.fn(async ({ data }: any) => data);
+    const stored = await service.uploadAttachment('t1', 'platform-org', upload('erro.png'), undefined, 'boss');
+    expect(stored).toMatchObject({ ticketId: 't1', organizationId: 'org-cliente', s3Key: 'tickets/t1/x' });
+  });
+
+  it.each(['page.html', 'logo.svg', 'run.exe', 'script.js', 'noextension'])('refuses %s', async (name) => {
+    const { service, prisma } = make();
+    prisma.ticketAttachment.create = jest.fn();
+    await expect(service.uploadAttachment('t1', 'org', upload(name), undefined, 'author')).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.ticketAttachment.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['erro.PNG', 'captura.jpeg', 'relatorio.pdf', 'dados.xlsx', 'sistema.log', 'pacote.zip', 'nota.txt'])('accepts %s', async (name) => {
+    const { isAllowedTicketFile } = await import('../support-tickets.service');
+    expect(isAllowedTicketFile(name)).toBe(true);
+  });
+});
+
 describe('SUPPORT role — no access to the platform modules', () => {
   it('has level 0 on every module regardless of matrix defaults, overrides or custom roles', async () => {
     const prisma: any = {

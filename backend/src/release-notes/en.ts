@@ -2,6 +2,28 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.64': {
+    title: "Automations that run on their own, better protected accounts and a single menu",
+    items: [[
+      "Automations now run on their own: choose when they act and what they do, activate the rule and follow everything that was done in the history. The rules you already had wait for you to activate them.",
+      "There are recovery codes for two-factor authentication and a link to set a new password, so it is harder to be locked out.",
+      "You can generate a new link, disable it and give an expiry date to the public links of forms, vendor questionnaires and auditor access.",
+      "In unified controls you can set the next review date, and policies gain the Finance category.",
+    ], [
+      "There is now a single menu, organised by areas, with your pages, favourites, recent pages and the order you choose.",
+      "The icons of the governance areas are the same in the application and on the website.",
+      "The number of users included in the plan is now visible and is applied to invitations and reactivations.",
+      "The assistant (Ctrl+J) is available to every user of the organisation.",
+    ], [
+      "Changing the title or text of an approved policy requires approval again, and the screen warns you before saving.",
+      "A risk can only be closed once its treatment is completed, and accepting a risk requires a justification.",
+      "In SOC 2, a partial criterion counts as half and non-applicable ones are left out of the score.",
+      "When saving is not possible, the screens explain why and keep what you typed, and repeated references or version numbers can no longer appear.",
+    ], [
+      "We strengthened the protection of accounts and data: when sign-in details change, the other sessions end immediately.",
+      "Only those who manage the public links can see them.",
+    ]],
+  },
   '2026.12.63': {
     title: "Documentation requests, DORA, dashboard, iGuard and settings",
     items: [[

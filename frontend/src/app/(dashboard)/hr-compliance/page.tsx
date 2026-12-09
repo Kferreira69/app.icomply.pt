@@ -12,6 +12,7 @@ import {
   Home, GraduationCap, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 
@@ -156,9 +157,11 @@ function PayTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('pay.title')}</h3>
           <p className="text-sm text-gray-500">{t('pay.subtitle')}</p>
         </div>
-        <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('pay.newBand')}
-        </button>
+        <WriteOnly module="hrCompliance">
+          <button onClick={() => setShowForm(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('pay.newBand')}
+          </button>
+        </WriteOnly>
       </div>
 
       {showForm && (
@@ -350,9 +353,11 @@ function GapTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('gap.title')}</h3>
           <p className="text-sm text-gray-500">{t('gap.subtitle')}</p>
         </div>
-        <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('pay.newBand')}
-        </button>
+        <WriteOnly module="hrCompliance">
+          <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('pay.newBand')}
+          </button>
+        </WriteOnly>
       </div>
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div> : (
@@ -386,9 +391,11 @@ function GapTab() {
                       ) : <span className="text-xs text-gray-400">{t('na')}</span>}
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => setModal({ open: true, record: b })} className="text-gray-400 hover:text-blue-600">
-                        <Edit className="w-4 h-4" />
-                      </button>
+                      <WriteOnly module="hrCompliance">
+                        <button onClick={() => setModal({ open: true, record: b })} className="text-gray-400 hover:text-blue-600">
+                          <Edit className="w-4 h-4" />
+                        </button>
+                      </WriteOnly>
                     </td>
                   </tr>
                 );
@@ -552,9 +559,11 @@ function ShstTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('shst.title')}</h3>
           <p className="text-sm text-gray-500">{t('shst.subtitle')}</p>
         </div>
-        <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('shst.register')}
-        </button>
+        <WriteOnly module="hrCompliance">
+          <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('shst.register')}
+          </button>
+        </WriteOnly>
       </div>
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div> : (
@@ -592,9 +601,11 @@ function ShstTab() {
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 max-w-[180px] truncate">{inc.correctiveAction || '—'}</td>
                     <td className="px-4 py-3">
-                      <button onClick={() => setModal({ open: true, record: inc })} className="text-gray-400 hover:text-blue-600">
-                        <Edit className="w-4 h-4" />
-                      </button>
+                      <WriteOnly module="hrCompliance">
+                        <button onClick={() => setModal({ open: true, record: inc })} className="text-gray-400 hover:text-blue-600">
+                          <Edit className="w-4 h-4" />
+                        </button>
+                      </WriteOnly>
                     </td>
                   </tr>
                 );
@@ -710,9 +721,11 @@ function ContractsTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('contracts.title')}</h3>
           <p className="text-sm text-gray-500">{t('contracts.subtitle')}</p>
         </div>
-        <button onClick={() => setCreating(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('contracts.new')}
-        </button>
+        <WriteOnly module="hrCompliance">
+          <button onClick={() => setCreating(true)} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('contracts.new')}
+          </button>
+        </WriteOnly>
       </div>
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div> : (
@@ -883,9 +896,11 @@ function RemoteTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('tabs.remote')}</h3>
           <p className="text-sm text-gray-500">{t('remote.subtitle')}</p>
         </div>
-        <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('remote.newRecord')}
-        </button>
+        <WriteOnly module="hrCompliance">
+          <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('remote.newRecord')}
+          </button>
+        </WriteOnly>
       </div>
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div> : (
@@ -927,9 +942,11 @@ function RemoteTab() {
                         : <XCircle className="w-4 h-4 text-gray-300" />}
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => setModal({ open: true, record: w })} className="text-gray-400 hover:text-blue-600">
-                        <Edit className="w-4 h-4" />
-                      </button>
+                      <WriteOnly module="hrCompliance">
+                        <button onClick={() => setModal({ open: true, record: w })} className="text-gray-400 hover:text-blue-600">
+                          <Edit className="w-4 h-4" />
+                        </button>
+                      </WriteOnly>
                     </td>
                   </tr>
                 );
@@ -1134,9 +1151,11 @@ function TrainingTab() {
           <h3 className="text-base font-semibold text-gray-900">{t('tabs.training')}</h3>
           <p className="text-sm text-gray-500">{t('training.subtitle')}</p>
         </div>
-        <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
-          <Plus className="w-4 h-4" /> {t('training.add')}
-        </button>
+        <WriteOnly module="hrCompliance">
+          <button onClick={() => setModal({ open: true, record: null })} className="flex items-center gap-1.5 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-700">
+            <Plus className="w-4 h-4" /> {t('training.add')}
+          </button>
+        </WriteOnly>
       </div>
 
       {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div> : (
@@ -1172,9 +1191,11 @@ function TrainingTab() {
                     {view.expiresAt ? view.expiresAt.toLocaleDateString(locale) : '—'}
                   </td>
                   <td className="px-4 py-3">
-                    <button onClick={() => setModal({ open: true, record: tr })} className="text-gray-400 hover:text-blue-600">
-                      <Edit className="w-4 h-4" />
-                    </button>
+                    <WriteOnly module="hrCompliance">
+                      <button onClick={() => setModal({ open: true, record: tr })} className="text-gray-400 hover:text-blue-600">
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    </WriteOnly>
                   </td>
                 </tr>
               ))}

@@ -78,9 +78,12 @@ export class Iso27701Service {
       byApplicableTo[c.applicableTo] = (byApplicableTo[c.applicableTo] || 0) + 1;
     }
 
-    const implemented = byStatus['IMPLEMENTED'] || 0;
-    const score = controls.length > 0
-      ? Math.round((implemented / controls.length) * 100)
+    // As in the SOC 2 and SoA scores: a verified control is implemented too, and a control that does not
+    // apply to the organisation is out of the count.
+    const implemented = DONE_STATUSES.reduce((sum, status) => sum + (byStatus[status] || 0), 0);
+    const applicable = controls.filter((c: any) => c.status !== 'NOT_APPLICABLE' && c.applicable !== false).length;
+    const score = applicable > 0
+      ? Math.round((implemented / applicable) * 100)
       : 0;
 
     return {
@@ -101,6 +104,8 @@ export class Iso27701Service {
     if (dto?.implementationNotes !== undefined) data.implementationNotes = text(dto.implementationNotes);
     if (dto?.owner !== undefined) data.owner = text(dto.owner, 200);
     if (dto?.targetDate !== undefined) data.targetDate = date(dto.targetDate, 'Data-alvo');
+    // A control that is not applicable is out of the score: the two columns must say the same.
+    if (data.status === 'NOT_APPLICABLE' && data.applicable === undefined) data.applicable = false;
     return data;
   }
 
@@ -129,10 +134,25 @@ export class Iso27701Service {
     if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
     if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
     // Validate everything before touching anything.
-    const prepared = updates.map((u) => ({
-      code: required(u?.controlCode, 'Código', 100),
-      data: this.controlChanges({ status: u?.status }),
-    }));
-    return Promise.all(prepared.map(({ code, data }) => this.applyChanges(orgId, code, data)));
+    const prepared = updates.map((u) => {
+      const data = this.controlChanges({ status: u?.status });
+      if (data.status === undefined) throw new BadRequestException('Estado é obrigatório');
+      return { code: required(u?.controlCode, 'Código', 100), data };
+    });
+    // All or nothing: a code that does not exist must not leave the others half applied.
+    const db = this.prisma as any;
+    const codes = [...new Set(prepared.map((p) => p.code))];
+    const rows: { id: string; controlCode: string; completedAt: Date | null }[] = await db.iso27701Control.findMany({
+      where: { organizationId: orgId, controlCode: { in: codes } },
+      select: { id: true, controlCode: true, completedAt: true },
+    });
+    const byCode = new Map(rows.map((r) => [r.controlCode, r]));
+    if (codes.some((c) => !byCode.has(c))) throw new NotFoundException('Control not found');
+    return this.prisma.$transaction(
+      prepared.map(({ code, data }) => db.iso27701Control.update({
+        where: { id: byCode.get(code)!.id },
+        data: { ...data, completedAt: DONE_STATUSES.includes(data.status) ? byCode.get(code)!.completedAt ?? new Date() : null },
+      })),
+    );
   }
 }

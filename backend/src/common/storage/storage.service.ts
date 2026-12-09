@@ -49,6 +49,13 @@ export class StorageService implements OnModuleInit {
     }
   }
 
+  /** The file of a key inside the upload folder, and nowhere else (a key with `..` in it is not ours). */
+  private localPathOf(key: string): string | null {
+    const root = path.resolve(this.localUploadDir);
+    const full = path.resolve(root, key);
+    return full.startsWith(root + path.sep) ? full : null;
+  }
+
   async onModuleInit() {
     if (this.useS3) await this.ensureBucket();
   }
@@ -76,7 +83,8 @@ export class StorageService implements OnModuleInit {
       return { key, url, size: buffer.length };
     }
 
-    const localPath = path.join(this.localUploadDir, key);
+    const localPath = this.localPathOf(key);
+    if (!localPath) throw new Error('Invalid storage key');
     fs.mkdirSync(path.dirname(localPath), { recursive: true });
     fs.writeFileSync(localPath, buffer);
     return { key, url: null, size: buffer.length };
@@ -99,8 +107,8 @@ export class StorageService implements OnModuleInit {
       await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
       return;
     }
-    const localPath = path.join(this.localUploadDir, key);
-    if (fs.existsSync(localPath)) fs.unlinkSync(localPath);
+    const localPath = this.localPathOf(key);
+    if (localPath && fs.existsSync(localPath)) fs.unlinkSync(localPath);
   }
 
   async ensureBucket(): Promise<void> {
@@ -119,8 +127,8 @@ export class StorageService implements OnModuleInit {
 
   readLocalFile(key: string): Buffer | null {
     if (this.useS3) return null;
-    const localPath = path.join(this.localUploadDir, key);
-    if (!fs.existsSync(localPath)) return null;
+    const localPath = this.localPathOf(key);
+    if (!localPath || !fs.existsSync(localPath)) return null;
     return fs.readFileSync(localPath);
   }
 

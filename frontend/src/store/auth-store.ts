@@ -151,13 +151,21 @@ export const useAuthStore = create<AuthState>()(
 );
 
 /**
- * Cross-tab logout: when another tab signs out, this tab does too.
+ * The tabs share one session: when another tab signs out, this tab does too, and when another tab
+ * receives new tokens (a new password, a renewal), this tab uses them.
  * Signing out keeps the 'icomply-auth' key and writes an empty session into it.
  */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== 'icomply-auth' || !useAuthStore.getState().isAuthenticated) return;
-    if (event.newValue && JSON.parse(event.newValue).state?.isAuthenticated) return;
+    const other = event.newValue ? JSON.parse(event.newValue).state : null;
+    if (other?.isAuthenticated) {
+      // Only when they differ, so that the tabs do not answer each other without end.
+      if (other.refreshToken && other.refreshToken !== useAuthStore.getState().refreshToken) {
+        useAuthStore.setState(other);
+      }
+      return;
+    }
     useAuthStore.getState().logout();
     window.location.href = '/login';
   });

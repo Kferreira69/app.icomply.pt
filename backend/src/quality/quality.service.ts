@@ -2,6 +2,8 @@ import { emitDomainEvent } from '../common/events/domain-events';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, oneOf, required, text } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
+import { createWithReference } from '../common/utils/reference';
 
 export const QUALITY_CONTROL_STATUSES = ['NOT_ASSESSED', 'PARTIAL', 'IMPLEMENTED', 'NOT_APPLICABLE'] as const;
 export const CAPA_TYPES = ['CORRECTIVE', 'PREVENTIVE'] as const;
@@ -40,16 +42,22 @@ export class QualityService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getDashboard(organizationId: string) {
-    const [controls, capas] = await Promise.all([
-      (this.prisma as any).qualityControl.findMany({
+    const db = this.prisma as any;
+    const OPEN = ['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'OVERDUE'];
+    const [controls, capas, openCapas, closedCapas, overdue] = await Promise.all([
+      db.qualityControl.findMany({
         where: { organizationId },
         orderBy: { clauseNumber: 'asc' },
       }),
-      (this.prisma as any).capaRecord.findMany({
+      // only the latest are listed; the totals below are counted on all of them
+      db.capaRecord.findMany({
         where: { organizationId },
         orderBy: { createdAt: 'desc' },
         take: 20,
       }),
+      db.capaRecord.count({ where: { organizationId, status: { in: OPEN } } }),
+      db.capaRecord.count({ where: { organizationId, status: 'CLOSED' } }),
+      db.capaRecord.count({ where: { organizationId, status: { in: OPEN }, dueDate: { lt: new Date() } } }),
     ]);
 
     if (controls.length === 0) {
@@ -60,13 +68,6 @@ export class QualityService {
     const totalControls = controls.length;
     const assessed = controls.filter((c: any) => c.status !== 'NOT_ASSESSED').length;
     const implemented = controls.filter((c: any) => c.status === 'IMPLEMENTED').length;
-
-    const openCapas = capas.filter((c: any) => ['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION'].includes(c.status)).length;
-    const closedCapas = capas.filter((c: any) => c.status === 'CLOSED').length;
-
-    const overdue = capas.filter((c: any) =>
-      c.dueDate && new Date(c.dueDate) < new Date() && c.status !== 'CLOSED' && c.status !== 'CANCELLED'
-    ).length;
 
     return {
       summary: { totalControls, assessed, implemented, openCapas, closedCapas, overdue },
@@ -107,17 +108,22 @@ export class QualityService {
 
   // CAPA CRUD
   async createCapa(organizationId: string, userId: string, dto: any) {
-    const capaId = 'CAPA-' + Date.now().toString().slice(-6);
     const fields = await this.capaFields(organizationId, dto, true);
-    return (this.prisma as any).capaRecord.create({
-      data: { responsibleId: userId, ...fields, organizationId, capaId },
-    });
+    return createWithReference<any>(
+      'CAPA',
+      async (ref) => !!(await (this.prisma as any).capaRecord.findUnique({ where: { capaId: ref }, select: { id: true } })),
+      (capaId) => (this.prisma as any).capaRecord.create({
+        data: { responsibleId: userId, ...fields, organizationId, capaId },
+      }),
+    );
   }
 
   async listCapas(organizationId: string, type?: string, status?: string) {
     const where: any = { organizationId };
-    if (type) where.type = type;
-    if (status) where.status = status;
+    const wantedType = queryEnum(type, CAPA_TYPES, 'Tipo');
+    const wantedStatus = queryEnum(status, CAPA_STATUSES, 'Estado');
+    if (wantedType) where.type = wantedType;
+    if (wantedStatus) where.status = wantedStatus;
     return (this.prisma as any).capaRecord.findMany({ where, orderBy: { createdAt: 'desc' } });
   }
 
@@ -169,11 +175,14 @@ export class QualityService {
   }
 
   async createNC(organizationId: string, dto: any) {
-    const ncId = 'NC-' + Date.now().toString().slice(-6);
     const data = this.ncFields(dto, true);
-    return (this.prisma as any).nonConformance.create({
-      data: { ...data, organizationId, ncId },
-    });
+    return createWithReference<any>(
+      'NC',
+      async (ref) => !!(await (this.prisma as any).nonConformance.findUnique({ where: { ncId: ref }, select: { id: true } })),
+      (ncId) => (this.prisma as any).nonConformance.create({
+        data: { ...data, organizationId, ncId },
+      }),
+    );
   }
 
   async updateNC(organizationId: string, id: string, dto: any) {
@@ -181,6 +190,8 @@ export class QualityService {
     if (!nc) throw new NotFoundException('Non-conformance not found');
     const data = this.ncFields(dto, false);
     if (data.status === 'CLOSED' && !nc.closedAt && !data.closedAt) data.closedAt = new Date();
+    // reopened: it is not closed any more (unless the form sends a closing date of its own)
+    if (data.status && data.status !== 'CLOSED' && data.closedAt === undefined && nc.closedAt) data.closedAt = null;
     return (this.prisma as any).nonConformance.update({ where: { id }, data });
   }
 

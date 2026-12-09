@@ -476,7 +476,7 @@ export const helpContent: Record<string, HelpContent> = {
   'ai-assistant': {
     title: 'Assistente de IA',
     description:
-      'Faça perguntas sobre a conformidade da sua organização e sobre as normas. No menu novo, o assistente abre ao lado de qualquer página (Ctrl+J).',
+      'Faça perguntas sobre a conformidade da sua organização e sobre as normas. O assistente abre ao lado de qualquer página (Ctrl+J).',
     sections: [
       {
         heading: 'O que sabe',

@@ -12,6 +12,7 @@ import {
   Users, Database, Building,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { WriteOnly } from '@/components/permissions/write-only';
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -127,15 +128,17 @@ function PlanModal({ initial, onClose, onSave }: { initial?: any; onClose: () =>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
-          <Button size="sm" disabled={!form.name} onClick={() => onSave({
-            name: form.name,
-            scope: form.scope || undefined,
-            version: form.version,
-            status: form.status,
-            rtoTarget: form.rtoTarget ? parseInt(form.rtoTarget) : undefined,
-            rpoTarget: form.rpoTarget ? parseInt(form.rpoTarget) : undefined,
-            nextTestAt: form.nextTestAt || undefined,
-          })}>{tc('save')}</Button>
+          <WriteOnly module="bcp">
+            <Button size="sm" disabled={!form.name} onClick={() => onSave({
+              name: form.name,
+              scope: form.scope || undefined,
+              version: form.version,
+              status: form.status,
+              rtoTarget: form.rtoTarget ? parseInt(form.rtoTarget) : undefined,
+              rpoTarget: form.rpoTarget ? parseInt(form.rpoTarget) : undefined,
+              nextTestAt: form.nextTestAt || undefined,
+            })}>{tc('save')}</Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -205,15 +208,17 @@ function TestModal({ planId, onClose, onSave }: { planId: string; onClose: () =>
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
-          <Button size="sm" onClick={() => onSave({
-            testType: form.testType,
-            testedAt: new Date(form.testedAt).toISOString(),
-            result: form.result,
-            rtoActual: hoursToMinutes(form.rtoActual),
-            rpoActual: hoursToMinutes(form.rpoActual),
-            findings: form.findings || undefined,
-            correctiveActions: form.correctiveActions || undefined,
-          })}>{t('registerTest')}</Button>
+          <WriteOnly module="bcp">
+            <Button size="sm" onClick={() => onSave({
+              testType: form.testType,
+              testedAt: new Date(form.testedAt).toISOString(),
+              result: form.result,
+              rtoActual: hoursToMinutes(form.rtoActual),
+              rpoActual: hoursToMinutes(form.rpoActual),
+              findings: form.findings || undefined,
+              correctiveActions: form.correctiveActions || undefined,
+            })}>{t('registerTest')}</Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -309,21 +314,23 @@ function ExerciseModal({
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
-          <Button
-            size="sm"
-            disabled={!form.planId || !form.testedAt}
-            onClick={() => onSave(form.planId, {
-              testType: form.testType,
-              testedAt: new Date(form.testedAt).toISOString(),
-              result: form.result,
-              rtoActual: form.rtoActual ? parseInt(form.rtoActual) : undefined,
-              rpoActual: form.rpoActual ? parseInt(form.rpoActual) : undefined,
-              findings: form.findings || undefined,
-              correctiveActions: form.correctiveActions || undefined,
-            })}
-          >
-            {isEdit ? t('exercise.saveChanges') : t('exercise.register')}
-          </Button>
+          <WriteOnly module="bcp">
+            <Button
+              size="sm"
+              disabled={!form.planId || !form.testedAt}
+              onClick={() => onSave(form.planId, {
+                testType: form.testType,
+                testedAt: new Date(form.testedAt).toISOString(),
+                result: form.result,
+                rtoActual: form.rtoActual ? parseInt(form.rtoActual) : undefined,
+                rpoActual: form.rpoActual ? parseInt(form.rpoActual) : undefined,
+                findings: form.findings || undefined,
+                correctiveActions: form.correctiveActions || undefined,
+              })}
+            >
+              {isEdit ? t('exercise.saveChanges') : t('exercise.register')}
+            </Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -393,15 +400,17 @@ function AssetModal({ planId, onClose, onSave }: { planId: string; onClose: () =
         </div>
         <div className="p-5 border-t flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onClose}>{tc('cancel')}</Button>
-          <Button size="sm" disabled={!form.assetName} onClick={() => onSave({
-            assetName: form.assetName,
-            assetType: form.assetType,
-            criticality: form.criticality,
-            rtoRequired: form.rtoRequired ? parseInt(form.rtoRequired) : undefined,
-            rpoRequired: form.rpoRequired ? parseInt(form.rpoRequired) : undefined,
-            recoveryOwner: form.recoveryOwner || undefined,
-            recoverySteps: form.recoverySteps || undefined,
-          })}>{tc('add')}</Button>
+          <WriteOnly module="bcp">
+            <Button size="sm" disabled={!form.assetName} onClick={() => onSave({
+              assetName: form.assetName,
+              assetType: form.assetType,
+              criticality: form.criticality,
+              rtoRequired: form.rtoRequired ? parseInt(form.rtoRequired) : undefined,
+              rpoRequired: form.rpoRequired ? parseInt(form.rpoRequired) : undefined,
+              recoveryOwner: form.recoveryOwner || undefined,
+              recoverySteps: form.recoverySteps || undefined,
+            })}>{tc('add')}</Button>
+          </WriteOnly>
         </div>
       </div>
     </div>
@@ -467,9 +476,11 @@ function PlanCard({ plan, onEdit }: { plan: any; onEdit: (p: any) => void }) {
           <span className={`text-xs px-2 py-1 rounded-full font-medium ${status.bg} ${status.color}`}>
             {t(`status_${statusKey}`)}
           </span>
-          <button onClick={() => onEdit(plan)} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-600">
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
+          <WriteOnly module="bcp">
+            <button onClick={() => onEdit(plan)} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-600">
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          </WriteOnly>
         </div>
       </div>
 
@@ -479,9 +490,11 @@ function PlanCard({ plan, onEdit }: { plan: any; onEdit: (p: any) => void }) {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wide">{t('criticalAssets')}</h4>
-              <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)}>
-                <Plus className="w-3 h-3 mr-1" /> {t('addAsset')}
-              </Button>
+              <WriteOnly module="bcp">
+                <Button size="sm" variant="outline" onClick={() => setShowAssetModal(true)}>
+                  <Plus className="w-3 h-3 mr-1" /> {t('addAsset')}
+                </Button>
+              </WriteOnly>
             </div>
             {detail?.assets?.length === 0 ? (
               <p className="text-xs text-gray-400 italic">{t('asset.none')}</p>
@@ -509,9 +522,11 @@ function PlanCard({ plan, onEdit }: { plan: any; onEdit: (p: any) => void }) {
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-semibold text-gray-600 uppercase tracking-wide">{t('testHistory')}</h4>
-              <Button size="sm" variant="outline" onClick={() => setShowTestModal(true)}>
-                <PlayCircle className="w-3 h-3 mr-1" /> {t('registerTest')}
-              </Button>
+              <WriteOnly module="bcp">
+                <Button size="sm" variant="outline" onClick={() => setShowTestModal(true)}>
+                  <PlayCircle className="w-3 h-3 mr-1" /> {t('registerTest')}
+                </Button>
+              </WriteOnly>
             </div>
             {detail?.tests?.length === 0 ? (
               <p className="text-xs text-gray-400 italic">{t('noTests')}</p>
@@ -526,12 +541,14 @@ function PlanCard({ plan, onEdit }: { plan: any; onEdit: (p: any) => void }) {
                       <span className="flex-1" />
                       {test.rtoActual && <span className="text-xs text-gray-400">RTO {fmtMinutes(test.rtoActual)}</span>}
                       <span className={`text-xs font-semibold ${result.color}`}>{RESULT_CONFIG[test.result] ? t(`testResult.${test.result}`) : test.result}</span>
-                      <button
-                        onClick={() => removeTestMut.mutate(test.id)}
-                        className="p-1 hover:bg-red-50 rounded text-gray-300 hover:text-red-500"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      <WriteOnly module="bcp">
+                        <button
+                          onClick={() => removeTestMut.mutate(test.id)}
+                          className="p-1 hover:bg-red-50 rounded text-gray-300 hover:text-red-500"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </WriteOnly>
                     </div>
                   );
                 })}
@@ -636,9 +653,11 @@ function ExercisesTab({ plans }: { plans: any[] }) {
       {/* Table Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-gray-700">{t('exercise.listTitle')}</h2>
-        <Button onClick={() => setShowModal(true)}>
-          <Plus className="w-4 h-4 mr-1.5" /> {t('exercise.new')}
-        </Button>
+        <WriteOnly module="bcp">
+          <Button onClick={() => setShowModal(true)}>
+            <Plus className="w-4 h-4 mr-1.5" /> {t('exercise.new')}
+          </Button>
+        </WriteOnly>
       </div>
 
       {/* Table */}
@@ -649,9 +668,11 @@ function ExercisesTab({ plans }: { plans: any[] }) {
           <PlayCircle className="w-12 h-12 text-gray-300 mx-auto mb-3" />
           <h3 className="text-lg font-semibold text-gray-600 mb-1">{t('exercise.emptyTitle')}</h3>
           <p className="text-sm text-gray-400 mb-4">{t('exercise.emptyBody')}</p>
-          <Button onClick={() => setShowModal(true)}>
-            <Plus className="w-4 h-4 mr-1.5" /> {t('exercise.new')}
-          </Button>
+          <WriteOnly module="bcp">
+            <Button onClick={() => setShowModal(true)}>
+              <Plus className="w-4 h-4 mr-1.5" /> {t('exercise.new')}
+            </Button>
+          </WriteOnly>
         </div>
       ) : (
         <div className="bg-white rounded-xl border overflow-hidden">
@@ -723,12 +744,14 @@ function ExercisesTab({ plans }: { plans: any[] }) {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <button
-                        onClick={() => setEditTest(test)}
-                        className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-600"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      <WriteOnly module="bcp">
+                        <button
+                          onClick={() => setEditTest(test)}
+                          className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-600"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </WriteOnly>
                     </td>
                   </tr>
                 );
@@ -806,9 +829,11 @@ export default function BusinessContinuityPage() {
           </div>
         </div>
         {activeTab === 'plans' && (
-          <Button onClick={() => setShowPlanModal(true)}>
-            <Plus className="w-4 h-4 mr-1.5" /> {t('newPlan')}
-          </Button>
+          <WriteOnly module="bcp">
+            <Button onClick={() => setShowPlanModal(true)}>
+              <Plus className="w-4 h-4 mr-1.5" /> {t('newPlan')}
+            </Button>
+          </WriteOnly>
         )}
       </div>
 
@@ -870,9 +895,11 @@ export default function BusinessContinuityPage() {
               <ShieldAlert className="w-12 h-12 text-gray-300 mx-auto mb-3" />
               <h3 className="text-lg font-semibold text-gray-600 mb-1">{t('noPlans')}</h3>
               <p className="text-sm text-gray-400 mb-4">{t('noPlansBody')}</p>
-              <Button onClick={() => setShowPlanModal(true)}>
-                <Plus className="w-4 h-4 mr-1.5" /> {t('createPlan')}
-              </Button>
+              <WriteOnly module="bcp">
+                <Button onClick={() => setShowPlanModal(true)}>
+                  <Plus className="w-4 h-4 mr-1.5" /> {t('createPlan')}
+                </Button>
+              </WriteOnly>
             </div>
           ) : (
             <div className="space-y-3">

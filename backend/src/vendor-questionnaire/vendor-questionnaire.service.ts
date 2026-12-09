@@ -3,7 +3,8 @@ import { Injectable, Logger, NotFoundException, BadRequestException } from '@nes
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { StorageService } from '../common/storage/storage.service';
-import { date, required, text } from '../common/utils/input';
+import { boolStrict, date, required, text } from '../common/utils/input';
+import { isPast, linkAudit, linkEnd, linkUnavailable, LinkAction, newLinkToken } from '../common/security/public-link';
 import { afterAssessment } from '../vendors/review-schedule';
 import { assertVendorAddon, hasVendorAddon } from '../vendors/vendor-addon';
 import { LicensingService } from '../licensing/licensing.service';
@@ -107,10 +108,13 @@ export class VendorQuestionnaireService {
     const template = own ? await this.ownTemplate(templateId!, organizationId) : null;
 
     const expiresAt = date(dto?.expiresAt, 'Validade') ?? new Date(Date.now() + 30 * DAYS);
+    // One that is already over would be sent to the vendor as "expired" the moment it arrives.
+    if (expiresAt.getTime() <= Date.now()) throw new BadRequestException('A validade do questionário tem de ser futura');
     const q = await this.db.vendorQuestionnaire.create({
       data: {
         vendorId,
         createdById: userId,
+        token: newLinkToken(),
         title: text(dto?.title, 300) || `Questionário de Segurança — ${vendor.name}`,
         instructions: text(dto?.instructions, 4000),
         expiresAt,
@@ -153,6 +157,7 @@ export class VendorQuestionnaireService {
       status: expired ? 'EXPIRED' : q.status,
       templateId: q.templateId ?? STANDARD_TEMPLATE_ID,
       expiresAt: q.expiresAt,
+      linkDisabled: !!q.linkDisabledAt,
       completedAt: q.completedAt,
       createdAt: q.createdAt,
       vendorName: q.vendorName,
@@ -194,6 +199,55 @@ export class VendorQuestionnaireService {
     return q;
   }
 
+  // ── The link sent to the vendor ──────────────────────────────
+
+  /** A new link; the previous one stops opening the questionnaire as soon as this is saved. */
+  async rotateLink(id: string, organizationId: string, userId: string) {
+    const q = await this.answerable(id, organizationId);
+    const token = newLinkToken();
+    await this.saveLink(q, organizationId, userId, { token }, ['LINK_ROTATED']);
+    return { token };
+  }
+
+  /** Switches the link off or on, and sets or removes the date it stops working. */
+  async setLink(id: string, organizationId: string, userId: string, dto: any) {
+    const q = await this.answerable(id, organizationId);
+    const data: { linkDisabledAt?: Date | null; expiresAt?: Date | null; status?: string } = {};
+    const actions: LinkAction[] = [];
+    if (dto?.enabled !== undefined) {
+      const enabled = boolStrict(dto.enabled, 'enabled');
+      if (enabled === !!q.linkDisabledAt) {
+        data.linkDisabledAt = enabled ? null : new Date();
+        actions.push(enabled ? 'LINK_ENABLED' : 'LINK_DISABLED');
+      }
+    }
+    if (dto?.expiresAt !== undefined) {
+      data.expiresAt = linkEnd(dto.expiresAt);
+      data.status = 'PENDING'; // one marked as expired is waiting for the answer again
+      actions.push('LINK_EXPIRY_CHANGED');
+    }
+    if (actions.length) await this.saveLink(q, organizationId, userId, data, actions);
+    return { success: true };
+  }
+
+  /** An answered questionnaire has no link left to manage. */
+  private async answerable(id: string, organizationId: string) {
+    const q = await this.ownQuestionnaire(id, organizationId);
+    if (q.status === 'COMPLETED') throw new BadRequestException('Este questionário já foi preenchido');
+    return q;
+  }
+
+  // The change and its trail are written together.
+  private async saveLink(q: any, organizationId: string, userId: string, data: any, actions: LinkAction[]) {
+    await this.db.$transaction([
+      this.db.vendorQuestionnaire.update({ where: { id: q.id }, data }),
+      ...actions.map((action) => this.db.auditLog.create(linkAudit(
+        organizationId, userId, 'vendor-questionnaires', q.id, action,
+        { title: q.title, ...(action === 'LINK_EXPIRY_CHANGED' && { expiresAt: data.expiresAt?.toISOString() ?? null }) },
+      ))),
+    ]);
+  }
+
   /** Writes the (re)calculated score of a completed questionnaire on the vendor, on request. */
   async applyScore(id: string, organizationId: string) {
     const q = await this.ownQuestionnaire(id, organizationId);
@@ -222,13 +276,15 @@ export class VendorQuestionnaireService {
   private async openQuestionnaire(token: string) {
     const q = await this.db.vendorQuestionnaire.findUnique({
       where: { token },
-      include: { vendor: { select: { name: true, organizationId: true, reviewIntervalMonths: true } } },
+      include: {
+        vendor: { select: { name: true, organizationId: true, reviewIntervalMonths: true, organization: { select: { isActive: true } } } },
+      },
     });
-    if (!q) throw new NotFoundException('Questionnaire not found');
+    if (!q || q.linkDisabledAt || q.vendor?.organization?.isActive === false) throw linkUnavailable();
     if (q.status === 'COMPLETED') throw new BadRequestException('Este questionário já foi preenchido');
-    if (q.expiresAt && new Date(q.expiresAt) < new Date()) {
+    if (isPast(q.expiresAt)) {
       if (q.status !== 'EXPIRED') await this.db.vendorQuestionnaire.update({ where: { id: q.id }, data: { status: 'EXPIRED' } });
-      throw new BadRequestException('Este questionário expirou');
+      throw linkUnavailable();
     }
     return q;
   }

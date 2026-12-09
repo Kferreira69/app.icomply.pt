@@ -12,6 +12,8 @@ export class PublicCatalogService {
       number: d.number,
       name: d.name,
       tagline: d.tagline,
+      icon: d.icon,
+      color: d.color,
       standards: d.standards.map(({ name, status, note }) => ({ name, status, ...(note ? { note } : {}) })),
       capabilities: d.capabilities,
     }));

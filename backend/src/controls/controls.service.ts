@@ -17,11 +17,15 @@ export class ControlsService {
     return { uploadedBy: { organizationId } };
   }
 
-  async findAll(organizationId: string, frameworkId?: string, status?: ControlStatus) {
+  async findAll(organizationId: string, frameworkId?: unknown, status?: unknown) {
+    // The query string is not validated by the pipe: ?frameworkId[not]=x would be read as a filter,
+    // and a status that does not exist would fail in the database
+    const framework = typeof frameworkId === 'string' && frameworkId ? frameworkId : undefined;
+    const wanted = status === undefined || status === '' ? undefined : oneOf(status, Object.values(ControlStatus), 'Estado');
     return this.prisma.control.findMany({
       where: {
-        ...(frameworkId && { frameworkId }),
-        ...(status && { status }),
+        ...(framework && { frameworkId: framework }),
+        ...(wanted && { status: wanted }),
       },
       orderBy: [{ category: 'asc' }, { sortOrder: 'asc' }],
       include: {

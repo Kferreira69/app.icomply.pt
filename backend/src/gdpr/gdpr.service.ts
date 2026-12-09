@@ -24,6 +24,7 @@ const BREACH_SEVERITIES = Object.values(BreachSeverity);
 // Names that older screens used for a status: map them instead of failing.
 const DPIA_STATUS_ALIASES: Record<string, DpiaStatus> = { IN_PROGRESS: 'IN_REVIEW', APPROVED: 'COMPLETED' };
 const BREACH_STATUS_ALIASES: Record<string, BreachStatus> = { NOTIFIED: 'NOTIFYING' };
+const CONSENT_STATUSES = ['ACTIVE', 'WITHDRAWN', 'EXPIRED'] as const;
 const MAX_LIST = 100;
 
 const assertReceived = (receivedAt: Date) => {
@@ -54,6 +55,9 @@ const optionalOneOf = <T extends string>(v: unknown, allowed: readonly T[], labe
   v === null || v === '' ? null : oneOf(v, allowed, label);
 const withAlias = <T extends string>(v: unknown, allowed: readonly T[], aliases: Record<string, T>, label: string): T =>
   oneOf(typeof v === 'string' && Object.prototype.hasOwnProperty.call(aliases, v) ? aliases[v] : v, allowed, label);
+/** A status in a query string: absent or empty means "all"; anything else must be a valid value (400 otherwise). */
+const statusFilter = <T extends string>(v: unknown, allowed: readonly T[], label: string, aliases: Record<string, T> = {}): T | undefined =>
+  v === undefined || v === null || v === '' ? undefined : withAlias(v, allowed, aliases, label);
 
 @Injectable()
 export class GdprService {
@@ -166,9 +170,10 @@ export class GdprService {
     });
   }
 
-  async findAllActivities(organizationId: string, status?: ProcessingActivityStatus) {
+  async findAllActivities(organizationId: string, status?: unknown) {
+    const wanted = statusFilter(status, ACTIVITY_STATUSES, 'Estado');
     return this.prisma.dataProcessingActivity.findMany({
-      where: { organizationId, ...(status && { status }) },
+      where: { organizationId, ...(wanted && { status: wanted }) },
       orderBy: { updatedAt: 'desc' },
       include: {
         controller: { select: { id: true, firstName: true, lastName: true } },
@@ -267,9 +272,10 @@ export class GdprService {
     });
   }
 
-  async findAllDpias(organizationId: string, status?: DpiaStatus) {
+  async findAllDpias(organizationId: string, status?: unknown) {
+    const wanted = statusFilter(status, DPIA_STATUSES, 'Estado', DPIA_STATUS_ALIASES);
     return this.prisma.dpia.findMany({
-      where: { organizationId, ...(status && { status }) },
+      where: { organizationId, ...(wanted && { status: wanted }) },
       orderBy: { updatedAt: 'desc' },
       include: {
         owner: { select: { id: true, firstName: true, lastName: true } },
@@ -488,9 +494,10 @@ export class GdprService {
     return created;
   }
 
-  async findAllDsars(organizationId: string, status?: string) {
+  async findAllDsars(organizationId: string, status?: unknown) {
+    const wanted = statusFilter(status, DSAR_STATUSES, 'Estado');
     return this.prisma.dataSubjectRequest.findMany({
-      where: { organizationId, ...(status && { status: status as any }) },
+      where: { organizationId, ...(wanted && { status: wanted }) },
       orderBy: { receivedAt: 'desc' },
       include: { handler: { select: { id: true, firstName: true, lastName: true } } },
     });
@@ -627,9 +634,10 @@ export class GdprService {
     });
   }
 
-  async findAllConsents(organizationId: string, status?: string) {
+  async findAllConsents(organizationId: string, status?: unknown) {
+    const wanted = statusFilter(status, CONSENT_STATUSES, 'Estado');
     return this.prisma.consentRecord.findMany({
-      where: { organizationId, ...(status && { status: status as any }) },
+      where: { organizationId, ...(wanted && { status: wanted }) },
       orderBy: { consentedAt: 'desc' },
       include: { activity: { select: { id: true, name: true } } },
     });
@@ -684,6 +692,7 @@ export class GdprService {
         { type: 'RESTRICTION',  label: 'Direito de Limitação (Art. 18)',        description: 'Limitar o tratamento dos seus dados' },
         { type: 'PORTABILITY',  label: 'Direito à Portabilidade (Art. 20)',     description: 'Receber os seus dados em formato estruturado' },
         { type: 'OBJECTION',    label: 'Direito de Oposição (Art. 21)',         description: 'Opor-se ao tratamento dos seus dados' },
+        { type: 'AUTOMATED',    label: 'Decisões Automatizadas (Art. 22)',      description: 'Não ficar sujeito a uma decisão tomada apenas por meios automatizados' },
       ],
     };
   }

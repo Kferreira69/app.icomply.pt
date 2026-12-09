@@ -121,3 +121,57 @@ describe('VendorsService', () => {
     });
   });
 });
+
+describe('VendorsService.findAll — the filters of the query string', () => {
+  function makeList() {
+    const made = make();
+    made.prisma.vendor.count = jest.fn().mockResolvedValue(0);
+    made.prisma.vendor.findMany = jest.fn().mockResolvedValue([]);
+    return made;
+  }
+
+  it('reads real states, levels, a category and the two flags; the page starts at 1 with 50 per page', async () => {
+    const { service, prisma } = makeList();
+    const result = await service.findAll(ORG, { status: 'ACTIVE', riskLevel: 'HIGH', category: ' Cloud ', dataProcessor: 'true', unassessed: 'true' });
+    expect(prisma.vendor.findMany.mock.calls[0][0]).toMatchObject({
+      where: { organizationId: ORG, status: 'ACTIVE', riskLevel: 'HIGH', category: 'Cloud', dataProcessor: true, riskScore: null },
+      take: 50,
+      skip: 0,
+    });
+    expect(result).toMatchObject({ page: 1, limit: 50, total: 0 });
+  });
+
+  it('treats empty values and the flag "false" as no filter', async () => {
+    const { service, prisma } = makeList();
+    await service.findAll(ORG, { status: '', riskLevel: '', category: '', dataProcessor: 'false', unassessed: '', page: '', limit: '' });
+    expect(prisma.vendor.findMany.mock.calls[0][0].where).toEqual({ organizationId: ORG });
+  });
+
+  it('pages by the numbers sent as text', async () => {
+    const { service, prisma } = makeList();
+    const result = await service.findAll(ORG, { page: '3', limit: '20' });
+    expect(prisma.vendor.findMany.mock.calls[0][0]).toMatchObject({ take: 20, skip: 40 });
+    expect(result).toMatchObject({ page: 3, limit: 20 });
+  });
+
+  it.each([
+    ['an unknown status', { status: 'DELETED' }],
+    ['a list of statuses', { status: ['ACTIVE', 'INACTIVE'] }],
+    ['an object as the status', { status: { in: ['ACTIVE'] } }],
+    ['an unknown risk level', { riskLevel: 'EXTREME' }],
+    ['an object as the category', { category: { contains: 'a' } }],
+    ['a list as the category', { category: ['a', 'b'] }],
+    ['a flag that is not true or false', { dataProcessor: 'maybe' }],
+    ['page 0', { page: '0' }],
+    ['a negative page', { page: '-1' }],
+    ['a page that is not a number', { page: 'abc' }],
+    ['a limit of 0', { limit: '0' }],
+    ['a limit over the maximum', { limit: '100000' }],
+    ['a category that is too long', { category: 'x'.repeat(101) }],
+  ])('answers 400 to %s', async (_label, params) => {
+    const { service, prisma } = makeList();
+    await expect(service.findAll(ORG, params as any)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.vendor.findMany).not.toHaveBeenCalled();
+  });
+});
+

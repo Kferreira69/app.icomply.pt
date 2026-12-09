@@ -1,33 +1,21 @@
 import {
   Controller, Post, Get, Body, Patch, UseGuards,
-  HttpCode, HttpStatus, Request, Response,
+  HttpCode, HttpStatus, Request, Response, UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { InjectThrottlerStorage, Throttle } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '../common/redis/throttler-storage-redis.service';
 import { Response as Res, Request as Req } from 'express';
-import { AuthService, REMEMBER_ME_DAYS } from './auth.service';
+import { AuthService } from './auth.service';
+import { COOKIE_OPTIONS, setSessionCookies } from './session-cookies';
 import { LoginDto } from './dto/login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { AcceptInviteDto } from './dto/accept-invite.dto';
+import { SecondFactorDto, TotpCodeDto } from './dto/totp-code.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
-
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
-  path: '/',
-  maxAge: 8 * 60 * 60 * 1000, // 8h — matches JWT_EXPIRES_IN default
-};
-
-const REFRESH_COOKIE_OPTIONS = {
-  ...COOKIE_OPTIONS,
-  path: '/api/v1/auth/refresh',
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7d
-};
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -47,7 +35,8 @@ export class AuthController {
     @Request() req: Req,
     @Response({ passthrough: true }) res: Res,
   ) {
-    const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? req.ip;
+    // behind the proxy ('trust proxy'): the raw X-Forwarded-For can be typed by the caller
+    const ip = req.ip;
     const ua = req.headers['user-agent'];
     const result = await this.authService.login(dto, ip, ua);
     if ('mfaRequired' in result) {
@@ -59,10 +48,7 @@ export class AuthController {
     }
 
     // Set tokens in HttpOnly cookies (SPA can also use the returned tokens)
-    res.cookie('access_token', result.accessToken, COOKIE_OPTIONS);
-    res.cookie('refresh_token', result.refreshToken, dto.rememberMe
-      ? { ...REFRESH_COOKIE_OPTIONS, maxAge: REMEMBER_ME_DAYS * 24 * 60 * 60 * 1000 }
-      : REFRESH_COOKIE_OPTIONS);
+    setSessionCookies(res, result, dto.rememberMe);
 
     return result;
   }
@@ -134,14 +120,14 @@ export class AuthController {
     @Request() req: Req,
     @Response({ passthrough: true }) res: Res,
   ) {
-    const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ?? req.ip;
+    // behind the proxy ('trust proxy'): the raw X-Forwarded-For can be typed by the caller
+    const ip = req.ip;
     const ua = req.headers['user-agent'];
     const result = await this.authService.acceptInvite(
       dto.token, dto.password, dto.firstName, dto.lastName, ip, ua,
     );
     if ('mfaRequired' in result) return result;
-    res.cookie('access_token', result.accessToken, COOKIE_OPTIONS);
-    res.cookie('refresh_token', result.refreshToken, REFRESH_COOKIE_OPTIONS);
+    setSessionCookies(res, result);
     return result;
   }
 
@@ -153,13 +139,18 @@ export class AuthController {
   }
 
   @ApiBearerAuth('JWT')
+  @Throttle({ medium: { limit: 10, ttl: 60_000 } }) // the current password is checked here: not for guessing
   @Patch('change-password')
-  @ApiOperation({ summary: 'Change password (authenticated)' })
-  changePassword(
+  @ApiOperation({ summary: 'Change password (authenticated); ends every other session' })
+  async changePassword(
     @CurrentUser('id') userId: string,
     @Body() dto: ChangePasswordDto,
+    @CurrentUser('rememberMe') rememberMe: boolean,
+    @Response({ passthrough: true }) res: Res,
   ) {
-    return this.authService.changePassword(userId, dto);
+    const result = await this.authService.changePassword(userId, dto, rememberMe);
+    setSessionCookies(res, result, rememberMe);
+    return result;
   }
 
   // ── 2FA / TOTP ────────────────────────────────────────────────
@@ -183,21 +174,32 @@ export class AuthController {
   @ApiOperation({ summary: 'Verify TOTP token and activate 2FA (step 2 of setup)' })
   verify2FA(
     @CurrentUser('id') userId: string,
-    @Body() body: { token: string },
+    @Body() body: TotpCodeDto,
   ) {
     return this.authService.verify2FA(userId, body.token);
   }
 
   @ApiBearerAuth('JWT')
-  // The screen sends a refused request twice (it renews the session in between): 10 here is 5 codes typed.
+  // Per address; the account itself also pauses after repeated wrong codes (login-protection.service).
   @Throttle({ short: { limit: 10, ttl: 300000 } })
   @Post('2fa/disable')
-  @ApiOperation({ summary: 'Disable 2FA (requires valid TOTP token)' })
+  @ApiOperation({ summary: 'Disable 2FA (code of the authenticator app or a recovery code)' })
   disable2FA(
     @CurrentUser('id') userId: string,
-    @Body() body: { token: string },
+    @Body() body: SecondFactorDto,
   ) {
     return this.authService.disable2FA(userId, body.token);
+  }
+
+  @ApiBearerAuth('JWT')
+  @Throttle({ short: { limit: 5, ttl: 60000 } })
+  @Post('2fa/recovery-codes')
+  @ApiOperation({ summary: 'Generate new recovery codes (requires valid TOTP token); shown only once' })
+  regenerateRecoveryCodes(
+    @CurrentUser('id') userId: string,
+    @Body() body: TotpCodeDto,
+  ) {
+    return this.authService.regenerateRecoveryCodes(userId, body.token);
   }
 
   @ApiBearerAuth('JWT')
@@ -207,10 +209,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async validate2FA(
     @CurrentUser('id') userId: string,
-    @Body() body: { token: string },
+    @Body() body: TotpCodeDto,
   ) {
     const valid = await this.authService.validate2FA(userId, body.token);
-    if (!valid) throw new Error('Código 2FA inválido');
+    // an Error here would answer 500 for a wrong code
+    if (!valid) throw new UnauthorizedException('Código 2FA inválido');
     return { valid: true };
   }
 }

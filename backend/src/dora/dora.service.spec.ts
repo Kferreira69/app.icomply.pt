@@ -347,3 +347,23 @@ describe('DORA score on the main dashboard', () => {
     expect(zero.overallMaturity).toBe(0);
   });
 });
+
+describe('the filters of the lists, read from the query string', () => {
+  const lists = () => {
+    const prisma = {
+      doraIncident: { findMany: jest.fn().mockResolvedValue([]) },
+      doraTest: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return { prisma, service: new DoraService(prisma as any) };
+  };
+
+  it('ignores a filter that is empty and refuses one that does not exist or comes as an object', async () => {
+    const { prisma, service } = lists();
+    await service.listIncidents('org1', { severity: '' as any });
+    expect(prisma.doraIncident.findMany.mock.calls[0][0].where).toEqual({ organizationId: 'org1' });
+    await expect(service.listIncidents('org1', { severity: 'TALVEZ' as any })).rejects.toThrow(BadRequestException);
+    await expect(service.listIncidents('org1', { status: { not: 'X' } as any })).rejects.toThrow(BadRequestException);
+    await expect(service.listTests('org1', { testType: { not: 'X' } as any })).rejects.toThrow(BadRequestException);
+    expect(prisma.doraTest.findMany).not.toHaveBeenCalled();
+  });
+});

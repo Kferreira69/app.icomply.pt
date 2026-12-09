@@ -564,3 +564,32 @@ describe('agent tokens', () => {
     expect(b.deviceToken).not.toBe(a.deviceToken);
   });
 });
+
+describe('Network probe and device registration bodies', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { ValidationPipe, BadRequestException } = require('@nestjs/common');
+  const { CreateProbeDto } = require('../dto/create-probe.dto');
+  const { RegisterDeviceDto } = require('../dto/register-device.dto');
+  const pipe = new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true });
+
+  it('accepts a probe with a name and a subnet', async () => {
+    await expect(pipe.transform({ name: 'Lisboa', subnetCIDR: '192.168.1.0/24' }, { type: 'body', metatype: CreateProbeDto }))
+      .resolves.toMatchObject({ subnetCIDR: '192.168.1.0/24' });
+  });
+
+  it.each([
+    [{ name: 'Lisboa' }],
+    [{ subnetCIDR: '10.0.0.0/8' }],
+    [{ name: { a: 1 }, subnetCIDR: '10.0.0.0/8' }],
+    [{ name: 'Lisboa', subnetCIDR: 'toda a rede' }],
+    [{ name: 'x'.repeat(500), subnetCIDR: '10.0.0.0/8' }],
+    [{ name: 'Lisboa', subnetCIDR: '10.0.0.0/8', probeToken: 'mine' }],
+  ])('refuses the probe %j, which the database would answer with a 500', async (body) => {
+    await expect(pipe.transform(body, { type: 'body', metatype: CreateProbeDto })).rejects.toThrow(BadRequestException);
+  });
+
+  it('caps the text of a device registration', async () => {
+    await expect(pipe.transform({ deviceName: 'x'.repeat(5000), os: 'linux' }, { type: 'body', metatype: RegisterDeviceDto }))
+      .rejects.toThrow(BadRequestException);
+  });
+});

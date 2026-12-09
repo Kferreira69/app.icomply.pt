@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { date, oneOf, required, text, textList } from '../common/utils/input';
 import { finalReportDue } from './nis2-deadlines';
+import { createWithReference } from '../common/utils/reference';
 
 export const NIS2_INCIDENT_SEVERITIES = ['SIGNIFICANT', 'MAJOR', 'CRITICAL'] as const;
 const NIS2_SUBMISSION_TYPES = ['EARLY_WARNING', 'INITIAL_REPORT', 'FINAL_REPORT'] as const;
@@ -65,7 +66,6 @@ export class Nis2IncidentsService {
   }
 
   async create(organizationId: string, userId: string, dto: any) {
-    const ref = `NIS2-INC-${Date.now().toString().slice(-6)}`;
     const incidentDate = date(dto?.incidentDate, 'Data do incidente') ?? new Date();
     const detectionDate = date(dto?.detectionDate, 'Data de deteção') ?? new Date();
     // Built field by field: nothing else in the body (organizationId, status, workflow timestamps…) is stored.
@@ -82,15 +82,14 @@ export class Nis2IncidentsService {
       authorityName: text(dto?.authorityName, 200),
       authorityCountry: text(dto?.authorityCountry, 10)?.toUpperCase() ?? null,
     };
-    return (this.prisma as any).nis2IncidentNotification.create({
-      data: {
-        ...data,
-        organizationId,
-        responsibleId: userId,
-        incidentRef: ref,
-        status: 'DRAFT',
-      },
-    });
+    // NIS2-INC-nnnnnn, not repeated inside the organisation (the reference is quoted to the authority).
+    return createWithReference<any>(
+      'NIS2-INC',
+      async (ref) => !!(await (this.prisma as any).nis2IncidentNotification.findFirst({ where: { organizationId, incidentRef: ref }, select: { id: true } })),
+      (incidentRef) => (this.prisma as any).nis2IncidentNotification.create({
+        data: { ...data, organizationId, responsibleId: userId, incidentRef, status: 'DRAFT' },
+      }),
+    );
   }
 
   async get(id: string, organizationId: string) {
@@ -149,17 +148,23 @@ export class Nis2IncidentsService {
     // The status is the furthest stage on record, so filling a gap never moves it back.
     const reached = NIS2_SUBMISSION_TYPES.filter(t => t === type || incident[NIS2_STAGES[t].field]);
     const now = new Date();
-    return (this.prisma as any).nis2IncidentNotification.update({
-      where: { id },
+    // The notice is recorded once: the write only happens while the stage is still empty, so two clicks (or two
+    // people) at the same time cannot both register it, nor overwrite the time of the first.
+    const model = (this.prisma as any).nis2IncidentNotification;
+    const { count } = await model.updateMany({
+      where: { id, organizationId, [field]: null },
       data: {
         [field]: now,
         status: incident.status === 'CLOSED' ? 'CLOSED' : NIS2_STAGES[reached[reached.length - 1]].status,
         submittedAt: type === 'FINAL_REPORT' ? now : undefined,
       },
     });
+    if (!count) throw new ConflictException('Esta notificação já está registada neste incidente');
+    return model.findFirst({ where: { id, organizationId } });
   }
 
   async generateReport(id: string, organizationId: string, type: string): Promise<string> {
+    const reportType = oneOf(type, NIS2_SUBMISSION_TYPES, 'Tipo de notificação');
     const n = await this.get(id, organizationId);
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
@@ -170,7 +175,7 @@ export class Nis2IncidentsService {
 NIS2 EARLY WARNING — Article 23(1) — CONFIDENTIAL
 
 Reference: ${n.incidentRef}
-Organisation: ${org?.name}
+Organisation: ${org?.name ?? 'N/A'}
 VAT: ${org?.vatNumber || 'N/A'}
 Country: ${org?.country || 'PT'}
 Date of Incident: ${new Date(n.incidentDate).toISOString().split('T')[0]}
@@ -190,7 +195,7 @@ AFFECTED SERVICES: ${(n.affectedServices || []).join(', ') || 'Under investigati
 STATUS: Early warning submitted within 24 hours of detection.
 This is a preliminary notification. A full initial report will follow within 72 hours.
 
-Responsible Contact: ${n.responsible?.firstName} ${n.responsible?.lastName}
+Responsible Contact: ${n.responsible ? `${n.responsible.firstName} ${n.responsible.lastName}` : 'N/A'}
 `,
       INITIAL_REPORT: `
 NIS2 INITIAL NOTIFICATION — Article 23(3) — CONFIDENTIAL
@@ -224,7 +229,7 @@ Organisation: ${org?.name}
 Submitted to: ${n.nca?.name}
 
 INCIDENT SUMMARY:
-${n.description}
+${n.description || 'N/A'}
 
 CONFIRMED ROOT CAUSE:
 ${n.rootCause || 'N/A'}
@@ -244,7 +249,7 @@ LESSONS LEARNED:
 This report constitutes the final notification as required by NIS2 Article 23(4).
 `,
     };
-    return templates[type] || 'Template not available';
+    return templates[reportType];
   }
 
   getNcaList() {

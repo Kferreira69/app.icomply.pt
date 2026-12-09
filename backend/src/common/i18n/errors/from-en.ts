@@ -196,4 +196,6 @@ export const FROM_EN: Record<string, [pt: string, es: string, fr: string]> = {
   'Questionnaire not found': ['Questionário não encontrado', 'Cuestionario no encontrado', 'Questionnaire introuvable'],
   'Webhook not found': ['Webhook não encontrado', 'Webhook no encontrado', 'Webhook introuvable'],
   'website must be a valid URL': ['website tem de ser um endereço válido', 'website debe ser una dirección válida', 'website doit être une adresse valide'],
+  // sweep of the modules without an owner (2026-12-06)
+  'Invalid storage key': ['Chave de armazenamento inválida', 'Clave de almacenamiento no válida', 'Clé de stockage non valide'],
 };

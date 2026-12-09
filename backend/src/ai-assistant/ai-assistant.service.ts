@@ -121,7 +121,9 @@ export class AiAssistantService {
       policies: 'O utilizador está no módulo de Políticas. Foca em criação, aprovação, revisão e reconhecimento.',
       'ai-governance': 'O utilizador está no módulo de AI Governance. Foca em EU AI Act, ISO 42001, FRIA e inventário de sistemas IA.',
     };
-    const moduleCtx = currentModule ? (moduleGuidance[currentModule] || '') : '';
+    // the module comes from the browser: "constructor" or "__proto__" are not modules
+    const moduleCtx = typeof currentModule === 'string' && Object.prototype.hasOwnProperty.call(moduleGuidance, currentModule)
+      ? moduleGuidance[currentModule] : '';
     return `És um assistente especializado em conformidade regulatória chamado "iComply AI". Ajudas gestores de conformidade a navegar frameworks como ISO 27001, GDPR, NIS2, DORA, ISO 9001, RGPC e EU AI Act.
 
 SOBRE A APLICAÇÃO:

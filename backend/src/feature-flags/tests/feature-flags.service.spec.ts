@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import * as ts from 'typescript';
@@ -7,8 +7,12 @@ import { FeatureFlagsService } from '../feature-flags.service';
 function make() {
   const prisma: any = {
     planFeatureFlag: {
+      // every key exists unless the test says otherwise
+      findUnique: jest.fn().mockImplementation(async ({ where }: any) => (where.key === 'missing' ? null : { key: where.key })),
+      findMany: jest.fn().mockImplementation(async ({ where }: any) => where.key.in.filter((k: string) => k !== 'missing').map((key: string) => ({ key }))),
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ key: 'k', ...data })),
     },
+    $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
   };
   return { service: new FeatureFlagsService(prisma), prisma };
 }
@@ -63,6 +67,15 @@ describe('FeatureFlagsService', () => {
       await expect(service.updateFlag('a', { requiredPlan: 'GOLD' })).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.updateFlag('a', { isActive: 'yes' as any })).rejects.toBeInstanceOf(BadRequestException);
       await expect(service.updateFlag('a', { label: '  ' })).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  describe('unknown keys', () => {
+    it('answer 404 (not a 500) and change nothing', async () => {
+      const { service, prisma } = make();
+      await expect(service.updateFlag('missing', { isActive: false })).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.bulkUpdate([{ key: 'a', requiredPlan: 'FREE' }, { key: 'missing', requiredPlan: 'FREE' }])).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.planFeatureFlag.update).not.toHaveBeenCalled();
     });
   });
 

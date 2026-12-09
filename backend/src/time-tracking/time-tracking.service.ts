@@ -7,6 +7,10 @@ import {
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StartTimerDto } from './dto/start-timer.dto';
 import { CreateManualEntryDto } from './dto/create-manual-entry.dto';
+import { isUniqueClash } from '../common/utils/reference';
+
+/** One entry is a piece of work, not a month: this also keeps the minutes inside the column's range. */
+export const MAX_MANUAL_ENTRY_MINUTES = 7 * 24 * 60;
 
 @Injectable()
 export class TimeTrackingService {
@@ -22,28 +26,41 @@ export class TimeTrackingService {
     });
     if (!task) throw new NotFoundException('Task not found');
 
-    // Prevent duplicate running timers for the same user
-    const running = await this.prisma.timeEntry.findFirst({
-      where: { userId, organizationId, endedAt: null },
-    });
-    if (running) {
-      throw new BadRequestException(
-        `You already have a running timer (entry ${running.id}). Stop it before starting a new one.`,
-      );
-    }
+    // One running timer per user: asked here for the message, guaranteed by the unique `runningKey`.
+    const runningKey = `${organizationId}:${userId}`;
+    for (let attempt = 1; ; attempt++) {
+      const running = await this.prisma.timeEntry.findFirst({
+        where: { userId, organizationId, endedAt: null },
+      });
+      if (running) {
+        throw new BadRequestException(
+          `You already have a running timer (entry ${running.id}). Stop it before starting a new one.`,
+        );
+      }
 
-    return this.prisma.timeEntry.create({
-      data: {
-        taskId: dto.taskId,
-        userId,
-        organizationId,
-        description: dto.description,
-        startedAt: new Date(),
-      },
-      include: {
-        task: { select: { id: true, title: true } },
-      },
-    });
+      try {
+        return await this.prisma.timeEntry.create({
+          data: {
+            taskId: dto.taskId,
+            userId,
+            organizationId,
+            description: dto.description,
+            startedAt: new Date(),
+            runningKey,
+          },
+          include: {
+            task: { select: { id: true, title: true } },
+          },
+        });
+      } catch (error) {
+        if (!isUniqueClash(error) || attempt >= 3) throw error;
+        // a stopped entry never keeps the key
+        await this.prisma.timeEntry.updateMany({
+          where: { runningKey, endedAt: { not: null } },
+          data: { runningKey: null },
+        });
+      }
+    }
   }
 
   // ─── Stop a running timer ─────────────────────────────────────
@@ -64,7 +81,7 @@ export class TimeTrackingService {
 
     return this.prisma.timeEntry.update({
       where: { id: entryId },
-      data: { endedAt, durationMinutes },
+      data: { endedAt, durationMinutes, runningKey: null },
       include: {
         task: { select: { id: true, title: true } },
       },
@@ -101,6 +118,9 @@ export class TimeTrackingService {
     page = 1,
     limit = 20,
   ) {
+    // the pipe only makes the numbers numbers: a page below 1 or a huge page size are kept within bounds here
+    page = Number.isInteger(page) && page >= 1 ? page : 1;
+    limit = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 100) : 20;
     const skip = (page - 1) * limit;
     const where = { userId, organizationId };
 
@@ -197,6 +217,9 @@ export class TimeTrackingService {
     }
 
     const durationMinutes = Math.round((endedAt.getTime() - startedAt.getTime()) / 60000);
+    if (durationMinutes > MAX_MANUAL_ENTRY_MINUTES) {
+      throw new BadRequestException('Um registo de tempo não pode ter mais de 7 dias');
+    }
 
     return this.prisma.timeEntry.create({
       data: {

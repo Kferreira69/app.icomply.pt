@@ -14,6 +14,8 @@ import {
 } from './api-access.rules';
 
 const NO_ADDON = 'Disponível com o add-on API Access.';
+// The roles that can create keys (the controller asks for an administrator).
+const KEY_WRITER_ROLES = ['ADMIN', 'SUPER_ADMIN'];
 
 // The digest never leaves the server.
 const PUBLIC_FIELDS = {
@@ -117,13 +119,16 @@ export class ApiKeysService {
     if (!(await this.hasAddon(key.organizationId))) throw new ForbiddenException(NO_ADDON);
   }
 
-  /** Writing is done in the name of whoever created the key, who has to still be an active user. */
+  /**
+   * Writing is done in the name of whoever created the key, who has to still be an active user and still able to
+   * create keys (an administrator): a key does not keep writing for someone who has since lost that role.
+   */
   async assertAuthor(key: { organizationId: string; createdById: string }) {
     const author = await this.prisma.user.findFirst({
-      where: { id: key.createdById, organizationId: key.organizationId, status: 'ACTIVE' as any },
+      where: { id: key.createdById, organizationId: key.organizationId, status: 'ACTIVE' as any, role: { in: KEY_WRITER_ROLES as any } },
       select: { id: true },
     });
-    if (!author) throw new ForbiddenException('Quem criou esta chave já não está ativo: crie uma chave nova para escrever');
+    if (!author) throw new ForbiddenException('Quem criou esta chave já não está ativo ou já não é administrador: crie uma chave nova para escrever');
   }
 
   async record(apiKeyId: string, method: string, path: string, status: number) {

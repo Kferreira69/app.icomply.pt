@@ -28,7 +28,7 @@ export class AuditsController {
   findAll(
     @CurrentUser('organizationId') orgId: string,
     @Query('projectId') projectId?: string,
-    @Query('status') status?: AuditStatus,
+    @Query('status') status?: string,
   ) {
     return this.service.findAll(orgId, projectId, status);
   }
@@ -114,7 +114,7 @@ export class AuditsController {
     @Body() dto: Partial<CreateFindingDto>,
     @CurrentUser('organizationId') orgId: string,
   ) {
-    return this.service.updateFinding(findingId, dto, orgId);
+    return this.service.updateFinding(findingId, dto, orgId, auditId);
   }
 
   @Patch('findings/:id')

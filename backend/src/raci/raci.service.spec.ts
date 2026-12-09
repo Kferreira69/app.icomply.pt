@@ -119,3 +119,41 @@ describe('RACI summary', () => {
     await expect(new RaciService(prisma).getSummary('org1')).resolves.toMatchObject({ entitiesCovered: 2, entitiesWithoutAccountable: 1 });
   });
 });
+
+describe('RaciService: values that are not in the enums', () => {
+  const setupAssign = () => {
+    const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }), count: jest.fn().mockResolvedValue(1) },
+      risk: { findMany: jest.fn().mockResolvedValue([{ id: 'r1', title: 'Risco' }]) },
+      raciAssignment: {
+        upsert: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
+        groupBy: jest.fn(),
+      },
+    };
+    return { prisma, service: new RaciService(prisma as any) };
+  };
+
+  it('refuses a role that does not exist with 400, not with a database error', async () => {
+    const { prisma, service } = setupAssign();
+    await expect(service.assign('org1', 'RISK', 'r1', 'u2', 'X' as any)).rejects.toThrow(BadRequestException);
+    expect(prisma.raciAssignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses notes that are not text', async () => {
+    const { prisma, service } = setupAssign();
+    await expect(service.assign('org1', 'RISK', 'r1', 'u2', 'R', { a: 1 } as any)).rejects.toThrow(BadRequestException);
+    expect(prisma.raciAssignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a type of record that does not exist in every route that reads or replaces by type', async () => {
+    const { prisma, service } = setupAssign();
+    await expect(service.getForEntity('NADA' as any, 'r1', 'org1')).rejects.toThrow(BadRequestException);
+    await expect(service.getForUser('u2', 'org1', 'NADA' as any)).rejects.toThrow(BadRequestException);
+    await expect(service.getMatrix('org1', 'NADA' as any)).rejects.toThrow(BadRequestException);
+    await expect(service.bulkSet('org1', 'NADA' as any, 'r1', [])).rejects.toThrow(BadRequestException);
+    expect(prisma.raciAssignment.findMany).not.toHaveBeenCalled();
+    expect(prisma.raciAssignment.deleteMany).not.toHaveBeenCalled();
+  });
+});

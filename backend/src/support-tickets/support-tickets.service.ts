@@ -4,7 +4,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
-import { safeFileName } from '../common/storage/upload-rules';
+import { DOC_ALLOWED_EXT, safeFileName } from '../common/storage/upload-rules';
 import { MailService } from '../common/mail/mail.service';
 import { UserRole, TicketStatus } from '../generated/prisma/client';
 import { CreateTicketDto } from './dto/create-ticket.dto';
@@ -22,6 +22,12 @@ const CATEGORY_LABEL: Record<string, string> = {
 const PRIORITY_LABEL: Record<string, string> = { LOW: 'Baixa', MEDIUM: 'Média', HIGH: 'Alta', URGENT: 'Urgente' };
 const label = (map: Record<string, string>, k: string) => map[k] ?? k;
 const excerptOf = (s: string, n = 400) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+// What a customer can attach to a ticket: documents and screenshots, plus the logs and archives that support asks for.
+// By extension, as the type sent by the browser is not trusted; no html / svg / scripts (the files are served to staff).
+export const TICKET_ATTACHMENT_EXT = [...DOC_ALLOWED_EXT, 'gif', 'webp', 'log', 'zip'];
+export const isAllowedTicketFile = (originalName: string) =>
+  TICKET_ATTACHMENT_EXT.includes((originalName.split('.').pop() || '').toLowerCase());
 
 /**
  * Support desk. The people who answer tickets ("support staff") are the platform operator's
@@ -267,9 +273,16 @@ export class SupportTicketsService {
       throw new BadRequestException('O ticket só pode ser atribuído a um membro da equipa de suporte');
     }
 
-    const data: any = { ...dto };
+    // Only these three can change, whatever else the body carries.
+    const data: any = {};
+    if (dto.status !== undefined) data.status = dto.status;
+    if (dto.priority !== undefined) data.priority = dto.priority;
+    if (dto.assignedToId !== undefined) data.assignedToId = dto.assignedToId;
     if (dto.status === TicketStatus.RESOLVED) {
       data.resolvedAt = new Date();
+    } else if (dto.status && dto.status !== TicketStatus.CLOSED) {
+      // reopened: it is no longer "resolved on that date"
+      data.resolvedAt = null;
     }
 
     const updated = await this.prisma.supportTicket.update({
@@ -323,8 +336,9 @@ export class SupportTicketsService {
     userId?: string,
   ) {
     if (!file) throw new BadRequestException('No file provided');
+    if (!isAllowedTicketFile(file.originalname)) throw new BadRequestException('Tipo de ficheiro não permitido');
     // only someone who can see the ticket may attach to it (the author or support staff)
-    if (userId) await this.findOne(ticketId, userId);
+    const ticket = userId ? await this.findOne(ticketId, userId) : null;
     if (replyId) {
       const reply = await this.prisma.ticketReply.findUnique({ where: { id: replyId }, select: { ticketId: true } });
       if (!reply || reply.ticketId !== ticketId) throw new BadRequestException('Resposta inválida para este ticket');
@@ -341,7 +355,8 @@ export class SupportTicketsService {
       data: {
         ticketId,
         replyId: replyId || null,
-        organizationId,
+        // the file belongs to the customer of the ticket, also when support staff attach it
+        organizationId: ticket?.organization?.id ?? ticket?.organizationId ?? organizationId,
         s3Key: key,
         fileName: safeFileName(file.originalname),
         fileSize: file.size,

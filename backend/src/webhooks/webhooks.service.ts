@@ -35,6 +35,8 @@ export const WEBHOOK_EVENTS = [
 ];
 
 const MAX_EVENTS = 50;
+// Each event is sent to every active webhook one after the other: a bound on how many there can be.
+const MAX_WEBHOOKS = 25;
 
 // Delivery URLs must be public http(s) endpoints, without credentials in the URL.
 function assertPublicHttpUrl(raw: string): string {
@@ -110,6 +112,9 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
 
   async create(organizationId: string, userId: string, dto: any) {
     const data = this.changes(dto, true);
+    if ((await (this.prisma as any).webhook.count({ where: { organizationId } })) >= MAX_WEBHOOKS) {
+      throw new BadRequestException(`No máximo ${MAX_WEBHOOKS} webhooks; elimine um que já não use`);
+    }
     return (this.prisma as any).webhook.create({
       data: {
         ...data,
@@ -126,6 +131,8 @@ export class WebhooksService implements OnModuleInit, OnModuleDestroy {
     const w = await (this.prisma as any).webhook.findFirst({ where: { id, organizationId } });
     if (!w) throw new NotFoundException('Webhook not found');
     const data = this.changes(dto, false);
+    // Switching it on again is a fresh start: the count of events that never got through (which switched it off) restarts.
+    if (data.isActive === true) data.failureCount = 0;
     return (this.prisma as any).webhook.update({ where: { id }, data });
   }
 

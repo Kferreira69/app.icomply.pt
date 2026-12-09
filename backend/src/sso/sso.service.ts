@@ -14,11 +14,21 @@ export class SsoService {
       where: { organizationId },
     });
     if (!config) return { isActive: false, provider: null };
-    // Never return clientId/secret in full — return masked version
-    return {
-      ...config,
-      clientId: config.clientId ? `${config.clientId.slice(0, 4)}****` : null,
-    };
+    return this.masked(config);
+  }
+
+  // Never return clientId/secret in full — return masked version (the same for what a save answers).
+  private masked(config: any) {
+    return { ...config, clientId: config.clientId ? `${config.clientId.slice(0, 4)}****` : null };
+  }
+
+  // The domain is what the identity provider is matched on: a bare host name, in lower case.
+  private domain(v: unknown) {
+    const domain = text(v, 253)?.toLowerCase().replace(/\.$/, '') ?? null;
+    if (domain && !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) {
+      throw new BadRequestException('Domínio inválido (use por exemplo empresa.pt, sem http:// nem caminho)');
+    }
+    return domain;
   }
 
   // Only these fields can be written from the request body; organizationId, id and anything else are ignored.
@@ -27,7 +37,7 @@ export class SsoService {
     if (dto?.provider !== undefined) data.provider = oneOf(dto.provider, SSO_PROVIDERS, 'Fornecedor SSO');
     if (dto?.clientId !== undefined) data.clientId = text(dto.clientId, 300);
     if (dto?.tenantId !== undefined) data.tenantId = text(dto.tenantId, 300);
-    if (dto?.domain !== undefined) data.domain = text(dto.domain, 253);
+    if (dto?.domain !== undefined) data.domain = this.domain(dto.domain);
     if (dto?.isActive !== undefined) data.isActive = boolStrict(dto.isActive, 'isActive');
     if (dto?.metadata !== undefined) data.metadata = this.metadata(dto.metadata);
     return data;
@@ -51,11 +61,12 @@ export class SsoService {
     const existing = await (this.prisma as any).ssoConfig.findUnique({ where: { organizationId } });
     if (!existing) required(dto?.provider, 'Fornecedor SSO', 50);
     const { metadata, ...rest } = changes;
-    return (this.prisma as any).ssoConfig.upsert({
+    const saved = await (this.prisma as any).ssoConfig.upsert({
       where:  { organizationId },
       create: { ...rest, ...(metadata === Prisma.DbNull ? {} : metadata !== undefined ? { metadata } : {}), organizationId },
       update: changes,
     });
+    return this.masked(saved);
   }
 
   async testConnection(organizationId: string): Promise<{ success: boolean; message: string }> {

@@ -169,3 +169,13 @@ describe('what the integration API shows', () => {
     expect(prisma.evidence.findMany.mock.calls[0][0].where).toEqual({ uploadedBy: { organizationId: ORG }, updatedAt: { gte: new Date('2026-01-01') } });
   });
 });
+
+describe('writing through a key', () => {
+  it('needs the author to be an active administrator of the same organisation', async () => {
+    const { service, prisma } = make();
+    await service.assertAuthor({ organizationId: ORG, createdById: 'u1' });
+    expect(prisma.user.findFirst.mock.calls[0][0].where).toEqual({ id: 'u1', organizationId: ORG, status: 'ACTIVE', role: { in: ['ADMIN', 'SUPER_ADMIN'] } });
+    prisma.user.findFirst.mockResolvedValue(null); // suspended, removed or demoted
+    await expect(service.assertAuthor({ organizationId: ORG, createdById: 'u1' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});

@@ -73,8 +73,8 @@ const text: HelpKbText = {
           body: 'Oui. iComply accepte l’import Excel (.xlsx) pour les Tâches, les Risques et les Mesures. Allez dans Paramètres → Importer des données et téléchargez le modèle correspondant. Remplissez-le avec vos données et téléversez-le. Le système le traite de manière asynchrone et envoie une notification lorsqu’il a terminé.',
         },
         {
-          title: 'Comment utiliser le nouveau menu et l’assistant latéral',
-          body: 'En bas du menu latéral, cliquez sur « Essayer le nouveau menu ». Le menu comporte alors une barre de domaines (chaque domaine de gouvernance a le sien) et un panneau avec les pages ; passez la souris sur un autre domaine pour le prévisualiser. Vous revenez au précédent avec « Menu classique », en bas du panneau. Avec le nouveau menu, l’assistant se trouve à droite (Ctrl+J) : il suggère des questions selon la page et propose des raccourcis commençant par /. Pour une meilleure lecture, faites glisser le bord gauche de l’assistant ou utilisez le bouton d’élargissement. Il répond uniquement par du texte, il ne modifie pas de données.',
+          title: 'Comment se déplacer dans le menu et utiliser l’assistant latéral',
+          body: 'À gauche se trouve la barre de domaines (chaque domaine de gouvernance a le sien) et, à côté, le panneau avec les pages du domaine choisi ; passez la souris sur un autre domaine pour le prévisualiser. Cliquez sur l’étoile d’une page pour la garder dans les Favoris (l’étoile de la barre) et utilisez le bouton des curseurs, en bas de la barre, pour masquer ou réordonner les domaines. Le bouton du panneau, en haut du panneau, le réduit ou l’épingle, et le menu retient votre choix. Pour aller directement à une page, utilisez la recherche (Ctrl+K). L’assistant se trouve à droite (Ctrl+J) : il suggère des questions selon la page et propose des raccourcis commençant par /. Pour une meilleure lecture, faites glisser le bord gauche de l’assistant ou utilisez le bouton d’élargissement. Il répond uniquement par du texte, il ne modifie pas de données.',
         },
         {
           title: 'Accepter le DPA et lire les avis juridiques',
@@ -394,7 +394,7 @@ const text: HelpKbText = {
         },
         {
           title: 'Comment activer l’authentification à deux facteurs (2FA)',
-          body: 'Chaque personne active la sienne dans Paramètres → Sécurité, avec une application d’authentification (Google Authenticator, Authy, 1Password). Ensuite, la connexion demande le code à 6 chiffres. Si quelqu’un perd l’application, un administrateur la réinitialise dans Paramètres → Utilisateurs → Réinitialiser la 2FA.',
+          body: 'Chaque personne active la 2FA dans Paramètres → Sécurité : lancez la configuration, scannez le code QR avec une application d’authentification (Google Authenticator, Authy, 1Password) et confirmez avec le code à 6 chiffres. 10 codes de récupération s’affichent une seule fois : conservez-les ailleurs que sur le téléphone. Chaque code ne sert qu’une fois. Si la 2FA était déjà active, vous pouvez générer les codes sur le même écran.',
         },
         {
           title: 'Comment personnaliser le Trust Center public',
@@ -403,6 +403,18 @@ const text: HelpKbText = {
         {
           title: 'Comment consulter les journaux d’audit (Audit Trail)',
           body: 'Dans Paramètres → Journaux d’audit, vous voyez l’historique complet des actions : connexion, création/modification/suppression de risques, approbation de politiques, téléchargement de rapports. Chaque entrée comprend l’utilisateur, l’horodatage, l’adresse IP et le user-agent. Vous pouvez filtrer par utilisateur, type d’action ou période. Les journaux sont immuables et conservés 12 mois.',
+        },
+        {
+          title: 'Je n’ai plus accès : comment récupérer le compte',
+          body: 'Mot de passe oublié : utilisez la récupération sur l’écran de connexion. Sans le téléphone : connectez-vous avec un code de récupération. Sinon, un administrateur peut, dans Paramètres → Utilisateurs, vous envoyer un lien pour définir un nouveau mot de passe (valable 24 heures) ou réinitialiser la 2FA. Si aucun administrateur ne peut se connecter, contactez le support. Nous recommandons au moins deux administrateurs par organisation.',
+        },
+        {
+          title: 'Comment créer et activer une automatisation',
+          body: 'Dans Outils → Moteur d’automatisation, créez une règle avec un déclencheur, des conditions et des actions, puis enregistrez-la et activez-la. Les règles actives sont vérifiées automatiquement. À l’activation, les enregistrements qui remplissent déjà les conditions sont exclus, sauf si vous choisissez de les inclure. Chaque règle agit une fois par enregistrement et l’historique montre tout ce qui a été fait. Les règles créées auparavant apparaissent en attente d’activation.',
+        },
+        {
+          title: 'Comment gérer les liens publics',
+          body: 'Pour les formulaires de collecte, les questionnaires fournisseurs et les accès auditeur, les personnes qui les gèrent peuvent copier le lien, en générer un nouveau (l’ancien cesse de fonctionner), le désactiver, le réactiver et fixer sa date d’expiration. Les utilisateurs en lecture seule ne voient pas le lien.',
         },
       ],
     },

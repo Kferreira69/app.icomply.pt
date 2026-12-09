@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { CreateOrgRoleDto } from './dto/create-org-role.dto';
 import { UpdateOrgRoleDto } from './dto/update-org-role.dto';
+import { ADMIN_ROLES, LAST_ADMIN, managesUsers, otherAdmins } from '../users/admin-accounts';
 
 const PERMISSION_LEVELS: unknown[] = ['none', 'read', 'write'];
 
@@ -47,6 +48,17 @@ export class OrgRolesService {
     if (dto.name !== undefined && dto.name !== role.name) {
       const exists = await this.prisma.orgRole.findFirst({ where: { organizationId, name: dto.name } });
       if (exists) throw new ConflictException('Já existe um role personalizado com esse nome');
+    }
+
+    // Editing a role must not take user management away from the last administrators who have it.
+    if (dto.permissions != null && !managesUsers({ isActive: role.isActive, permissions: dto.permissions })) {
+      const holders = await this.prisma.user.findMany({
+        where: { organizationId, orgRoleId: id, status: 'ACTIVE', role: { in: [...ADMIN_ROLES] } },
+        select: { id: true },
+      });
+      if (holders.length && (await otherAdmins(this.prisma, organizationId, holders.map((h) => h.id))) === 0) {
+        throw new ForbiddenException(LAST_ADMIN);
+      }
     }
 
     return this.prisma.orgRole.update({

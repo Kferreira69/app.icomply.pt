@@ -16,6 +16,7 @@ import { DpiaTab } from '@/components/gdpr/DpiaTab';
 import { DsarTab } from '@/components/gdpr/DsarTab';
 import { HelpButton } from '@/components/help/HelpButton';
 import { localDateTime } from '@/lib/utils';
+import { usePermissions } from '@/hooks/use-permissions';
 
 // ── Dashboard stats panel ─────────────────────────────────────
 function GdprDashboard({ stats }: { stats: any }) {
@@ -51,7 +52,7 @@ function GdprDashboard({ stats }: { stats: any }) {
 }
 
 // ── Modal: Processing Activity ────────────────────────────────
-function ActivityModal({ onClose, onSave, initial }: { onClose: () => void; onSave: (d: any) => void; initial?: any }) {
+function ActivityModal({ onClose, onSave, initial, error }: { onClose: () => void; onSave: (d: any) => void; initial?: any; error?: string | null }) {
   const t = useTranslations('gdpr');
   const tCommon = useTranslations('common');
 
@@ -161,6 +162,7 @@ function ActivityModal({ onClose, onSave, initial }: { onClose: () => void; onSa
             </div>
           )}
         </div>
+        {error && <p role="alert" className="px-6 pb-2 text-sm text-red-600">{error}</p>}
         <div className="p-6 border-t flex justify-end gap-3">
           <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button onClick={handleSave}>{initial ? tCommon('save') : t('createActivity')}</Button>
@@ -308,8 +310,12 @@ function RopaTab() {
   const t = useTranslations('gdpr');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('gdpr', 2);
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const failed = (e: any) => setSaveError(e?.response?.data?.message?.toString() ?? t('saveError'));
+  const closeModal = () => { setShowCreate(false); setEditing(null); setSaveError(null); };
 
   const LEGAL_BASIS_LABELS: Record<string, string> = {
     CONSENT:              t('legalBasisValues.CONSENT'),
@@ -335,26 +341,33 @@ function RopaTab() {
 
   const createMutation = useMutation({
     mutationFn: (data: any) => gdprApi.activities.create(data),
-    onSuccess: () => { invalidate(); setShowCreate(false); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: any) => gdprApi.activities.update(id, data),
-    onSuccess: () => { invalidate(); setEditing(null); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: string) => gdprApi.activities.remove(id),
     onSuccess: invalidate,
+    onError: (e: any) => alert(e?.response?.data?.message?.toString() ?? t('saveError')),
   });
 
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <p className="text-sm text-gray-500">{t('ropaDescription')}</p>
-        <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
-          <Plus className="w-4 h-4" /> {t('addActivity')}
-        </Button>
+        {canWrite && (
+          <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
+            <Plus className="w-4 h-4" /> {t('addActivity')}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -364,9 +377,11 @@ function RopaTab() {
           <Database className="w-12 h-12 text-gray-200 mx-auto mb-3" />
           <p className="text-gray-500 font-medium">{t('noActivities')}</p>
           <p className="text-gray-400 text-sm mt-1">{t('noActivitiesDesc')}</p>
-          <Button className="mt-4 gap-2" size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="w-4 h-4" /> {t('addActivity')}
-          </Button>
+          {canWrite && (
+            <Button className="mt-4 gap-2" size="sm" onClick={() => setShowCreate(true)}>
+              <Plus className="w-4 h-4" /> {t('addActivity')}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-xl border overflow-hidden">
@@ -399,17 +414,19 @@ function RopaTab() {
                       <span className={`text-xs px-2 py-1 rounded-full font-medium ${s.bg} ${s.text}`}>{s.label}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => setEditing(a)} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => { if (confirm(t('deleteActivityConfirm') as string)) removeMutation.mutate(a.id); }}
-                          className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {canWrite && (
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => { setSaveError(null); setEditing(a); }} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => { if (confirm(t('deleteActivityConfirm') as string)) removeMutation.mutate(a.id); }}
+                            className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -419,8 +436,8 @@ function RopaTab() {
         </div>
       )}
 
-      {showCreate && <ActivityModal onClose={() => setShowCreate(false)} onSave={(data) => createMutation.mutate(data)} />}
-      {editing && <ActivityModal initial={editing} onClose={() => setEditing(null)} onSave={(data) => updateMutation.mutate({ id: editing.id, data })} />}
+      {showCreate && <ActivityModal error={saveError} onClose={closeModal} onSave={(data) => createMutation.mutate(data)} />}
+      {editing && <ActivityModal error={saveError} initial={editing} onClose={closeModal} onSave={(data) => updateMutation.mutate({ id: editing.id, data })} />}
     </div>
   );
 }
@@ -429,6 +446,7 @@ function RopaTab() {
 function BreachesTab() {
   const t = useTranslations('gdpr');
   const qc = useQueryClient();
+  const canWrite = usePermissions().can('gdpr', 2);
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
 
@@ -480,9 +498,11 @@ function BreachesTab() {
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <p className="text-sm text-gray-500">{t('breachesDescription')}</p>
-        <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
-          <Plus className="w-4 h-4" /> {t('addBreach')}
-        </Button>
+        {canWrite && (
+          <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
+            <Plus className="w-4 h-4" /> {t('addBreach')}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -542,17 +562,19 @@ function BreachesTab() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => setEditing(b)} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => { if (confirm(t('deleteBreachConfirm') as string)) removeMutation.mutate(b.id); }}
-                          className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      {canWrite && (
+                        <div className="flex items-center gap-1">
+                          <button onClick={() => setEditing(b)} className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => { if (confirm(t('deleteBreachConfirm') as string)) removeMutation.mutate(b.id); }}
+                            className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -569,11 +591,12 @@ function BreachesTab() {
 }
 
 // ── Modal: Consent (enhanced) ─────────────────────────────────
-function ConsentModal({ onClose, onSave, initial, onRevoke }: {
+function ConsentModal({ onClose, onSave, initial, onRevoke, error }: {
   onClose: () => void;
   onSave: (d: any) => void;
   initial?: any;
   onRevoke?: (id: string) => void;
+  error?: string | null;
 }) {
   const tCommon = useTranslations('common');
   const t = useTranslations('consent');
@@ -674,6 +697,7 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
             <textarea className="w-full border rounded-lg px-3 py-2 text-sm" rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder={t('notesPlaceholder')} />
           </div>
         </div>
+        {error && <p role="alert" className="px-6 pb-2 text-sm text-red-600">{error}</p>}
         <div className="p-6 border-t flex justify-between gap-3">
           <div>
             {initial?.status === 'ACTIVE' && onRevoke && (
@@ -699,6 +723,8 @@ function ConsentModal({ onClose, onSave, initial, onRevoke }: {
 // ── Tab: Consentimentos ───────────────────────────────────────
 function ConsentTab() {
   const t = useTranslations('consent');
+  const tGdpr = useTranslations('gdpr');
+  const canWrite = usePermissions().can('gdpr', 2);
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<any>(null);
@@ -725,19 +751,28 @@ function ConsentTab() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr-consent'] });
 
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const failed = (e: any) => setSaveError(e?.response?.data?.message?.toString() ?? tGdpr('saveError'));
+  const closeModal = () => { setShowCreate(false); setEditing(null); setSaveError(null); };
+
   const createMutation = useMutation({
     mutationFn: (data: any) => gdprApi.consent.create(data),
-    onSuccess: () => { invalidate(); setShowCreate(false); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: any) => gdprApi.consent.update(id, data),
-    onSuccess: () => { invalidate(); setEditing(null); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const withdrawMutation = useMutation({
     mutationFn: (id: string) => gdprApi.consent.withdraw(id),
     onSuccess: invalidate,
+    onError: (e: any) => alert(e?.response?.data?.message?.toString() ?? tGdpr('saveError')),
   });
 
   // ── KPI calculations ──────────────────────────────────────────
@@ -772,9 +807,11 @@ function ConsentTab() {
 
       <div className="flex justify-between items-center">
         <p className="text-sm text-gray-500">{t('intro')}</p>
-        <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
-          <Plus className="w-4 h-4" /> {t('newConsent')}
-        </Button>
+        {canWrite && (
+          <Button onClick={() => setShowCreate(true)} className="gap-2" size="sm">
+            <Plus className="w-4 h-4" /> {t('newConsent')}
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -784,9 +821,11 @@ function ConsentTab() {
           <CheckSquare className="w-12 h-12 text-gray-200 mx-auto mb-3" />
           <p className="text-gray-500 font-medium">{t('emptyTitle')}</p>
           <p className="text-gray-400 text-sm mt-1">{t('emptyHint')}</p>
-          <Button className="mt-4 gap-2" size="sm" onClick={() => setShowCreate(true)}>
-            <Plus className="w-4 h-4" /> {t('newConsent')}
-          </Button>
+          {canWrite && (
+            <Button className="mt-4 gap-2" size="sm" onClick={() => setShowCreate(true)}>
+              <Plus className="w-4 h-4" /> {t('newConsent')}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="bg-white rounded-xl border overflow-hidden">
@@ -829,12 +868,14 @@ function ConsentTab() {
                       ) : <span className="text-gray-400">—</span>}
                     </td>
                     <td className="px-4 py-3">
-                      <button
-                        onClick={() => setEditing(c)}
-                        className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                      {canWrite && (
+                        <button
+                          onClick={() => { setSaveError(null); setEditing(c); }}
+                          className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -846,14 +887,16 @@ function ConsentTab() {
 
       {showCreate && (
         <ConsentModal
-          onClose={() => setShowCreate(false)}
+          error={saveError}
+          onClose={closeModal}
           onSave={(data) => createMutation.mutate(data)}
         />
       )}
       {editing && (
         <ConsentModal
+          error={saveError}
           initial={editing}
-          onClose={() => setEditing(null)}
+          onClose={closeModal}
           onSave={(data) => updateMutation.mutate({ id: editing.id, data })}
           onRevoke={(id) => withdrawMutation.mutate(id)}
         />

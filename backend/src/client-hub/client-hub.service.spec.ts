@@ -24,3 +24,15 @@ describe('linking organisations', () => {
     expect(prisma.organization.findFirst).toHaveBeenCalledWith({ where: { name: { equals: 'Acme', mode: 'insensitive' } } });
   });
 });
+
+describe('the role given to a linked organisation', () => {
+  it('is one of the known roles, and MANAGER when it is not sent', async () => {
+    const { service, prisma } = make({ role: 'SUPER_ADMIN', org: 'Contemporary Constellation' });
+    await service.addClient('hub', 'u', { clientName: 'Acme' });
+    expect(prisma.clientHubMembership.upsert.mock.calls[0][0].create.role).toBe('MANAGER');
+    await service.addClient('hub', 'u', { clientName: 'Acme', role: 'VIEWER' });
+    expect(prisma.clientHubMembership.upsert.mock.calls[1][0].update.role).toBe('VIEWER');
+    await expect(service.addClient('hub', 'u', { clientName: 'Acme', role: 'ROOT' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.addClient('hub', 'u', { clientName: 'Acme', role: { a: 1 } })).rejects.toBeInstanceOf(BadRequestException);
+  });
+});

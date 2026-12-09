@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Patch, Body, Param, Query,
-  ParseIntPipe, DefaultValuePipe, UseGuards,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { RisksService } from './risks.service';
@@ -37,9 +37,9 @@ export class RisksController {
   findAll(
     @CurrentUser('organizationId') orgId: string,
     @Query('projectId') projectId?: string,
-    @Query('status') status?: RiskStatus,
-    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number,
-    @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit?: number,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
     @Query('search') search?: string,
   ) {
     return this.service.findAll(orgId, projectId, status, page, limit, search);
@@ -94,7 +94,7 @@ export class RisksController {
     @Param('id') id: string,
     @CurrentUser('organizationId') orgId: string,
     @CurrentUser('id') userId: string,
-    @Body() dto: { rationale: string },
+    @Body() dto: { rationale?: string },
   ) {
     return this.service.acceptRisk(id, orgId, userId, dto);
   }

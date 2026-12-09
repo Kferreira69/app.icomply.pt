@@ -6,13 +6,22 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { sendAttachment } from '../common/storage/attachment';
+import { DOC_MAX_BYTES } from '../common/storage/upload-rules';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { SupportTicketsService } from './support-tickets.service';
+import { SupportTicketsService, isAllowedTicketFile } from './support-tickets.service';
 import { CreateTicketDto } from './dto/create-ticket.dto';
 import { CreateReplyDto } from './dto/create-reply.dto';
 import { UpdateTicketDto } from './dto/update-ticket.dto';
 import { TicketStatus } from '../generated/prisma/client';
-import { ParseEnumPipe } from '@nestjs/common';
+import { BadRequestException, ParseEnumPipe } from '@nestjs/common';
+
+const ticketUpload = FileInterceptor('file', {
+  limits: { fileSize: DOC_MAX_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!isAllowedTicketFile(file.originalname)) return cb(new BadRequestException('Tipo de ficheiro não permitido'), false);
+    cb(null, true);
+  },
+});
 
 @UseGuards(JwtAuthGuard)
 @Controller('support-tickets')
@@ -61,7 +70,7 @@ export class SupportTicketsController {
   }
 
   @Post(':id/attachments')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(ticketUpload)
   async uploadAttachment(
     @Request() req: any,
     @Param('id') ticketId: string,

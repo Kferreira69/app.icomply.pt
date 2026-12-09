@@ -197,6 +197,52 @@ describe('BoardReportsService input handling', () => {
     });
   });
 
+  describe('sign — only for the own email, only on the own organisation', () => {
+    const row = (email: string, signedAt: Date | null = null, id = email) => ({ id, email, signedAt, report: { id: 'r1', title: 'T', createdById: null } });
+
+    it('looks only at the signatories of that report, inside the organisation of the session', async () => {
+      const { service, prisma } = make();
+      prisma.boardReportSignoff.findMany.mockResolvedValue([]);
+      await expect(service.sign('r1', ORG, 'ana@x.pt')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.boardReportSignoff.findMany.mock.calls[0][0].where).toEqual({ reportId: 'r1', report: { organizationId: ORG } });
+      expect(prisma.boardReportSignoff.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not sign for somebody else, with or without an email', async () => {
+      const { service, prisma } = make();
+      prisma.boardReportSignoff.findMany.mockResolvedValue([row('ana@x.pt'), row('rui@x.pt')]);
+      for (const email of ['', undefined, null, '   ', 'ana@outra.pt', 'ana@x.pt.evil.com', 'xana@x.pt']) {
+        await expect(service.sign('r1', ORG, email as any)).rejects.toBeInstanceOf(NotFoundException);
+      }
+      expect(prisma.boardReportSignoff.updateMany).not.toHaveBeenCalled();
+      expect(prisma.boardReport.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('matches the email whatever the case or the spaces, and writes only the own signature', async () => {
+      const { service, prisma } = make();
+      prisma.boardReportSignoff.findMany.mockResolvedValue([row('Ana@X.pt', null, 's-ana'), row('rui@x.pt', null, 's-rui')]);
+      await expect(service.sign('r1', ORG, '  ANA@x.PT ')).resolves.toMatchObject({ id: 's-ana' });
+      expect(prisma.boardReportSignoff.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: { in: ['s-ana'] }, signedAt: null } });
+    });
+
+    it('leaves the report waiting while someone else has not signed', async () => {
+      const { service, prisma } = make();
+      const waiting = [row('ana@x.pt', null, 's-ana'), row('rui@x.pt', null, 's-rui')];
+      prisma.boardReportSignoff.findMany.mockImplementation(async ({ include }: any) => (include ? waiting : waiting));
+      await service.sign('r1', ORG, 'ana@x.pt');
+      expect(prisma.boardReport.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not move the date of a signature that already exists', async () => {
+      const { service, prisma } = make();
+      const first = new Date('2026-01-01');
+      prisma.boardReportSignoff.findMany.mockResolvedValue([row('ana@x.pt', first, 's-ana')]);
+      await expect(service.sign('r1', ORG, 'ana@x.pt')).resolves.toEqual({ id: 's-ana', signedAt: first });
+      await expect(service.sign('r1', ORG, 'ana@x.pt')).resolves.toEqual({ id: 's-ana', signedAt: first });
+      expect(prisma.boardReportSignoff.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('reading', () => {
     const mine = { id: 'r1', status: 'PENDING_APPROVAL', signoffs: [{ email: 'ana@x.pt' }] };
     const other = { id: 'r2', status: 'DRAFT', signoffs: [] };

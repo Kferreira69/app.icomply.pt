@@ -45,7 +45,7 @@ export class ItsmController {
   @Patch('changes/:id')
   @RequireModule('itsm', 2)
   updateChange(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
-    return this.service.updateChange(id, user.organizationId, data);
+    return this.service.updateChange(id, user.organizationId, data, user.id);
   }
 
   // Incident Management

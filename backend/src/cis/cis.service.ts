@@ -112,17 +112,25 @@ export class CisService {
   async bulkUpdate(organizationId: string, updates: { id: string; status: string; evidence?: string; notes?: string }[]) {
     if (!Array.isArray(updates) || updates.length === 0) throw new BadRequestException('Sem alterações para aplicar');
     if (updates.length > MAX_BULK) throw new BadRequestException(`No máximo ${MAX_BULK} alterações por pedido`);
-    const prepared = await Promise.all(updates.map(async u => {
+    const ids = updates.map(u => {
       const id = text(u?.id, 100);
       if (!id) throw new BadRequestException('Cada alteração precisa de id');
-      return { id, data: await this.controlChanges(organizationId, u) };
-    }));
-    const results = await Promise.all(
+      return id;
+    });
+    // A control that is already done keeps the date it was completed on: saving it again is not completing it again.
+    const current = await (this.prisma as any).cisControl.findMany({ where: { id: { in: ids }, organizationId }, select: { id: true, completedAt: true } });
+    const completed = new Map<string, Date | null>(current.map((c: any) => [c.id, c.completedAt]));
+    const prepared = await Promise.all(updates.map(async (u, i) => ({
+      id: ids[i],
+      data: await this.controlChanges(organizationId, u, { completedAt: completed.get(ids[i]) ?? null }),
+    })));
+    // all together or none: half a batch applied would leave the assessment in a state nobody chose
+    const results = await this.prisma.$transaction(
       prepared.map(({ id, data }) =>
         (this.prisma as any).cisControl.updateMany({ where: { id, organizationId }, data }),
       ),
     );
-    return { updated: results.reduce((sum: number, r: any) => sum + r.count, 0) };
+    return { updated: (results as any[]).reduce((sum: number, r: any) => sum + r.count, 0) };
   }
 
   private async seedControls(organizationId: string) {

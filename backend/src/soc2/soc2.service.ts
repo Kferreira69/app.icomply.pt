@@ -2,13 +2,36 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../common/prisma/prisma.service';
 import { date, oneOf, required, text } from '../common/utils/input';
 
-// Seeded as NOT_STARTED, the page edits with the NOT_ASSESSED / COMPLIANT / NON_COMPLIANT / PARTIAL
-// vocabulary and imports use IMPLEMENTED / VERIFIED — all of them are accepted, nothing else.
+// One vocabulary: NOT_ASSESSED / NON_COMPLIANT / PARTIAL / COMPLIANT / NOT_APPLICABLE. Older records and imports
+// say NOT_STARTED / PLANNED / IN_PROGRESS / IMPLEMENTED / VERIFIED: they are still accepted, read as the
+// equivalent state (soc2Status) and written as that state.
 export const SOC2_STATUSES = [
   'NOT_STARTED', 'NOT_ASSESSED', 'PLANNED', 'IN_PROGRESS', 'PARTIAL',
   'IMPLEMENTED', 'COMPLIANT', 'VERIFIED', 'NON_COMPLIANT', 'NOT_APPLICABLE',
 ] as const;
 export const SOC2_DONE_STATUSES = ['IMPLEMENTED', 'COMPLIANT', 'VERIFIED'];
+const LEGACY_STATUS: Record<string, string> = {
+  IMPLEMENTED: 'COMPLIANT', VERIFIED: 'COMPLIANT',
+  NOT_STARTED: 'NOT_ASSESSED', PLANNED: 'NOT_ASSESSED', IN_PROGRESS: 'NOT_ASSESSED',
+};
+/** The state in the current vocabulary, whatever the record was saved with. */
+export const soc2Status = (status: string): string => LEGACY_STATUS[status] ?? status;
+
+type Tally = { total: number; applicable: number; compliant: number; partial: number; score: number };
+const emptyTally = (): Tally => ({ total: 0, applicable: 0, compliant: 0, partial: 0, score: 0 });
+/** Compliant counts fully, partial counts half, not applicable criteria are left out of the denominator. */
+function tallyOf(statuses: string[]): Tally {
+  const t = emptyTally();
+  for (const status of statuses) {
+    t.total += 1;
+    if (status === 'NOT_APPLICABLE') continue;
+    t.applicable += 1;
+    if (status === 'COMPLIANT') t.compliant += 1;
+    else if (status === 'PARTIAL') t.partial += 1;
+  }
+  t.score = t.applicable > 0 ? Math.round(((t.compliant + 0.5 * t.partial) / t.applicable) * 100) : 0;
+  return t;
+}
 const MAX_BULK = 200;
 
 const SOC2_CRITERIA = [
@@ -66,7 +89,7 @@ export class Soc2Service {
       data: SOC2_CRITERIA.map((criterion) => ({
         ...criterion,
         organizationId: orgId,
-        status: 'NOT_STARTED',
+        status: 'NOT_ASSESSED',
       })),
       skipDuplicates: true,
     });
@@ -83,33 +106,36 @@ export class Soc2Service {
       await this.initOrganization(orgId);
     }
 
-    const criteria = await db.soc2Criterion.findMany({
+    const stored = await db.soc2Criterion.findMany({
       where: { organizationId: orgId },
       orderBy: [{ category: 'asc' }, { criterionCode: 'asc' }],
     });
+    // The page and the numbers speak the same vocabulary, whatever each record was saved with.
+    const criteria = stored.map((c: any) => ({ ...c, status: soc2Status(c.status) }));
 
     const byStatus: Record<string, number> = {};
     const byCategory: Record<string, number> = { CC: 0, A: 0, PI: 0, C: 0, P: 0 };
+    const categoryStatuses: Record<string, string[]> = { CC: [], A: [], PI: [], C: [], P: [] };
 
     for (const c of criteria) {
       byStatus[c.status] = (byStatus[c.status] || 0) + 1;
-      if (c.category in byCategory) {
-        byCategory[c.category] += 1;
-      } else {
-        byCategory[c.category] = 1;
-      }
+      byCategory[c.category] = (byCategory[c.category] || 0) + 1;
+      (categoryStatuses[c.category] ??= []).push(c.status);
     }
 
-    const implemented = SOC2_DONE_STATUSES.reduce((sum, status) => sum + (byStatus[status] || 0), 0);
-    const score = criteria.length > 0
-      ? Math.round((implemented / criteria.length) * 100)
-      : 0;
+    const overall = tallyOf(criteria.map((c: any) => c.status));
+    const categories: Record<string, Tally> = {};
+    for (const [category, statuses] of Object.entries(categoryStatuses)) categories[category] = tallyOf(statuses);
 
     return {
       total: criteria.length,
+      applicable: overall.applicable,
+      compliant: overall.compliant,
+      partial: overall.partial,
       byCategory,
+      categories,
       byStatus,
-      score,
+      score: overall.score,
       criteria,
     };
   }
@@ -126,8 +152,8 @@ export class Soc2Service {
   private async criterionChanges(orgId: string, dto: any, current?: { completedAt: Date | null }) {
     const data: any = {};
     if (dto?.status !== undefined) {
-      data.status = oneOf(dto.status, SOC2_STATUSES, 'Estado');
-      data.completedAt = SOC2_DONE_STATUSES.includes(data.status) ? current?.completedAt ?? new Date() : null;
+      data.status = soc2Status(oneOf(dto.status, SOC2_STATUSES, 'Estado'));
+      data.completedAt = data.status === 'COMPLIANT' ? current?.completedAt ?? new Date() : null;
     }
     if (dto?.evidence !== undefined) data.evidence = text(dto.evidence);
     if (dto?.notes !== undefined) data.notes = text(dto.notes);
@@ -142,7 +168,7 @@ export class Soc2Service {
     const existing = await db.soc2Criterion.findFirst({ where: { organizationId: orgId, criterionCode } });
     if (!existing) throw new NotFoundException('Criterion not found');
     if (data.status !== undefined) {
-      data.completedAt = SOC2_DONE_STATUSES.includes(data.status) ? existing.completedAt ?? new Date() : null;
+      data.completedAt = data.status === 'COMPLIANT' ? existing.completedAt ?? new Date() : null;
     }
     return db.soc2Criterion.update({ where, data });
   }

@@ -1,4 +1,4 @@
-import { IsUUID, IsOptional, IsString, IsDateString } from 'class-validator';
+import { IsUUID, IsOptional, IsString, IsDateString, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateManualEntryDto {
@@ -17,5 +17,6 @@ export class CreateManualEntryDto {
   @ApiPropertyOptional({ description: 'Optional description of work done' })
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 }

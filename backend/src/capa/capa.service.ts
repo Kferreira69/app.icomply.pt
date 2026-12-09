@@ -5,6 +5,7 @@ import { PermissionsService } from '../permissions/permissions.service';
 import { CreateCapaDto } from './dto/create-capa.dto';
 import { CapaStatus } from '../generated/prisma/client';
 import { date, oneOf, required, text } from '../common/utils/input';
+import { queryEnum } from '../common/utils/query';
 
 export const CAPA_STATUS_VALUES = ['OPEN', 'IN_PROGRESS', 'PENDING_VERIFICATION', 'CLOSED', 'OVERDUE', 'CANCELLED'] as const;
 export const CAPA_RAG_VALUES = ['RED', 'AMBER', 'GREEN'] as const;
@@ -89,13 +90,16 @@ export class CapaService {
 
   async findAll(organizationId: string, status?: CapaStatus, overdue?: boolean) {
     const now = new Date();
+    // An invalid or nested status from the query string is a 400, not a database error or a filter.
+    const wanted = queryEnum(status, CAPA_STATUS_VALUES, 'Estado');
     return this.prisma.capa.findMany({
       where: {
         createdBy: { organizationId },
-        ...(status && { status }),
+        // "overdue" and a chosen status both apply: the one used to replace the other
+        ...(wanted && { status: wanted }),
         ...(overdue && {
           dueDate: { lt: now },
-          status: { notIn: ['CLOSED'] },
+          ...(wanted ? {} : { status: { notIn: ['CLOSED', 'CANCELLED'] } }),
         }),
       },
       orderBy: [{ status: 'asc' }, { dueDate: 'asc' }],

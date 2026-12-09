@@ -15,8 +15,8 @@ export class ControlsController {
   @ApiOperation({ summary: 'List controls (optionally filtered by framework)' })
   findAll(
     @CurrentUser('organizationId') organizationId: string,
-    @Query('frameworkId') frameworkId?: string,
-    @Query('status') status?: ControlStatus,
+    @Query('frameworkId') frameworkId?: unknown,
+    @Query('status') status?: unknown,
   ) {
     return this.service.findAll(organizationId, frameworkId, status);
   }

@@ -8,6 +8,7 @@ export const TEXT_LOCALES = ['pt', 'en', 'es', 'fr'];
 const TEXT_KEY = /^[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*$/u;
 const MAX_KEY = 200;
 const MAX_VALUE = 5000;
+const MAX_BATCH = 100;
 const ENTITY = 'TranslationOverride';
 
 /**
@@ -37,18 +38,34 @@ export class TranslationsService {
     return map[locale.toLowerCase()] ?? locale.toUpperCase();
   }
 
+  /** The body of these routes is typed inline, so it is checked here: what is sent to DeepL is paid for. */
+  private checkTexts(text: unknown, targetLang: unknown, sourceLang: unknown): string[] {
+    const texts = Array.isArray(text) ? text : [text];
+    if (!texts.length || texts.length > MAX_BATCH) {
+      throw new BadRequestException(`Indique entre 1 e ${MAX_BATCH} textos para traduzir`);
+    }
+    if (texts.some(t => typeof t !== 'string' || t.length > MAX_VALUE)) {
+      throw new BadRequestException(`Cada texto tem de ser texto e ter no máximo ${MAX_VALUE} caracteres`);
+    }
+    for (const lang of [targetLang, sourceLang ?? 'PT']) {
+      if (typeof lang !== 'string' || !TEXT_LOCALES.includes(lang.slice(0, 2).toLowerCase())) {
+        throw new BadRequestException('Idioma não suportado');
+      }
+    }
+    return texts as string[];
+  }
+
   async translate(
     text: string | string[],
     targetLang: string,
     sourceLang = 'PT',
   ): Promise<string[]> {
+    const texts = this.checkTexts(text, targetLang, sourceLang);
     if (!this.deeplApiKey) {
       throw new InternalServerErrorException(
         'DEEPL_API_KEY is not configured. Add it to your .env file.',
       );
     }
-
-    const texts = Array.isArray(text) ? text : [text];
 
     const body = new URLSearchParams();
     body.append('target_lang', this.targetCode(targetLang));
@@ -68,10 +85,8 @@ export class TranslationsService {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new InternalServerErrorException(
-        `DeepL API error ${response.status}: ${errorText}`,
-      );
+      // What the provider answered is not passed on to the screen
+      throw new InternalServerErrorException(`O serviço de tradução respondeu com o erro ${response.status}`);
     }
 
     const result = await response.json() as { translations: { text: string }[] };

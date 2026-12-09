@@ -6,6 +6,7 @@ import { CreateFindingDto } from './dto/create-finding.dto';
 import { AuditStatus, FindingSeverity } from '../generated/prisma/client';
 import { date, oneOf, required, text } from '../common/utils/input';
 import { MailService } from '../common/mail/mail.service';
+import { queryEnum, queryString } from '../common/utils/query';
 
 const AUDIT_TYPES = ['INTERNAL', 'EXTERNAL', 'CERTIFICATION', 'SURVEILLANCE'] as const;
 const AUDIT_STATUSES = ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
@@ -93,37 +94,36 @@ export class AuditsService {
   }
 
   async create(dto: CreateAuditDto, organizationId: string) {
-    assertPeriod(dto.startDate, dto.endDate);
-    // Optionally verify project belongs to org
-    if (dto.projectId) {
-      const project = await this.prisma.project.findFirst({
-        where: { id: dto.projectId, organizationId },
-      });
-      if (!project) throw new NotFoundException('Project not found');
-    }
+    // Built field by field (same rules as an edit): the project must be one of the organisation's.
+    const changes = await this.auditChanges(dto, organizationId);
+    const title = required(dto?.title, 'Título', 300);
+    assertPeriod(changes.startDate, changes.endDate);
 
     return this.prisma.audit.create({
       data: {
-        ...(dto.projectId && { projectId: dto.projectId }),
-        title: dto.title,
-        type: dto.type,
-        scope: dto.scope,
-        objectives: dto.objectives,
-        startDate: dto.startDate ? new Date(dto.startDate) : null,
-        endDate: dto.endDate ? new Date(dto.endDate) : null,
-        leadAuditor: dto.leadAuditor,
+        ...(changes.projectId && { projectId: changes.projectId }),
+        title,
+        ...(changes.type && { type: changes.type }),
+        scope: changes.scope ?? null,
+        objectives: changes.objectives ?? null,
+        startDate: changes.startDate ?? null,
+        endDate: changes.endDate ?? null,
+        leadAuditor: changes.leadAuditor ?? null,
         organizationId,
       },
       include: { project: { select: { id: true, name: true } } },
     });
   }
 
-  async findAll(organizationId: string, projectId?: string, status?: AuditStatus) {
+  // The filters come from the query string: only plain strings (and known statuses) are accepted.
+  async findAll(organizationId: string, projectId?: unknown, status?: unknown) {
+    const wantedProject = queryString(projectId, 'Projeto', 100);
+    const wantedStatus = queryEnum(status, AUDIT_STATUSES, 'Estado');
     return this.prisma.audit.findMany({
       where: {
         organizationId,
-        ...(projectId && { projectId }),
-        ...(status && { status }),
+        ...(wantedProject && { projectId: wantedProject }),
+        ...(wantedStatus && { status: wantedStatus }),
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -214,12 +214,14 @@ export class AuditsService {
     return updated;
   }
 
-  async listFindings(organizationId: string, auditId?: string, status?: string) {
+  async listFindings(organizationId: string, auditId?: unknown, status?: unknown) {
+    const wantedAudit = queryString(auditId, 'Auditoria', 100);
+    const wantedStatus = queryEnum(status, FINDING_STATUSES, 'Estado');
     return this.prisma.finding.findMany({
       where: {
         audit: { organizationId },
-        ...(auditId && { auditId }),
-        ...(status && { status: status as any }),
+        ...(wantedAudit && { auditId: wantedAudit }),
+        ...(wantedStatus && { status: wantedStatus }),
       },
       orderBy: [{ severity: 'desc' }, { createdAt: 'asc' }],
       include: {
@@ -282,9 +284,10 @@ export class AuditsService {
     return finding;
   }
 
-  async updateFinding(id: string, dto: Partial<CreateFindingDto> & { status?: string }, organizationId: string) {
+  // With `auditId` (the nested route) the finding must also belong to that audit.
+  async updateFinding(id: string, dto: Partial<CreateFindingDto> & { status?: string }, organizationId: string, auditId?: string) {
     const finding = await this.prisma.finding.findFirst({
-      where: { id, audit: { organizationId } },
+      where: { id, ...(auditId && { auditId }), audit: { organizationId } },
     });
     if (!finding) throw new NotFoundException('Finding not found');
     return this.prisma.finding.update({ where: { id }, data: await this.findingChanges(dto, false) });

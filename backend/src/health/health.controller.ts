@@ -12,9 +12,15 @@ import { APP_VERSION } from '../version';
 import { DEFAULT_LANG, requestedLanguage } from '../common/i18n/language';
 import { releasesIn } from '../release-notes';
 
+/** The mail server is asked at most once a minute: this route is public, and each question is an SMTP handshake. */
+export const MAIL_CHECK_TTL_MS = 60_000;
+type MailCheck = { ok: boolean; mode: string; error?: string };
+
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
+  private mailCheck: { at: number; value: Promise<MailCheck> } | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mail: MailService,
@@ -30,7 +36,7 @@ export class HealthController {
       this.redis
         ? this.redis.ping().then(r => r === 'PONG').catch(() => false)
         : Promise.resolve(false),
-      this.mail.testConnection(),
+      this.cachedMailCheck(),
     ]);
 
     const db    = dbResult.status    === 'fulfilled' && dbResult.value    === true;
@@ -51,6 +57,14 @@ export class HealthController {
         },
       },
     };
+  }
+
+  private cachedMailCheck(): Promise<MailCheck> {
+    const now = Date.now();
+    if (!this.mailCheck || now - this.mailCheck.at > MAIL_CHECK_TTL_MS) {
+      this.mailCheck = { at: now, value: this.mail.testConnection().catch(() => ({ ok: false, mode: 'error' })) };
+    }
+    return this.mailCheck.value;
   }
 
   @Public()

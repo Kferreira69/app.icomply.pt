@@ -23,16 +23,22 @@ import { RecordGovernance } from '@/components/governance/record-governance';
 // The values of the PolicyCategory enum in the API: anything else is refused on save.
 const POLICY_CATEGORIES = [
   'INFORMATION_SECURITY', 'DATA_PROTECTION', 'BUSINESS_CONTINUITY', 'HUMAN_RESOURCES', 'PHYSICAL_SECURITY',
-  'ACCESS_CONTROL', 'INCIDENT_MANAGEMENT', 'SUPPLIER_MANAGEMENT', 'COMPLIANCE', 'OPERATIONAL', 'OTHER',
+  'ACCESS_CONTROL', 'INCIDENT_MANAGEMENT', 'SUPPLIER_MANAGEMENT', 'COMPLIANCE', 'OPERATIONAL', 'FINANCE', 'OTHER',
 ] as const;
+
+// The text the server sent for a refused request (a list of messages becomes one sentence), or the fallback.
+const apiError = (e: any, fallback: string): string => {
+  const m = e?.response?.data?.message;
+  return (Array.isArray(m) ? m.join('. ') : m) || fallback;
+};
 
 const categoryLabels = (t: (key: string) => string): Record<string, string> =>
   Object.fromEntries(POLICY_CATEGORIES.map(c => [c, t(`category.${c}`)]));
 
 // ── Modal: Create / Edit Policy ───────────────────────────────
 function PolicyModal({
-  onClose, onSave, initial,
-}: { onClose: () => void; onSave: (d: any) => void; initial?: any }) {
+  onClose, onSave, initial, error,
+}: { onClose: () => void; onSave: (d: any) => void; initial?: any; error?: string | null }) {
   const t = useTranslations('policies');
   const tCommon = useTranslations('common');
 
@@ -52,9 +58,10 @@ function PolicyModal({
 
   function handleSave() {
     if (!form.title || !form.content) return;
-    // A new text sends an approved policy (or one under review) back to draft: say so before saving.
+    // A new text or a new title sends an approved policy (or one under review) back to draft: say so before saving.
     const lines = (s: string) => s.replace(/\r\n?/g, '\n');
-    const reverts = ['APPROVED', 'IN_REVIEW'].includes(initial?.status) && lines(form.content) !== lines(initial.content ?? '');
+    const changed = lines(form.content) !== lines(initial?.content ?? '') || form.title.trim() !== (initial?.title ?? '').trim();
+    const reverts = ['APPROVED', 'IN_REVIEW'].includes(initial?.status) && changed;
     if (reverts && !confirm(t('revertWarningContent'))) return;
     // An emptied date is sent as '' so that saving clears it.
     const d: any = { ...form };
@@ -126,6 +133,7 @@ function PolicyModal({
             )}
           </div>
         </div>
+        {error && <p role="alert" className="mx-6 mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
         <div className="p-6 border-t flex justify-end gap-3">
           <Button variant="outline" onClick={onClose}>{tCommon('cancel')}</Button>
           <Button onClick={handleSave}>
@@ -302,6 +310,7 @@ function ViewPolicyModal({
   const policy = detail ?? listPolicy;
   // signatures asked of me for this policy, and whether I can ask others (add-on)
   const { can } = usePermissions();
+  const canWrite = can('policies', 2);
   const { data: features } = useQuery({ queryKey: ['signatures', 'features'], queryFn: signaturesApi.features });
   const { data: mine = [] } = useQuery({ queryKey: ['signatures', 'mine'], queryFn: signaturesApi.mine });
   const toSign = mine.some(m => m.policyId === listPolicy.id && !m.signedAt);
@@ -333,7 +342,7 @@ function ViewPolicyModal({
 
         {/* Workflow actions */}
         <div className="px-6 py-3 border-b bg-gray-50 flex gap-2 flex-wrap">
-          {policy.status === 'DRAFT' && (
+          {policy.status === 'DRAFT' && canWrite && (
             <Button size="sm" variant="outline" onClick={() => onAction('submit')} className="gap-1">
               <Send className="w-3 h-3" /> {t('submitForReview')}
             </Button>
@@ -344,14 +353,16 @@ function ViewPolicyModal({
                 <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 flex items-center gap-1.5">
                   {t('selfApproval')}
                 </span>
-              ) : (
+              ) : (canWrite && (
                 <Button size="sm" onClick={() => onAction('approve')} className="gap-1 bg-green-600 hover:bg-green-700 text-white">
                   <ThumbsUp className="w-3 h-3" /> {t('approve')}
                 </Button>
+              ))}
+              {canWrite && (
+                <Button size="sm" variant="outline" onClick={() => onAction('revert')} className="gap-1">
+                  <RotateCcw className="w-3 h-3" /> {t('revertToDraft')}
+                </Button>
               )}
-              <Button size="sm" variant="outline" onClick={() => onAction('revert')} className="gap-1">
-                <RotateCcw className="w-3 h-3" /> {t('revertToDraft')}
-              </Button>
             </>
           )}
           {policy.status === 'APPROVED' && (
@@ -365,17 +376,19 @@ function ViewPolicyModal({
                   <CheckCircle2 className="w-3 h-3" /> {t('confirmReading')}
                 </Button>
               )}
-              {features?.addon && can('policies', 2) && (
+              {features?.addon && canWrite && (
                 <Link href={`/signatures?policy=${policy.id}`} className="inline-flex items-center gap-1 rounded-md border bg-white hover:bg-gray-50 text-sm font-medium px-3 h-8">
                   <FileSignature className="w-3 h-3" /> {t('requestSignatures')}
                 </Link>
               )}
-              <Button size="sm" variant="outline" onClick={() => onAction('archive')} className="gap-1">
-                <Archive className="w-3 h-3" /> {t('archive')}
-              </Button>
+              {canWrite && (
+                <Button size="sm" variant="outline" onClick={() => onAction('archive')} className="gap-1">
+                  <Archive className="w-3 h-3" /> {t('archive')}
+                </Button>
+              )}
             </>
           )}
-          {policy.status === 'ARCHIVED' && (
+          {policy.status === 'ARCHIVED' && canWrite && (
             <Button size="sm" variant="outline" onClick={() => onAction('revert')} className="gap-1">
               <RotateCcw className="w-3 h-3" /> {t('reactivateAsDraft')}
             </Button>
@@ -417,7 +430,7 @@ function ViewPolicyModal({
           </div>
 
           {/* Attachments */}
-          <PolicyAttachments policy={policy} readOnly={policy.status === 'ARCHIVED'} />
+          <PolicyAttachments policy={policy} readOnly={policy.status === 'ARCHIVED' || !canWrite} />
 
           <div className="mt-6">
             <RecordGovernance entityId={policy.id} entityName={policy.title} approvalType="POLICY" raciType="POLICY" />
@@ -442,6 +455,8 @@ export default function PoliciesPage() {
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const { user } = useAuthStore();
+  const { can } = usePermissions();
+  const canWrite = can('policies', 2);
   const [showCreate, setShowCreate] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<any>(null);
   const [viewingPolicy, setViewingPolicy] = useState<any>(null);
@@ -471,19 +486,29 @@ export default function PoliciesPage() {
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ['policies'] });
 
+  // What the server answered when a save was refused: shown inside the form that was open, never lost.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const failed = (e: any) => setSaveError(apiError(e, t('saveError') as string));
+  const closeModal = () => { setShowCreate(false); setEditingPolicy(null); setSaveError(null); };
+
   const createMutation = useMutation({
     mutationFn: (data: any) => policiesApi.create(data),
-    onSuccess: () => { invalidate(); setShowCreate(false); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: any) => policiesApi.update(id, data),
-    onSuccess: () => { invalidate(); setEditingPolicy(null); },
+    onMutate: () => setSaveError(null),
+    onSuccess: () => { invalidate(); closeModal(); },
+    onError: failed,
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: string) => policiesApi.remove(id),
     onSuccess: invalidate,
+    onError: (e: any) => alert(apiError(e, t('actionError') as string)),
   });
 
   const workflowMutation = useMutation({
@@ -496,6 +521,7 @@ export default function PoliciesPage() {
       throw new Error(`Unknown action: ${action}`);
     },
     onSuccess: () => { invalidate(); setViewingPolicy(null); },
+    onError: (e: any) => alert(apiError(e, t('actionError') as string)),
   });
 
   const statCards = [
@@ -523,9 +549,11 @@ export default function PoliciesPage() {
           >
             <FileText className="w-4 h-4 text-cyan-600" /> {t('documentsLink')}
           </Link>
-          <Button onClick={() => setShowCreate(true)} className="gap-2">
-            <Plus className="w-4 h-4" /> {t('newPolicy')}
-          </Button>
+          {canWrite && (
+            <Button onClick={() => setShowCreate(true)} className="gap-2">
+              <Plus className="w-4 h-4" /> {t('newPolicy')}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -567,8 +595,8 @@ export default function PoliciesPage() {
           icon={FileText}
           title={t('emptyTitle')}
           description={t('emptyDesc')}
-          actionLabel={t('newPolicy') as string}
-          onAction={() => setShowCreate(true)}
+          actionLabel={canWrite ? (t('newPolicy') as string) : undefined}
+          onAction={canWrite ? () => setShowCreate(true) : undefined}
         />
       ) : (
       <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
@@ -622,20 +650,24 @@ export default function PoliciesPage() {
                       >
                         <Eye className="w-3.5 h-3.5" />
                       </button>
-                      <button
-                        onClick={() => setEditingPolicy(p)}
-                        className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors"
-                        title={tCommon('edit') as string}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => { if (confirm(t('deleteConfirm') as string)) removeMutation.mutate(p.id); }}
-                        className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
-                        title={tCommon('delete') as string}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {canWrite && (
+                        <button
+                          onClick={() => { setSaveError(null); setEditingPolicy(p); }}
+                          className="p-1.5 hover:bg-gray-100 rounded text-gray-400 hover:text-gray-700 transition-colors"
+                          title={tCommon('edit') as string}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {canWrite && (
+                        <button
+                          onClick={() => { if (confirm(t('deleteConfirm') as string)) removeMutation.mutate(p.id); }}
+                          className="p-1.5 hover:bg-red-50 rounded text-gray-400 hover:text-red-600 transition-colors"
+                          title={tCommon('delete') as string}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -649,15 +681,17 @@ export default function PoliciesPage() {
       {/* Modals */}
       {showCreate && (
         <PolicyModal
-          onClose={() => setShowCreate(false)}
+          onClose={closeModal}
           onSave={(data) => createMutation.mutate(data)}
+          error={saveError}
         />
       )}
       {editingPolicy && (
         <PolicyModal
           initial={editingPolicy}
-          onClose={() => setEditingPolicy(null)}
+          onClose={closeModal}
           onSave={(data) => updateMutation.mutate({ id: editingPolicy.id, data })}
+          error={saveError}
         />
       )}
       {viewingPolicy && (
