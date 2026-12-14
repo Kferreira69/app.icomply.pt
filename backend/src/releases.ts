@@ -18,6 +18,29 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.69',
+    date: '2026-12-14',
+    title: 'Pedidos de titulares, Canal de Denúncias, Trust Center e acesso por plano',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Os administradores passam a receber um aviso, na aplicação e por email, quando chega um pedido pelo formulário público do RGPD, sem dados de quem o fez.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Quando alguém sai da equipa do Canal de Denúncias ou fica com a conta desativada, os casos dessa pessoa podem passar a outra e a equipa pode ser guardada.',
+          'Um pedido de um titular de dados já recebido pode sempre ser lido e tratado, mesmo sem o plano que inclui o RGPD.',
+          'A importação Excel respeita o plano: cada tipo precisa do mesmo plano que o ecrã onde esse conteúdo é criado.',
+          'O menu mostra um cadeado no que o plano não inclui, e um acesso que tinha expirado volta a abrir quando é dado de novo.',
+          'No Trust Center, um acesso dado pela equipa iComply permite publicar a página, e o resumo público mostra o número de auditorias e de fornecedores quando essas secções estão ligadas.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.68',
     date: '2026-12-14',
     title: 'Canal de Denúncias: equipa do canal e acesso por caso',

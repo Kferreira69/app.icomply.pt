@@ -2909,6 +2909,7 @@
       "handler": "Case owner",
       "unassigned": "Unassigned",
       "support": "Support",
+      "handlerGone": "The person who had this case can no longer handle it. Choose someone else, or leave it unassigned, and give the reason.",
       "reassignReason": "Reason for changing the owner",
       "saveAssignment": "Save assignment",
       "declareConflict": "Declare a conflict of interest",
@@ -3370,6 +3371,7 @@
     "importType": "Import Type",
     "projectLabel": "Project (required for Tasks)",
     "selectProject": "Select project...",
+    "uploadFailed": "The file could not be imported.",
     "invalidFileType": "Only Excel files (.xlsx, .xls) are accepted.",
     "uploading": "Uploading file...",
     "dropZoneTitle": "Drag the Excel file here",
@@ -7395,6 +7397,7 @@
       "needs": "minimum plan {plan}",
       "give": "Open",
       "remove": "Remove",
+      "expired": "expired on {date}",
       "error": "Could not save the exception."
     }
   },

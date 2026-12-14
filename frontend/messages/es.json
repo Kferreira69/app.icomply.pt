@@ -2909,6 +2909,7 @@
       "handler": "Responsable del caso",
       "unassigned": "Sin asignar",
       "support": "Apoyo",
+      "handlerGone": "Quien tenía este caso ya no puede tratarlo. Elija a otra persona, o déjelo sin asignar, e indique el motivo.",
       "reassignReason": "Motivo del cambio de responsable",
       "saveAssignment": "Guardar asignación",
       "declareConflict": "Declarar un conflicto de intereses",
@@ -3383,6 +3384,7 @@
     "colDate": "Fecha",
     "colErrors": "Errores",
     "viewErrors": "Ver errores",
+    "uploadFailed": "No se ha podido importar el archivo.",
     "invalidFileType": "Tipo de archivo no válido. Usa .xlsx o .xls",
     "type": {
       "TASKS": "Tareas",
@@ -7395,6 +7397,7 @@
       "needs": "plan mínimo {plan}",
       "give": "Abrir",
       "remove": "Retirar",
+      "expired": "caducada el {date}",
       "error": "No se pudo guardar la excepción."
     }
   },

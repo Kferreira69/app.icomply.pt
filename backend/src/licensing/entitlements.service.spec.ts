@@ -15,6 +15,7 @@ function build(org: any, mode?: string) {
     organization: { findUnique: jest.fn().mockResolvedValue(org) },
     featureFlag: { findMany: jest.fn().mockResolvedValue([]) },
     whistleblowReport: { findFirst: jest.fn().mockResolvedValue(null) },
+    dataSubjectRequest: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const service = new EntitlementsService(prisma, { get: () => mode } as any);
   return { service, prisma };
@@ -109,6 +110,24 @@ describe('a received report', () => {
     prisma.whistleblowReport.findFirst.mockResolvedValue({ id: 'r1' });
     expect((await service.decide('o1', ['whistleblow_reports'])).allowed).toBe(true);
     expect((await service.decide('o1', ['whistleblow'])).allowed).toBe(false);
+  });
+});
+
+describe('a received data subject request', () => {
+  it('can always be read and handled, without opening the rest of the GDPR', async () => {
+    const { service, prisma } = build(org('STARTER'));
+    prisma.planFeatureFlag.findMany.mockResolvedValue([{ key: 'gdpr_basic', requiredPlan: 'PROFESSIONAL', isActive: true }]);
+    expect((await service.decide('o1', ['dsar_requests'])).allowed).toBe(false);
+    service.invalidate('o1');
+    prisma.dataSubjectRequest.findFirst.mockResolvedValue({ id: 'r1' });
+    expect((await service.decide('o1', ['dsar_requests'])).allowed).toBe(true);
+    expect((await service.decide('o1', ['gdpr_basic'])).allowed).toBe(false);
+  });
+
+  it('is also open to whoever has the GDPR, with or without requests', async () => {
+    const { service, prisma } = build(org('FREE', { modules: [{ module: 'gdpr' }] }));
+    prisma.planFeatureFlag.findMany.mockResolvedValue([{ key: 'gdpr_basic', requiredPlan: 'PROFESSIONAL', isActive: true }]);
+    expect((await service.decide('o1', ['dsar_requests'])).via).toBe('module');
   });
 });
 

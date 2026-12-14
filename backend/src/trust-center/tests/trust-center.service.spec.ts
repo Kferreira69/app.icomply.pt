@@ -6,20 +6,31 @@ import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 
 const ORG = 'org-1';
 
-// What the licence query returns: the plan and the enabled 'trustCenter' module rows.
-const BOUGHT = { plan: 'STARTER', modules: [{ id: 'm1' }] };
-const NOT_BOUGHT = { plan: 'PROFESSIONAL', modules: [] };
-const ENTERPRISE = { plan: 'ENTERPRISE', modules: [] };
+// An organisation as the two queries see it: the licence row (status) and the facts of the plan rule.
+type Org = { plan?: string; modules?: string[]; grants?: string[]; isDemo?: boolean; isPlatform?: boolean; status?: string; pastDueSince?: Date; noLicence?: boolean };
+const BOUGHT: Org = { plan: 'STARTER', modules: ['trustCenter'] };
+const NOT_BOUGHT: Org = { plan: 'PROFESSIONAL' };
+const ENTERPRISE: Org = { plan: 'ENTERPRISE' };
+const DEFAULT_FLAG: Record<string, string> = { trust_center: 'ENTERPRISE' };
 
-function make(license: object | null = BOUGHT) {
+const licenceRow = (org: Org | null) => (!org || org.noLicence ? null : { status: org.status ?? 'ACTIVE', pastDueSince: org.pastDueSince ?? null });
+const planRule = (org: Org | null, flags: Record<string, string>): any => ({
+  flags: jest.fn().mockResolvedValue(flags),
+  factsFor: jest.fn().mockResolvedValue({
+    plan: org?.plan ?? null, isDemo: !!org?.isDemo, isPlatform: !!org?.isPlatform,
+    modules: new Set(org?.modules ?? []), addons: new Set(), grants: new Set(org?.grants ?? []),
+  }),
+});
+
+function make(org: Org | null = BOUGHT, flags: Record<string, string> = DEFAULT_FLAG) {
   const prisma: any = {
-    license: { findUnique: jest.fn().mockResolvedValue(license) },
+    license: { findUnique: jest.fn().mockResolvedValue(licenceRow(org)) },
     trustCenterSettings: {
       findUnique: jest.fn().mockResolvedValue(null),
       upsert: jest.fn().mockImplementation(async (a: any) => ({ id: 't1', ...a.create })),
     },
   };
-  return { service: new TrustCenterService(prisma, {} as any), prisma };
+  return { service: new TrustCenterService(prisma, {} as any, planRule(org, flags)), prisma };
 }
 
 describe('TrustCenterService.updateSettings', () => {
@@ -66,6 +77,13 @@ describe('Trust Center add-on in the settings', () => {
     await expect(bought.service.getSettings(ORG)).resolves.toMatchObject({ licensed: true, isPublic: true, id: 't1' });
   });
 
+  it('publishes with an exception given in the backoffice', async () => {
+    const { service, prisma } = make({ ...NOT_BOUGHT, grants: ['trust_center'] });
+    await expect(service.getSettings(ORG)).resolves.toMatchObject({ licensed: true });
+    await service.updateSettings(ORG, { isPublic: true });
+    expect(prisma.trustCenterSettings.upsert).toHaveBeenCalledTimes(1);
+  });
+
   it('does not publish without it, but lets the page be prepared and switched off', async () => {
     const { service, prisma } = make(NOT_BOUGHT);
     await expect(service.updateSettings(ORG, { isPublic: true })).rejects.toThrow(new ForbiddenException('Disponível com o add-on Trust Center.'));
@@ -83,7 +101,8 @@ const SHOWN = {
 
 type Controls = Array<{ status: string }>;
 
-function makePublic(opts: { settings?: object; unified?: Controls; soa?: Controls; license?: object | null } = {}) {
+function makePublic(opts: { settings?: object; unified?: Controls; soa?: Controls; org?: Org | null; flags?: Record<string, string> } = {}) {
+  const who = opts.org === undefined ? BOUGHT : opts.org;
   const lastAudit = { title: 'Auditoria', completedAt: new Date('2026-05-01') };
   const prisma: any = {
     organization: {
@@ -104,9 +123,9 @@ function makePublic(opts: { settings?: object; unified?: Controls; soa?: Control
         { inherentScore: 12, status: 'MITIGATED' }, { inherentScore: 6, status: 'ACCEPTED' }, { inherentScore: 5, status: 'CLOSED' },
       ]),
     },
-    license: { findUnique: jest.fn().mockResolvedValue(opts.license === undefined ? BOUGHT : opts.license) },
+    license: { findUnique: jest.fn().mockResolvedValue(licenceRow(who)) },
   };
-  return { service: new TrustCenterService(prisma, new ComplianceMetricsService(prisma)), prisma };
+  return { service: new TrustCenterService(prisma, new ComplianceMetricsService(prisma), planRule(who, opts.flags ?? DEFAULT_FLAG)), prisma };
 }
 
 describe('TrustCenterService.getPublicProfile', () => {
@@ -167,25 +186,58 @@ describe('TrustCenterService.getPublicProfile', () => {
     expect(prisma.risk.findMany).toHaveBeenCalledWith({ where: { organizationId: ORG }, select: { inherentScore: true, status: true } });
   });
 
+  const opens = async (opts: Parameters<typeof makePublic>[0]) =>
+    expect(makePublic(opts).service.getPublicProfile('org')).resolves.toHaveProperty('stats');
+  const closed = async (opts: Parameters<typeof makePublic>[0]) => {
+    const { service, prisma } = makePublic(opts);
+    await expect(service.getPublicProfile('org')).rejects.toThrow(new NotFoundException('Trust Center not enabled'));
+    expect(prisma.evidence.count).not.toHaveBeenCalled();
+  };
+  const late = (days: number): Org => ({ ...BOUGHT, status: 'PAST_DUE', pastDueSince: new Date(Date.now() - days * 86_400_000) });
+
   it('is published with the add-on or the Enterprise plan, and not otherwise', async () => {
-    for (const license of [BOUGHT, ENTERPRISE]) {
-      await expect(makePublic({ license }).service.getPublicProfile('org')).resolves.toHaveProperty('stats');
-    }
-    const late = (days: number) => ({ ...BOUGHT, status: 'PAST_DUE', pastDueSince: new Date(Date.now() - days * 86_400_000) });
+    for (const org of [BOUGHT, ENTERPRISE]) await opens({ org });
     // a failed renewal keeps the page for as long as it keeps the access
-    await expect(makePublic({ license: late(20) }).service.getPublicProfile('org')).resolves.toHaveProperty('stats');
-    const stopped = ['SUSPENDED', 'CANCELLED', 'EXPIRED'].map((status) => ({ ...ENTERPRISE, status }));
-    for (const license of [NOT_BOUGHT, null, late(31), ...stopped, { ...BOUGHT, status: 'CANCELLED' }]) {
-      const { service, prisma } = makePublic({ license });
-      await expect(service.getPublicProfile('org')).rejects.toThrow(new NotFoundException('Trust Center not enabled'));
-      expect(prisma.evidence.count).not.toHaveBeenCalled();
-    }
+    await opens({ org: late(20) });
+    for (const org of [NOT_BOUGHT, null, late(31)]) await closed({ org });
     const { service, prisma } = makePublic();
     await service.getPublicProfile('org');
     expect(prisma.license.findUnique.mock.calls[0][0]).toEqual({
-      where: { organizationId: ORG },
-      select: { plan: true, status: true, pastDueSince: true, modules: { where: { module: 'trustCenter', enabled: true }, select: { id: true } } },
+      where: { organizationId: ORG }, select: { status: true, pastDueSince: true },
     });
+  });
+
+  it('honours an exception given in the backoffice, with or without a licence record', async () => {
+    await opens({ org: { ...NOT_BOUGHT, grants: ['trust_center'] } });
+    await opens({ org: { plan: 'FREE', noLicence: true, grants: ['trust_center'] } });
+  });
+
+  it('follows the minimum plan set in the backoffice', async () => {
+    await closed({ org: NOT_BOUGHT });
+    await opens({ org: NOT_BOUGHT, flags: { trust_center: 'PROFESSIONAL' } });
+    await opens({ org: { plan: 'FREE' }, flags: { trust_center: 'FREE' } });
+    // without the flag row the add-on stays paid
+    await closed({ org: NOT_BOUGHT, flags: {} });
+  });
+
+  it('closes for everyone when the feature is switched off', async () => {
+    for (const org of [BOUGHT, ENTERPRISE, { ...NOT_BOUGHT, grants: ['trust_center'] }]) await closed({ org, flags: { trust_center: 'DISABLED' } });
+  });
+
+  it('asks demo and platform organisations for the add-on like any other', async () => {
+    for (const who of [{ isDemo: true }, { isPlatform: true }]) {
+      await closed({ org: { ...NOT_BOUGHT, ...who } });
+      await opens({ org: { ...BOUGHT, ...who } });
+    }
+  });
+
+  it('stays closed while the licence grants no access, whatever opens the feature', async () => {
+    for (const status of ['SUSPENDED', 'CANCELLED', 'EXPIRED']) {
+      await closed({ org: { ...ENTERPRISE, status } });
+      await closed({ org: { ...BOUGHT, status } });
+      await closed({ org: { ...NOT_BOUGHT, status, grants: ['trust_center'] } });
+      await closed({ org: { ...NOT_BOUGHT, status }, flags: { trust_center: 'FREE' } });
+    }
   });
 
   it('gives the same answer for an unknown organisation and a switched-off Trust Center', async () => {

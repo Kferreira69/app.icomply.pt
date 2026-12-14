@@ -494,6 +494,12 @@ export default async function TrustCenterPublicPage({ searchParams }: PageProps)
             {settings.showEvidence && (
               <StatCard value={stats.evidence ?? 0} label={t('evidenceVerified')} color={accent} />
             )}
+            {typeof stats.audits === 'number' && settings.showAudits && (
+              <StatCard value={stats.audits} label={t('auditsDone')} color={accent} />
+            )}
+            {typeof stats.vendors === 'number' && settings.showVendors && (
+              <StatCard value={stats.vendors} label={t('vendorsAssessed')} color={accent} />
+            )}
             {typeof stats.risks === 'number' && (
               <StatCard value={stats.risks} label={t('risksRecorded')} color={accent} />
             )}

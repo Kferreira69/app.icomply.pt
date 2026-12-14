@@ -1130,7 +1130,8 @@ export class LicensingService {
     const saved = await (this.prisma as any).featureFlag.upsert({
       where: { licenseId_key: { licenseId: license.id, key } },
       create: { licenseId: license.id, organizationId, key, enabled, expiresAt },
-      update: { enabled, expiresAt },
+      // no date means no end: an exception given again must not keep the date it had expired on
+      update: { enabled, expiresAt: expiresAt ?? null },
     });
     this.entitlements?.invalidate(organizationId);
     return saved;

@@ -38,6 +38,8 @@ export default function ExcelImportPage() {
     mutationFn: ({ file, type, projectId }: { file: File; type: string; projectId?: string }) =>
       excelImportApi.upload(file, type, projectId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['imports'] }),
+    // the server says why, e.g. the plan does not include what the file would write
+    onError: async (e) => alert((await errorMessage(e)) ?? t('uploadFailed')),
   });
 
   const downloadTemplate = async (type: string) => {

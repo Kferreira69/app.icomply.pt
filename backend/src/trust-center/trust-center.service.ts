@@ -3,9 +3,12 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { boolStrict, text } from '../common/utils/input';
 import { ComplianceMetricsService } from '../common/services/compliance-metrics.service';
 import { licenceAccess } from '../licensing/collection';
+import { decide } from '../licensing/entitlements';
+import { EntitlementsService } from '../licensing/entitlements.service';
 
 // Sold on its own (29 €/month, 290 €/year); the Enterprise plan includes every module.
 export const TRUST_CENTER_MODULE = 'trustCenter';
+export const TRUST_CENTER_FEATURE = 'trust_center';
 export const NO_TRUST_CENTER = 'Disponível com o add-on Trust Center.';
 
 /** Totals by level (same bands as the risk register) and by state; both add up to the number of risks. */
@@ -24,19 +27,24 @@ export class TrustCenterService {
   constructor(
     private prisma: PrismaService,
     private complianceMetrics: ComplianceMetricsService,
+    private entitlements: EntitlementsService,
   ) {}
 
+  /**
+   * Whether the organisation may publish. The same rule that opens the settings screen (plan, module, exception given
+   * in the backoffice, the minimum plan set there, the feature switched off), with two differences: demo and platform
+   * organisations need it like any other, and a licence that no longer grants access closes the page.
+   */
   async isLicensed(organizationId: string): Promise<boolean> {
     const license = await this.prisma.license.findUnique({
       where: { organizationId },
-      select: {
-        plan: true, status: true, pastDueSince: true,
-        modules: { where: { module: TRUST_CENTER_MODULE, enabled: true }, select: { id: true } },
-      },
+      select: { status: true, pastDueSince: true },
     });
     // Suspended, cancelled or expired (also 30 days of failed renewal): no longer paid for, so no longer public.
-    if (!license || licenceAccess(license).level === 'BLOCKED') return false;
-    return license.plan === 'ENTERPRISE' || license.modules.length > 0;
+    if (license && licenceAccess(license).level === 'BLOCKED') return false;
+    const [flags, facts] = await Promise.all([this.entitlements.flags(), this.entitlements.factsFor(organizationId)]);
+    // A paid add-on never falls open because its flag row is missing.
+    return decide(TRUST_CENTER_FEATURE, { [TRUST_CENTER_FEATURE]: 'ENTERPRISE', ...flags }, { ...facts, isDemo: false, isPlatform: false }).allowed;
   }
 
   // ── Public: get org profile by slug ──────────────────────────

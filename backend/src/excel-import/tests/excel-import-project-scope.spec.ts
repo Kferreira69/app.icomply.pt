@@ -7,7 +7,7 @@ const setup = () => {
     excelImport: { create: jest.fn().mockResolvedValue({ id: 'imp-1' }), update: jest.fn().mockResolvedValue({}) },
   };
   const storage = { uploadFile: jest.fn().mockResolvedValue({ key: 'k' }) };
-  return { prisma, storage, service: new ExcelImportService(prisma as any, storage as any) };
+  return { prisma, storage, service: new ExcelImportService(prisma as any, storage as any, { assert: jest.fn() } as any) };
 };
 
 const file = { buffer: Buffer.from(''), originalname: 'a.xlsx', mimetype: 'x', size: 0 } as any;

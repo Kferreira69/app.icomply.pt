@@ -8,7 +8,7 @@ const setup = () => {
     excelImport: { create: jest.fn().mockResolvedValue({ id: 'imp-1' }), update: jest.fn().mockResolvedValue({}) },
   };
   const storage = { uploadFile: jest.fn().mockResolvedValue({ key: 'k' }) };
-  return { prisma, storage, service: new ExcelImportService(prisma as any, storage as any) };
+  return { prisma, storage, service: new ExcelImportService(prisma as any, storage as any, { assert: jest.fn() } as any) };
 };
 const file = (originalname: string) => ({ buffer: Buffer.from(''), originalname, mimetype: 'x', size: 0 }) as any;
 
@@ -54,13 +54,13 @@ describe('Import history and status', () => {
 
   it('never shows the storage key of the uploaded file', async () => {
     const prisma = { excelImport: { findFirst: jest.fn().mockResolvedValue(row), findMany: jest.fn().mockResolvedValue([row]) } };
-    const service = new ExcelImportService(prisma as any, {} as any);
+    const service = new ExcelImportService(prisma as any, {} as any, {} as any);
     expect(await service.getStatus('imp-1', 'org-1')).not.toHaveProperty('s3Key');
     expect((await service.getHistory('org-1'))[0]).not.toHaveProperty('s3Key');
   });
 
   it('answers 404 for an import that is not found, instead of an empty 200', async () => {
     const prisma = { excelImport: { findFirst: jest.fn().mockResolvedValue(null) } };
-    await expect(new ExcelImportService(prisma as any, {} as any).getStatus('x', 'org-1')).rejects.toThrow('não encontrada');
+    await expect(new ExcelImportService(prisma as any, {} as any, {} as any).getStatus('x', 'org-1')).rejects.toThrow('não encontrada');
   });
 });

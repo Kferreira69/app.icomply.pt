@@ -146,6 +146,7 @@ export class GdprController {
   }
 
   // ── DSAR ──────────────────────────────────────────────────────
+  // Reading and handling what was received stays open without the GDPR in the plan; registering and deleting do not.
 
   @Post('dsar')
   @RequireModule('gdpr', 2)
@@ -154,6 +155,7 @@ export class GdprController {
     return this.service.createDsar(dto, user.organizationId, user);
   }
 
+  @RequireFeature('dsar_requests')
   @Get('dsar')
   @RequireModule('gdpr', 1)
   @ApiOperation({ summary: 'List all DSARs' })
@@ -161,18 +163,21 @@ export class GdprController {
     return this.service.findAllDsars(user.organizationId, status);
   }
 
+  @RequireFeature('dsar_requests')
   @Get('dsar/stats')
   @RequireModule('gdpr', 1)
   getDsarStats(@CurrentUser() user: any) {
     return this.service.getDsarStats(user.organizationId);
   }
 
+  @RequireFeature('dsar_requests')
   @Get('dsar/:id')
   @RequireModule('gdpr', 1)
   findOneDsar(@Param('id') id: string, @CurrentUser() user: any) {
     return this.service.findOneDsar(id, user.organizationId);
   }
 
+  @RequireFeature('dsar_requests')
   @Patch('dsar/:id')
   @RequireModule('gdpr', 2)
   updateDsar(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {

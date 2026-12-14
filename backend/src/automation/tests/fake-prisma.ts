@@ -125,6 +125,7 @@ export function fakePrisma() {
     planFeatureFlag: table('flag'),
     featureFlag: table('grant'),
     whistleblowReport: table('report'),
+    dataSubjectRequest: table('dsar'),
     user: table('user', () => ({ status: 'ACTIVE', role: 'ADMIN', permissions: [], orgRoleId: null, notificationSettings: null })),
     project: table('project', () => ({ status: 'ACTIVE', ragStatus: null })),
     task: table('task', () => ({ status: 'TODO', priority: 'MEDIUM', assigneeId: null, dueDate: null })),
