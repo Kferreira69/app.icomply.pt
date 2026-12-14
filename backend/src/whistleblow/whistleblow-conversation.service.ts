@@ -9,6 +9,7 @@ import { CHANNEL_POLICY, conversationAccess } from './channel-policy';
 import { cleanFile } from './file-cleaning';
 import { WhistleblowAlertsService } from './whistleblow-alerts.service';
 import { WhistleblowChannelService } from './whistleblow-channel.service';
+import { SEALED_FIELDS, hashToken, isHashedToken, openFields, openFile, seal, sealFile } from './channel-vault';
 
 export const CONVERSATION_LIMITS = {
   threads: 10,
@@ -73,7 +74,7 @@ export class WhistleblowConversationService {
   async forReporter(token: unknown) {
     const report = await this.byToken(token);
     if (!(await this.channel.load(report.organizationId))) return { available: false, canWrite: false, threads: [] };
-    const threads = await this.threads(report.id);
+    const threads = await this.threads(report);
     await this.markRead(report.id, false);
     return {
       available: true,
@@ -101,14 +102,14 @@ export class WhistleblowConversationService {
   async reporterFile(token: unknown, fileId: unknown) {
     const report = await this.byToken(token);
     if (!(await this.channel.load(report.organizationId))) throw new BadRequestException(UNAVAILABLE);
-    return this.file(report.id, fileId);
+    return this.file(report, fileId);
   }
 
   // ── Organisation ──────────────────────────────────────────────
 
   async forTeam(organizationId: string, reportId: string, userId: string) {
     const { report, access } = await this.allowed(organizationId, reportId, userId);
-    const threads = await this.threads(reportId);
+    const threads = await this.threads(report);
     await this.channel.recordRead(organizationId, reportId, userId, 'CONVERSATION');
     // Read is read by who answers: the officer looking does not tell the reporter that the handler saw it.
     if (access.write) await this.markRead(reportId, true);
@@ -142,8 +143,8 @@ export class WhistleblowConversationService {
   }
 
   async teamFile(organizationId: string, reportId: string, userId: string, fileId: string) {
-    await this.allowed(organizationId, reportId, userId);
-    const file = await this.file(reportId, fileId);
+    const { report } = await this.allowed(organizationId, reportId, userId);
+    const file = await this.file(report, fileId);
     await this.channel.record(organizationId, reportId, userId, 'DOWNLOAD');
     return file;
   }
@@ -167,18 +168,27 @@ export class WhistleblowConversationService {
 
   private async byToken(token: unknown): Promise<Case> {
     // Only a plain text value ever reaches the query.
-    if (typeof token !== 'string' || !token) throw new NotFoundException(NOT_FOUND);
-    const report = await this.prisma.whistleblowReport.findUnique({ where: { secureToken: token }, select: CASE });
+    if (typeof token !== 'string' || !token || isHashedToken(token)) throw new NotFoundException(NOT_FOUND);
+    const find = (secureToken: string) => this.prisma.whistleblowReport.findUnique({ where: { secureToken }, select: CASE });
+    const report = (await find(hashToken(token))) ?? (await find(token));
     if (!report) throw new NotFoundException(NOT_FOUND);
     return report;
   }
 
-  private threads(reportId: string) {
-    return this.prisma.whistleblowThread.findMany({
-      where: { reportId },
+  private async threads(report: Case) {
+    const threads = await this.prisma.whistleblowThread.findMany({
+      where: { reportId: report.id },
       select: THREADS,
       orderBy: { createdAt: 'asc' },
     });
+    const org = report.organizationId;
+    return threads.map((thread) => ({
+      ...openFields(org, thread, SEALED_FIELDS.thread),
+      messages: thread.messages.map((message) => ({
+        ...openFields(org, message, SEALED_FIELDS.message),
+        files: message.files.map((file) => openFields(org, file, SEALED_FIELDS.file)),
+      })),
+    }));
   }
 
   private markRead(reportId: string, fromReporter: boolean) {
@@ -228,15 +238,16 @@ export class WhistleblowConversationService {
     try {
       for (const file of cleaned) {
         // The storage only ever learns a neutral name.
-        const { key } = await this.storage.uploadFile(file.data, `anexo.${file.ext}`, 'application/octet-stream', 'whistleblow');
-        stored.push({ name: file.name, storageKey: key, size: file.data.length });
+        const sealed = sealFile(report.organizationId, file.data);
+        const { key } = await this.storage.uploadFile(sealed, `anexo.${file.ext}`, 'application/octet-stream', 'whistleblow');
+        stored.push({ name: seal(report.organizationId, file.name), storageKey: key, size: file.data.length });
       }
-      const message = { fromReporter: !authorId, authorId, body, files: { create: stored } };
+      const message = { fromReporter: !authorId, authorId, body: seal(report.organizationId, body), files: { create: stored } };
       if (threadId) {
         await this.prisma.whistleblowMessage.create({ data: { ...message, threadId } });
       } else {
         await this.prisma.whistleblowThread.create({
-          data: { reportId: report.id, subject: subject!, messages: { create: message } },
+          data: { reportId: report.id, subject: seal(report.organizationId, subject!), messages: { create: message } },
         });
       }
     } catch (e) {
@@ -262,16 +273,17 @@ export class WhistleblowConversationService {
     }
   }
 
-  private async file(reportId: string, fileId: unknown) {
+  private async file(report: Case, fileId: unknown) {
     const file = typeof fileId === 'string' && fileId
       ? await this.prisma.whistleblowFile.findFirst({
-          where: { id: fileId, message: { thread: { reportId } } },
+          where: { id: fileId, message: { thread: { reportId: report.id } } },
           select: { name: true, storageKey: true },
         })
       : null;
     const data = file ? await this.storage.readFile(file.storageKey) : null;
     if (!file || !data) throw new NotFoundException('Ficheiro não encontrado.');
-    return { name: file.name, data };
+    const org = report.organizationId;
+    return { name: openFields(org, file, SEALED_FIELDS.file).name, data: openFile(org, data) };
   }
 
   /** Never throws: the message is stored. */

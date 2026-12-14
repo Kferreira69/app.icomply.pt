@@ -5,6 +5,7 @@ import { WhistleblowChannelService } from './whistleblow-channel.service';
 import { WhistleblowAlertsService } from './whistleblow-alerts.service';
 import { WhistleblowConversationService } from './whistleblow-conversation.service';
 import { WhistleblowRemindersService } from './whistleblow-reminders.service';
+import { WhistleblowSealingService } from './whistleblow-sealing.service';
 
 @Module({
   controllers: [WhistleblowController],
@@ -14,6 +15,7 @@ import { WhistleblowRemindersService } from './whistleblow-reminders.service';
     WhistleblowAlertsService,
     WhistleblowConversationService,
     WhistleblowRemindersService,
+    WhistleblowSealingService,
   ],
   exports: [WhistleblowService],
 })

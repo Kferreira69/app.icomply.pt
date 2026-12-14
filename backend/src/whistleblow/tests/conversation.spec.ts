@@ -6,6 +6,7 @@ import { cleanFile } from '../file-cleaning';
 import { WhistleblowChannelService } from '../whistleblow-channel.service';
 import { CONVERSATION_LIMITS, WhistleblowConversationService } from '../whistleblow-conversation.service';
 import { REMINDERS, WhistleblowRemindersService, reminderDue } from '../whistleblow-reminders.service';
+import { open } from '../channel-vault';
 
 const ORG = 'org-1';
 const DAY = 86_400_000;
@@ -317,11 +318,14 @@ describe('the conversation', () => {
       upload('Contrato de Maria Silva.pdf'),
       upload('foto da Maria.jpg', jpeg),
     ]);
-    expect(t.db.files.map((f) => f.name)).toEqual(['anexo-1.pdf', 'anexo-2.jpg']);
+    expect(t.db.files.map((f) => open(ORG, f.name))).toEqual(['anexo-1.pdf', 'anexo-2.jpg']);
+    // Neither the names nor the contents are stored as they are.
+    expect(JSON.stringify([t.db.files, t.db.messages, t.db.threads])).not.toMatch(/anexo-|Provas/);
+    expect([...t.db.stored.values()][0].data.subarray(0, 4).toString()).toBe('WBX1');
     expect(t.storage.uploadFile.mock.calls.map((c: any[]) => [c[1], c[3]])).toEqual([
       ['anexo.pdf', 'whistleblow'], ['anexo.jpg', 'whistleblow'],
     ]);
-    expect([...t.db.stored.values()][1].data.toString('latin1')).not.toContain('GPS');
+    expect((await t.conversation.reporterFile('code-r1', t.db.files[1].id)).data.toString('latin1')).not.toContain('GPS');
     expect(JSON.stringify(answer)).not.toMatch(/storageKey|whistleblow\/|Maria/);
   });
 
@@ -330,7 +334,7 @@ describe('the conversation', () => {
     t.addReport('r1', { assignedToId: 'handler' });
     await t.conversation.reporterPost('code-r1', { subject: 's' }, [upload('Ata de março.pdf')]);
     await t.conversation.teamPost(ORG, 'r1', 'handler', { subject: 'r' }, [upload('Resposta.pdf')]);
-    expect(t.db.files.map((f) => f.name)).toEqual(['Ata de março.pdf', 'Resposta.pdf']);
+    expect(t.db.files.map((f) => open(ORG, f.name))).toEqual(['Ata de março.pdf', 'Resposta.pdf']);
   });
 
   it('gives a file only to its own case and to who may read it, and records the download', async () => {

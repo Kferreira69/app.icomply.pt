@@ -17,6 +17,7 @@ import {
   leads,
 } from './channel-policy';
 import { WhistleblowAlertsService } from './whistleblow-alerts.service';
+import { open, seal } from './channel-vault';
 
 export interface Actor {
   id: string;
@@ -39,11 +40,12 @@ type FactsRow = {
   persons: Array<{ name: string | null }>;
 };
 
-const toFacts = (row: FactsRow): CaseFacts => ({
+// The names are needed to keep who is reported away from the case.
+const toFacts = (organizationId: string, row: FactsRow): CaseFacts => ({
   assignedToId: row.assignedToId,
   support: row.members.filter((m) => m.kind === 'SUPPORT').map((m) => m.userId),
   excluded: row.members.filter((m) => m.kind === 'EXCLUDED').map((m) => m.userId),
-  accused: row.persons.map((p) => p.name ?? '').filter(Boolean),
+  accused: row.persons.map((p) => open(organizationId, p.name) ?? '').filter(Boolean),
 });
 
 const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`.trim();
@@ -100,7 +102,7 @@ export class WhistleblowChannelService {
     if (!channel) return { channel, ids: null };
     if (!channel.team.some((m) => m.id === userId)) return { channel, ids: [] };
     const rows = await this.prisma.whistleblowReport.findMany({ where: { organizationId }, select: FACTS });
-    return { channel, ids: rows.filter((r) => canOpen(channel, userId, toFacts(r))).map((r) => r.id) };
+    return { channel, ids: rows.filter((r) => canOpen(channel, userId, toFacts(organizationId, r))).map((r) => r.id) };
   }
 
   /** The case, for who may open it. For anyone else it does not exist. */
@@ -112,7 +114,7 @@ export class WhistleblowChannelService {
     });
     if (!row || (await this.numbersOnly(userId))) throw new NotFoundException(NOT_FOUND);
     if (!channel) return { channel, row, facts: null, lead: false };
-    const facts = toFacts(row);
+    const facts = toFacts(organizationId, row);
     if (!canOpen(channel, userId, facts)) throw new NotFoundException(NOT_FOUND);
     return { channel, row, facts, lead: leads(channel, userId, facts) };
   }
@@ -267,7 +269,7 @@ export class WhistleblowChannelService {
         data: {
           reportId,
           event: WhistleblowTimelineEvent.ASSIGNED,
-          description: handlerId ? 'Equipa do caso definida.' : 'Atribuição removida.',
+          description: seal(organizationId, handlerId ? 'Equipa do caso definida.' : 'Atribuição removida.'),
           actorId: userId,
           actorRole: 'MANAGER',
         },
@@ -309,7 +311,7 @@ export class WhistleblowChannelService {
     await this.prisma.$transaction([
       this.prisma.whistleblowCaseMember.deleteMany({ where: { reportId, userId: target } }),
       this.prisma.whistleblowCaseMember.create({
-        data: { reportId, userId: target, kind: 'EXCLUDED', reason, createdById: userId },
+        data: { reportId, userId: target, kind: 'EXCLUDED', reason: seal(organizationId, reason), createdById: userId },
       }),
       this.prisma.whistleblowReport.update({
         where: { id: reportId },
@@ -320,7 +322,7 @@ export class WhistleblowChannelService {
         data: {
           reportId,
           event: WhistleblowTimelineEvent.ASSIGNED,
-          description: 'Uma pessoa foi afastada deste caso.',
+          description: seal(organizationId, 'Uma pessoa foi afastada deste caso.'),
           actorId: userId,
           actorRole: 'MANAGER',
         },
@@ -359,7 +361,7 @@ export class WhistleblowChannelService {
 
       const row = await this.prisma.whistleblowReport.findFirst({ where: { id: reportId, organizationId }, select: FACTS });
       if (!row) return;
-      const facts = toFacts(row);
+      const facts = toFacts(organizationId, row);
       // The handlers hear of it too: reference and date only, whether or not they can open it yet.
       await this.alerts.send(
         organizationId,
@@ -377,7 +379,7 @@ export class WhistleblowChannelService {
     const channel = await this.load(organizationId);
     const row = await this.prisma.whistleblowReport.findFirst({ where: { id: reportId, organizationId }, select: FACTS });
     if (!channel || !row) return;
-    const facts = toFacts(row);
+    const facts = toFacts(organizationId, row);
     if (channel.team.some((m) => leads(channel, m.id, facts))) return;
     await this.alerts.send(organizationId, await this.administrators(organizationId), {
       title: 'Uma denúncia está sem quem a possa tratar',
@@ -414,7 +416,7 @@ export class WhistleblowChannelService {
       ? await this.prisma.whistleblowReport.findFirst({ where: { id: reportId, organizationId }, select: FACTS })
       : null;
     if (!channel || !row) return this.administrators(organizationId);
-    const facts = toFacts(row);
+    const facts = toFacts(organizationId, row);
     const handler = channel.team.find((m) => m.id === facts.assignedToId && canOpen(channel, m.id, facts));
     if (handler && handlerFirst) return [handler];
     const people = channel.team.filter((m) => m === handler || leads(channel, m.id, facts));
@@ -425,7 +427,8 @@ export class WhistleblowChannelService {
 
   async record(organizationId: string, reportId: string | null, actorId: string, action: string, details?: object) {
     await this.prisma.whistleblowAuditEntry.create({
-      data: { organizationId, reportId, actorId, action, details: details as any },
+      // Details can quote what was written about a case.
+      data: { organizationId, reportId, actorId, action, details: details && { sealed: seal(organizationId, JSON.stringify(details)) } },
     });
   }
 
@@ -458,8 +461,12 @@ export class WhistleblowChannelService {
       action: e.action,
       createdAt: e.createdAt,
       actor: names.get(e.actorId) ?? null,
-      reason: (e.details as any)?.reason ?? null,
+      reason: this.details(organizationId, e.details)?.reason ?? null,
     }));
+  }
+
+  private details(organizationId: string, stored: any): any {
+    return stored?.sealed ? JSON.parse(open(organizationId, stored.sealed as string)) : stored;
   }
 
   private ids(value: unknown, max: number, label: string): string[] {

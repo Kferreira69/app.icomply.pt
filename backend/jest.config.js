@@ -1,3 +1,6 @@
+// A key for the tests only: the channel stores nothing without one.
+process.env.APP_ENCRYPTION_KEY ||= Buffer.alloc(32, 7).toString('base64');
+
 /** @type {import('jest').Config} */
 module.exports = {
   moduleFileExtensions: ['js', 'json', 'ts'],

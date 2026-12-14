@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { WhistleblowService } from '../whistleblow.service';
 import { WhistleblowChannelService } from '../whistleblow-channel.service';
+import { open } from '../channel-vault';
 
 const ORG = 'org-1';
 
@@ -71,7 +72,11 @@ describe('WhistleblowService', () => {
         status: 'CONCLUDED', organizationId: 'org-2', referenceCode: 'DEN-0000', secureToken: 'mine', assignedToId: 'u9',
       }));
       const data = prisma.whistleblowReport.create.mock.calls[0][0].data;
-      expect(data).toMatchObject({ organizationId: ORG, isAnonymous: false, reporterName: 'Ana', reporterEmail: 'a@x.pt' });
+      expect(data).toMatchObject({ organizationId: ORG, isAnonymous: false });
+      expect([open(ORG, data.reporterName), open(ORG, data.reporterEmail)]).toEqual(['Ana', 'a@x.pt']);
+      // Stored encrypted, and the reporter's code only as a hash.
+      expect(JSON.stringify(data)).not.toMatch(/"Ana"|a@x\.pt/);
+      expect(data.secureToken).toMatch(/^sha256:[0-9a-f]{64}$/);
       expect(data.referenceCode).toMatch(/^DEN-\d{4}-[2-9A-HJ-NP-Z]{6}$/);
       expect(data.secureToken).not.toBe('mine');
       for (const k of ['status', 'assignedToId']) expect(data).not.toHaveProperty(k);
@@ -89,9 +94,11 @@ describe('WhistleblowService', () => {
       const { service, prisma } = make();
       await service.submitReport(ORG, report({ persons: [{ role: 'ACCUSED', name: ' Rui ', reportId: 'other', id: 'x' }] }));
       // persons and the first timeline entry are written together with the report (one atomic write)
-      expect(prisma.whistleblowReport.create.mock.calls[0][0].data.persons).toEqual({
-        createMany: { data: [{ role: 'ACCUSED', name: 'Rui', jobTitle: null, department: null, notes: null }] },
-      });
+      const persons = prisma.whistleblowReport.create.mock.calls[0][0].data.persons.createMany.data;
+      expect(persons.map((p: any) => ({ ...p, name: open(ORG, p.name) }))).toEqual([
+        { role: 'ACCUSED', name: 'Rui', jobTitle: null, department: null, notes: null },
+      ]);
+      expect(persons[0].name).not.toContain('Rui');
       expect(prisma.whistleblowReport.create.mock.calls[0][0].data.timeline.create).toMatchObject({ event: 'SUBMITTED', actorRole: 'REPORTER' });
       expect(prisma.whistleblowPerson.createMany).not.toHaveBeenCalled();
       await expect(service.submitReport(ORG, report({ persons: [{ role: 'BOSS' }] }))).rejects.toBeInstanceOf(BadRequestException);
@@ -138,7 +145,7 @@ describe('WhistleblowService', () => {
       expect(await service.getStatusByToken('tok')).toMatchObject({ conclusionSummary: null, conclusionType: null });
       expect(Object.keys(prisma.whistleblowReport.findUnique.mock.calls[0][0].select).sort()).toEqual([
         'acknowledgedAt', 'ackDeadline', 'category', 'concludedAt', 'conclusionSummary', 'conclusionType',
-        'createdAt', 'referenceCode', 'resolutionDeadline', 'status', 'subject',
+        'createdAt', 'organizationId', 'referenceCode', 'resolutionDeadline', 'status', 'subject',
       ].sort());
     });
 
@@ -166,7 +173,8 @@ describe('WhistleblowService', () => {
         organizationId: 'org-2', secureToken: 'x', referenceCode: 'x', reporterName: 'leak', ackDeadline: '2000-01-01', isAnonymous: false,
       }, 'u1');
       const data = prisma.whistleblowReport.update.mock.calls[0][0].data;
-      expect(data).toMatchObject({ status: 'CONCLUDED', conclusionSummary: 'feito', conclusionType: 'SUBSTANTIATED' });
+      expect(data).toMatchObject({ status: 'CONCLUDED', conclusionType: 'SUBSTANTIATED' });
+      expect(open(ORG, data.conclusionSummary)).toBe('feito');
       expect(data.concludedAt).toBeInstanceOf(Date);
       for (const k of ['organizationId', 'secureToken', 'referenceCode', 'reporterName', 'ackDeadline', 'isAnonymous']) expect(data).not.toHaveProperty(k);
       // the trace is part of the same write as the change
@@ -194,7 +202,9 @@ describe('WhistleblowService', () => {
       expect(prisma.whistleblowTimeline.create).not.toHaveBeenCalled();
       const ok = make();
       await ok.service.addNote(ORG, 'r1', ' nota ', 'u1');
-      expect(ok.prisma.whistleblowTimeline.create.mock.calls[0][0].data).toMatchObject({ reportId: 'r1', description: 'nota', event: 'NOTE_ADDED' });
+      const note = ok.prisma.whistleblowTimeline.create.mock.calls[0][0].data;
+      expect(note).toMatchObject({ reportId: 'r1', event: 'NOTE_ADDED' });
+      expect(open(ORG, note.description)).toBe('nota');
     });
   });
 
