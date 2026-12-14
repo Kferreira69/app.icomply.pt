@@ -226,6 +226,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/reports/:id/messages
   @Get('reports/:id/messages')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async messages(@Request() req: any, @Param('id') id: string) {
@@ -234,6 +235,7 @@ export class WhistleblowController {
 
   // POST /whistleblow/reports/:id/messages (multipart: threadId | subject, body, files)
   @Post('reports/:id/messages')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 2)
   @UseInterceptors(messageUpload())
@@ -248,6 +250,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/reports/:id/files/:fileId
   @Get('reports/:id/files/:fileId')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async downloadFile(

@@ -3,7 +3,7 @@
 // Who handles the channel, who has each case and who opened it.
 import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, type UseMutationResult, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslations, useLocale } from 'next-intl';
 import { AlertTriangle, ShieldCheck, UserCheck } from 'lucide-react';
 import { intlLocale } from '@/i18n/format';
@@ -69,6 +69,12 @@ export function ChannelNotice({ channel, onDesignate }: { channel?: ChannelInfo;
 
 export function ChannelTeamTab({ channel }: { channel: ChannelInfo }) {
   const t = useTranslations('denuncias.channel');
+  const qc = useQueryClient();
+  // Kept here, not in the form: the form starts again when the saved team changes, and the answer must stay.
+  const save = useMutation({
+    mutationFn: (team: TeamChoice) => whistleblowApi.saveChannel(team),
+    onSuccess: () => refresh(qc),
+  });
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -96,30 +102,27 @@ export function ChannelTeamTab({ channel }: { channel: ChannelInfo }) {
         <DesignationForm
           key={[channel.officer?.id, channel.deputy?.id, ...channel.handlers.map(h => h.id)].join()}
           channel={channel}
+          save={save}
         />
       )}
     </div>
   );
 }
 
-function DesignationForm({ channel }: { channel: ChannelInfo }) {
+type TeamChoice = Parameters<typeof whistleblowApi.saveChannel>[0];
+
+function DesignationForm({ channel, save }: { channel: ChannelInfo; save: UseMutationResult<unknown, unknown, TeamChoice> }) {
   const t = useTranslations('denuncias.channel');
-  const qc = useQueryClient();
   // The form starts with who can be designated today: the candidates.
   const kept = (id?: string) => (channel.candidates.some(c => c.id === id) ? id! : '');
   const [officerId, setOfficerId] = useState(kept(channel.officer?.id));
   const [deputyId, setDeputyId] = useState(kept(channel.deputy?.id));
   const [handlerIds, setHandlerIds] = useState<string[]>(channel.handlers.map(h => kept(h.id)).filter(Boolean));
 
-  const save = useMutation({
-    mutationFn: () => whistleblowApi.saveChannel({ officerId, deputyId: deputyId || null, handlerIds }),
-    onSuccess: () => refresh(qc),
-  });
-
   const submit = () => {
     // The first designation is what restricts the cases, and there is no way back from the screen.
     if (!channel.restricted && !window.confirm(t('confirmFirst'))) return;
-    save.mutate();
+    save.mutate({ officerId, deputyId: deputyId || null, handlerIds });
   };
 
   const options = (exclude: string) =>
