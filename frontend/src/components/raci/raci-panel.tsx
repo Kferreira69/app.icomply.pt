@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { raciApi, type RaciRole, type RaciEntityType } from '@/lib/api';
@@ -36,12 +36,43 @@ function UserAvatar({ user, size = 'sm' }: { user: UserOption; size?: 'sm' | 'xs
   );
 }
 
+/** Espaço que o menu de adicionar precisa; abaixo disto, abre para cima (ou encolhe e passa a deslizar). */
+const MENU_HEIGHT = 380;
+const MENU_MARGIN = 12;
+type MenuPlace = { right: number; top?: number; bottom?: number; maxHeight: number };
+
 function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: RaciRole) => void; excludeIds: string[] }) {
   const t = useTranslations('raci');
   const tc = useTranslations('common');
   const [open, setOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserOption | null>(null);
   const [selectedRole, setSelectedRole] = useState<RaciRole>('R');
+  const [place, setPlace] = useState<MenuPlace | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // O menu é posicionado em relação ao ecrã (não ao quadro onde está): dentro de um
+  // modal com deslize ficava por baixo da zona visível e os papéis apareciam cortados.
+  const openMenu = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return setOpen(true);
+    const below = window.innerHeight - rect.bottom - MENU_MARGIN;
+    const above = rect.top - MENU_MARGIN;
+    const right = Math.max(MENU_MARGIN, window.innerWidth - rect.right);
+    setPlace(below >= MENU_HEIGHT || below >= above
+      ? { right, top: rect.bottom + 4, maxHeight: Math.max(below, 200) }
+      : { right, bottom: window.innerHeight - rect.top + 4, maxHeight: Math.max(above, 200) });
+    setOpen(true);
+  };
+
+  // Em posição fixa o menu não acompanha o deslize do quadro: fecha-o.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!menuRef.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => { window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close); };
+  }, [open]);
 
   const { data } = useQuery({
     queryKey: ['raci-people'],
@@ -62,7 +93,8 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen(o => !o)}
+        ref={buttonRef}
+        onClick={() => (open ? setOpen(false) : openMenu())}
         className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 font-medium px-2 py-1 rounded-lg hover:bg-primary/5 transition-colors"
       >
         <Plus className="w-3.5 h-3.5" /> {tc('add')}
@@ -71,19 +103,23 @@ function AddUserDropdown({ onAdd, excludeIds }: { onAdd: (userId: string, role: 
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-1 w-72 bg-white border border-gray-200 rounded-xl shadow-xl z-20 p-3 space-y-3">
+          <div
+            ref={menuRef}
+            style={place ? { right: place.right, top: place.top, bottom: place.bottom, maxHeight: place.maxHeight } : undefined}
+            className="fixed w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl z-20 p-3 space-y-3">
             <p className="text-xs font-semibold text-gray-600">{t('assignRole')}</p>
 
             {/* Role selector */}
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-2 gap-1">
               {(Object.keys(ROLE_META) as RaciRole[]).map(role => (
                 <button key={role} onClick={() => setSelectedRole(role)}
-                  className={cn('py-1.5 rounded-lg text-xs font-bold transition-colors',
+                  aria-pressed={selectedRole === role}
+                  className={cn('py-1.5 px-2 rounded-lg text-xs font-bold transition-colors text-left',
                     selectedRole === role
                       ? `${ROLE_META[role].bg} ${ROLE_META[role].color}`
                       : 'bg-gray-100 text-gray-500 hover:bg-gray-200',
                   )}>
-                  {role} — {ROLE_META[role].full.slice(0, 6)}
+                  {role} — {ROLE_META[role].full}
                 </button>
               ))}
             </div>

@@ -2,6 +2,20 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.70': {
+    title: "Management body, NIS2 deadlines, reports by module and fixes",
+    items: [[
+      "Management body meetings and decisions are now stored on the platform and visible to colleagues with access. Those kept only in your browser can be imported on that screen.",
+    ], [
+      "NIS2: organisations in Portugal now have the notification deadlines of Decree-Law 125/2025, including the end of impact notification and the final report in working days.",
+      "Each report follows the modules and plan of the organisation: the screen explains what is not available and reports already generated are kept.",
+      "In DORA, users with write access can correct the detection date of a recorded incident, and the change is logged.",
+    ], [
+      "In GDPR, the 72-hour alert for a data breach only disappears once the notification date is filled in.",
+      "In Approvals, voting now updates the lists and counters straight away, and in Policies read-only users no longer see editing actions.",
+      "Screen fixes in ITSM, RACI, CAPA, GDPR, Compliance Monitoring and the Control Library.",
+    ]],
+  },
   '2026.12.69': {
     title: "Data subject requests, Whistleblowing channel, Trust Center and plan access",
     items: [[

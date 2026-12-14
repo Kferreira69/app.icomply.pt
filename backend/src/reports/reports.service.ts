@@ -10,14 +10,17 @@ import { PermissionsService } from '../permissions/permissions.service';
 import { LANGS, Lang, requestedLanguage } from '../common/i18n/language';
 import { ReportFormat, ReportType } from '../generated/prisma/client';
 import { boolStrict, oneOf, required, text } from '../common/utils/input';
-import { ADDON_KINDS, ALL_KINDS, IGNORED_FILTERS, KIND_MODULE, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
+import { ADDON_KINDS, ALL_KINDS, IGNORED_FILTERS, REPORT_TITLE, ReportDoc, ReportKind } from './report-model';
+import { AREA_FEATURE, AREA_PT, comesWithAddon, keptAreas, partsOf, SUMMARY_AREAS } from './report-access';
+import { EntitlementsService } from '../licensing/entitlements.service';
+import { refuses } from '../licensing/entitlements';
 import { loadDataset, ReportFilters } from './report-data';
 import { register, translator } from './report-i18n';
 import { context } from './report-context';
 import { buildReport, isBasicKind, overview } from './report-builders';
 import { buildAuditReport, consolidatedAudits, History, loadAudit } from './report-audit';
 import { frameworkStatus, policyStatus, vendorRisk } from './report-governance';
-import { gdprStatus, INCIDENT_PARTS, incidentReport } from './report-privacy-incidents';
+import { gdprStatus, incidentReport } from './report-privacy-incidents';
 import { scheduledReportEmail } from './report-email';
 import { AdvancedReportingService } from './advanced/advanced.service';
 import { ANY_CONFIG_MODULE, configModules, INDICATOR_KEYS, ReportConfig } from './advanced/advanced-rules';
@@ -46,6 +49,12 @@ const FILE: Record<string, { mime: string; ext: string }> = {
 
 type ReportParameters = ReportFilters & { auditId?: string; definitionId?: string; language?: Lang };
 /** What is stored with a report: what was asked, who may see it, and what the page shows about it. */
+/** Why a report cannot be written for someone: their profile or the plan of the organisation. */
+export interface Refusal { reason: 'profile' | 'plan'; areas: string[] }
+
+const NO_MODULE = 'Não tem acesso a um dos módulos deste relatório.';
+const NOT_IN_PLAN = 'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.';
+
 type StoredParameters = ReportParameters & { content?: ReportKind; modules?: string[]; labels?: unknown; error?: string };
 
 export interface ScheduleRun {
@@ -75,6 +84,7 @@ export class ReportsService {
     private complianceMetrics: ComplianceMetricsService,
     private advanced: AdvancedReportingService,
     private permissions: PermissionsService,
+    private entitlements: EntitlementsService,
   ) {}
 
   private get frontendUrl(): string {
@@ -93,22 +103,42 @@ export class ReportsService {
   }
 
   private async assertModules(userId: string | undefined, modules: string[]) {
-    if (!this.allowed(await this.levels(userId), modules)) {
-      throw new ForbiddenException('Não tem acesso a um dos módulos deste relatório.');
+    if (!this.allowed(await this.levels(userId), modules)) throw new ForbiddenException(NO_MODULE);
+  }
+
+  /** The areas the plan of the organisation does not open, while the plan rule is refusing. */
+  private async closedByPlan(organizationId: string, areas: string[]): Promise<string[]> {
+    if (!refuses(this.entitlements.mode(), 'POST')) return [];
+    const closed = await Promise.all(areas.map(async (area) => {
+      const feature = AREA_FEATURE[area];
+      return feature && !(await this.entitlements.decide(organizationId, [feature])).allowed ? area : null;
+    }));
+    return closed.filter((area): area is string => !!area);
+  }
+
+  /**
+   * What a person gets of a report: the areas that go into it, the ones left out and, when it cannot be written for
+   * them at all, why. Without a person only the plan of the organisation counts.
+   */
+  private async access(organizationId: string, levels: Record<string, number> | null, content: ReportKind, saved?: string[]) {
+    const { required, optional } = partsOf(content, saved);
+    const closed = comesWithAddon(content) ? [] : await this.closedByPlan(organizationId, [...required, ...optional]);
+    const may = (area: string) => this.allowed(levels, [area]);
+    const included = optional.filter((a) => may(a) && !closed.includes(a));
+
+    const noPlan = required.filter((a) => closed.includes(a));
+    const noProfile = required.filter((a) => !may(a));
+    let refused: Refusal | undefined;
+    if (noPlan.length) refused = { reason: 'plan', areas: noPlan };
+    else if (noProfile.length) refused = { reason: 'profile', areas: noProfile };
+    else if (!required.length && optional.length && !included.length) {
+      refused = { reason: optional.every((a) => closed.includes(a)) ? 'plan' : 'profile', areas: optional };
     }
+    return { modules: [...required, ...included], omitted: optional.filter((a) => !included.includes(a)), refused };
   }
 
-  /** The modules a stored report or schedule shows, besides Reports. */
-  private modulesOfType(type: string): string[] {
-    if (type === 'INCIDENT_REPORT') return [...INCIDENT_PARTS];
-    const own = KIND_MODULE[type as ReportKind];
-    return own ? [own] : [];
-  }
-
-  /** Whether a person may ask for this kind: the incident report only needs one of its registers. */
-  private mayAsk(levels: Record<string, number> | null, type: string) {
-    if (type === 'INCIDENT_REPORT') return INCIDENT_PARTS.some((m) => this.allowed(levels, [m]));
-    return this.allowed(levels, this.modulesOfType(type));
+  private assertOpen(refused?: Refusal) {
+    if (refused) throw new ForbiddenException(refused.reason === 'plan' ? NOT_IN_PLAN : NO_MODULE);
   }
 
   // ── Generation ────────────────────────────────────────────────
@@ -123,31 +153,24 @@ export class ReportsService {
     return (await this.advanced.hasAddon(organizationId)) ? type : 'COMPLIANCE_SUMMARY';
   }
 
-  /** Content, modules needed and name of a report of this type, before anything is written. */
+  /** Content, areas and name of a report of this type, before anything is written. */
   private async plan(organizationId: string, type: ReportKind, params: ReportParameters, userId?: string) {
     const tr = translator(params.language);
     const content = await this.contentOf(organizationId, type, params);
-    let modules = this.modulesOfType(content);
     let title = tr(REPORT_TITLE[content]);
+    let saved: string[] | undefined;
 
-    if (content === 'AUDIT_REPORT') {
-      modules = ['audits'];
-      if (!params.auditId) title = tr('Relatório Consolidado de Auditorias');
-    }
+    if (content === 'AUDIT_REPORT' && !params.auditId) title = tr('Relatório Consolidado de Auditorias');
     if (content === 'CUSTOM_REPORT') {
       if (!params.definitionId) throw new BadRequestException('Escolha o relatório guardado');
       await this.advanced.assertAddon(organizationId);
       const definition = await this.advanced.find(organizationId, params.definitionId);
-      modules = configModules(definition.config as unknown as ReportConfig);
+      saved = configModules(definition.config as unknown as ReportConfig);
       title = definition.name;
     }
-    if (content === 'INCIDENT_REPORT') {
-      const levels = await this.levels(userId);
-      const readable = modules.filter((m) => this.allowed(levels, [m]));
-      // with none, all stay and the check below refuses
-      if (readable.length) modules = readable;
-    }
-    return { content, modules, title };
+    const { modules, omitted, refused } = await this.access(organizationId, await this.levels(userId), content, saved);
+    this.assertOpen(refused);
+    return { content, modules, omitted, title };
   }
 
   async generate(
@@ -176,8 +199,7 @@ export class ReportsService {
     const params: ReportParameters = (await this.cleanParameters(organizationId, parameters)) ?? {};
     params.language ??= requestedLanguage(acceptLanguage) ?? 'pt';
 
-    const { content, modules, title } = await this.plan(organizationId, kind, params, userId);
-    await this.assertModules(userId, modules);
+    const { content, modules, omitted, title } = await this.plan(organizationId, kind, params, userId);
 
     const ignored = content === 'AUDIT_REPORT' && params.auditId
       ? (['projectId', 'frameworkId', 'from', 'to'] as const)
@@ -197,7 +219,7 @@ export class ReportsService {
         projectId: params.projectId || null,
       },
     });
-    return { report, organization: org?.name ?? translator(params.language)('Organização'), params, content, modules, dropped: dropped.length > 0 };
+    return { report, organization: org?.name ?? translator(params.language)('Organização'), params, content, modules, omitted, dropped: dropped.length > 0 };
   }
 
   private async buildDocument(organizationId: string, organization: string, content: ReportKind, params: ReportParameters, modules: string[]): Promise<ReportDoc> {
@@ -205,7 +227,7 @@ export class ReportsService {
     const tr = translator(lang);
     const ctx = () => context(this.prisma, organizationId, params, tr);
 
-    if (isBasicKind(content)) return buildReport(content, await this.dataset(organizationId, params), lang);
+    if (isBasicKind(content)) return buildReport(content, await this.dataset(organizationId, params), lang, modules);
     switch (content) {
       case 'FRAMEWORK_STATUS': return frameworkStatus(await ctx());
       case 'VENDOR_RISK': return vendorRisk(await ctx());
@@ -258,11 +280,17 @@ export class ReportsService {
   }
 
   private async processReport(created: Awaited<ReturnType<ReportsService['createReport']>>) {
-    const { report, organization, params, content, modules, dropped } = created;
+    const { report, organization, params, content, modules, omitted, dropped } = created;
     const stored: StoredParameters = { ...params, content, modules };
     try {
       const doc = await this.buildDocument(report.organizationId, organization, content, params, modules);
       if (dropped) doc.notes.push(translator(params.language)('Os filtros que não se aplicam a este relatório foram ignorados.'));
+      // the incident report says by itself which registers it covers
+      const left = omitted.filter((area) => SUMMARY_AREAS.includes(area));
+      if (left.length) {
+        const tr = translator(params.language);
+        doc.notes.push(tr('Este relatório não inclui, por falta de acesso: {areas}.', { areas: left.map((a) => tr(AREA_PT[a])).join(', ') }));
+      }
       const buffer = report.format === 'JSON'
         ? Buffer.from(JSON.stringify(doc, null, 2))
         : report.format === 'EXCEL' ? await reportWorkbook(doc) : await reportPdf(doc);
@@ -302,7 +330,8 @@ export class ReportsService {
   }
 
   private reportModules(report: { type: string; parameters: unknown }): string[] {
-    return (report.parameters as StoredParameters | null)?.modules ?? this.modulesOfType(report.type);
+    const parameters = report.parameters as StoredParameters | null;
+    return parameters?.modules?.length ? parameters.modules : keptAreas(report.type, parameters);
   }
 
   /** A report of this organisation that this person may read. */
@@ -388,10 +417,28 @@ export class ReportsService {
       this.levels(userId),
       this.advanced.hasAddon(organizationId),
     ]);
-    // The kinds of report this person may ask for.
-    const kinds = ALL_KINDS.filter((k) => k !== 'CUSTOM_REPORT' && this.mayAsk(levels, k));
-    const consolidated = addon && this.allowed(levels, ['audits']);
-    return { projects, frameworks, emailConfigured: this.mail.getMode() !== 'stub', addon, kinds, consolidated };
+    // The kinds of report this person may ask for, why not the others, and what some of them leave out.
+    const kinds: ReportKind[] = [];
+    const unavailable: Partial<Record<ReportKind, Refusal>> = {};
+    const partial: Partial<Record<ReportKind, string[]>> = {};
+    const schedulable: ReportKind[] = [];
+    for (const kind of ALL_KINDS) {
+      if (kind === 'CUSTOM_REPORT') continue;
+      const content = !addon && (ADDON_KINDS as readonly string[]).includes(kind) ? 'COMPLIANCE_SUMMARY' : kind;
+      const { omitted, refused } = await this.access(organizationId, levels, content);
+      if (refused) unavailable[kind] = refused;
+      else {
+        kinds.push(kind);
+        if (omitted.length) partial[kind] = omitted;
+      }
+      // a schedule writes the whole report, so it is only offered to who may see all of it
+      const whole = await this.access(organizationId, null, content);
+      if (!whole.refused && this.allowed(levels, whole.modules)) schedulable.push(kind);
+    }
+    const consolidated = addon && !unavailable.AUDIT_REPORT;
+    // whether the history may be hiding reports from this person
+    const limited = !this.allowed(levels, Object.keys(AREA_FEATURE));
+    return { projects, frameworks, emailConfigured: this.mail.getMode() !== 'stub', addon, kinds, unavailable, partial, schedulable, limited, consolidated };
   }
 
   // Only the filters, the language and, for some types, the audit or saved report are read; every reference
@@ -457,10 +504,17 @@ export class ReportsService {
 
   // ── Scheduled Reports ─────────────────────────────────────────
 
+  /** What the file of a schedule shows: all of it is asked of who sees or changes the schedule. */
   private async scheduleModules(organizationId: string, schedule: { type: string; definitionId?: string | null }): Promise<string[]> {
-    if (!schedule.definitionId) return this.modulesOfType(schedule.type);
+    if (!schedule.definitionId) return (await this.scheduleAccess(organizationId, schedule.type)).modules;
     const definition = await this.prisma.reportDefinition.findFirst({ where: { id: schedule.definitionId, organizationId } });
     return definition ? configModules(definition.config as unknown as ReportConfig) : ANY_CONFIG_MODULE;
+  }
+
+  /** What the daily job writes for a type, which it does without a person. */
+  private async scheduleAccess(organizationId: string, type: string) {
+    const content = await this.contentOf(organizationId, type as ReportKind, {});
+    return this.access(organizationId, null, content);
   }
 
   async listSchedules(organizationId: string, userId?: string) {
@@ -525,6 +579,7 @@ export class ReportsService {
     const data = await this.scheduleChanges(organizationId, dto, true);
     if (data.type === 'CUSTOM_REPORT' && !data.definitionId) throw new BadRequestException('Escolha o relatório guardado');
     await this.assertModules(userId, await this.scheduleModules(organizationId, data));
+    if (!data.definitionId) this.assertOpen((await this.scheduleAccess(organizationId, data.type)).refused);
     const language = data.parameters?.language ?? requestedLanguage(acceptLanguage) ?? 'pt';
     return this.prisma.reportSchedule.create({
       data: {
@@ -553,6 +608,8 @@ export class ReportsService {
     const next = { type: data.type ?? schedule.type, definitionId: data.definitionId === undefined ? schedule.definitionId : data.definitionId };
     if (next.type === 'CUSTOM_REPORT' && !next.definitionId) throw new BadRequestException('Escolha o relatório guardado');
     await this.assertModules(userId, await this.scheduleModules(organizationId, next));
+    // switching a schedule off stays possible whatever the plan
+    if (!next.definitionId && (data.type || data.isActive === true)) this.assertOpen((await this.scheduleAccess(organizationId, next.type)).refused);
     // A schedule whose saved report was deleted cannot be switched on again: it would have nothing to send.
     if (data.isActive === true && next.definitionId) await this.advanced.find(organizationId, next.definitionId);
     // A change of filters keeps the language, and the other way round.
@@ -579,6 +636,7 @@ export class ReportsService {
   async runScheduleNow(id: string, organizationId: string, userId?: string): Promise<ScheduleRun> {
     const schedule = await this.ownSchedule(id, organizationId, userId);
     if (schedule.definitionId) await this.advanced.assertAddon(organizationId);
+    else this.assertOpen((await this.scheduleAccess(organizationId, schedule.type)).refused);
     const run = await this.execute(schedule);
     await this.prisma.reportSchedule.update({ where: { id }, data: { lastRunAt: new Date() } });
     return run;
@@ -589,8 +647,9 @@ export class ReportsService {
     const emailConfigured = this.mail.getMode() !== 'stub';
     const recipients: string[] = schedule.recipients ?? [];
     const addon = await this.advanced.hasAddon(schedule.organizationId);
-    // A saved report only runs while the add-on is active.
-    if (schedule.definitionId && !addon) {
+    // A saved report only runs while the add-on is active, and the others while the plan includes what they show.
+    const closed = schedule.definitionId ? !addon : !!(await this.scheduleAccess(schedule.organizationId, schedule.type)).refused;
+    if (closed) {
       return { reportId: null, status: 'SKIPPED', recipients: recipients.length, sent: 0, emailConfigured };
     }
 

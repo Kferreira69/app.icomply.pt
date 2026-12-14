@@ -637,7 +637,28 @@
     },
     "documentLanguage": "Document language",
     "consolidatedAudits": "Audits, findings and CAPA",
-    "runSkipped": "Not generated: the saved report needs the Advanced Reporting add-on."
+    "runSkipped": "Not generated: the saved report needs the Advanced Reporting add-on.",
+    "historyLimited": "Only reports of the areas you have access to are listed.",
+    "access": {
+      "profile": "No access to: {areas}",
+      "plan": "Not included in the plan: {areas}",
+      "partial": "Left out for lack of access: {areas}"
+    },
+    "area": {
+      "projects": "Projects",
+      "risks": "Risks",
+      "tasks": "Tasks",
+      "evidence": "Evidence",
+      "audits": "Audits",
+      "capa": "CAPA",
+      "soa": "Statement of Applicability",
+      "vendors": "Suppliers",
+      "policies": "Policies",
+      "gdpr": "GDPR",
+      "nis2": "NIS2",
+      "dora": "DORA",
+      "itsm": "IT operations"
+    }
   },
   "reportsAdvanced": {
     "tab_general": "Reports",
@@ -1001,7 +1022,7 @@
     "colType": "Type",
     "colResidualScore": "Residual score",
     "noTreatments": "No risk with a defined treatment",
-    "noTreatmentsHint": "Use the \\\"Treat\\\" button in the risk list to add plans",
+    "noTreatmentsHint": "Use the \"Treat\" button in the risk list to add plans",
     "editTreatmentTooltip": "Edit treatment",
     "titlePlaceholder": "Risk of unauthorised access...",
     "tabHistory": "History",
@@ -1380,6 +1401,10 @@
     "affectedSystems": "Affected Systems",
     "detectedAt": "Detected at",
     "resolvedAt": "Resolved at",
+    "detectedAtNotice": "The correction is recorded with your name, the date and the previous value.",
+    "detectedAtCorrections": "Corrections to the detection date",
+    "detectedAtCorrection": "{when} · {who}: from {from} to {to}",
+    "detectedAtRemovedUser": "removed user",
     "rootCause": "Root Cause",
     "impact": "Impact",
     "estimatedLoss": "Estimated Loss (€)",
@@ -1819,6 +1844,7 @@
     "breachTitlePlaceholder": "e.g.: Unauthorised exposure of customer data",
     "discoveredAt": "Discovery Date",
     "authorityNotifiedAt": "Notified to the supervisory authority",
+    "authorityDateHint": "The 72-hour warning only goes away once this date is recorded.",
     "authorityReference": "Reference given by the authority",
     "subjectsNotifiedAt": "Communicated to data subjects",
     "severityLabel": "Severity",
@@ -2314,7 +2340,22 @@
       "affectedServices": "Affected services",
       "affectedServicesPlaceholder": "e.g. Authentication service",
       "register": "Log incident",
-      "expired": "EXPIRED"
+      "expired": "EXPIRED",
+      "articlePt": "Decree-Law 125/2025, arts. 40 to 44",
+      "submitStage": "Record as sent: {stage}",
+      "thirtyWorkingDays": "30 working days",
+      "stepPt": {
+        "EARLY_WARNING": "Initial notification",
+        "INITIAL_REPORT": "Update",
+        "IMPACT_END": "End of impact",
+        "FINAL_REPORT": "Final report"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Once found to be significant",
+        "INITIAL_REPORT": "If needed",
+        "IMPACT_END": "After the impact ends",
+        "FINAL_REPORT": "After notifying the end of impact"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Significant",
@@ -2341,10 +2382,33 @@
       "finalSent": "Final report sent",
       "confirmRegister": "Record “{stage}” as sent? This record cannot be undone.",
       "confirmFinal": "Record “{stage}” as sent? The incident moves to the archive and this record cannot be undone.",
-      "previousFirst": "Record the previous stage first."
+      "previousFirst": "Record the previous stage first.",
+      "stagePt": {
+        "EARLY_WARNING": "Initial notification (24h)",
+        "INITIAL_REPORT": "Update (72h)",
+        "IMPACT_END": "End of significant impact (24h)",
+        "FINAL_REPORT": "Final report (30 working days)"
+      },
+      "waiting": "Waiting for the impact to end",
+      "afterImpactEnd": "Runs once the end of impact is notified",
+      "waived": "Not required",
+      "ifNeeded": "If needed",
+      "dueBy": "By {date}",
+      "impactDateFirst": "Enter the date the significant impact ended first.",
+      "initialPendingKpi": "Pending initial notifications"
     },
     "tabCompliance": "Compliance",
-    "tabDeadlines": "Deadlines / Notifications"
+    "tabDeadlines": "Deadlines / Notifications",
+    "law": {
+      "title": "Dates the deadlines count from",
+      "significantAt": "Found to be significant on",
+      "impactEndedAt": "Significant impact ended on",
+      "resolvedAt": "Incident resolved on",
+      "hint": "The 24 h and 72 h count from the conclusion that the incident is significant (empty: from detection). The end-of-impact notification is due 24 h after the impact ends.",
+      "significantHint": "The 24 h and 72 h count from here. If empty, they count from detection.",
+      "exempt": "Resolved within 2 hours of detection: only the end-of-significant-impact notification is mandatory (art. 41).",
+      "interim": "If the incident is still ongoing after the final report deadline, the authority may ask for weekly interim reports (art. 44)."
+    }
   },
   "settings": {
     "title": "Settings",
@@ -4055,7 +4119,7 @@
     "statIncidentsOpen": "Incidents open",
     "statProblemsOpen": "Problems open",
     "statKnownErrors": "Known errors",
-    "emptyChanges": "No change requests. Click \\\"New change\\\" to get started.",
+    "emptyChanges": "No change requests. Click \"New change\" to get started.",
     "colTitleType": "Title / Type",
     "colScheduled": "Scheduled",
     "emptyIncidents": "No incidents logged.",
@@ -4063,7 +4127,7 @@
     "statOpenProblems": "Open problems",
     "statKnownErrorsList": "Known errors",
     "statResolvedThisMonth": "Resolved this month",
-    "emptyProblems": "No problems logged. Click \\\"New problem\\\" to get started.",
+    "emptyProblems": "No problems logged. Click \"New problem\" to get started.",
     "colTitleServices": "Title / Services",
     "colWorkaround": "Workaround",
     "category": {
@@ -5307,15 +5371,15 @@
       "new": "New Meeting",
       "edit": "Edit Meeting",
       "types": {
-        "ORDINARIA": "Ordinary Meeting",
-        "EXTRAORDINARIA": "Extraordinary Meeting",
-        "COMISSAO": "Committee"
+        "ORDINARY": "Ordinary Meeting",
+        "EXTRAORDINARY": "Extraordinary Meeting",
+        "COMMITTEE": "Committee"
       },
       "statuses": {
-        "AGENDADA": "Scheduled",
-        "EM_CURSO": "In Progress",
-        "CONCLUIDA": "Completed",
-        "CANCELADA": "Cancelled"
+        "SCHEDULED": "Scheduled",
+        "IN_PROGRESS": "In Progress",
+        "COMPLETED": "Completed",
+        "CANCELLED": "Cancelled"
       },
       "agenda": "Agenda",
       "minutes": "Minutes",
@@ -5337,6 +5401,9 @@
       "saveChanges": "Save changes",
       "create": "Create meeting",
       "join": "Join meeting",
+      "markInProgress": "Mark as in progress",
+      "markCompleted": "Mark as completed",
+      "reopen": "Reopen meeting",
       "noAgenda": "No agenda items defined.",
       "agendaHint": "Click an item to mark it as discussed",
       "lastSaved": "Last saved: {date}",
@@ -5352,9 +5419,9 @@
       "quorumSummary": "{present} present of {invited, plural, one {# invitee} other {# invitees}} (minimum: {required})",
       "noInvitees": "No invitees recorded.",
       "attendanceStatus": {
-        "PRESENTE": "Present",
-        "REMOTO": "Remote",
-        "AUSENTE": "Absent"
+        "PRESENT": "Present",
+        "REMOTE": "Remote",
+        "ABSENT": "Absent"
       },
       "videoconference": "Video conference",
       "invitedLabel": "{count, plural, one {invitee} other {invitees}}",
@@ -5362,12 +5429,18 @@
       "noQuorum": "No quorum",
       "decisionsCount": "{count, plural, one {# decision} other {# decisions}}",
       "minutesAvailable": "Minutes available",
-      "viewDetail": "View details"
+      "viewDetail": "View details",
+      "confirmDelete": "Delete the meeting “{title}”, with its minutes, attendance and decisions? It will be gone for the whole organisation.",
+      "confirmDeleteDecision": "Delete this decision? It will be gone for the whole organisation.",
+      "minutesChanged": "Someone else saved the minutes in the meantime.",
+      "loadCurrentMinutes": "Load the current version",
+      "confirmLoadMinutes": "What you typed and did not save will be replaced by the current version. Continue?"
     },
     "decisionStatus": {
-      "PENDENTE": "Pending",
-      "EM_CURSO": "In progress",
-      "CONCLUIDA": "Completed"
+      "PENDING": "Pending",
+      "IN_PROGRESS": "In progress",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
     },
     "actionType": {
       "APPROVAL": "Approval",
@@ -5411,10 +5484,10 @@
       "addAction": "Add action / approval"
     },
     "meetings": {
-      "localData": "local data — meetings are stored in this browser",
       "emptyStatus": "No meetings with status \"{status}\"",
       "empty": "No scheduled meetings",
-      "createFirst": "Create first meeting"
+      "createFirst": "Create first meeting",
+      "loadError": "The meetings could not be loaded."
     },
     "memberForm": {
       "fullName": "Full name *",
@@ -5429,6 +5502,20 @@
       "type": "Action type",
       "titlePlaceholder": "E.g. Approval of the NIS2 security policy",
       "framework": "Framework"
+    },
+    "saveError": "It could not be saved. Please try again.",
+    "localImport": {
+      "title": "{count, plural, one {# meeting stored only in this browser} other {# meetings stored only in this browser}}",
+      "explanation": "These meetings do not say which organisation they belong to and may be from another one that uses this browser. Only view and import them if they belong to this organisation. A copy stays in this browser.",
+      "readOnly": "These meetings are not in the platform and your account cannot import them. Ask someone with write access in this organisation to do it in this browser.",
+      "decisions": "{count, plural, =0 {no decisions} one {# decision} other {# decisions}}",
+      "import": "Import",
+      "download": "Download a copy",
+      "confirm": "{count, plural, one {Import # meeting} other {Import # meetings}} into the organisation “{organization}”?",
+      "done": "{imported, plural, =0 {No new meeting imported.} one {# meeting imported.} other {# meetings imported.}}",
+      "existing": "{count, plural, one {# had already been imported.} other {# had already been imported.}}",
+      "failed": "{count, plural, one {# was not imported and is still stored in this browser:} other {# were not imported and are still stored in this browser:}}",
+      "statement": "I confirm these meetings belong to the organisation “{organization}”."
     }
   },
   "diagnostic": {
@@ -8323,7 +8410,7 @@
     "colCode": "Code",
     "colAutomation": "Automation",
     "loading": "Loading…",
-    "emptyLibrary": "No controls. Click \\\"Import catalogue\\\" to get started.",
+    "emptyLibrary": "No controls. Click \"Import catalogue\" to get started.",
     "emptyFiltered": "No controls match the filters.",
     "emptyMatrix": "Not enough data to show the matrix.",
     "colCategory": "Category",

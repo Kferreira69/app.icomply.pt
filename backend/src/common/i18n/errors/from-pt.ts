@@ -160,6 +160,10 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Esta notificação já está registada neste incidente': ['This notification is already recorded for this incident', 'Esta notificación ya está registrada en este incidente', 'Cette notification est déjà enregistrée pour cet incident'],
   'Registe primeiro o alerta precoce': ['Record the early warning first', 'Registre primero la alerta temprana', 'Enregistrez d’abord l’alerte précoce'],
   'Registe primeiro o relatório inicial': ['Record the initial report first', 'Registre primero el informe inicial', 'Enregistrez d’abord le rapport initial'],
+  'Registe primeiro a notificação inicial': ['Record the initial notification first', 'Registre primero la notificación inicial', 'Enregistrez d’abord la notification initiale'],
+  'Registe primeiro a notificação do fim de impacto significativo': ['Record the end-of-significant-impact notification first', 'Registre primero la notificación del fin del impacto significativo', 'Enregistrez d’abord la notification de fin d’impact important'],
+  'Indique primeiro a data do fim do impacto significativo': ['Enter the date the significant impact ended first', 'Indique primero la fecha de fin del impacto significativo', 'Indiquez d’abord la date de fin de l’impact important'],
+  'Esta notificação não se aplica ao país da organização': ['This notification does not apply to the country of the organisation', 'Esta notificación no se aplica al país de la organización', 'Cette notification ne s’applique pas au pays de l’organisation'],
   'Sem alterações para aplicar': ['No changes to apply', 'No hay cambios que aplicar', 'Aucune modification à appliquer'],
   'Cada alteração precisa de id': ['Each change needs an id', 'Cada cambio necesita un id', 'Chaque modification doit avoir un id'],
   'Escolha pelo menos uma permissão válida': ['Choose at least one valid permission', 'Elija al menos un permiso válido', 'Choisissez au moins une autorisation valide'],
@@ -599,4 +603,7 @@ export const FROM_PT: Record<string, [en: string, es: string, fr: string]> = {
   'Escolha a pessoa a atribuir': ['Choose the person to assign', 'Elija la persona que se va a asignar', 'Choisissez la personne à attribuer'],
   'Esta funcionalidade está desativada.': ['This feature is switched off.', 'Esta funcionalidad está desactivada.', 'Cette fonctionnalité est désactivée.'],
   'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.': ['This feature is not included in the plan of the organisation. Contact iComply to activate it.', 'Esta funcionalidad no está incluida en el plan de la organización. Hable con iComply para activarla.', 'Cette fonctionnalité n’est pas incluse dans le plan de l’organisation. Contactez iComply pour l’activer.'],
+  'Convidados deve ser uma lista': ['Invitees must be a list', 'Los invitados deben ser una lista', 'Les invités doivent être une liste'],
+  'Membro inválido (não pertence à organização)': ['Invalid member (does not belong to the organisation)', 'Miembro no válido (no pertenece a la organización)', 'Membre non valide (n’appartient pas à l’organisation)'],
+  'A ata foi alterada por outra pessoa. Carregue a versão atual antes de guardar.': ['Someone else changed the minutes. Load the current version before saving.', 'Otra persona ha modificado el acta. Cargue la versión actual antes de guardar.', 'Une autre personne a modifié le procès-verbal. Chargez la version actuelle avant d’enregistrer.'],
 };

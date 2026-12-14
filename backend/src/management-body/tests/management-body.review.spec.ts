@@ -13,6 +13,7 @@ function make() {
       findFirst: jest.fn().mockResolvedValue({ id: 'mt1', status: 'SCHEDULED' }),
       findMany: jest.fn().mockResolvedValue([]),
       update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'mt1', ...data })),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     meetingDecision: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -39,13 +40,13 @@ describe('minutes', () => {
     const { service, prisma } = make();
     prisma.meeting.findFirst.mockResolvedValue({ id: 'mt1', status: 'CANCELLED' });
     await expect(service.saveMinutes('mt1', ORG, 'ata')).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.meeting.update).not.toHaveBeenCalled();
+    expect(prisma.meeting.updateMany).not.toHaveBeenCalled();
   });
 
   it('the NUL character, which the database does not store, is dropped', async () => {
     const { service, prisma } = make();
     await service.saveMinutes('mt1', ORG, 'a\u0000b');
-    expect(prisma.meeting.update.mock.calls[0][0].data.minutes).toBe('ab');
+    expect(prisma.meeting.updateMany.mock.calls[0][0].data.minutes).toBe('ab');
   });
 });
 

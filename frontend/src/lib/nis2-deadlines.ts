@@ -1,25 +1,28 @@
-// NIS2 Art. 23 notifications, in the order they are made; hours count from detection.
-export const NIS2_STAGES = [
-  { key: 'EARLY_WARNING', field: 'earlyWarningAt', hours: 24 },
-  { key: 'INITIAL_REPORT', field: 'initialReportAt', hours: 72 },
-  { key: 'FINAL_REPORT', field: 'finalReportAt', hours: 30 * 24 },
-] as const;
-
-export interface Nis2Notified {
-  detectionDate: string;
-  earlyWarningAt?: string | null;
-  initialReportAt?: string | null;
-  finalReportAt?: string | null;
+// The server works out which NIS2 notifications each incident asks for and by when (it depends on the
+// country of the organisation); the screens only read them.
+export interface Nis2Stage {
+  key: 'EARLY_WARNING' | 'INITIAL_REPORT' | 'IMPACT_END' | 'FINAL_REPORT';
+  sentAt: string | null;
+  /** Null while the moment it counts from has not happened yet. */
+  due: string | null;
+  required: boolean;
+  canRegister: boolean;
 }
 
-const pending = (incident: Nis2Notified) =>
-  NIS2_STAGES.filter(s => !incident[s.field])
-    .map(s => ({ ...s, deadline: new Date(incident.detectionDate).getTime() + s.hours * 3600000 }));
+export interface Nis2Notified {
+  stages?: Nis2Stage[];
+}
 
-/** A stage can be recorded once, and only after all the stages before it. */
-export const canRegister = (incident: Nis2Notified, key: string) => pending(incident)[0]?.key === key;
+// Still to send, because the law requires it, and with a deadline running.
+const pending = (incident: Nis2Notified) =>
+  (incident.stages ?? []).filter(s => !s.sentAt && s.required && s.due).map(s => new Date(s.due!).getTime());
+
+export const canRegister = (incident: Nis2Notified, key: string) => !!incident.stages?.find(s => s.key === key)?.canRegister;
 
 /** Late only if a notification that is still missing has passed its deadline. */
-export const isOverdue = (incident: Nis2Notified, now: number) => pending(incident).some(s => now > s.deadline);
+export const isOverdue = (incident: Nis2Notified, now: number) => pending(incident).some(deadline => now > deadline);
 
-export const nextDeadline = (incident: Nis2Notified): number | null => pending(incident)[0]?.deadline ?? null;
+export const nextDeadline = (incident: Nis2Notified): number | null => {
+  const deadlines = pending(incident);
+  return deadlines.length ? Math.min(...deadlines) : null;
+};

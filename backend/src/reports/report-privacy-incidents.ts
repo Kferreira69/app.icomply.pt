@@ -1,7 +1,7 @@
 // Data protection (GDPR) and incidents. The data protection report never carries the name or contact of a data
 // subject: a request is told apart by the start of its identifier.
 import { CLOSED_STATUSES } from '../gdpr/dsar-common';
-import { finalReportDue } from '../nis2-incidents/nis2-deadlines';
+import { nis2Stages, regimeOf, type Nis2Regime, type Nis2Stage, type Nis2StageKey } from '../nis2-incidents/nis2-deadlines';
 import { Ctx, document, inPeriod, notAfter, periodFilter } from './report-context';
 import { pair, register, Tr } from './report-i18n';
 import { Bar, col, goodWhenZero, Kpi, percent, ReportDoc, Section, Tone } from './report-model';
@@ -48,10 +48,8 @@ export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
   const periodBreaches = breaches.filter((b) => inPeriod(c, b.discoveredAt) || (b.status !== 'CLOSED' && notAfter(c, b.discoveredAt)));
   const periodRequests = requests.filter((r) => inPeriod(c, r.receivedAt) || (!CLOSED_STATUSES.includes(r.status) && notAfter(c, r.receivedAt)));
   const openBreaches = periodBreaches.filter((b) => b.status !== 'CLOSED');
-  const late72 = periodBreaches.filter((b) => {
-    const limit = b.discoveredAt.getTime() + 72 * HOUR;
-    return b.supervisoryAuthorityNotifiedAt ? b.supervisoryAuthorityNotifiedAt.getTime() > limit : b.status !== 'CLOSED' && now.getTime() > limit;
-  });
+  // The same rule as the screen: closing a breach does not stand for the notice to the authority.
+  const late72 = periodBreaches.filter((b) => (b.supervisoryAuthorityNotifiedAt ?? now).getTime() > b.discoveredAt.getTime() + 72 * HOUR);
   const openRequests = periodRequests.filter((r) => !CLOSED_STATUSES.includes(r.status));
   // The day of the deadline still counts in full, whatever the time stored in it.
   const endOfDay = (d: Date) => new Date(new Date(d).setUTCHours(23, 59, 59, 999));
@@ -167,7 +165,11 @@ export async function gdprStatus(c: Ctx): Promise<ReportDoc> {
 export const NIS2_SEVERITY_PT: Record<string, string> = { CRITICAL: 'Crítica', MAJOR: 'Maior', SIGNIFICANT: 'Significativa' };
 export const NIS2_STATUS_PT: Record<string, string> = {
   DRAFT: 'Rascunho', EARLY_WARNING_SENT: 'Alerta precoce enviado', INITIAL_REPORT_SENT: 'Notificação enviada',
-  FINAL_REPORT_SENT: 'Relatório final enviado', CLOSED: 'Fechado',
+  IMPACT_END_SENT: 'Fim de impacto notificado', FINAL_REPORT_SENT: 'Relatório final enviado', CLOSED: 'Fechado',
+};
+// Under Decreto-Lei 125/2025 the first two notifications have other names.
+const NIS2_STATUS_LAW_PT: Record<string, string> = {
+  ...NIS2_STATUS_PT, EARLY_WARNING_SENT: 'Notificação inicial enviada', INITIAL_REPORT_SENT: 'Atualização enviada',
 };
 export const DORA_SEVERITY_PT: Record<string, string> = { MAJOR: 'Grave', SIGNIFICANT: 'Significativo', MINOR: 'Menor' };
 export const DORA_STATUS_PT: Record<string, string> = { OPEN: 'Aberto', INVESTIGATING: 'Em investigação', RESOLVED: 'Resolvido', CLOSED: 'Fechado' };
@@ -184,7 +186,28 @@ export function noticeState(sentAt: Date | null | undefined, due: Date, now: Dat
   if (sentAt) return sentAt <= due ? 'ON_TIME' : 'LATE';
   return now > due ? 'MISSING' : 'RUNNING';
 }
-const NOTICE_PT = { ON_TIME: 'No prazo', LATE: 'Fora do prazo', MISSING: 'Em falta', RUNNING: 'A decorrer' };
+const NOTICE_PT = { ON_TIME: 'No prazo', LATE: 'Fora do prazo', MISSING: 'Em falta', RUNNING: 'A decorrer', SENT: 'Enviada', WAIVED: 'Dispensada' };
+type Notice = keyof typeof NOTICE_PT;
+
+/** Where one NIS2 notification stands; null when there is nothing to say about it. */
+function nis2Notice(stage: Nis2Stage, status: string, now: Date): Notice | null {
+  // sent with no moment to count from (a final report recorded before the end of impact was)
+  if (stage.sentAt) return stage.due ? noticeState(stage.sentAt, stage.due, now) : 'SENT';
+  if (!stage.required) return stage.key === 'INITIAL_REPORT' ? null : 'WAIVED';
+  if (stage.key === 'IMPACT_END' && status === 'FINAL_REPORT_SENT') return null;
+  const state = stage.due ? noticeState(null, stage.due, now) : 'RUNNING';
+  // A closed incident with a notice never sent may not have needed one.
+  return status === 'CLOSED' && (state === 'MISSING' || !stage.due) ? null : state;
+}
+
+const NIS2_COLUMNS: Record<Nis2Regime, Partial<Record<Nis2StageKey, string>>> = {
+  EU: { EARLY_WARNING: 'Alerta precoce (24 h)', INITIAL_REPORT: 'Notificação (72 h)', FINAL_REPORT: 'Relatório final (1 mês)' },
+  PT: { EARLY_WARNING: 'Notificação inicial (24 h)', INITIAL_REPORT: 'Atualização (72 h)', IMPACT_END: 'Fim de impacto (24 h)', FINAL_REPORT: 'Relatório final (30 dias úteis)' },
+};
+const NIS2_NOTE: Record<Nis2Regime, string> = {
+  EU: 'Prazos NIS2: alerta precoce 24 horas e notificação 72 horas após a deteção; relatório final um mês após a notificação.',
+  PT: 'Prazos NIS2 (Decreto-Lei n.º 125/2025): notificação inicial até 24 horas e, se necessária, atualização até 72 horas após se concluir que o incidente é significativo; fim de impacto até 24 horas a contar do fim do impacto; relatório final até 30 dias úteis após essa notificação. Num incidente resolvido em 2 horas só é obrigatória a notificação do fim de impacto.',
+};
 
 const hours = (items: { start: Date; end: Date | null | undefined }[]) => {
   const done = items.filter((x) => x.end);
@@ -221,17 +244,14 @@ export async function incidentReport(c: Ctx, parts: readonly string[] = INCIDENT
   const dora = allDora.filter((i) => inPeriod(c, i.detectedAt) || (doraOpen(i) && notAfter(c, i.detectedAt)));
   const itsm = allItsm.filter((i) => inPeriod(c, i.createdAt) || (itsmOpen(i) && notAfter(c, i.createdAt)));
 
-  const deadlines = nis2.map((i) => {
-    const at = i.detectionDate.getTime();
-    return {
-      incident: i,
-      early: noticeState(i.earlyWarningAt, new Date(at + 24 * HOUR), now),
-      initial: noticeState(i.initialReportAt, new Date(at + 72 * HOUR), now),
-      final: noticeState(i.finalReportAt, finalReportDue(i.detectionDate, i.initialReportAt), now),
-    };
-  });
-  // A closed incident with no notice may not have needed one: only open ones count as missing.
-  const missed = deadlines.filter((d) => [d.early, d.initial, d.final].some((s) => s === 'LATE' || (s === 'MISSING' && d.incident.status !== 'CLOSED')));
+  // The organisation's country decides which deadlines apply.
+  const org = has('nis2') ? await prisma.organization.findUnique({ where: { id: organizationId }, select: { country: true } }) : null;
+  const regime = regimeOf(org?.country);
+  const deadlines = nis2.map((i) => ({
+    incident: i,
+    notices: nis2Stages(i, regime).map((stage) => ({ stage, state: nis2Notice(stage, i.status, now) })),
+  }));
+  const missed = deadlines.filter((d) => d.notices.some((n) => n.stage.required && (n.state === 'LATE' || n.state === 'MISSING')));
   const breached = itsm.filter((i) => i.slaBreached);
   // Service levels are only said when some incident carries the mark: a "no" nobody recorded would mislead.
   const marked = breached.length > 0;
@@ -260,11 +280,10 @@ export async function incidentReport(c: Ctx, parts: readonly string[] = INCIDENT
     ...(has('dora') ? [{ label: tr('Resolução média (DORA)'), value: doraHours === null ? '—' : tr('{n} h', { n: doraHours }) }] : []),
   ];
 
-  // A closed incident with a notice never sent may not have needed one: it is neither "missing" nor a bar.
-  const notice = (state: keyof typeof NOTICE_PT, status: string) => (state === 'MISSING' && status === 'CLOSED' ? '—' : tr(NOTICE_PT[state]));
+  const notice = (state: Notice | null) => (state ? tr(NOTICE_PT[state]) : '—');
   const money = new Intl.NumberFormat(tr.lang === 'pt' ? 'pt-PT' : tr.lang, { maximumFractionDigits: 2 });
 
-  const stateTone: Record<string, Tone> = { ON_TIME: 'good', LATE: 'serious', MISSING: 'critical', RUNNING: 'neutral' };
+  const stateTone: Record<string, Tone> = { ON_TIME: 'good', LATE: 'serious', MISSING: 'critical', RUNNING: 'neutral', SENT: 'neutral', WAIVED: 'neutral' };
   const sections: Section[] = [
     {
       title: tr('Evolução'),
@@ -278,16 +297,17 @@ export async function incidentReport(c: Ctx, parts: readonly string[] = INCIDENT
       title: tr('NIS2'),
       blocks: !deadlines.length ? [{ kind: 'text', text: tr('Sem incidentes NIS2.') }] : [
         {
-          kind: 'bars', title: tr('Alerta precoce (24 horas)'),
-          bars: Object.entries(NOTICE_PT).map(([k, name]) => ({ label: tr(name), value: deadlines.filter((d) => d.early === k && !(k === 'MISSING' && d.incident.status === 'CLOSED')).length, tone: stateTone[k] })).filter((b) => b.value > 0),
+          kind: 'bars', title: tr(regime === 'PT' ? 'Notificação inicial (24 horas)' : 'Alerta precoce (24 horas)'),
+          // the first notification of every incident
+          bars: Object.entries(NOTICE_PT).map(([k, name]) => ({ label: tr(name), value: deadlines.filter((d) => d.notices[0].state === k).length, tone: stateTone[k] })).filter((b) => b.value > 0),
           empty: tr('Sem incidentes NIS2.'),
         },
         {
           kind: 'table',
-          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.4), col(tr('Detetado em'), 1.1), col(tr('Gravidade'), 1.1), col(tr('Alerta precoce (24 h)'), 1.1), col(tr('Notificação (72 h)'), 1.1), col(tr('Relatório final (1 mês)'), 1.1), col(tr('Estado'), 1.4)],
+          columns: [col(tr('Referência'), 1.2), col(tr('Incidente'), 2.4), col(tr('Detetado em'), 1.1), col(tr('Gravidade'), 1.1), ...Object.values(NIS2_COLUMNS[regime]).map((name) => col(tr(name!), 1.1)), col(tr('Estado'), 1.4)],
           rows: deadlines.map((d) => [
             d.incident.incidentRef, d.incident.title, tr.day(d.incident.detectionDate), tr.label(NIS2_SEVERITY_PT, d.incident.severity),
-            notice(d.early, d.incident.status), notice(d.initial, d.incident.status), notice(d.final, d.incident.status), tr.label(NIS2_STATUS_PT, d.incident.status),
+            ...d.notices.map((n) => notice(n.state)), tr.label(regime === 'PT' ? NIS2_STATUS_LAW_PT : NIS2_STATUS_PT, d.incident.status),
           ]),
           empty: tr('Sem incidentes NIS2.'),
         },
@@ -330,7 +350,7 @@ export async function incidentReport(c: Ctx, parts: readonly string[] = INCIDENT
     sections: sections.filter((s) => s.title === tr('Evolução') || titles.has(s.title)),
   }, [periodFilter(c)], [
     tr('O período aplica-se à data de deteção; os incidentes anteriores ainda em aberto também aparecem.'),
-    ...(has('nis2') ? [tr('Prazos NIS2: alerta precoce 24 horas e notificação 72 horas após a deteção; relatório final um mês após a notificação.')] : []),
+    ...(has('nis2') ? [tr(NIS2_NOTE[regime])] : []),
     ...(left.length ? [tr('Ficam de fora, por falta de acesso ao módulo: {parts}.', { parts: left.join(', ') })] : []),
   ]);
 }
@@ -453,6 +473,17 @@ register({
   'NIS2': ['NIS2', 'NIS2', 'NIS2'],
   'DORA': ['DORA', 'DORA', 'DORA'],
   'Alerta precoce (24 horas)': ['Early warning (24 hours)', 'Alerta temprana (24 horas)', 'Alerte précoce (24 heures)'],
+  'Notificação inicial (24 horas)': ['Initial notification (24 hours)', 'Notificación inicial (24 horas)', 'Notification initiale (24 heures)'],
+  'Notificação inicial (24 h)': ['Initial notification (24 h)', 'Notificación inicial (24 h)', 'Notification initiale (24 h)'],
+  'Atualização (72 h)': ['Update (72 h)', 'Actualización (72 h)', 'Mise à jour (72 h)'],
+  'Fim de impacto (24 h)': ['End of impact (24 h)', 'Fin del impacto (24 h)', 'Fin de l’impact (24 h)'],
+  'Relatório final (30 dias úteis)': ['Final report (30 working days)', 'Informe final (30 días hábiles)', 'Rapport final (30 jours ouvrables)'],
+  'Notificação inicial enviada': ['Initial notification sent', 'Notificación inicial enviada', 'Notification initiale envoyée'],
+  'Atualização enviada': ['Update sent', 'Actualización enviada', 'Mise à jour envoyée'],
+  'Fim de impacto notificado': ['End of impact notified', 'Fin del impacto notificado', 'Fin de l’impact notifiée'],
+  'Enviada': ['Sent', 'Enviada', 'Envoyée'],
+  'Dispensada': ['Not required', 'No obligatoria', 'Non requise'],
+  'Prazos NIS2 (Decreto-Lei n.º 125/2025): notificação inicial até 24 horas e, se necessária, atualização até 72 horas após se concluir que o incidente é significativo; fim de impacto até 24 horas a contar do fim do impacto; relatório final até 30 dias úteis após essa notificação. Num incidente resolvido em 2 horas só é obrigatória a notificação do fim de impacto.': ['NIS2 deadlines in Portugal (Decree-Law 125/2025): initial notification within 24 hours and, if needed, an update within 72 hours of concluding that the incident is significant; end of impact within 24 hours after it ends; final report within 30 working days of that notification. For an incident resolved within 2 hours only the end-of-impact notification is mandatory.', 'Plazos NIS2 en Portugal (Decreto-ley 125/2025): notificación inicial en 24 horas y, si es necesaria, actualización en 72 horas desde que se concluye que el incidente es significativo; fin del impacto en 24 horas desde que termina; informe final en 30 días hábiles desde esa notificación. En un incidente resuelto en 2 horas solo es obligatoria la notificación del fin del impacto.', 'Délais NIS2 au Portugal (décret-loi 125/2025) : notification initiale sous 24 heures et, si nécessaire, mise à jour sous 72 heures après avoir conclu que l’incident est important ; fin de l’impact sous 24 heures après son terme ; rapport final sous 30 jours ouvrables après cette notification. Pour un incident résolu en 2 heures, seule la notification de fin d’impact est obligatoire.'],
   'Sem incidentes NIS2.': ['No NIS2 incidents.', 'Sin incidentes NIS2.', 'Aucun incident NIS2.'],
   'Incidente': ['Incident', 'Incidente', 'Incident'],
   'Detetado em': ['Detected on', 'Detectado el', 'Détecté le'],

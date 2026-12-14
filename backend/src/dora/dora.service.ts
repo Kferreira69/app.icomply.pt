@@ -42,6 +42,7 @@ export interface UpdateDoraIncidentDto {
   category?: DoraIncidentCategory;
   status?: DoraIncidentStatus;
   affectedSystems?: string[];
+  detectedAt?: string;
   resolvedAt?: string;
   rootCause?: string;
   impact?: string;
@@ -96,6 +97,24 @@ function requiredDate(v: unknown, label: string): Date {
   const value = date(v, label);
   if (!value) throw new BadRequestException(`${label} é obrigatória`);
   return value;
+}
+
+// A date and time field on screen goes down to the minute: seconds the user never saw are not a change.
+const minuteOf = (d: Date) => Math.floor(d.getTime() / 60_000);
+
+// The entry of the audit trail that records who corrected the detection date of an incident.
+const DETECTION_CORRECTED = 'UPDATE_DETECTED_AT';
+
+/** The corrected detection date, or null when the one sent is the one already stored. */
+function detectionCorrection(sentValue: unknown, current: Date, resolvedAt: Date | null): Date | null {
+  if (!sent(sentValue)) return null;
+  const next = requiredDate(sentValue, 'Data de deteção');
+  if (minuteOf(next) === minuteOf(current)) return null;
+  if (next.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException('Data de deteção não pode ser no futuro');
+  if (resolvedAt && minuteOf(resolvedAt) < minuteOf(next)) {
+    throw new BadRequestException('Data de resolução não pode ser anterior à data de deteção');
+  }
+  return next;
 }
 
 function incidentChanges(dto: any) {
@@ -285,6 +304,26 @@ export class DoraService {
   }
 
   async getIncident(organizationId: string, id: string) {
+    const incident = await this.findIncident(organizationId, id);
+    const entries = await this.prisma.auditLog.findMany({
+      where: { organizationId, entity: 'dora', entityId: id, action: DETECTION_CORRECTED },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true, user: { select: { firstName: true, lastName: true } } },
+    });
+    const detectionCorrections = entries.map((e) => {
+      const values = e.metadata as { detectedAtBefore: string; detectedAtAfter: string };
+      return {
+        at: e.createdAt,
+        from: values.detectedAtBefore,
+        to: values.detectedAtAfter,
+        // null when the account of whoever corrected it has since been removed
+        by: e.user ? `${e.user.firstName} ${e.user.lastName}`.trim() : null,
+      };
+    });
+    return { ...incident, detectionCorrections };
+  }
+
+  private async findIncident(organizationId: string, id: string) {
     const incident = await this.prisma.doraIncident.findFirst({
       where: { id, organizationId },
       include: { reportedBy: { select: { id: true, firstName: true, lastName: true } } },
@@ -310,17 +349,38 @@ export class DoraService {
     });
   }
 
-  async updateIncident(organizationId: string, id: string, data: UpdateDoraIncidentDto) {
-    await this.getIncident(organizationId, id);
-    return this.prisma.doraIncident.update({
-      where: { id },
-      data: incidentChanges(data),
-      include: { reportedBy: { select: { id: true, firstName: true, lastName: true } } },
+  async updateIncident(organizationId: string, userId: string, id: string, data: UpdateDoraIncidentDto) {
+    const current = await this.findIncident(organizationId, id);
+    const changes = incidentChanges(data);
+    const resolvedAt = changes.resolvedAt !== undefined ? changes.resolvedAt : current.resolvedAt;
+    const detectedAt = detectionCorrection(data?.detectedAt, current.detectedAt, resolvedAt);
+    const include = { reportedBy: { select: { id: true, firstName: true, lastName: true } } };
+
+    if (!detectedAt) return this.prisma.doraIncident.update({ where: { id }, data: changes, include });
+
+    // The new date and the record of who changed it are saved together, or not at all.
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.doraIncident.update({ where: { id }, data: { ...changes, detectedAt }, include });
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          userId,
+          action: DETECTION_CORRECTED,
+          entity: 'dora',
+          entityId: id,
+          metadata: {
+            title: updated.title,
+            detectedAtBefore: current.detectedAt.toISOString(),
+            detectedAtAfter: detectedAt.toISOString(),
+          },
+        },
+      });
+      return updated;
     });
   }
 
   async deleteIncident(organizationId: string, id: string) {
-    await this.getIncident(organizationId, id);
+    await this.findIncident(organizationId, id);
     return this.prisma.doraIncident.delete({ where: { id } });
   }
 

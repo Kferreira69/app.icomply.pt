@@ -129,8 +129,13 @@ export default function ReportsPage() {
   const set = (key: keyof ReportFilters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setFilters((f) => ({ ...f, [key]: e.target.value }));
 
+  const areaNames = (areas: string[]) => areas.map((area) => t(`area.${area}`)).join(', ');
+
   const card = (kind: ReportKind, title: string, description: string, locked = false) => {
     const Icon = ICONS[kind];
+    // a kind this person cannot ask for is shown with the reason, instead of disappearing
+    const refused = locked ? undefined : options.data?.unavailable?.[kind];
+    const left = locked ? undefined : options.data?.partial?.[kind];
     return (
       <article key={kind} data-testid={`report-card-${kind}`} className="flex flex-col gap-2 p-4 border border-gray-200 rounded-xl">
         <div className="flex items-center gap-2">
@@ -138,8 +143,13 @@ export default function ReportsPage() {
           <h4 className="text-sm font-semibold text-gray-900">{title}</h4>
         </div>
         <p className="text-xs text-gray-500 flex-1">{description}</p>
+        {left && <p className="text-xs text-gray-500">{t('access.partial', { areas: areaNames(left) })}</p>}
         {locked ? (
           <p className="flex items-center gap-1.5 text-xs font-medium text-amber-800"><Lock className="w-3.5 h-3.5" /> {ta('addonOnly')}</p>
+        ) : refused ? (
+          <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800">
+            <Lock className="w-3.5 h-3.5 shrink-0" /> {t(`access.${refused.reason}`, { areas: areaNames(refused.areas) })}
+          </p>
         ) : canWrite && (
           <div className="flex gap-2">
             {FORMATS.map((format) => (
@@ -155,9 +165,8 @@ export default function ReportsPage() {
     );
   };
 
-  // The kinds this person can see; the consolidated audit report also needs the Audits module.
-  const kinds = REPORT_KINDS.filter((kind) => options.data?.kinds.includes(kind));
-  const addonKinds = ADDON_KINDS.filter((kind) => kind !== 'AUDIT_REPORT' || !addon || options.data?.consolidated);
+  const kinds = options.data ? REPORT_KINDS : [];
+  const noSummary = !!options.data?.unavailable?.COMPLIANCE_SUMMARY;
   const historyPanel = (
     <HistoryPanel reports={history.data ?? []} options={options.data} loading={history.isLoading} failed={history.isError} canWrite={canWrite} onError={fail} />
   );
@@ -206,7 +215,7 @@ export default function ReportsPage() {
                 {filtered && (
                   <button onClick={() => setFilters(NO_FILTERS)} className="text-sm text-gray-500 hover:underline">{t('clearFilters')}</button>
                 )}
-                {canWrite && (
+                {canWrite && !noSummary && (
                   <button onClick={() => generate.mutate({ type: 'COMPLIANCE_SUMMARY', format: 'PDF' })} disabled={busy || !validPeriod}
                     className="inline-flex items-center gap-2 bg-primary text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
                     <Download className="w-4 h-4" /> {t('exportPdf')}
@@ -256,7 +265,7 @@ export default function ReportsPage() {
             <p className="text-xs text-gray-500 mb-4">{canWrite ? t('generateHint') : t('readOnly')}</p>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {kinds.map((kind) => card(kind, t(`type.${kind}`), t(`typeDescription.${kind}`)))}
-              {options.data && addonKinds.map((kind) => card(
+              {options.data && ADDON_KINDS.map((kind) => card(
                 kind,
                 kind === 'AUDIT_REPORT' ? t('consolidatedAudits') : t(`type.${kind}`),
                 t(`typeDescription.${kind}`),

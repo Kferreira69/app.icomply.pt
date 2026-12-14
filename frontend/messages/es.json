@@ -637,7 +637,28 @@
     },
     "documentLanguage": "Idioma del documento",
     "consolidatedAudits": "Auditorías, hallazgos y CAPA",
-    "runSkipped": "No se ha generado: el informe guardado necesita el add-on Advanced Reporting."
+    "runSkipped": "No se ha generado: el informe guardado necesita el add-on Advanced Reporting.",
+    "historyLimited": "Solo aparecen los informes de las áreas a las que tiene acceso.",
+    "access": {
+      "profile": "Sin acceso a: {areas}",
+      "plan": "No incluido en el plan: {areas}",
+      "partial": "No incluye, por falta de acceso: {areas}"
+    },
+    "area": {
+      "projects": "Proyectos",
+      "risks": "Riesgos",
+      "tasks": "Tareas",
+      "evidence": "Evidencias",
+      "audits": "Auditorías",
+      "capa": "CAPA",
+      "soa": "Declaración de Aplicabilidad",
+      "vendors": "Proveedores",
+      "policies": "Políticas",
+      "gdpr": "RGPD",
+      "nis2": "NIS2",
+      "dora": "DORA",
+      "itsm": "Operación de TI"
+    }
   },
   "reportsAdvanced": {
     "tab_general": "Informes",
@@ -1380,6 +1401,10 @@
     "affectedSystems": "Sistemas afectados",
     "detectedAt": "Detectado el",
     "resolvedAt": "Resuelto el",
+    "detectedAtNotice": "La corrección queda registrada con su nombre, la fecha y el valor anterior.",
+    "detectedAtCorrections": "Correcciones de la fecha de detección",
+    "detectedAtCorrection": "{when} · {who}: de {from} a {to}",
+    "detectedAtRemovedUser": "usuario eliminado",
     "rootCause": "Causa raíz",
     "impact": "Impacto",
     "estimatedLoss": "Pérdida estimada (€)",
@@ -1819,6 +1844,7 @@
     "breachTitlePlaceholder": "Ej: Exposición indebida de datos de clientes",
     "discoveredAt": "Fecha de descubrimiento",
     "authorityNotifiedAt": "Notificación a la autoridad de control",
+    "authorityDateHint": "El aviso de las 72 horas solo desaparece cuando se registra esta fecha.",
     "authorityReference": "Referencia dada por la autoridad",
     "subjectsNotifiedAt": "Comunicación a los interesados",
     "severityLabel": "Gravedad",
@@ -2314,7 +2340,22 @@
       "affectedServices": "Servicios afectados",
       "affectedServicesPlaceholder": "P. ej.: servicio de autenticación",
       "register": "Registrar incidente",
-      "expired": "VENCIDO"
+      "expired": "VENCIDO",
+      "articlePt": "Decreto-ley 125/2025, arts. 40 a 44",
+      "submitStage": "Registrar envío: {stage}",
+      "thirtyWorkingDays": "30 días hábiles",
+      "stepPt": {
+        "EARLY_WARNING": "Notificación inicial",
+        "INITIAL_REPORT": "Actualización",
+        "IMPACT_END": "Fin del impacto",
+        "FINAL_REPORT": "Informe final"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Al concluir que es significativo",
+        "INITIAL_REPORT": "Si es necesaria",
+        "IMPACT_END": "Tras el fin del impacto",
+        "FINAL_REPORT": "Tras notificar el fin del impacto"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Significativo",
@@ -2341,10 +2382,33 @@
       "finalSent": "Informe final enviado",
       "confirmRegister": "¿Registrar «{stage}» como enviado? Este registro no se puede deshacer.",
       "confirmFinal": "¿Registrar «{stage}» como enviado? El incidente pasa al archivo y este registro no se puede deshacer.",
-      "previousFirst": "Registre primero la etapa anterior."
+      "previousFirst": "Registre primero la etapa anterior.",
+      "stagePt": {
+        "EARLY_WARNING": "Notificación inicial (24 h)",
+        "INITIAL_REPORT": "Actualización (72 h)",
+        "IMPACT_END": "Fin del impacto significativo (24 h)",
+        "FINAL_REPORT": "Informe final (30 días hábiles)"
+      },
+      "waiting": "A la espera del fin del impacto",
+      "afterImpactEnd": "Cuenta tras notificar el fin del impacto",
+      "waived": "No obligatoria",
+      "ifNeeded": "Si es necesaria",
+      "dueBy": "Hasta {date}",
+      "impactDateFirst": "Indique primero la fecha de fin del impacto significativo.",
+      "initialPendingKpi": "Notificaciones iniciales pendientes"
     },
     "tabCompliance": "Cumplimiento",
-    "tabDeadlines": "Plazos / Notificaciones"
+    "tabDeadlines": "Plazos / Notificaciones",
+    "law": {
+      "title": "Fechas desde las que cuentan los plazos",
+      "significantAt": "Se concluyó que es significativo el",
+      "impactEndedAt": "Fin del impacto significativo",
+      "resolvedAt": "Incidente resuelto el",
+      "hint": "Las 24 h y 72 h cuentan desde que se concluye que el incidente es significativo (vacío: desde la detección). La notificación del fin del impacto vence 24 h después de que termine.",
+      "significantHint": "Las 24 h y 72 h cuentan desde aquí. Si queda vacío, cuentan desde la detección.",
+      "exempt": "Resuelto en las 2 horas siguientes a la detección: solo es obligatoria la notificación del fin del impacto significativo (art. 41).",
+      "interim": "Si el incidente sigue en curso pasado el plazo del informe final, la autoridad puede pedir informes intermedios semanales (art. 44)."
+    }
   },
   "settings": {
     "title": "Configuración",
@@ -5307,15 +5371,15 @@
       "new": "Nueva Reunión",
       "edit": "Editar Reunión",
       "types": {
-        "ORDINARIA": "Reunión Ordinaria",
-        "EXTRAORDINARIA": "Reunión Extraordinaria",
-        "COMISSAO": "Comité"
+        "ORDINARY": "Reunión Ordinaria",
+        "EXTRAORDINARY": "Reunión Extraordinaria",
+        "COMMITTEE": "Comité"
       },
       "statuses": {
-        "AGENDADA": "Programada",
-        "EM_CURSO": "En Curso",
-        "CONCLUIDA": "Completada",
-        "CANCELADA": "Cancelada"
+        "SCHEDULED": "Programada",
+        "IN_PROGRESS": "En Curso",
+        "COMPLETED": "Completada",
+        "CANCELLED": "Cancelada"
       },
       "agenda": "Agenda",
       "minutes": "Acta",
@@ -5337,6 +5401,9 @@
       "saveChanges": "Guardar cambios",
       "create": "Crear reunión",
       "join": "Entrar en la reunión",
+      "markInProgress": "Marcar en curso",
+      "markCompleted": "Marcar como completada",
+      "reopen": "Reabrir la reunión",
       "noAgenda": "No hay puntos del orden del día definidos.",
       "agendaHint": "Haga clic en un punto para marcarlo como tratado",
       "lastSaved": "Último guardado: {date}",
@@ -5352,9 +5419,9 @@
       "quorumSummary": "{present, plural, one {# presente} other {# presentes}} de {invited, plural, one {# convocado} other {# convocados}} (mínimo: {required})",
       "noInvitees": "No hay convocados registrados.",
       "attendanceStatus": {
-        "PRESENTE": "Presente",
-        "REMOTO": "Remoto",
-        "AUSENTE": "Ausente"
+        "PRESENT": "Presente",
+        "REMOTE": "Remoto",
+        "ABSENT": "Ausente"
       },
       "videoconference": "Videoconferencia",
       "invitedLabel": "{count, plural, one {convocado} other {convocados}}",
@@ -5362,12 +5429,18 @@
       "noQuorum": "Sin quórum",
       "decisionsCount": "{count, plural, one {# decisión} other {# decisiones}}",
       "minutesAvailable": "Acta disponible",
-      "viewDetail": "Ver detalle"
+      "viewDetail": "Ver detalle",
+      "confirmDelete": "¿Eliminar la reunión «{title}», con el acta, la asistencia y las decisiones? Dejará de existir para toda la organización.",
+      "confirmDeleteDecision": "¿Eliminar esta decisión? Dejará de existir para toda la organización.",
+      "minutesChanged": "Otra persona ha guardado el acta entretanto.",
+      "loadCurrentMinutes": "Cargar la versión actual",
+      "confirmLoadMinutes": "El texto que ha escrito y no ha guardado se sustituirá por la versión actual. ¿Continuar?"
     },
     "decisionStatus": {
-      "PENDENTE": "Pendiente",
-      "EM_CURSO": "En curso",
-      "CONCLUIDA": "Completada"
+      "PENDING": "Pendiente",
+      "IN_PROGRESS": "En curso",
+      "COMPLETED": "Completada",
+      "CANCELLED": "Cancelada"
     },
     "actionType": {
       "APPROVAL": "Aprobación",
@@ -5411,10 +5484,10 @@
       "addAction": "Añadir acción / aprobación"
     },
     "meetings": {
-      "localData": "datos locales — las reuniones se guardan en el navegador",
       "emptyStatus": "No hay reuniones con el estado \"{status}\"",
       "empty": "No hay reuniones programadas",
-      "createFirst": "Crear la primera reunión"
+      "createFirst": "Crear la primera reunión",
+      "loadError": "No se han podido cargar las reuniones."
     },
     "memberForm": {
       "fullName": "Nombre completo *",
@@ -5429,6 +5502,20 @@
       "type": "Tipo de acción",
       "titlePlaceholder": "Ej.: Aprobación de la política de seguridad NIS2",
       "framework": "Marco normativo"
+    },
+    "saveError": "No se ha podido guardar. Inténtelo de nuevo.",
+    "localImport": {
+      "title": "{count, plural, one {# reunión guardada solo en este navegador} other {# reuniones guardadas solo en este navegador}}",
+      "explanation": "Estas reuniones no indican a qué organización pertenecen y pueden ser de otra que use este navegador. Véalas e impórtelas solo si son de esta organización. Queda una copia en este navegador.",
+      "readOnly": "Estas reuniones no están en la plataforma y su cuenta no permite importarlas. Pida a alguien con permiso de escritura en esta organización que lo haga en este navegador.",
+      "decisions": "{count, plural, =0 {sin decisiones} one {# decisión} other {# decisiones}}",
+      "import": "Importar",
+      "download": "Descargar copia",
+      "confirm": "¿{count, plural, one {Importar # reunión} other {Importar # reuniones}} a la organización «{organization}»?",
+      "done": "{imported, plural, =0 {No se ha importado ninguna reunión nueva.} one {# reunión importada.} other {# reuniones importadas.}}",
+      "existing": "{count, plural, one {# ya se había importado.} other {# ya se habían importado.}}",
+      "failed": "{count, plural, one {# no se ha importado y sigue guardada en este navegador:} other {# no se han importado y siguen guardadas en este navegador:}}",
+      "statement": "Confirmo que estas reuniones son de la organización «{organization}»."
     }
   },
   "diagnostic": {

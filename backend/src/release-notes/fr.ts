@@ -2,6 +2,20 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.70': {
+    title: "Organe de direction, délais NIS2, rapports par module et corrections",
+    items: [[
+      "Les réunions et décisions de l’organe de direction sont désormais enregistrées sur la plateforme et visibles par les collègues qui y ont accès. Celles conservées uniquement dans votre navigateur peuvent être importées sur cet écran.",
+    ], [
+      "NIS2 : les organisations au Portugal disposent désormais des délais de notification du décret-loi 125/2025, dont la notification de fin d’impact et le rapport final en jours ouvrables.",
+      "Chaque rapport suit les modules et le forfait de l’organisation : l’écran explique ce qui n’est pas disponible et les rapports déjà générés sont conservés.",
+      "Dans DORA, les personnes avec droit d’écriture peuvent corriger la date de détection d’un incident enregistré, et la modification est consignée.",
+    ], [
+      "Dans le RGPD, l’alerte des 72 heures d’une violation de données ne disparaît qu’une fois la date de notification renseignée.",
+      "Dans les Approbations, un vote met aussitôt à jour les listes et les compteurs, et dans les Politiques les lecteurs ne voient plus les actions de modification.",
+      "Corrections sur les écrans ITSM, RACI, CAPA, RGPD, Surveillance de la conformité et Bibliothèque de contrôles.",
+    ]],
+  },
   '2026.12.69': {
     title: "Demandes des personnes concernées, Canal de signalement, Trust Center et accès par forfait",
     items: [[

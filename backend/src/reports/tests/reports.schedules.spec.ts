@@ -19,8 +19,8 @@ function make(schedule: any = { id: 's1', organizationId: ORG }) {
     hasAddon: jest.fn().mockResolvedValue(false),
     assertAddon: jest.fn().mockRejectedValue(new ForbiddenException('Disponível com o add-on Advanced Reporting.')),
   };
-  const permissions: any = { getUserPermissions: jest.fn().mockResolvedValue({ reports: 2, vendors: 0, risks: 2 }) };
-  const service = new ReportsService(prisma, {} as any, {} as any, { get: jest.fn() } as any, {} as any, advanced, permissions);
+  const permissions: any = { getUserPermissions: jest.fn().mockResolvedValue({ reports: 2, vendors: 0, risks: 2, projects: 1, tasks: 1, evidence: 1, audits: 1, capa: 1 }) };
+  const service = new ReportsService(prisma, {} as any, {} as any, { get: jest.fn() } as any, {} as any, advanced, permissions, { mode: () => 'log', decide: jest.fn() } as any);
   (service as any).processReport = jest.fn().mockResolvedValue(undefined);
   return { service, prisma, advanced, permissions };
 }

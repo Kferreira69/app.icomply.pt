@@ -64,7 +64,7 @@ export class DoraController {
     @Param('id') id: string,
     @Body() dto: UpdateDoraIncidentDto,
   ) {
-    return this.doraService.updateIncident(req.user.organizationId, id, dto);
+    return this.doraService.updateIncident(req.user.organizationId, req.user.id, id, dto);
   }
 
   @Delete('incidents/:id')

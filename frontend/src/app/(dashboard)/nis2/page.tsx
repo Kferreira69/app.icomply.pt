@@ -12,6 +12,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { canRegister, isOverdue, nextDeadline, type Nis2Notified } from '@/lib/nis2-deadlines';
+import { LawDates } from '@/components/nis2/law-dates';
 import { ModuleGuard } from '@/components/module-guard';
 
 // ── Edit Measure Modal ────────────────────────────────────────
@@ -264,7 +265,11 @@ function useNow(intervalMs = 60000) {
 function DeadlineBadge({ incident, now }: { incident: Nis2Notified; now: number }) {
   const t = useTranslations('nis2.deadlines');
   const deadline = nextDeadline(incident);
-  if (deadline === null) return null;
+  if (deadline === null) {
+    // Portugal: nothing is running until the date the impact ended is recorded.
+    const waiting = incident.stages?.some(s => s.key === 'IMPACT_END' && !s.sentAt && !s.due);
+    return waiting ? <span className="text-xs font-semibold px-2 py-1 rounded-full bg-gray-100 text-gray-600">{t('waiting')}</span> : null;
+  }
   const msLeft = deadline - now;
   const hLeft = Math.floor(msLeft / 3600000);
   const mLeft = Math.floor((msLeft % 3600000) / 60000);
@@ -312,6 +317,8 @@ function PipelineStage({
   isLast,
   loading,
   locked,
+  note,
+  lockedWhy,
 }: {
   label: string;
   doneAt: string | null;
@@ -321,6 +328,9 @@ function PipelineStage({
   isLast: boolean;
   loading: boolean;
   locked: boolean;
+  /** The deadline, or why there is none. */
+  note?: string;
+  lockedWhy?: string;
 }) {
   const t = useTranslations('nis2.deadlines');
   const locale = intlLocale(useLocale());
@@ -339,13 +349,14 @@ function PipelineStage({
       </div>
       <div className="min-w-0">
         <p className={`text-xs font-medium ${done ? 'text-green-700' : 'text-gray-600'}`}>{label}</p>
+        {!done && note && <p className="text-[11px] text-gray-400">{note}</p>}
         {done ? (
           <p className="text-xs text-gray-400">{new Date(doneAt!).toLocaleString(locale)}</p>
         ) : (
           <button
             onClick={() => onRegister(incidentId, stageKey)}
             disabled={loading || locked}
-            title={locked ? t('previousFirst') : undefined}
+            title={locked ? lockedWhy ?? t('previousFirst') : undefined}
             className="mt-0.5 text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? t('registering') : t('register')}
@@ -370,11 +381,13 @@ function IncidentCard({
 }) {
   const t = useTranslations('nis2');
   const locale = intlLocale(useLocale());
-  const stages = [
-    { key: 'EARLY_WARNING',  label: t('deadlines.stage.EARLY_WARNING'),  field: 'earlyWarningAt' },
-    { key: 'INITIAL_REPORT', label: t('deadlines.stage.INITIAL_REPORT'), field: 'initialReportAt' },
-    { key: 'FINAL_REPORT',   label: t('deadlines.stage.FINAL_REPORT'),   field: 'finalReportAt' },
-  ];
+  const law = incident.regime === 'PT';
+  const stages: NonNullable<Nis2Notified['stages']> = incident.stages ?? [];
+  const note = (s: (typeof stages)[number]) => {
+    if (!s.required && s.key !== 'INITIAL_REPORT') return t('deadlines.waived');
+    const due = s.due ? t('deadlines.dueBy', { date: new Date(s.due).toLocaleString(locale) }) : undefined;
+    return s.required ? due : [t('deadlines.ifNeeded'), due].filter(Boolean).join(' · ');
+  };
 
   return (
     <div className="bg-white border rounded-xl p-5 space-y-4 shadow-sm">
@@ -395,13 +408,15 @@ function IncidentCard({
         <DeadlineBadge incident={incident} now={now} />
       </div>
 
-      {/* Three-stage pipeline */}
+      {/* Notifications, in the order they are made */}
       <div className="flex gap-3 flex-wrap">
         {stages.map((s, i) => (
           <PipelineStage
             key={s.key}
-            label={s.label}
-            doneAt={incident[s.field] ?? null}
+            label={t(`deadlines.${law ? 'stagePt' : 'stage'}.${s.key}`)}
+            note={note(s)}
+            lockedWhy={s.key === 'IMPACT_END' && !incident.impactEndedAt ? t('deadlines.impactDateFirst') : undefined}
+            doneAt={s.sentAt}
             stageKey={s.key}
             incidentId={incident.id}
             onRegister={onRegister}
@@ -411,6 +426,8 @@ function IncidentCard({
           />
         ))}
       </div>
+
+      {law && <LawDates incident={incident} />}
     </div>
   );
 }
@@ -445,8 +462,10 @@ function PrazosTab() {
 
   const handleRegister = (id: string, type: string) => {
     // A recorded notification cannot be undone.
-    const question = type === 'FINAL_REPORT' ? 'deadlines.confirmFinal' : 'deadlines.confirmRegister';
-    if (!confirm(t(question, { stage: t(`deadlines.stage.${type}`) }))) return;
+    const incident = (incidents as any[]).find(i => i.id === id);
+    const closes = type === 'FINAL_REPORT' || (type === 'IMPACT_END' && incident?.resolvedInTwoHours);
+    const question = closes ? 'deadlines.confirmFinal' : 'deadlines.confirmRegister';
+    if (!confirm(t(question, { stage: t(`deadlines.${incident?.regime === 'PT' ? 'stagePt' : 'stage'}.${type}`) }))) return;
     setSubmittingKey(`${id}:${type}`);
     submitMutation.mutate({ id, type });
   };
@@ -461,11 +480,12 @@ function PrazosTab() {
   // Extra KPI calculations
   const overdueCount = openIncidents.filter(i => isOverdue(i, now)).length;
 
+  // First notification still to send and within its deadline.
   const earlyWarningPendingCount = openIncidents.filter(i => {
-    if (i.earlyWarningAt) return false;
-    const deadline24h = new Date(i.detectionDate).getTime() + 24 * 3600000;
-    return now < deadline24h;
+    const first = i.stages?.find((s: { key: string }) => s.key === 'EARLY_WARNING');
+    return !!first && !first.sentAt && first.required && now < new Date(first.due).getTime();
   }).length;
+  const law = (incidents as any[]).some(i => i.regime === 'PT');
 
   if (isLoading) {
     return (
@@ -484,7 +504,7 @@ function PrazosTab() {
           <p className="text-3xl font-bold text-red-700 mt-1">{overdueCount}</p>
         </div>
         <div className="bg-orange-50 rounded-xl p-4 min-w-[160px]">
-          <p className="text-xs font-semibold uppercase text-orange-500 tracking-wide">{t('deadlines.earlyPendingKpi')}</p>
+          <p className="text-xs font-semibold uppercase text-orange-500 tracking-wide">{t(law ? 'deadlines.initialPendingKpi' : 'deadlines.earlyPendingKpi')}</p>
           <p className="text-3xl font-bold text-orange-700 mt-1">{earlyWarningPendingCount}</p>
         </div>
         <div className="bg-blue-50 rounded-xl p-4 min-w-[160px]">

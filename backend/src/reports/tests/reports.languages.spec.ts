@@ -79,7 +79,7 @@ function service(data: Record<string, any[]>) {
   });
   const metrics: any = { getComplianceScore: async () => 72 };
   const advanced = new AdvancedReportingService(prisma, { hasActiveAddon: async () => true } as any, metrics, {} as any);
-  return new ReportsService(prisma, {} as any, {} as any, { get: () => undefined } as any, metrics, advanced, {} as any);
+  return new ReportsService(prisma, {} as any, {} as any, { get: () => undefined } as any, metrics, advanced, {} as any, { mode: () => 'log' } as any);
 }
 
 const CASES: [string, Record<string, any>][] = [
