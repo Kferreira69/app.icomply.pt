@@ -77,7 +77,9 @@ export default function AcademyPage() {
     return true;
   });
 
-  const totalMinutes = VIDEOS.reduce((acc, v) => acc + parseInt(v.duration), 0);
+  // the header only counts what can actually be watched
+  const recorded = VIDEOS.filter(v => v.url);
+  const totalMinutes = recorded.reduce((acc, v) => acc + parseInt(v.duration), 0);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
@@ -90,20 +92,24 @@ export default function AcademyPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold">{t('title')}</h1>
-              <p className="text-indigo-200 text-sm">{t('subtitle')}</p>
+              <p className="text-indigo-200 text-sm">{recorded.length ? t('subtitle') : t('soonSubtitle')}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-6 mt-6 text-sm">
-            <div className="flex items-center gap-2">
-              <Play className="w-4 h-4 text-indigo-300" />
-              <span><strong className="text-white">{VIDEOS.length}</strong> <span className="text-indigo-200">{t('videosWord', { count: VIDEOS.length })}</span></span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-indigo-300" />
-              {/* i18n-ignore: "min" is the same in the four languages */}
-              <span><strong className="text-white">~{totalMinutes} min</strong> <span className="text-indigo-200">{t('ofContent')}</span></span>
-            </div>
+            {recorded.length > 0 && (
+              <>
+                <div className="flex items-center gap-2">
+                  <Play className="w-4 h-4 text-indigo-300" />
+                  <span><strong className="text-white">{recorded.length}</strong> <span className="text-indigo-200">{t('videosWord', { count: recorded.length })}</span></span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-indigo-300" />
+                  {/* i18n-ignore: "min" is the same in the four languages */}
+                  <span><strong className="text-white">~{totalMinutes} min</strong> <span className="text-indigo-200">{t('ofContent')}</span></span>
+                </div>
+              </>
+            )}
             <div className="flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-indigo-300" />
               <span><strong className="text-white">{CATEGORIES.length - 1}</strong> <span className="text-indigo-200">{t('topicAreas', { count: CATEGORIES.length - 1 })}</span></span>
@@ -182,15 +188,29 @@ export default function AcademyPage() {
                   key={video.id}
                   className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm hover:shadow-md transition-shadow flex flex-col overflow-hidden group"
                 >
-                  {/* Thumbnail placeholder */}
+                  {/* Thumbnail: play and duration only when there is a recording to open */}
                   <div className="aspect-video bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-950/40 dark:to-purple-950/40 flex items-center justify-center relative">
-                    <div className="w-12 h-12 rounded-full bg-indigo-600/90 flex items-center justify-center group-hover:scale-110 transition-transform cursor-pointer shadow-lg">
-                      <Play className="w-5 h-5 text-white ml-0.5" />
-                    </div>
-                    <div className="absolute bottom-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-mono">
-                      <Clock className="w-2.5 h-2.5" />
-                      {video.duration}
-                    </div>
+                    {video.url ? (
+                      <>
+                        <a
+                          href={video.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={video.title}
+                          className="w-12 h-12 rounded-full bg-indigo-600/90 flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg"
+                        >
+                          <Play className="w-5 h-5 text-white ml-0.5" />
+                        </a>
+                        <div className="absolute bottom-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-mono">
+                          <Clock className="w-2.5 h-2.5" />
+                          {video.duration}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="rounded-full bg-white/80 dark:bg-gray-900/80 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                        {t('soon')}
+                      </span>
+                    )}
                     <div className="absolute top-2 left-2">
                       <div className="w-7 h-7 rounded-lg bg-white/80 dark:bg-gray-900/80 flex items-center justify-center">
                         <Icon className="w-3.5 h-3.5 text-indigo-600" />

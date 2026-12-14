@@ -9011,6 +9011,8 @@
     "topResults": "A mostrar os 100 melhores resultados — refine a pesquisa para ver outros."
   },
   "academyPage": {
+    "soon": "Em breve",
+    "soonSubtitle": "Os vídeos curtos estão a ser preparados. Até lá, veja os temas previstos.",
     "all": "Todos",
     "title": "Centro de Formação iComply",
     "subtitle": "Domine a plataforma com vídeos curtos e objectivos",
@@ -9108,6 +9110,8 @@
     },
     "videoGuides": "Guias em vídeo",
     "videoGuidesText": "Tutoriais passo a passo da Academia iComply.",
+    "videoGuidesSoonText": "Os tutoriais em vídeo estão a ser preparados.",
+    "videoSoon": "Em breve",
     "seeAll": "Ver todos",
     "videos": {
       "v1": "Introdução ao iComply",
