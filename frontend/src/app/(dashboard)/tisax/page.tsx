@@ -85,7 +85,7 @@ function ControlEditModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="text-xs font-mono text-gray-400">{control.requirementId}</span>
@@ -212,7 +212,7 @@ function NewAssessmentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between">
           <h2 className="text-base font-semibold text-gray-900">{t('newTisaxAssessment')}</h2>
           <button onClick={onClose} className="p-1 hover:bg-gray-100 rounded">

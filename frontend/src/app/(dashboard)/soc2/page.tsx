@@ -36,7 +36,7 @@ function EditModal({ criterion, onClose, onSave, error, saving }: { criterion: a
   const s = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-start justify-between">
           <div>
             <span className="text-xs font-mono text-gray-400">{criterion.criterionCode}</span>
