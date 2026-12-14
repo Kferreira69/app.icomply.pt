@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button';
 import {
   Plus, ShieldCheck, Database, AlertOctagon, ClipboardList,
   Pencil, Trash2, CheckCircle2, Clock, XCircle,
-  Mail, ToggleLeft, CheckSquare, UserCheck,
+  Mail, ToggleLeft, CheckSquare, UserCheck, Lock,
 } from 'lucide-react';
 import { format, differenceInDays, addDays, isAfter } from 'date-fns';
 import { useTranslations } from 'next-intl';
 import { ModuleGuard } from '@/components/module-guard';
+import { FeatureLock } from '@/components/layout/feature-lock';
+import { useEntitlements } from '@/hooks/use-entitlements';
 import { DpiaTab } from '@/components/gdpr/DpiaTab';
 import { DsarTab } from '@/components/gdpr/DsarTab';
 import { HelpButton } from '@/components/help/HelpButton';
@@ -916,6 +918,10 @@ export default function GdprPage() {
     if (tab && ['ropa', 'dpias', 'breaches', 'consent', 'dsar'].includes(tab)) setActiveTab(tab);
   }, []);
 
+  // without the GDPR in the plan, only the data subject requests already received are open
+  const requestsOnly = useEntitlements().locked('gdpr_basic');
+  useEffect(() => { if (requestsOnly) setActiveTab('dsar'); }, [requestsOnly]);
+
   const TABS = [
     { id: 'ropa',       label: t('tabRopa'),     icon: Database },
     { id: 'dpias',      label: t('tabDpias'),    icon: ClipboardList },
@@ -927,6 +933,7 @@ export default function GdprPage() {
   const { data: stats } = useQuery({
     queryKey: ['gdpr', 'dashboard'],
     queryFn: () => gdprApi.dashboard().then(r => r.data),
+    enabled: !requestsOnly,
   });
 
   return (
@@ -962,16 +969,20 @@ export default function GdprPage() {
               >
                 <Icon className="w-4 h-4" />
                 {tab.label}
+                {requestsOnly && tab.id !== 'dsar' && <Lock className="w-3 h-3 text-amber-500" aria-hidden="true" />}
               </button>
             );
           })}
         </div>
         <div className="pt-4">
-          {activeTab === 'ropa'     && <RopaTab />}
-          {activeTab === 'dpias'    && <DpiaTab />}
-          {activeTab === 'breaches' && <BreachesTab />}
-          {activeTab === 'consent'  && <ConsentTab />}
-          {activeTab === 'dsar'     && <DsarTab />}
+          {activeTab === 'dsar' ? <DsarTab canRegister={!requestsOnly} /> : (
+            <FeatureLock feature="gdpr_basic">
+              {activeTab === 'ropa'     && <RopaTab />}
+              {activeTab === 'dpias'    && <DpiaTab />}
+              {activeTab === 'breaches' && <BreachesTab />}
+              {activeTab === 'consent'  && <ConsentTab />}
+            </FeatureLock>
+          )}
         </div>
       </div>
       <HelpButton page="gdpr" />

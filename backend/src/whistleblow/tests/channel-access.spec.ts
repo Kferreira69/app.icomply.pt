@@ -228,6 +228,22 @@ describe('an organisation with a designated team', () => {
     expect((await t.channel.trail(ORG, 'r1', 'officer')).map((e) => e.reason)).toEqual([null, 'férias']);
   });
 
+  it('says whether a case is assigned after a change of team, and reassigns it with the reason', async () => {
+    const t = make();
+    t.addReport('r1', { assignedToId: 'handler' });
+    t.addReport('r2');
+    t.db.channel = { ...t.db.channel, handlerIds: ['other'] };
+
+    const report: any = await t.service.getReport(ORG, 'r1', 'officer');
+    expect(report.team).toMatchObject({ handler: null, assigned: true });
+    expect(report.team.available.map((m: any) => m.id)).toEqual(['officer', 'deputy', 'other']);
+    expect(((await t.service.getReport(ORG, 'r2', 'officer')) as any).team.assigned).toBe(false);
+
+    await expect(t.channel.setTeam(ORG, 'r1', 'officer', { handlerId: 'other' })).rejects.toThrow(/motivo/);
+    await t.channel.setTeam(ORG, 'r1', 'officer', { handlerId: 'other', reason: 'Saiu da equipa.' });
+    expect(t.db.reports[0].assignedToId).toBe('other');
+  });
+
   it('sets aside who declares a conflict, and warns when nobody is left to lead', async () => {
     const t = make();
     t.addReport('r1', { assignedToId: 'handler' });

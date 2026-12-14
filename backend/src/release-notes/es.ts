@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.69': {
+    title: "Solicitudes de interesados, Canal de Denuncias, Trust Center y acceso por plan",
+    items: [[
+      "Los administradores reciben ahora un aviso, en la aplicación y por correo, cuando llega una solicitud por el formulario público del RGPD, sin datos de quien la envió.",
+    ], [
+      "Cuando alguien sale del equipo del Canal de Denuncias o se le desactiva la cuenta, sus casos pueden pasar a otra persona y el equipo se puede guardar.",
+      "Una solicitud de un interesado ya recibida siempre se puede leer y tramitar, incluso sin el plan que incluye el RGPD.",
+      "La importación Excel respeta el plan: cada tipo necesita el mismo plan que la pantalla donde se crea ese contenido.",
+      "El menú muestra un candado en lo que el plan no incluye, y un acceso que había caducado se vuelve a abrir cuando se concede de nuevo.",
+      "En el Trust Center, un acceso concedido por el equipo de iComply permite publicar la página, y el resumen público muestra el número de auditorías y de proveedores cuando esas secciones están activadas.",
+    ]],
+  },
   '2026.12.68': {
     title: 'Canal de Denuncias: equipo del canal y acceso por caso',
     items: [[

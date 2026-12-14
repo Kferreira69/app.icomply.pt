@@ -105,9 +105,11 @@ export function ChannelTeamTab({ channel }: { channel: ChannelInfo }) {
 function DesignationForm({ channel }: { channel: ChannelInfo }) {
   const t = useTranslations('denuncias.channel');
   const qc = useQueryClient();
-  const [officerId, setOfficerId] = useState(channel.officer?.id ?? '');
-  const [deputyId, setDeputyId] = useState(channel.deputy?.id ?? '');
-  const [handlerIds, setHandlerIds] = useState<string[]>(channel.handlers.map(h => h.id));
+  // The form starts with who can be designated today: the candidates.
+  const kept = (id?: string) => (channel.candidates.some(c => c.id === id) ? id! : '');
+  const [officerId, setOfficerId] = useState(kept(channel.officer?.id));
+  const [deputyId, setDeputyId] = useState(kept(channel.deputy?.id));
+  const [handlerIds, setHandlerIds] = useState<string[]>(channel.handlers.map(h => kept(h.id)).filter(Boolean));
 
   const save = useMutation({
     mutationFn: () => whistleblowApi.saveChannel({ officerId, deputyId: deputyId || null, handlerIds }),
@@ -178,8 +180,11 @@ export function CaseTeamPanel({ report, onLeft }: { report: any; onLeft: () => v
   const t = useTranslations('denuncias.channel');
   const qc = useQueryClient();
   const team = report.team;
-  const [handlerId, setHandlerId] = useState<string>(team.handler?.id ?? '');
-  const [supportIds, setSupportIds] = useState<string[]>(team.support.map((s: Named) => s.id));
+  // The form starts with who can be on the case today.
+  const canBeOnCase = (id?: string) => team.available.some((m: Named) => m.id === id);
+  const current: string = canBeOnCase(team.handler?.id) ? team.handler.id : '';
+  const [handlerId, setHandlerId] = useState(current);
+  const [supportIds, setSupportIds] = useState<string[]>(() => team.support.map((s: Named) => s.id).filter(canBeOnCase));
   const [reason, setReason] = useState('');
   const [conflictOpen, setConflictOpen] = useState(false);
   const [conflictUser, setConflictUser] = useState('');
@@ -204,7 +209,8 @@ export function CaseTeamPanel({ report, onLeft }: { report: any; onLeft: () => v
     },
   });
 
-  const reassigning = !!team.handler && team.handler.id !== handlerId;
+  const handlerGone = team.assigned && !current;
+  const reassigning = team.assigned && (handlerGone || handlerId !== current);
 
   return (
     <div className="bg-white border rounded-xl p-5 space-y-3">
@@ -214,6 +220,7 @@ export function CaseTeamPanel({ report, onLeft }: { report: any; onLeft: () => v
 
       {team.canAssign ? (
         <>
+          {handlerGone && <p className="text-sm text-amber-700">{t('handlerGone')}</p>}
           <label className="block text-sm">
             <span className="text-xs text-gray-500">{t('handler')}</span>
             <select value={handlerId} onChange={e => setHandlerId(e.target.value)} className={FIELD}>

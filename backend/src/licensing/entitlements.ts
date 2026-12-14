@@ -10,7 +10,8 @@
  *  5. a licence module or a paid add-on includes it
  *  6. the backoffice granted it to this organisation   -> open
  * A CUSTOM plan has no rank: it opens only through 3, 5 and 6.
- * A received report always opens `whistleblow_reports`, whatever the plan.
+ * A received report always opens `whistleblow_reports`, and a received data subject request `dsar_requests`,
+ * whatever the plan.
  */
 
 export const PLAN_RANK: Record<string, number> = { FREE: 0, STARTER: 1, PROFESSIONAL: 2, ENTERPRISE: 3 };
@@ -42,6 +43,8 @@ export const FEATURES: Record<string, FeatureDef> = {
   whistleblow:          { modules: ['whistleblow'] },
   // reading and handling reports: also open to whoever has received one (the law gives deadlines to answer)
   whistleblow_reports:  { flag: 'whistleblow', modules: ['whistleblow'] },
+  // data subject requests: reading and handling them is also open to whoever has received one (one month to answer)
+  dsar_requests:        { flag: 'gdpr_basic', modules: ['gdpr'] },
   nis2:                 { modules: ['nis2'] },
   dora:                 { modules: ['dora'] },
   vendors:              { modules: ['vendors'], addons: ['vendor_security'] },

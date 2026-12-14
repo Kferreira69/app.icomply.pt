@@ -113,6 +113,8 @@ export class WhistleblowChannelService {
     const byId = (id: string) => named(channel.team.find((m) => m.id === id));
     return {
       handler: facts.assignedToId ? byId(facts.assignedToId) : null,
+      // A name is only given for people of the team; `assigned` says whether the case has someone either way.
+      assigned: !!facts.assignedToId,
       support: facts.support.map(byId).filter(Boolean),
       canAssign: lead,
       // Who can be put on this case. Only given to who assigns.

@@ -125,7 +125,8 @@ function DsarModal({ onClose, onSave, initial, error }: { onClose: () => void; o
 }
 
 // ── Tab ───────────────────────────────────────────────────────
-export function DsarTab() {
+/** `canRegister`: registering a request by hand needs the GDPR in the plan; answering a received one does not. */
+export function DsarTab({ canRegister = true }: { canRegister?: boolean }) {
   const t = useTranslations('dsar');
   const locale = useLocale();
   const qc = useQueryClient();
@@ -199,7 +200,7 @@ export function DsarTab() {
 
       <div className="flex justify-between items-center gap-3">
         <p className="text-sm text-gray-500">{t('intro')}</p>
-        {canWrite && (
+        {canWrite && canRegister && (
           <Button onClick={() => { setError(null); setShowCreate(true); }} className="gap-2" size="sm">
             <Plus className="w-4 h-4" /> {t('newRequest')}
           </Button>

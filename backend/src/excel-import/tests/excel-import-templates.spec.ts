@@ -24,7 +24,7 @@ function make() {
     policy: { create: create() },
     soaControl: { upsert: create() },
   };
-  return { prisma, service: new ExcelImportService(prisma, {} as any) };
+  return { prisma, service: new ExcelImportService(prisma, {} as any, {} as any) };
 }
 
 describe('Excel import templates', () => {
