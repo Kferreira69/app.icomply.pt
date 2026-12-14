@@ -388,7 +388,7 @@ export class WhistleblowChannelService {
     });
   }
 
-  private administrators(organizationId: string) {
+  administrators(organizationId: string) {
     return this.prisma.user.findMany({
       where: { organizationId, status: 'ACTIVE', role: { in: CHANNEL_POLICY.designatorRoles as any } },
       select: { id: true, email: true },

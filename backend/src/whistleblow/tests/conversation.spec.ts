@@ -382,14 +382,35 @@ describe('deadline reminders', () => {
   const inDays = (days: number) => new Date(now.getTime() + days * DAY);
 
   it('goes once at each stage and does not go back', () => {
-    expect(reminderDue(inDays(20), null, REMINDERS.resolution, now)).toBeNull();
-    expect(reminderDue(inDays(10), null, REMINDERS.resolution, now)).toBe('D14');
-    expect(reminderDue(inDays(10), 'D14', REMINDERS.resolution, now)).toBeNull();
-    expect(reminderDue(inDays(2), 'D14', REMINDERS.resolution, now)).toBe('D3');
-    expect(reminderDue(inDays(-1), 'D3', REMINDERS.resolution, now)).toBe('OVERDUE');
-    expect(reminderDue(inDays(-30), 'OVERDUE', REMINDERS.resolution, now)).toBeNull();
-    expect(reminderDue(inDays(3), null, REMINDERS.ack, now)).toBeNull();
-    expect(reminderDue(inDays(1), null, REMINDERS.ack, now)).toBe('D2');
+    const due = (days: number, sent: string | null, ahead = REMINDERS.resolution) =>
+      reminderDue(inDays(days), sent, ahead, now)?.split('@')[0] ?? null;
+    const at = (code: string, days: number) => `${code}@${inDays(days).toISOString().slice(0, 10)}`;
+    expect(due(40, null)).toBeNull();
+    expect(due(25, null)).toBe('D30');
+    expect(due(10, at('D30', 10))).toBe('D14');
+    expect(due(10, at('D14', 10))).toBeNull();
+    expect(due(2, at('D7', 2))).toBe('D3');
+    expect(due(5, null, REMINDERS.ack)).toBeNull();
+    expect(due(3, null, REMINDERS.ack)).toBe('D4');
+    expect(due(0.5, at('D2', 0.5), REMINDERS.ack)).toBe('D1');
+  });
+
+  it('insists every day for a week once late, then once a week', () => {
+    let sent: string | null = null;
+    const days: number[] = [];
+    const deadline = inDays(-0.5);
+    for (let day = 0; day <= 30; day++) {
+      const next = reminderDue(deadline, sent, REMINDERS.resolution, new Date(now.getTime() + day * DAY));
+      if (next) days.push(day);
+      sent = next ?? sent;
+    }
+    expect(days).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 14, 21, 28]);
+  });
+
+  it('starts again when the deadline is moved', () => {
+    const sent = reminderDue(inDays(-2), null, REMINDERS.resolution, now);
+    expect(reminderDue(inDays(60), sent, REMINDERS.resolution, now)).toBeNull();
+    expect(reminderDue(inDays(20), sent, REMINDERS.resolution, now)).toMatch(/^D30@/);
   });
 
   it('tells who has the case, with the reference and the date only', async () => {
@@ -405,6 +426,21 @@ describe('deadline reminders', () => {
     ]);
     expect(t.db.notices[1].message).toBe('Referência DEN-r2. Informar o denunciante até 06/12/2026.');
     expect(await t.reminders.remind(now)).toBe(0);
+  });
+
+  it('counts from the extended deadline', async () => {
+    const t = make();
+    t.addReport('r1', {
+      status: 'UNDER_INVESTIGATION', resolutionDeadline: inDays(-3), deadlineExtended: true, extendedUntil: inDays(80),
+    });
+    expect(await t.reminders.remind(now)).toBe(0);
+  });
+
+  it('tells the administrators too after a week late', async () => {
+    const t = make();
+    t.addReport('r1', { status: 'UNDER_INVESTIGATION', resolutionDeadline: inDays(-8) });
+    await t.reminders.remind(now);
+    expect(t.db.notices.map((n) => n.to)).toEqual([['admin', 'deputy', 'officer']]);
   });
 
   it('goes to the administrators while there is no team', async () => {
