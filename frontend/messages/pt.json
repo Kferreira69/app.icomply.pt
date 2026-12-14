@@ -9011,6 +9011,8 @@
     "topResults": "A mostrar os 100 melhores resultados — refine a pesquisa para ver outros."
   },
   "academyPage": {
+    "soon": "Em breve",
+    "soonSubtitle": "Os vídeos curtos estão a ser preparados. Até lá, veja os temas previstos.",
     "all": "Todos",
     "title": "Centro de Formação iComply",
     "subtitle": "Domine a plataforma com vídeos curtos e objectivos",
@@ -9108,6 +9110,8 @@
     },
     "videoGuides": "Guias em vídeo",
     "videoGuidesText": "Tutoriais passo a passo da Academia iComply.",
+    "videoGuidesSoonText": "Os tutoriais em vídeo estão a ser preparados.",
+    "videoSoon": "Em breve",
     "seeAll": "Ver todos",
     "videos": {
       "v1": "Introdução ao iComply",
@@ -9238,6 +9242,8 @@
     "orgNotFound": "Organização não encontrada. Verifique o slug ou nome."
   },
   "iguardDevices": {
+    "probeSubnetInvalid": "Indique uma rede privada, de /22 a /32 (ex.: 192.168.1.0/24).",
+    "probeCommand": "Comando a correr num computador dessa rede (pede o token):",
     "status_ACTIVE": "Ativo",
     "status_PENDING": "Pendente",
     "status_INACTIVE": "Inativo",
@@ -9276,7 +9282,7 @@
     "needAttention": "Requerem Atenção",
     "allCompliant": "Todos os dispositivos estão conformes 🎉",
     "awaitingReport": "Há dispositivos que ainda não enviaram relatório",
-    "probesIntro": "As Network Probes fazem scan agentless da rede via Nmap/SNMP e reportam dispositivos descobertos.",
+    "probesIntro": "As Network Probes fazem uma pesquisa à rede, sem agente nos equipamentos, e reportam os dispositivos encontrados.",
     "newProbe": "Nova Probe",
     "newProbeTitle": "Nova Network Probe",
     "probeName": "Nome",
@@ -9298,8 +9304,8 @@
     "managed": "Gerido",
     "howToInstallProbe": "Como instalar uma Network Probe",
     "probeStep1": "Crie uma probe acima e copie o seu token.",
-    "probeStep2": "Instale o iguard-probe num servidor Linux dentro da subnet que pretende monitorizar:",
-    "probeFootnote": "A probe usa Nmap para descobrir dispositivos e SNMP para obter informação de firmware em switches/routers Cisco/HP.",
+    "probeStep2": "Num computador Linux ou macOS ligado a essa rede, corra o comando mostrado por baixo da probe. O script pede o token.",
+    "probeFootnote": "A probe usa ping, a tabela ARP e um conjunto curto de portas. Não precisa de ser administrador e não instala nada. Cada execução é uma leitura: volte a correr o comando para atualizar.",
     "confirmRevoke": "Tem a certeza que pretende revogar este dispositivo? O agente iGuard será desativado neste equipamento.",
     "tabEndpoints": "Endpoints",
     "tabServers": "Servidores",
@@ -9309,6 +9315,9 @@
     "pageSubtitle": "Conformidade de endpoints, servidores e rede"
   },
   "iguardInstall": {
+    "unsignedMac": "O ficheiro ainda não tem assinatura digital: o macOS bloqueia a primeira execução. Depois de confirmar que o descarregou daqui, abra Definições do Sistema → Privacidade e segurança → «Abrir mesmo assim».",
+    "unsignedWindows": "O ficheiro ainda não tem assinatura digital: o Windows SmartScreen pode avisar na primeira execução. Confirme que o descarregou daqui e escolha «Mais informações» → «Executar mesmo assim». Se o Controlo Inteligente de Aplicações do Windows 11 estiver ativo, o ficheiro é bloqueado sem opção de executar: nesse computador o agente só poderá ser instalado quando o ficheiro for assinado. Não desligue essa proteção para o instalar.",
+    "winStep3Comment": "Passo 3 — repetir todos os dias (tarefa agendada)",
     "copy": "Copiar",
     "copied": "Copiado!",
     "tokenPlaceholder": "SEU_TOKEN",
@@ -9344,7 +9353,7 @@
     "linuxServerNote": "Modo Servidor — verifica SSH, firewall, patches e portas abertas. Instala como serviço systemd.",
     "installWithSudo": "Instalar via terminal com sudo:",
     "compatibleWith": "Compatível com:",
-    "windowsServerNote": "Modo Servidor — verifica Windows Defender, Windows Update, firewall e serviços expostos. Instala como Windows Service.",
+    "windowsServerNote": "Modo Servidor — verifica firewall, atualizações pendentes, serviço SSH e portas abertas. Cria uma tarefa agendada, que corre com a sessão dessa conta iniciada.",
     "downloadServerExe": "Descarregar iGuard Server.exe",
     "orPowershell": "Ou instalar via PowerShell (como Administrador):",
     "step3": "Verificar instalação",

@@ -579,11 +579,11 @@ describe('Network probe and device registration bodies', () => {
 
   it.each([
     [{ name: 'Lisboa' }],
-    [{ subnetCIDR: '10.0.0.0/8' }],
-    [{ name: { a: 1 }, subnetCIDR: '10.0.0.0/8' }],
+    [{ subnetCIDR: '10.0.0.0/24' }],
+    [{ name: { a: 1 }, subnetCIDR: '10.0.0.0/24' }],
     [{ name: 'Lisboa', subnetCIDR: 'toda a rede' }],
-    [{ name: 'x'.repeat(500), subnetCIDR: '10.0.0.0/8' }],
-    [{ name: 'Lisboa', subnetCIDR: '10.0.0.0/8', probeToken: 'mine' }],
+    [{ name: 'x'.repeat(500), subnetCIDR: '10.0.0.0/24' }],
+    [{ name: 'Lisboa', subnetCIDR: '10.0.0.0/24', probeToken: 'mine' }],
   ])('refuses the probe %j, which the database would answer with a 500', async (body) => {
     await expect(pipe.transform(body, { type: 'body', metatype: CreateProbeDto })).rejects.toThrow(BadRequestException);
   });

@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { CUSTOM_KEPT_BEFORE, EntitlementsService } from './entitlements.service';
 
 const FLAGS = [
@@ -131,6 +132,29 @@ describe('a received data subject request', () => {
   });
 });
 
+describe('what the rule keeps for a few seconds', () => {
+  it.each([
+    ['dsar.received', 'dsar_requests', 'dataSubjectRequest', 'gdpr_basic'],
+    ['whistleblow.received', 'whistleblow_reports', 'whistleblowReport', 'whistleblow'],
+  ])('is forgotten on %s, so what just arrived opens at once', async (event, feature, table, flag) => {
+    const { service, prisma } = build(org('FREE'));
+    prisma.planFeatureFlag.findMany.mockResolvedValue([{ key: flag, requiredPlan: 'ENTERPRISE', isActive: true }]);
+    prisma.organization.findMany = jest.fn().mockResolvedValue([]);
+    await service.onModuleInit();
+    try {
+      expect((await service.decide('o1', [feature])).allowed).toBe(false);
+      prisma[table].findFirst.mockResolvedValue({ id: 'r1' });
+      expect((await service.decide('o1', [feature])).allowed).toBe(false); // still the kept answer
+
+      emitDomainEvent('o1', event, {});
+      await new Promise((resolve) => setImmediate(resolve));
+      expect((await service.decide('o1', [feature])).allowed).toBe(true);
+    } finally {
+      service.onModuleDestroy();
+    }
+  });
+});
+
 describe('an organisation without a licence record', () => {
   it('is opened by the exceptions held on the organisation itself', async () => {
     const { service, prisma } = build(org('FREE'));
@@ -147,7 +171,7 @@ describe('CUSTOM licences from before the rule', () => {
     const upserts: any[] = [];
     const prisma: any = {
       organization: { findMany: jest.fn(async () => [{ id: 'o1', license: { id: 'l1' } }]) },
-      featureFlag: { upsert: jest.fn(async (a: any) => { upserts.push(a); }) },
+      featureFlag: { findMany: jest.fn(async () => []), upsert: jest.fn(async (a: any) => { upserts.push(a); }) },
     };
     const service = new EntitlementsService(prisma, { get: () => undefined } as any);
     await service.keepCustomLicences();
@@ -160,6 +184,30 @@ describe('CUSTOM licences from before the rule', () => {
     expect(keys).not.toContain('trust_center'); // sold on its own
     expect(keys).not.toContain('dashboard'); // free: nothing to keep
     expect(upserts.every(u => u.create.enabled && Object.keys(u.update).length === 0)).toBe(true);
+  });
+
+  it('say nothing and write nothing when a restart finds the exceptions already there', async () => {
+    const rows: any[] = [];
+    const prisma: any = {
+      organization: { findMany: jest.fn(async () => [{ id: 'o1', license: { id: 'l1' } }, { id: 'o2', license: null }]) },
+      featureFlag: {
+        findMany: jest.fn(async () => rows),
+        findFirst: jest.fn(async () => null),
+        create: jest.fn(async (a: any) => { rows.push(a.data); }),
+        upsert: jest.fn(async (a: any) => { rows.push(a.create); }),
+      },
+    };
+    const service = new EntitlementsService(prisma, { get: () => undefined } as any);
+    const warn = jest.spyOn((service as any).logger, 'warn').mockImplementation(() => undefined);
+
+    await service.keepCustomLicences();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain('2 organização(ões)');
+    const written = rows.length;
+
+    await service.keepCustomLicences();
+    expect(rows).toHaveLength(written);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 

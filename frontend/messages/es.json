@@ -9011,6 +9011,8 @@
     "topResults": "Se muestran los 100 mejores resultados — afine la búsqueda para ver otros."
   },
   "academyPage": {
+    "soon": "Próximamente",
+    "soonSubtitle": "Estamos preparando vídeos cortos. Mientras tanto, consulta los temas previstos.",
     "all": "Todos",
     "title": "Centro de Formación iComply",
     "subtitle": "Domine la plataforma con vídeos breves y concretos",
@@ -9108,6 +9110,8 @@
     },
     "videoGuides": "Guías en vídeo",
     "videoGuidesText": "Tutoriales paso a paso de la Academia iComply.",
+    "videoGuidesSoonText": "Estamos preparando los tutoriales en vídeo.",
+    "videoSoon": "Próximamente",
     "seeAll": "Ver todos",
     "videos": {
       "v1": "Introducción a iComply",
@@ -9238,6 +9242,8 @@
     "orgNotFound": "Organización no encontrada. Compruebe el slug o el nombre."
   },
   "iguardDevices": {
+    "probeSubnetInvalid": "Indique una red privada, de /22 a /32 (ej.: 192.168.1.0/24).",
+    "probeCommand": "Comando que debe ejecutar en un ordenador de esa red (pide el token):",
     "status_ACTIVE": "Activo",
     "status_PENDING": "Pendiente",
     "status_INACTIVE": "Inactivo",
@@ -9276,7 +9282,7 @@
     "needAttention": "Requieren Atención",
     "allCompliant": "Todos los dispositivos cumplen 🎉",
     "awaitingReport": "Hay dispositivos que todavía no han enviado ningún informe",
-    "probesIntro": "Las Network Probes analizan la red sin agente mediante Nmap/SNMP e informan de los dispositivos descubiertos.",
+    "probesIntro": "Las Network Probes exploran la red, sin agente en los equipos, e informan de los dispositivos encontrados.",
     "newProbe": "Nueva Sonda",
     "newProbeTitle": "Nueva Network Probe",
     "probeName": "Nombre",
@@ -9297,9 +9303,9 @@
     "noDiscovered": "Todavía no se ha descubierto ningún dispositivo. Espere al próximo análisis.",
     "managed": "Gestionado",
     "howToInstallProbe": "Cómo instalar una Network Probe",
-    "probeStep1": "Cree una sonda arriba y copie su token.",
-    "probeStep2": "Instale iguard-probe en un servidor Linux dentro de la subred que quiera supervisar:",
-    "probeFootnote": "La sonda utiliza Nmap para descubrir dispositivos y SNMP para obtener información del firmware de switches/routers Cisco/HP.",
+    "probeStep1": "Cree una probe arriba y copie su token.",
+    "probeStep2": "En un ordenador Linux o macOS conectado a esa red, ejecute el comando que aparece debajo de la probe. El script pide el token.",
+    "probeFootnote": "La probe usa ping, la tabla ARP y una lista corta de puertos. No necesita permisos de administrador ni instala nada. Cada ejecución es una lectura: vuelva a ejecutar el comando para actualizar.",
     "confirmRevoke": "¿Seguro que quiere revocar este dispositivo? El agente iGuard se desactivará en este equipo.",
     "tabEndpoints": "Endpoints",
     "tabServers": "Servidores",
@@ -9309,6 +9315,9 @@
     "pageSubtitle": "Cumplimiento de endpoints, servidores y red"
   },
   "iguardInstall": {
+    "unsignedMac": "El archivo todavía no tiene firma digital: macOS bloquea la primera ejecución. Tras comprobar que lo ha descargado desde aquí, abra Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente».",
+    "unsignedWindows": "El archivo todavía no tiene firma digital: Windows SmartScreen puede avisar en la primera ejecución. Compruebe que lo ha descargado desde aquí y elija «Más información» → «Ejecutar de todas formas». Si el Control inteligente de aplicaciones de Windows 11 está activado, el archivo se bloquea sin opción de ejecutarlo: en ese equipo el agente solo podrá instalarse cuando el archivo esté firmado. No desactive esa protección para instalarlo.",
+    "winStep3Comment": "Paso 3 — repetir cada día (tarea programada)",
     "copy": "Copiar",
     "copied": "¡Copiado!",
     "tokenPlaceholder": "SU_TOKEN",
@@ -9344,7 +9353,7 @@
     "linuxServerNote": "Modo Servidor — comprueba SSH, cortafuegos, parches y puertos abiertos. Se instala como servicio systemd.",
     "installWithSudo": "Instalar desde el terminal con sudo:",
     "compatibleWith": "Compatible con:",
-    "windowsServerNote": "Modo Servidor — comprueba Windows Defender, Windows Update, cortafuegos y servicios expuestos. Se instala como Windows Service.",
+    "windowsServerNote": "Modo Servidor — comprueba el cortafuegos, las actualizaciones pendientes, el servicio SSH y los puertos abiertos. Crea una tarea programada, que se ejecuta con la sesión de esa cuenta iniciada.",
     "downloadServerExe": "Descargar iGuard Server.exe",
     "orPowershell": "O instalar mediante PowerShell (como Administrador):",
     "step3": "Verificar la instalación",

@@ -257,6 +257,7 @@ export class LicensingService {
     website?: string; billingEmail?: string; plan?: string; isDemoMode?: boolean;
     adminEmail?: string; adminFirstName?: string; adminLastName?: string;
   }, actorId?: string) {
+    if (typeof dto?.name !== 'string' || !dto.name.trim()) throw new BadRequestException('Indique o nome da organização.');
     const slug = dto.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const slugBase = slug || 'org';
     let finalSlug = slugBase;
@@ -322,6 +323,7 @@ export class LicensingService {
   }) {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
     if (!org) throw new NotFoundException('Organization not found');
+    if (typeof dto?.email !== 'string' || !dto.email.includes('@')) throw new BadRequestException('Indique um email válido.');
 
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
     if (existing) throw new ConflictException(`Email ${dto.email} já está em uso`);

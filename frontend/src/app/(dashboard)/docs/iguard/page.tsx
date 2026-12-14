@@ -188,6 +188,7 @@ iguard service install`}</Code>
             <h3 className="font-semibold text-gray-800 mt-6 mb-2">Windows</h3>
             {/* i18n-ignore: code sample */}
             <Code lang="powershell">{`# ${c.install.comments.download}
+New-Item -ItemType Directory -Force "C:\\Program Files\\iGuard" | Out-Null
 Invoke-WebRequest -Uri "https://app.icomply.pt/downloads/iguard-windows-amd64.exe" \`
   -OutFile "C:\\Program Files\\iGuard\\iguard.exe"
 

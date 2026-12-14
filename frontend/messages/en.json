@@ -9011,6 +9011,8 @@
     "topResults": "Showing the top 100 results — refine your search to see others."
   },
   "academyPage": {
+    "soon": "Coming soon",
+    "soonSubtitle": "Short videos are being prepared. Until then, see the planned topics.",
     "all": "All",
     "title": "iComply Training Centre",
     "subtitle": "Master the platform with short, focused videos",
@@ -9108,6 +9110,8 @@
     },
     "videoGuides": "Video guides",
     "videoGuidesText": "Step-by-step tutorials from the iComply Academy.",
+    "videoGuidesSoonText": "Video tutorials are being prepared.",
+    "videoSoon": "Coming soon",
     "seeAll": "See all",
     "videos": {
       "v1": "Introduction to iComply",
@@ -9238,6 +9242,8 @@
     "orgNotFound": "Organisation not found. Check the slug or name."
   },
   "iguardDevices": {
+    "probeSubnetInvalid": "Enter a private network, from /22 to /32 (e.g. 192.168.1.0/24).",
+    "probeCommand": "Command to run on a computer of that network (it asks for the token):",
     "status_ACTIVE": "Active",
     "status_PENDING": "Pending",
     "status_INACTIVE": "Inactive",
@@ -9276,7 +9282,7 @@
     "needAttention": "Need Attention",
     "allCompliant": "All devices are compliant 🎉",
     "awaitingReport": "Some devices have not sent a report yet",
-    "probesIntro": "Network Probes run an agentless scan of the network via Nmap/SNMP and report the devices they discover.",
+    "probesIntro": "Network Probes search the network, with no agent on the equipment, and report the devices they find.",
     "newProbe": "New Probe",
     "newProbeTitle": "New Network Probe",
     "probeName": "Name",
@@ -9298,8 +9304,8 @@
     "managed": "Managed",
     "howToInstallProbe": "How to install a Network Probe",
     "probeStep1": "Create a probe above and copy its token.",
-    "probeStep2": "Install iguard-probe on a Linux server inside the subnet you want to monitor:",
-    "probeFootnote": "The probe uses Nmap to discover devices and SNMP to get firmware information from Cisco/HP switches/routers.",
+    "probeStep2": "On a Linux or macOS computer connected to that network, run the command shown under the probe. The script asks for the token.",
+    "probeFootnote": "The probe uses ping, the ARP table and a short list of ports. It needs no administrator rights and installs nothing. Each run is one reading: run the command again to update.",
     "confirmRevoke": "Are you sure you want to revoke this device? The iGuard agent will be disabled on this machine.",
     "tabEndpoints": "Endpoints",
     "tabServers": "Servers",
@@ -9309,6 +9315,9 @@
     "pageSubtitle": "Compliance of endpoints, servers and network"
   },
   "iguardInstall": {
+    "unsignedMac": "The file is not code-signed yet: macOS blocks the first run. After checking that you downloaded it from here, open System Settings → Privacy & Security → “Open Anyway”.",
+    "unsignedWindows": "The file is not code-signed yet: Windows SmartScreen may warn you on the first run. Check that you downloaded it from here, then choose “More info” → “Run anyway”. If Smart App Control is on (Windows 11), the file is blocked with no option to run it: on that computer the agent can only be installed once the file is signed. Do not turn that protection off to install it.",
+    "winStep3Comment": "Step 3 — repeat every day (scheduled task)",
     "copy": "Copy",
     "copied": "Copied!",
     "tokenPlaceholder": "YOUR_TOKEN",
@@ -9344,7 +9353,7 @@
     "linuxServerNote": "Server Mode — checks SSH, firewall, patches and open ports. Installs as a systemd service.",
     "installWithSudo": "Install from the terminal with sudo:",
     "compatibleWith": "Compatible with:",
-    "windowsServerNote": "Server Mode — checks Windows Defender, Windows Update, firewall and exposed services. Installs as a Windows Service.",
+    "windowsServerNote": "Server mode — checks the firewall, pending updates, the SSH service and open ports. It creates a scheduled task, which runs while that account is signed in.",
     "downloadServerExe": "Download iGuard Server.exe",
     "orPowershell": "Or install via PowerShell (as Administrator):",
     "step3": "Verify installation",

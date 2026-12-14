@@ -6,6 +6,8 @@ export interface SearchLabels {
   guideSubtitle: string;
   /** Extra words that bring up the Academy videos. */
   videoKind: string;
+  /** Shown instead of the duration while a video has no recording. */
+  videoSoon: string;
   /** "Found in …", by field of the built-in results. */
   fields: Record<string, string>;
   /** Words to ignore that the engine (./text) only knows for Portuguese and English. */
@@ -26,6 +28,7 @@ const pt: SearchLabels = {
   types: { page: 'Página', video: 'Vídeo · Academia', help: 'Ajuda', faq: 'Pergunta frequente', guide: 'Guia da página' },
   guideSubtitle: 'Como usar este módulo',
   videoKind: 'vídeo tutorial academia',
+  videoSoon: 'Em breve',
   fields: {
     keywords: 'palavras-chave', aliases: 'palavras-chave', group: 'menu', topics: 'tópicos', category: 'categoria',
     description: 'descrição', body: 'conteúdo', kind: 'tipo', sections: 'conteúdo', tips: 'dicas',
@@ -37,6 +40,7 @@ const en: SearchLabels = {
   types: { page: 'Page', video: 'Video · Academy', help: 'Help', faq: 'FAQ', guide: 'Page guide' },
   guideSubtitle: 'How to use this module',
   videoKind: 'video tutorial academy training',
+  videoSoon: 'Coming soon',
   fields: {
     keywords: 'keywords', aliases: 'keywords', group: 'menu', topics: 'topics', category: 'category',
     description: 'description', body: 'content', kind: 'type', sections: 'content', tips: 'tips',
@@ -73,6 +77,7 @@ const es: SearchLabels = {
   types: { page: 'Página', video: 'Vídeo · Academia', help: 'Ayuda', faq: 'Pregunta frecuente', guide: 'Guía de la página' },
   guideSubtitle: 'Cómo usar este módulo',
   videoKind: 'vídeo tutorial academia formación',
+  videoSoon: 'Próximamente',
   fields: {
     keywords: 'palabras clave', aliases: 'palabras clave', group: 'menú', topics: 'temas', category: 'categoría',
     description: 'descripción', body: 'contenido', kind: 'tipo', sections: 'contenido', tips: 'consejos',
@@ -110,6 +115,7 @@ const fr: SearchLabels = {
   types: { page: 'Page', video: 'Vidéo · Académie', help: 'Aide', faq: 'Question fréquente', guide: 'Guide de la page' },
   guideSubtitle: 'Comment utiliser ce module',
   videoKind: 'vidéo tutoriel académie formation',
+  videoSoon: 'Bientôt disponible',
   fields: {
     keywords: 'mots-clés', aliases: 'mots-clés', group: 'menu', topics: 'sujets', category: 'catégorie',
     description: 'description', body: 'contenu', kind: 'type', sections: 'contenu', tips: 'conseils',

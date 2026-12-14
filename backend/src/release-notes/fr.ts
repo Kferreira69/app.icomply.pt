@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.71': {
+    title: "Enregistrer un risque sur portable, installation d’iGuard et corrections",
+    items: [[
+      "iGuard : les instructions d’installation de l’agent et de la sonde réseau sont corrigées, et une vérification qui n’a pas pu être faite n’est plus comptée comme réalisée.",
+      "Composants de base de la plateforme mis à jour dans le cadre de la maintenance de sécurité.",
+    ], [
+      "Sur les écrans d’ordinateur portable, les fenêtres d’enregistrement et de modification d’un risque tiennent à l’écran et le bouton d’enregistrement reste accessible.",
+      "Le Centre de formation et l’Aide indiquent désormais « Bientôt disponible » pour les vidéos en préparation, sans bouton de lecture ni durée.",
+      "Une demande d’une personne concernée ou un signalement qui vient d’arriver ouvre immédiatement son écran.",
+      "À la connexion, un e-mail non valide affiche le message de l’application, et le tableau de bord ne répète plus le « + » dans les actions rapides.",
+    ]],
+  },
   '2026.12.70': {
     title: "Organe de direction, délais NIS2, rapports par module et corrections",
     items: [[

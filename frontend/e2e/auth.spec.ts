@@ -7,9 +7,8 @@
  */
 
 import { test, expect } from '@playwright/test';
-
-const TEST_EMAIL = process.env.TEST_EMAIL || 'admin@icomply.pt';
-const TEST_PASSWORD = process.env.TEST_PASSWORD || 'password123';
+import pt from '../messages/pt.json';
+import { TEST_EMAIL, TEST_PASSWORD } from './fixtures/accounts';
 
 // Ensure we have no session for this suite
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -31,7 +30,7 @@ test.describe('Login page', () => {
     await page.click('button[type="submit"]');
 
     // Zod validation fires before API call
-    await expect(page.locator('text=/invalid|inválido/i').first()).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByText(pt.auth.invalidEmail)).toBeVisible({ timeout: 3_000 });
   });
 
   test('shows error for password shorter than 8 chars', async ({ page }) => {
@@ -39,7 +38,7 @@ test.describe('Login page', () => {
     await page.fill('input[type="password"]', 'short');
     await page.click('button[type="submit"]');
 
-    await expect(page.locator('text=/8/').first()).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByText(pt.auth.minPassword)).toBeVisible({ timeout: 3_000 });
   });
 
   test('shows error message for wrong credentials', async ({ page }) => {
@@ -120,6 +119,13 @@ test.describe('Forgot password page', () => {
   test('renders forgot-password form', async ({ page }) => {
     await expect(page.locator('input[type="email"]')).toBeVisible();
     await expect(page.locator('button[type="submit"]')).toBeVisible();
+  });
+
+  test('shows validation error for invalid email format', async ({ page }) => {
+    await page.fill('input[type="email"]', 'not-an-email');
+    await page.click('button[type="submit"]');
+
+    await expect(page.getByText(pt.auth.invalidEmail)).toBeVisible({ timeout: 3_000 });
   });
 
   test('shows success state after submitting a valid email', async ({ page }) => {

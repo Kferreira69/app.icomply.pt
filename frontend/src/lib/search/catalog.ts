@@ -68,7 +68,7 @@ function build(locale: string): CatalogEntry[] {
   for (const v of getVideos(locale)) {
     out.push({
       id: `video:${v.id}`, type: 'video', typeLabel: labels.types.video, title: v.title,
-      subtitle: `${v.categoryLabel} · ${v.duration} · ${v.levelLabel}`, href: `/academy?${hl(v.title)}`,
+      subtitle: `${v.categoryLabel} · ${v.url ? v.duration : labels.videoSoon} · ${v.levelLabel}`, href: `/academy?${hl(v.title)}`,
       fields: [
         { key: 'title', text: v.title, weight: 10, fuzzy: true },
         { key: 'topics', text: v.topics.join(' '), weight: 6 },

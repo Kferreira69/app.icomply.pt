@@ -12,6 +12,8 @@ export interface Video {
   category: string;
   level: 'Iniciante' | 'Intermédio' | 'Avançado';
   topics: string[];
+  /** Address of the recording. Until a video has one, its card says it is coming soon. */
+  url?: string;
 }
 
 export const VIDEOS: Video[] = [

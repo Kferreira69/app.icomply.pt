@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.71': {
+    title: "Record Risk on laptops, iGuard installation and fixes",
+    items: [[
+      "iGuard: the installation instructions for the agent and the network probe are corrected, and a check that could not be run is no longer counted as done.",
+      "Core platform components updated as part of security maintenance.",
+    ], [
+      "On laptop screens, the windows to record and edit a risk now fit and the save button can be reached.",
+      "The Training Centre and Help now show “Coming soon” on videos still being prepared, without a play button or duration.",
+      "A data subject request or a report that has just arrived now opens its screen straight away.",
+      "At sign-in, an invalid email now shows the application message, and the dashboard no longer repeats the “+” on quick actions.",
+    ]],
+  },
   '2026.12.70': {
     title: "Management body, NIS2 deadlines, reports by module and fixes",
     items: [[

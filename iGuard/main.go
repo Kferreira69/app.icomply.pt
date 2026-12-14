@@ -164,6 +164,10 @@ func cmdRun(args []string) {
 		os.Exit(1)
 	}
 	fmt.Printf("Report submitted successfully at %s\n", time.Now().Format(time.RFC3339))
+	// "iguard status" shows it
+	if data, err := json.Marshal(report); err == nil {
+		_ = os.WriteFile(lastReportPath(), data, 0600)
+	}
 }
 
 // ---------- status ----------
