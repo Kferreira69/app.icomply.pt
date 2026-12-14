@@ -1,3 +1,4 @@
+import { emitDomainEvent } from '../common/events/domain-events';
 import { CUSTOM_KEPT_BEFORE, EntitlementsService } from './entitlements.service';
 
 const FLAGS = [
@@ -128,6 +129,29 @@ describe('a received data subject request', () => {
     const { service, prisma } = build(org('FREE', { modules: [{ module: 'gdpr' }] }));
     prisma.planFeatureFlag.findMany.mockResolvedValue([{ key: 'gdpr_basic', requiredPlan: 'PROFESSIONAL', isActive: true }]);
     expect((await service.decide('o1', ['dsar_requests'])).via).toBe('module');
+  });
+});
+
+describe('what the rule keeps for a few seconds', () => {
+  it.each([
+    ['dsar.received', 'dsar_requests', 'dataSubjectRequest', 'gdpr_basic'],
+    ['whistleblow.received', 'whistleblow_reports', 'whistleblowReport', 'whistleblow'],
+  ])('is forgotten on %s, so what just arrived opens at once', async (event, feature, table, flag) => {
+    const { service, prisma } = build(org('FREE'));
+    prisma.planFeatureFlag.findMany.mockResolvedValue([{ key: flag, requiredPlan: 'ENTERPRISE', isActive: true }]);
+    prisma.organization.findMany = jest.fn().mockResolvedValue([]);
+    await service.onModuleInit();
+    try {
+      expect((await service.decide('o1', [feature])).allowed).toBe(false);
+      prisma[table].findFirst.mockResolvedValue({ id: 'r1' });
+      expect((await service.decide('o1', [feature])).allowed).toBe(false); // still the kept answer
+
+      emitDomainEvent('o1', event, {});
+      await new Promise((resolve) => setImmediate(resolve));
+      expect((await service.decide('o1', [feature])).allowed).toBe(true);
+    } finally {
+      service.onModuleDestroy();
+    }
   });
 });
 

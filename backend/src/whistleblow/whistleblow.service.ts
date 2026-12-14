@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { emitDomainEvent } from '../common/events/domain-events';
 import { WhistleblowStatus, WhistleblowTimelineEvent } from '../generated/prisma/client';
 import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
 import { randomBytes, randomInt } from 'crypto';
@@ -199,6 +200,9 @@ export class WhistleblowService {
         throw e;
       }
     }
+
+    // Carries nothing about the report: it only tells the app that this organisation now has one.
+    emitDomainEvent(organizationId, 'whistleblow.received', {});
 
     // Not awaited: the reporter's answer does not wait for the mail server.
     void this.channel.newReport(organizationId, reportId, referenceCode, ackDeadline);
