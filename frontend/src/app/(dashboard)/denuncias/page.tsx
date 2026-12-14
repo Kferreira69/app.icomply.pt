@@ -14,6 +14,7 @@ import {
 import { cn, instantOf } from '@/lib/utils';
 import { usePermissions } from '@/hooks/use-permissions';
 import { FeatureLock } from '@/components/layout/feature-lock';
+import { CaseTeamPanel, ChannelNotice, ChannelTeamTab, ReporterIdentity, useChannel } from './channel';
 
 // ── Status colors only (labels via t()) ───────────────────────
 
@@ -34,7 +35,7 @@ const CATEGORY_KEYS = [
   'SAFETY_VIOLATION', 'ENVIRONMENTAL_VIOLATION', 'OTHER',
 ];
 
-type TabKey = 'dashboard' | 'reports' | 'analysis' | 'stats' | 'conduct' | 'training' | 'menac';
+type TabKey = 'dashboard' | 'reports' | 'analysis' | 'stats' | 'conduct' | 'training' | 'menac' | 'team';
 
 export default function DenunciasPage() {
   const t = useTranslations('denuncias');
@@ -45,6 +46,7 @@ export default function DenunciasPage() {
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);
   const qc = useQueryClient();
+  const { data: channel } = useChannel();
 
   const { data: dash } = useQuery({
     queryKey: ['whistleblow-dashboard'],
@@ -120,6 +122,9 @@ export default function DenunciasPage() {
     { key: 'conduct',   labelKey: 'tabConduct',   icon: BookOpen },
     { key: 'training',  labelKey: 'tabTraining',  icon: GraduationCap },
     { key: 'menac',     labelKey: 'tabMenac',     icon: FileBarChart2 },
+    ...(channel?.restricted || channel?.canDesignate
+      ? [{ key: 'team' as const, labelKey: 'tabTeam', icon: Users }]
+      : []),
   ];
 
   return (
@@ -147,14 +152,16 @@ export default function DenunciasPage() {
         </div>
       </div>
 
+      <ChannelNotice channel={channel} onDesignate={() => { setTab('team'); setSelectedId(null); }} />
+
       {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 rounded-xl p-1 mb-6 w-fit">
+      <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 mb-6 w-fit">
         {TABS.map(({ key, labelKey, icon: Icon }) => (
           <button
             key={key}
             onClick={() => { setTab(key); setSelectedId(null); }}
             className={cn(
-              'flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
+              'flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors',
               tab === key
                 ? 'bg-white shadow text-gray-900'
                 : 'text-gray-600 hover:text-gray-800',
@@ -165,6 +172,8 @@ export default function DenunciasPage() {
           </button>
         ))}
       </div>
+
+      {tab === 'team' && channel && <ChannelTeamTab channel={channel} />}
 
       {/* ── Dashboard Tab ── */}
       {tab === 'dashboard' && dash && (
@@ -542,6 +551,8 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
             )}
           </div>
 
+          <ReporterIdentity report={report} />
+
           {/* Persons */}
           {report.persons?.length > 0 && (
             <div className="bg-white border rounded-xl p-5">
@@ -594,6 +605,9 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
 
         {/* Actions panel */}
         {canWrite && <div className="space-y-4">
+          {report.team && (
+            <CaseTeamPanel key={report.id} report={report} onLeft={onBack} />
+          )}
           {/* Status update */}
           <div className="bg-white border rounded-xl p-5">
             <h3 className="font-semibold text-gray-900 mb-3">{t('updateStatus')}</h3>
