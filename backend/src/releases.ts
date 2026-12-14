@@ -18,6 +18,29 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.71',
+    date: '2026-12-14',
+    title: 'Registar Risco em portáteis, instalação do iGuard e acertos',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'iGuard: as instruções de instalação do agente e da sonda de rede estão corrigidas, e uma verificação que não foi possível fazer deixa de contar como feita.',
+          'Componentes de base da plataforma atualizados, como parte da manutenção de segurança.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'Em ecrãs de portátil, as janelas de registar e editar um risco cabem no ecrã e o botão de guardar fica acessível.',
+          'O Centro de Formação e a Ajuda passam a indicar «Em breve» nos vídeos que ainda estão a ser preparados, sem botão de reprodução nem duração.',
+          'Um pedido de titular ou uma denúncia acabados de chegar abrem logo o respetivo ecrã.',
+          'No início de sessão, um email inválido mostra o aviso da aplicação, e o painel deixa de repetir o «+» nas ações rápidas.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.70',
     date: '2026-12-14',
     title: 'Órgão de Gestão, prazos NIS2, relatórios por módulo e acertos',
