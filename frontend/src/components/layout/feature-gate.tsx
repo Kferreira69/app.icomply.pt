@@ -10,8 +10,8 @@ import { useNavModel } from './use-nav-model';
 export function FeatureGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
-  const { allNavItems, disabledHrefs } = useNavModel();
-  const current = activeHref(pathname, [...allNavItems.map(i => i.href), ...disabledHrefs]);
+  const { allPages, disabledHrefs } = useNavModel();
+  const current = activeHref(pathname, [...allPages.map(i => i.href), ...disabledHrefs]);
 
   if (!current || !disabledHrefs.includes(current)) return <>{children}</>;
 

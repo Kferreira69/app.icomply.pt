@@ -11,7 +11,7 @@ import { APP_VERSION } from '@/lib/releases';
 import { PLAN_BADGE, type NavLeaf } from './nav-model';
 import { useNavModel } from './use-nav-model';
 import { useStarred, useRecentPages, useAreaPrefs, orderAreas, MAX_STARRED } from './nav-prefs';
-import { QuickAddModal, ProToast, CustomizePanel } from './nav-widgets';
+import { QuickAddModal, ProToast, CustomizePanel, useQuickCreate } from './nav-widgets';
 import { buildAreas, activeHref, HOME_AREA, FAVOURITES_AREA, OTHER_AREA, type AreaView } from './nav-areas';
 
 /*
@@ -31,6 +31,7 @@ export function NavRail({ panelOpen, onTogglePanel }: {
   const pathname = usePathname();
   const t = useTranslations('nav');
   const { sections, allNavItems, access } = useNavModel();
+  const canCreate = useQuickCreate().length > 0;
   const { starred, toggle: toggleStar, limitReached } = useStarred();
   const recents = useRecentPages(pathname, allNavItems);
   const prefs = useAreaPrefs();
@@ -207,10 +208,12 @@ export function NavRail({ panelOpen, onTogglePanel }: {
         {/* only the area list scrolls: the footer stays outside so the language menu is not clipped */}
         <nav aria-label={t('ui.areas')} className="flex w-14 flex-col items-center bg-gray-900 py-2" onKeyDown={onRailKeyDown}>
           <div ref={railRef} className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:#374151_transparent] [@media(max-height:800px)]:gap-0">
-          <button onClick={() => setQuickAdd(true)} title={t('quick.title')} aria-label={t('quick.button')}
-            className={cn(railButton, 'mb-1 bg-blue-600 text-white hover:bg-blue-500 [@media(max-height:800px)]:mb-0')}>
-            <Plus className="h-5 w-5" />
-          </button>
+          {canCreate && (
+            <button onClick={() => setQuickAdd(true)} title={t('quick.title')} aria-label={t('quick.button')}
+              className={cn(railButton, 'mb-1 bg-blue-600 text-white hover:bg-blue-500 [@media(max-height:800px)]:mb-0')}>
+              <Plus className="h-5 w-5" />
+            </button>
+          )}
           {areas.map((area, idx) => {
             const Icon = area.icon;
             const isCurrent = area.key === currentArea?.key;

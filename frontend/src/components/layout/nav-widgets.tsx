@@ -16,6 +16,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/utils';
+import { usePermissions } from '@/hooks/use-permissions';
 import { PLAN_BADGE, PLAN_LABEL } from './nav-model';
 
 /* ── Plan toast ──────────────────────────────────────────────── */
@@ -49,17 +50,24 @@ export function ProToast({ plan, onDismiss }: { plan: string; onDismiss: () => v
 
 /* ── Quick add ───────────────────────────────────────────────── */
 const QUICK_CREATE = [
-  { key: 'risk',     href: '/risks',    icon: AlertTriangle,  color: 'bg-yellow-100 text-yellow-700' },
-  { key: 'evidence', href: '/evidence', icon: FileText,       color: 'bg-blue-100 text-blue-700' },
-  { key: 'task',     href: '/tasks',    icon: CheckSquare,    color: 'bg-green-100 text-green-700' },
-  { key: 'audit',    href: '/audits',   icon: Shield,         color: 'bg-indigo-100 text-indigo-700' },
-  { key: 'capa',     href: '/capa',     icon: AlertOctagon,   color: 'bg-red-100 text-red-700' },
-  { key: 'policy',   href: '/policies', icon: BookOpen,       color: 'bg-purple-100 text-purple-700' },
+  { key: 'risk',     module: 'risks',    href: '/risks',    icon: AlertTriangle,  color: 'bg-yellow-100 text-yellow-700' },
+  { key: 'evidence', module: 'evidence', href: '/evidence', icon: FileText,       color: 'bg-blue-100 text-blue-700' },
+  { key: 'task',     module: 'tasks',    href: '/tasks',    icon: CheckSquare,    color: 'bg-green-100 text-green-700' },
+  { key: 'audit',    module: 'audits',   href: '/audits',   icon: Shield,         color: 'bg-indigo-100 text-indigo-700' },
+  { key: 'capa',     module: 'capa',     href: '/capa',     icon: AlertOctagon,   color: 'bg-red-100 text-red-700' },
+  { key: 'policy',   module: 'policies', href: '/policies', icon: BookOpen,       color: 'bg-purple-100 text-purple-700' },
 ];
+
+/** What the person may create: only who can write in the module. Unknown permissions hide nothing. */
+export function useQuickCreate() {
+  const { permissions } = usePermissions();
+  return QUICK_CREATE.filter(item => (permissions?.[item.module] ?? 2) >= 2);
+}
 
 export function QuickAddModal({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const t = useTranslations('nav');
+  const options = useQuickCreate();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
@@ -75,7 +83,7 @@ export function QuickAddModal({ onClose }: { onClose: () => void }) {
           <button onClick={onClose} aria-label={t('ui.close')} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4 text-gray-500" /></button>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {QUICK_CREATE.map(item => {
+          {options.map(item => {
             const Icon = item.icon;
             return (
               <button key={item.href} onClick={() => { router.push(item.href); onClose(); }}
