@@ -1,5 +1,5 @@
 // Antivirus check with ClamAV (clamd, INSTREAM): the file is sent to the scanner, nothing is written to disk.
-// CLAMAV_HOST names the scanner. A file that cannot be checked is not accepted.
+// CLAMAV_HOST names the scanner. Uploads are checked by the pipe next to this file.
 import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import * as net from 'net';
 
@@ -37,26 +37,38 @@ function ask(host: string, port: number, data: Buffer): Promise<string> {
   });
 }
 
-export async function assertNoVirus(data: Buffer): Promise<void> {
+// Buffers the scanner has already passed, so that a second check of the same upload does not send it again.
+const passed = new WeakSet<Buffer>();
+
+/** True when the scanner passed the file, false when it could not say. An infected file throws. */
+export async function isClean(data: Buffer): Promise<boolean> {
+  if (passed.has(data)) return true;
   const host = process.env.CLAMAV_HOST;
   if (!host) {
-    logger.error('Attachment not checked: CLAMAV_HOST is not set');
-    throw new ServiceUnavailableException(UNAVAILABLE);
+    logger.error('File not checked: CLAMAV_HOST is not set');
+    return false;
   }
   let answer = '';
   try {
     answer = await ask(host, Number(process.env.CLAMAV_PORT) || 3310, data);
   } catch (e: any) {
-    logger.error(`Attachment not checked: ${e?.message}`);
-    throw new ServiceUnavailableException(UNAVAILABLE);
+    logger.error(`File not checked: ${e?.message}`);
+    return false;
   }
   if (answer.endsWith(' FOUND')) {
-    logger.warn(`Attachment refused: ${answer.replace(/^stream: /, '')}`);
+    logger.warn(`File refused: ${answer.replace(/^stream: /, '')}`);
     throw new BadRequestException(INFECTED);
   }
   // Anything else, such as a size limit of the scanner, is not a clean bill.
   if (!answer.endsWith(' OK')) {
-    logger.error(`Attachment not checked: unexpected answer "${answer}"`);
-    throw new ServiceUnavailableException(UNAVAILABLE);
+    logger.error(`File not checked: unexpected answer "${answer}"`);
+    return false;
   }
+  passed.add(data);
+  return true;
+}
+
+/** For what must never be stored unchecked. */
+export async function assertNoVirus(data: Buffer): Promise<void> {
+  if (!(await isClean(data))) throw new ServiceUnavailableException(UNAVAILABLE);
 }

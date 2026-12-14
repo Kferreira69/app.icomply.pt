@@ -156,8 +156,9 @@ services:
       KYC_PRIVACY_NOTICE: draft
       # encrypts the secrets customers store (their AI API key): 32 random bytes, base64
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
-      # antivirus of the attachments; without it running, attachments are refused
+      # antivirus of the uploads; CLAMAV_REQUIRED=true also refuses them while it is not running
       CLAMAV_HOST: ${CLAMAV_HOST:-clamav}
+      CLAMAV_REQUIRED: ${CLAMAV_REQUIRED:-false}
       # the platform's own AI for testing (gpt-4o-mini by default), when the server has this key
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       DEEPL_API_KEY: ${DEEPL_API_KEY:-}

@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -27,6 +27,7 @@ import { ReportsModule } from './reports/reports.module';
 import { ExcelImportModule } from './excel-import/excel-import.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { StorageModule } from './common/storage/storage.module';
+import { UploadScanPipe } from './common/scan/upload-scan.pipe';
 import { MailModule } from './common/mail/mail.module';
 import { HealthModule } from './health/health.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -222,6 +223,11 @@ import { StandardsModule } from './standards/standards.module';
     {
       provide: APP_INTERCEPTOR,
       useClass: AuditInterceptor,
+    },
+    // ── Antivirus of every uploaded file ──
+    {
+      provide: APP_PIPE,
+      useClass: UploadScanPipe,
     },
   ],
 })

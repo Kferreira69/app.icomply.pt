@@ -1,9 +1,10 @@
-# Antivirus (ClamAV) shared by the three environments. It checks the files attached in the whistleblowing channel.
+# Antivirus (ClamAV) shared by the three environments. It checks every file uploaded to the application.
 #
 # The deploys do not start it: it takes 1.5 to 3 GB of RAM, so check the server first. Start it once, by hand:
 #   docker network inspect icomply-scan >/dev/null 2>&1 || docker network create icomply-scan
 #   docker compose -f clamav/docker-compose.clamav.yml up -d
-# While it is not running, attachments are refused and messages without files go through.
+# While it is not running, the whistleblowing channel refuses attachments (messages without files go through). Other
+# uploads are accepted unchecked, unless the environment sets CLAMAV_REQUIRED=true: set it once the scanner answers.
 name: icomply-clamav
 
 networks:
