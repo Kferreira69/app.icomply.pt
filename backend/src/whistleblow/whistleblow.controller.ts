@@ -127,6 +127,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/channel
   @Get('channel')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async getChannel(@Request() req: any) {
@@ -135,6 +136,7 @@ export class WhistleblowController {
 
   // PUT /whistleblow/channel — administrators (checked by the service)
   @Put('channel')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async designate(@Request() req: any, @Body() body: any) {
@@ -143,6 +145,7 @@ export class WhistleblowController {
 
   // PUT /whistleblow/reports/:id/team
   @Put('reports/:id/team')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 2)
   async setTeam(@Request() req: any, @Param('id') id: string, @Body() body: any) {
@@ -151,6 +154,7 @@ export class WhistleblowController {
 
   // POST /whistleblow/reports/:id/conflict
   @Post('reports/:id/conflict')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 2)
   async declareConflict(@Request() req: any, @Param('id') id: string, @Body() body: any) {
@@ -159,6 +163,7 @@ export class WhistleblowController {
 
   // GET /whistleblow/reports/:id/trail
   @Get('reports/:id/trail')
+  @RequireFeature('whistleblow_reports')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @RequireModule('denuncias', 1)
   async trail(@Request() req: any, @Param('id') id: string) {

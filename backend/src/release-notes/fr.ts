@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.68': {
+    title: 'Canal de signalement : équipe du canal et accès par dossier',
+    items: [[
+      'L’administrateur peut désigner le responsable de la conformité, le suppléant et les personnes chargées des signalements. Chaque dossier n’est ensuite vu que par ceux qui l’ont, et l’administrateur comme les autres n’ont que les totaux. La première désignation est définitive.',
+      'Seules les personnes ayant un accès en modification au Canal de signalement et la vérification en deux étapes activée peuvent être désignées.',
+      'Chaque dossier a désormais un responsable et jusqu’à trois personnes en appui, avec motif en cas de changement, déclaration de conflit d’intérêts et registre de qui l’a ouvert et modifié. La personne mise en cause dans un signalement ne le voit plus.',
+      'Les personnes qui ont le dossier voient le nom et les coordonnées du lanceur d’alerte qui s’est identifié.',
+      'Un nouveau signalement déclenche une alerte dans l’application et par e-mail, avec la référence et le délai uniquement. Sans équipe désignée, l’alerte va aux administrateurs.',
+    ], [
+      'Le délai d’accusé de réception s’affiche désormais comme 7 jours calendaires, ce qui a toujours été compté, et non 7 jours ouvrés.',
+    ]],
+  },
   '2026.12.67': {
     title: "Trust Center : module, synthèse des risques et davantage de profils pour le configurer",
     items: [[

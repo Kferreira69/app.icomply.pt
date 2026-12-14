@@ -14,6 +14,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { AuditLogInterceptor } from '../../common/interceptors/audit-log.interceptor';
 import { AuditInterceptor } from '../../common/interceptors/audit.interceptor';
+import { REQUIRE_FEATURE_KEY } from '../../licensing/require-feature.decorator';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IntakePublicController } from '../../intake/intake-public.controller';
 import { IntakeController } from '../../intake/intake.controller';
@@ -190,6 +191,16 @@ describe('routes open to visitors without account', () => {
 
   it.each(management)('$id still asks for a session ($method $path)', async ({ method, path }) => {
     expect((await call(method, path)).status).toBe(401);
+  });
+
+  // A received report has legal deadlines: reading and handling it must not depend on the plan.
+  it('keeps every route on reports open to whoever has received one', () => {
+    const onReports = routes(WhistleblowController).filter((r) => /whistleblow\/(dashboard|reports|channel|menac)/.test(r.path));
+    expect(onReports.length).toBeGreaterThanOrEqual(11);
+    for (const { id } of onReports) {
+      const handler = (WhistleblowController.prototype as any)[id.split('.')[1]];
+      expect([id, Reflect.getMetadata(REQUIRE_FEATURE_KEY, handler)]).toEqual([id, ['whistleblow_reports']]);
+    }
   });
 
   // Last: it uses up the allowance of this address on the submission route.

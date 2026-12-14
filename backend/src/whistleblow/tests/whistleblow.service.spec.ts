@@ -382,7 +382,7 @@ describe('whistleblowing — robustness and confidentiality', () => {
     prisma.whistleblowReport.findMany = jest.fn().mockResolvedValue([]);
     await service.listReports(ORG, {});
     expect(prisma.whistleblowReport.findMany.mock.calls[0][0].select).not.toHaveProperty('secureToken');
-    await service.getReport(ORG, 'r1');
+    await service.getReport(ORG, 'r1', 'u1');
     expect(prisma.whistleblowReport.findFirst.mock.calls[0][0].select).not.toHaveProperty('secureToken');
   });
 

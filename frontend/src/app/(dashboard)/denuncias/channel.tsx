@@ -60,7 +60,7 @@ export function ChannelNotice({ channel, onDesignate }: { channel?: ChannelInfo;
       {channel.canDesignate && !channel.needsTwoStep && (
         <button onClick={onDesignate} className="font-medium underline">{t('openTeam')}</button>
       )}
-      {channel.needsTwoStep && <Link href="/settings" className="font-medium underline">{t('openSettings')}</Link>}
+      {channel.needsTwoStep && <Link href="/settings/security" className="font-medium underline">{t('openSettings')}</Link>}
     </div>
   );
 }

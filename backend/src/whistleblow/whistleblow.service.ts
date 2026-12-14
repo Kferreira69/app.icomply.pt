@@ -169,10 +169,11 @@ export class WhistleblowService {
     // failure half way never leaves a report the reporter was not given the reference of. The reference is random:
     // on the (very rare) clash with another one a new one is drawn.
     let referenceCode = '';
+    let reportId = '';
     for (let attempt = 1; ; attempt++) {
       referenceCode = generateReferenceCode();
       try {
-        await this.prisma.whistleblowReport.create({
+        const created = await this.prisma.whistleblowReport.create({
           data: {
             ...data,
             organizationId,
@@ -189,7 +190,9 @@ export class WhistleblowService {
             },
             ...(persons.length && { persons: { createMany: { data: persons } } }),
           },
+          select: { id: true },
         });
+        reportId = created.id;
         break;
       } catch (e: any) {
         if (e?.code === 'P2002' && attempt < 3) continue;
@@ -198,7 +201,7 @@ export class WhistleblowService {
     }
 
     // Not awaited: the reporter's answer does not wait for the mail server.
-    void this.channel.newReport(organizationId, report.id, referenceCode, ackDeadline);
+    void this.channel.newReport(organizationId, reportId, referenceCode, ackDeadline);
 
     return {
       referenceCode,
