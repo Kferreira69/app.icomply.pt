@@ -11,11 +11,12 @@ import (
 // checkSSHRootLoginDisabled is not applicable on Windows Server.
 // We return true if the OpenSSH server is not running (port 22 not exposed).
 func checkSSHRootLoginDisabled() bool {
-	out, err := powershell("Get-Service -Name sshd -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Status")
+	// Written this way, a missing service gives an empty answer and no error: an error means "not checked".
+	out, err := powershell(`$s = Get-Service -Name sshd -ErrorAction SilentlyContinue; "$($s.Status)"`)
 	if err != nil {
-		return true // SSH not installed = not exposed
+		return false // what was not verified does not count
 	}
-	return !strings.Contains(strings.ToLower(out), "running")
+	return !strings.Contains(strings.ToLower(out), "running") // not installed = not exposed
 }
 
 // checkFirewall returns true if Windows Firewall is on in at least one profile.
@@ -31,7 +32,7 @@ func checkFirewall() bool {
 
 // checkPendingPatches returns the number of pending Windows Updates.
 func checkPendingPatches() int {
-	out, err := powershell(`(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search("IsInstalled=0 and Type='Software'").Updates.Count`)
+	out, err := powershellWithin(updateSearchTimeout, `(New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher().Search("IsInstalled=0 and Type='Software'").Updates.Count`)
 	if err != nil {
 		return -1
 	}

@@ -157,11 +157,11 @@ func (r ComplianceReport) PrintTable() {
 		fmt.Printf("║  OS Up-to-Date     : %-30s║\n", pass(r.OSUpToDate))
 		fmt.Printf("║  Pending Patches   : %-30s║\n", patchVal)
 		if len(r.OpenPorts) > 0 {
-			ports := r.OpenPorts
-			if len(ports) > 5 {
-				ports = ports[:5]
+			list := fmt.Sprintf("%v", r.OpenPorts)
+			if len(r.OpenPorts) > 3 {
+				list = fmt.Sprintf("%v +%d", r.OpenPorts[:3], len(r.OpenPorts)-3)
 			}
-			fmt.Printf("║  Open Ports        : %-30s║\n", fmt.Sprintf("%v (+more)", ports))
+			fmt.Printf("║  Open Ports        : %-30s║\n", list)
 		}
 	} else {
 		fmt.Printf("║  Disk Encryption   : %-32s║\n", pass(r.DiskEncryption))
