@@ -16,6 +16,7 @@ function make(target: any = { id: 'u2', role: 'VIEWER', organizationId: ORG }) {
       findMany: jest.fn().mockResolvedValue([]),
     },
     orgRole: { findFirst: jest.fn().mockResolvedValue({ id: 'r1' }) },
+    whistleblowChannel: { findUnique: jest.fn().mockResolvedValue(null) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
     organization: { findUnique: jest.fn().mockResolvedValue({ name: 'Org', license: null }) },
     userRecoveryCode: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },

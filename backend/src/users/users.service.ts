@@ -387,10 +387,22 @@ export class UsersService {
     const target = await this.findOne(id, organizationId);
     this.assertCanManage(target, requesterRole);
     const confirmation = await this.confirmActor(target, requesterId, currentPassword);
+    // Who handles reports chooses a new password too, from their own mailbox: an administrator who had set the old
+    // one would otherwise be able to sign in as them.
+    const newPassword = await this.handlesReports(organizationId, id);
+    if (newPassword && this.mail.getMode?.() === 'stub') {
+      throw new BadRequestException('Esta pessoa trata denúncias: para repor o 2FA o envio de email tem de estar configurado.');
+    }
     const [updated] = await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id },
-        data: { totpEnabled: false, totpSecret: null, totpVerifiedAt: null, ...endSessions() },
+        data: {
+          totpEnabled: false,
+          totpSecret: null,
+          totpVerifiedAt: null,
+          ...(newPassword && { passwordHash: await hashPassword(uuid()) }),
+          ...endSessions(),
+        },
         select: this.safeSelect(),
       }),
       this.prisma.userRecoveryCode.deleteMany({ where: { userId: id } }),
@@ -407,8 +419,18 @@ export class UsersService {
       },
     });
     await this.tellPerson(updated, requesterId, 'second-factor');
+    if (newPassword) await this.sendPasswordLink(id, organizationId, requesterId, requesterRole);
 
     return updated;
+  }
+
+  /** Designated in the whistleblowing channel. */
+  private async handlesReports(organizationId: string, userId: string): Promise<boolean> {
+    const channel = await this.prisma.whistleblowChannel.findUnique({
+      where: { organizationId },
+      select: { officerId: true, deputyId: true, handlerIds: true },
+    });
+    return !!channel && [channel.officerId, channel.deputyId, ...channel.handlerIds].includes(userId);
   }
 
   /**
@@ -511,6 +533,9 @@ export class UsersService {
       throw new ForbiddenException('Password must be at least 8 characters');
     }
     if (newPassword.length > MAX_PASSWORD) throw new BadRequestException(`A palavra-passe pode ter no máximo ${MAX_PASSWORD} caracteres`);
+    if (id !== requesterId && (await this.handlesReports(organizationId, id))) {
+      throw new ForbiddenException('Esta pessoa trata denúncias: envie-lhe o link para definir a palavra-passe.');
+    }
     const confirmation = await this.confirmActor(target, requesterId, currentPassword);
     const hashed = await hashPassword(newPassword);
     const updated = await this.prisma.user.update({

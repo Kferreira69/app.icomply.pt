@@ -12,7 +12,10 @@ export const CHANNEL_POLICY = {
   showReporterToCaseTeam: true,
   /** A designated person only acts with two-step verification on. */
   requireTwoStep: true,
-  /** Who names the officer, the deputy and the handlers. Naming them gives no access to the cases. */
+  /**
+   * The administrators of the software: they name the officer, the deputy and the handlers and follow the numbers,
+   * and never read a report, with or without a designated team. None of them can be part of it.
+   */
   designatorRoles: ['SUPER_ADMIN', 'ADMIN'] as string[],
   maxHandlers: 20,
   maxSupport: 3,
@@ -32,6 +35,7 @@ export interface ChannelMember {
   email: string;
   active: boolean;
   twoStep: boolean;
+  admin: boolean;
 }
 
 export interface Channel {
@@ -64,9 +68,11 @@ export function isExcluded(person: { id: string; firstName: string; lastName: st
   return facts.excluded.includes(person.id) || facts.accused.some((name) => sameName(person, name));
 }
 
-/** Active, and with two-step verification where the policy asks for it. */
+export const isAdministrator = (role: string | null | undefined) => CHANNEL_POLICY.designatorRoles.includes(role ?? '');
+
+/** Active, not an administrator, and with two-step verification where the policy asks for it. */
 export const canAct = (member: ChannelMember) =>
-  member.active && (!CHANNEL_POLICY.requireTwoStep || member.twoStep);
+  member.active && !member.admin && (!CHANNEL_POLICY.requireTwoStep || member.twoStep);
 
 export function canOpen(channel: Channel, userId: string | undefined, facts: CaseFacts): boolean {
   const member = channel.team.find((m) => m.id === userId);

@@ -2953,7 +2953,7 @@
     },
     "tabTeam": "Channel team",
     "channel": {
-      "askDesignate": "Name the compliance officer and the channel team. Until then, everyone with access to this module still sees the cases.",
+      "askDesignate": "Name the compliance officer and the channel team. As an administrator you do not open reports, only the figures. Until then, whoever has access to this module and is not an administrator still sees the cases.",
       "needsTwoStep": "Turn on two-step verification on your account to open cases.",
       "notInTeam": "Only the channel team can see the cases. The totals cover the whole channel.",
       "openTeam": "View the team",
@@ -2964,9 +2964,9 @@
       "handlers": "Case handlers",
       "nobody": "Nobody",
       "notYet": "No team has been named yet.",
-      "rules": "The officer and the deputy see every case and assign them. Case handlers see the cases assigned to them. Anyone named in a report, or who declares a conflict, does not see it. The conversation with the reporter belongs to the person handling the case; the officer and the deputy read it without writing.",
+      "rules": "Administrators designate the team and only see figures. The compliance officer and the deputy see every case and assign them. Handlers see the cases assigned to them. Anyone named in a report, or who declares a conflict, does not see it. The conversation with the reporter belongs to whoever has the case; the officer and the deputy read it without writing.",
       "designate": "Name the team",
-      "designateHelp": "Only people with edit access to the Whistleblowing Channel and with two-step verification on can be named. Naming the team does not give you access to the cases.",
+      "designateHelp": "Only people who are not administrators, with edit access to the Whistleblowing Channel and two-step verification on, can be designated. To designate someone from outside, invite them first under Users.",
       "choose": "Choose…",
       "withoutTwoStep": "{name} (no two-step verification)",
       "save": "Save team",
@@ -3002,7 +3002,10 @@
       "reporterName": "Name",
       "reporterEmail": "Email",
       "reporterPhone": "Phone",
-      "reporterDept": "Department"
+      "reporterDept": "Department",
+      "numbersOnly": "As an administrator you follow the figures and the deadlines. Reports are opened only by the people designated for the channel.",
+      "adminsInTeam": "{names}: administrators no longer open reports. Designate someone else.",
+      "noContent": "Administrators do not open reports."
     }
   },
   "trustCenter": {

@@ -14,6 +14,8 @@ interface Named { id: string; name: string }
 export interface ChannelInfo {
   restricted: boolean;
   canDesignate: boolean;
+  numbersOnly: boolean;
+  adminsInTeam: string[];
   myRole: 'OFFICER' | 'DEPUTY' | 'HANDLER' | null;
   needsTwoStep: boolean;
   officer: Named | null;
@@ -47,8 +49,10 @@ export function ChannelNotice({ channel, onDesignate }: { channel?: ChannelInfo;
   if (!channel) return null;
 
   const message =
-    !channel.restricted && channel.canDesignate ? t('askDesignate')
+    channel.canDesignate && channel.adminsInTeam.length ? t('adminsInTeam', { names: channel.adminsInTeam.join(', ') })
+    : !channel.restricted && channel.canDesignate ? t('askDesignate')
     : channel.restricted && channel.needsTwoStep ? t('needsTwoStep')
+    : channel.restricted && channel.numbersOnly ? t('numbersOnly')
     : channel.restricted && !channel.myRole ? t('notInTeam')
     : null;
   if (!message) return null;

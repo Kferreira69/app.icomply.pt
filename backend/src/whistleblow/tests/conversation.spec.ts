@@ -155,6 +155,7 @@ function make({ designated = true, anonymous = true } = {}) {
       findMany: jest.fn(async ({ where }: any) =>
         users.filter((u) =>
           (!where.id || where.id.in.includes(u.id)) && (!where.role || where.role.in.includes(u.role)))),
+      findUnique: jest.fn(async ({ where }: any) => users.find((u) => u.id === where.id) ?? null),
     },
     whistleblowReport: {
       findUnique: jest.fn(async ({ where }: any) => db.reports.find((r) => r.secureToken === where.secureToken) ?? null),

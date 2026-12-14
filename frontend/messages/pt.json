@@ -2953,7 +2953,7 @@
     },
     "tabTeam": "Equipa do canal",
     "channel": {
-      "askDesignate": "Indique o responsável pelo cumprimento normativo e a equipa do canal. Até lá, quem tem acesso a este módulo continua a ver os casos.",
+      "askDesignate": "Nomeie o responsável pelo cumprimento normativo e a equipa do canal. Como administrador não abre as denúncias, só os números. Até lá, quem tem acesso a este módulo e não é administrador continua a ver os casos.",
       "needsTwoStep": "Ative a verificação em dois passos na sua conta para poder abrir os casos.",
       "notInTeam": "Os casos só são visíveis à equipa do canal. Os totais referem-se a todo o canal.",
       "openTeam": "Ver a equipa",
@@ -2964,9 +2964,9 @@
       "handlers": "Responsáveis pelo tratamento",
       "nobody": "Ninguém",
       "notYet": "Ainda não há equipa designada.",
-      "rules": "O responsável e o suplente veem todos os casos e atribuem-nos. Os responsáveis pelo tratamento veem os casos que lhes forem atribuídos. Quem for visado numa denúncia, ou declarar conflito, não a vê. A conversa com o denunciante é de quem está com o caso; o responsável e o suplente leem-na sem escrever.",
+      "rules": "Os administradores designam a equipa e veem só os números. O responsável pelo cumprimento normativo e o suplente veem todos os casos e atribuem-nos. Os responsáveis pelo tratamento veem os casos que lhes forem atribuídos. Quem for visado numa denúncia, ou declarar conflito, não a vê. A conversa com o denunciante é de quem está com o caso; o responsável e o suplente leem-na sem escrever.",
       "designate": "Designar a equipa",
-      "designateHelp": "Só podem ser designadas pessoas com acesso de edição ao Canal de Denúncias e com a verificação em dois passos ativa. Designar não dá acesso aos casos a quem designa.",
+      "designateHelp": "Só podem ser designadas pessoas que não são administradores, com acesso de edição ao Canal de Denúncias e com a verificação em dois passos ativa. Para designar alguém de fora, convide-o primeiro em Utilizadores.",
       "choose": "Escolher…",
       "withoutTwoStep": "{name} (sem verificação em dois passos)",
       "save": "Guardar equipa",
@@ -3002,7 +3002,10 @@
       "reporterName": "Nome",
       "reporterEmail": "Email",
       "reporterPhone": "Telefone",
-      "reporterDept": "Departamento"
+      "reporterDept": "Departamento",
+      "numbersOnly": "Como administrador, acompanha os números e os prazos. As denúncias são abertas só por quem foi designado para o canal.",
+      "adminsInTeam": "{names}: os administradores já não abrem denúncias. Designe outra pessoa.",
+      "noContent": "Os administradores não abrem denúncias."
     }
   },
   "trustCenter": {

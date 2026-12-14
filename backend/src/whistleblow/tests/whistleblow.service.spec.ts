@@ -42,6 +42,7 @@ function make() {
     $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
     user: {
       findFirst: jest.fn().mockResolvedValue({ id: 'u1' }),
+      findUnique: jest.fn().mockResolvedValue({ role: 'COMPLIANCE_MANAGER' }),
       findMany: jest.fn().mockImplementation(async ({ where }: any) => where.id.in.map((id: string) => ({ id }))),
     },
   };

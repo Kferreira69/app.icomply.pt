@@ -2953,7 +2953,7 @@
     },
     "tabTeam": "Équipe du canal",
     "channel": {
-      "askDesignate": "Désignez le responsable de la conformité et l’équipe du canal. D’ici là, toute personne ayant accès à ce module voit toujours les dossiers.",
+      "askDesignate": "Désignez le responsable de la conformité et l’équipe du canal. En tant qu’administrateur, vous n’ouvrez pas les signalements, seulement les chiffres. D’ici là, les personnes ayant accès à ce module et qui ne sont pas administrateurs voient toujours les dossiers.",
       "needsTwoStep": "Activez la vérification en deux étapes sur votre compte pour ouvrir les dossiers.",
       "notInTeam": "Seule l’équipe du canal voit les dossiers. Les totaux portent sur l’ensemble du canal.",
       "openTeam": "Voir l’équipe",
@@ -2964,9 +2964,9 @@
       "handlers": "Personnes chargées du traitement",
       "nobody": "Personne",
       "notYet": "Aucune équipe n’est encore désignée.",
-      "rules": "Le responsable et le suppléant voient tous les dossiers et les attribuent. Les personnes chargées du traitement voient les dossiers qui leur sont attribués. Toute personne visée par un signalement, ou déclarant un conflit, ne le voit pas. La conversation avec le lanceur d’alerte revient à la personne chargée du dossier ; le responsable et le suppléant la lisent sans écrire.",
+      "rules": "Les administrateurs désignent l’équipe et ne voient que les chiffres. Le responsable de la conformité et le suppléant voient tous les dossiers et les attribuent. Les chargés de traitement voient les dossiers qui leur sont attribués. Toute personne visée par un signalement, ou déclarant un conflit, ne le voit pas. La conversation avec le lanceur d’alerte appartient à la personne chargée du dossier ; le responsable et le suppléant la lisent sans écrire.",
       "designate": "Désigner l’équipe",
-      "designateHelp": "Seules les personnes disposant d’un accès en modification au canal et ayant activé la vérification en deux étapes peuvent être désignées. Désigner ne donne pas accès aux dossiers.",
+      "designateHelp": "Seules les personnes qui ne sont pas administrateurs, disposant d’un accès en modification au canal d’alerte et ayant activé la vérification en deux étapes, peuvent être désignées. Pour désigner une personne extérieure, invitez-la d’abord dans Utilisateurs.",
       "choose": "Choisir…",
       "withoutTwoStep": "{name} (sans vérification en deux étapes)",
       "save": "Enregistrer l’équipe",
@@ -3002,7 +3002,10 @@
       "reporterName": "Nom",
       "reporterEmail": "E-mail",
       "reporterPhone": "Téléphone",
-      "reporterDept": "Service"
+      "reporterDept": "Service",
+      "numbersOnly": "En tant qu’administrateur, vous suivez les chiffres et les délais. Les signalements ne sont ouverts que par les personnes désignées pour le canal.",
+      "adminsInTeam": "{names} : les administrateurs n’ouvrent plus les signalements. Désignez une autre personne.",
+      "noContent": "Les administrateurs n’ouvrent pas les signalements."
     }
   },
   "trustCenter": {

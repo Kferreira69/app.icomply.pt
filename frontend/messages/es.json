@@ -2953,7 +2953,7 @@
     },
     "tabTeam": "Equipo del canal",
     "channel": {
-      "askDesignate": "Indique el responsable de cumplimiento normativo y el equipo del canal. Hasta entonces, quien tiene acceso a este módulo sigue viendo los casos.",
+      "askDesignate": "Nombre al responsable de cumplimiento normativo y al equipo del canal. Como administrador no abre las denuncias, solo las cifras. Hasta entonces, quien tiene acceso a este módulo y no es administrador sigue viendo los casos.",
       "needsTwoStep": "Active la verificación en dos pasos en su cuenta para poder abrir los casos.",
       "notInTeam": "Los casos solo son visibles para el equipo del canal. Los totales se refieren a todo el canal.",
       "openTeam": "Ver el equipo",
@@ -2964,9 +2964,9 @@
       "handlers": "Responsables de la tramitación",
       "nobody": "Nadie",
       "notYet": "Todavía no se ha designado un equipo.",
-      "rules": "El responsable y el suplente ven todos los casos y los asignan. Los responsables de la tramitación ven los casos que se les asignen. Quien esté señalado en una denuncia, o declare un conflicto, no la ve. La conversación con el denunciante es de quien lleva el caso; el responsable y el suplente la leen sin escribir.",
+      "rules": "Los administradores designan el equipo y solo ven las cifras. El responsable de cumplimiento normativo y el suplente ven todos los casos y los asignan. Los responsables de la tramitación ven los casos que se les asignen. Quien sea señalado en una denuncia, o declare un conflicto, no la ve. La conversación con el denunciante es de quien lleva el caso; el responsable y el suplente la leen sin escribir.",
       "designate": "Designar el equipo",
-      "designateHelp": "Solo se puede designar a personas con acceso de edición al Canal de Denuncias y con la verificación en dos pasos activa. Designar no da acceso a los casos a quien designa.",
+      "designateHelp": "Solo pueden designarse personas que no sean administradores, con acceso de edición al Canal de Denuncias y con la verificación en dos pasos activada. Para designar a alguien de fuera, invítelo primero en Usuarios.",
       "choose": "Elegir…",
       "withoutTwoStep": "{name} (sin verificación en dos pasos)",
       "save": "Guardar equipo",
@@ -3002,7 +3002,10 @@
       "reporterName": "Nombre",
       "reporterEmail": "Email",
       "reporterPhone": "Teléfono",
-      "reporterDept": "Departamento"
+      "reporterDept": "Departamento",
+      "numbersOnly": "Como administrador, sigue las cifras y los plazos. Las denuncias solo las abren las personas designadas para el canal.",
+      "adminsInTeam": "{names}: los administradores ya no abren denuncias. Designe a otra persona.",
+      "noContent": "Los administradores no abren denuncias."
     }
   },
   "trustCenter": {
