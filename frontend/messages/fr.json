@@ -3641,7 +3641,7 @@
       "message": "Message",
       "attach": "Joindre des fichiers",
       "filesHint": "Jusqu’à 5 fichiers de 10 Mo : PDF, images (JPG, PNG), texte, Word, Excel ou OpenDocument.",
-      "metadataWarning": "Les documents peuvent conserver le nom de leur auteur. Pour rester anonyme, vérifiez-le avant l’envoi. Nous retirons des images le lieu, la date et l’appareil.",
+      "metadataWarning": "Avant l’enregistrement, nous retirons des fichiers l’auteur et les autres données cachées (pour les photos, aussi le lieu, la date et l’appareil). Ce qui est écrit ou visible n’est pas modifié : vérifiez que rien ne vous identifie.",
       "send": "Envoyer",
       "sending": "Envoi…",
       "you": "Moi",

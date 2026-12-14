@@ -217,10 +217,12 @@ export class WhistleblowConversationService {
     const before = keepNames || !files.length
       ? 0
       : await this.prisma.whistleblowFile.count({ where: { message: { thread: { reportId: report.id } } } });
-    const cleaned = files.map((file, i) => {
-      const { ext, data } = cleanFile(file);
-      return { ext, data, name: keepNames ? safeFileName(file.originalname) : `anexo-${before + i + 1}.${ext}` };
-    });
+    // One at a time: unpacking several documents at once would multiply the memory a message can take.
+    const cleaned: Array<{ ext: string; data: Buffer; name: string }> = [];
+    for (const [i, file] of files.entries()) {
+      const { ext, data } = await cleanFile(file);
+      cleaned.push({ ext, data, name: keepNames ? safeFileName(file.originalname) : `anexo-${before + i + 1}.${ext}` });
+    }
 
     const stored: Array<{ name: string; storageKey: string; size: number }> = [];
     try {

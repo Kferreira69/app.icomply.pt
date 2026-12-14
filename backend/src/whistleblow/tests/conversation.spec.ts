@@ -1,6 +1,7 @@
 // The conversation: the handler writes, who answers for the channel reads, the reporter comes in with their code.
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CHANNEL_POLICY, CaseFacts, Channel, conversationAccess } from '../channel-policy';
+import { PDFDocument } from 'pdf-lib';
 import { cleanFile } from '../file-cleaning';
 import { WhistleblowChannelService } from '../whistleblow-channel.service';
 import { CONVERSATION_LIMITS, WhistleblowConversationService } from '../whistleblow-conversation.service';
@@ -45,31 +46,38 @@ const png = Buffer.concat([
   Buffer.from('trailing'),
 ]);
 
-const upload = (originalname: string, buffer: Buffer = Buffer.from('%PDF-1.7 conteúdo')) => ({ originalname, buffer });
+let onePage: Buffer;
+beforeAll(async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([100, 100]);
+  onePage = Buffer.from(await doc.save());
+});
+
+const upload = (originalname: string, buffer: Buffer = onePage) => ({ originalname, buffer });
 
 describe('what may be attached', () => {
-  it('takes out of a picture what says where, when and who', () => {
-    const photo = cleanFile(upload('foto.JPG', jpeg)).data.toString('latin1');
+  it('takes out of a picture what says where, when and who', async () => {
+    const photo = (await cleanFile(upload('foto.JPG', jpeg))).data.toString('latin1');
     expect(photo).not.toMatch(/Exif|GPS|Maria|Photoshop|second picture/);
     expect(photo).toContain('JFIF');
     expect(photo).toContain('table');
-    expect(cleanFile(upload('foto.jpg', jpeg)).data.includes(SCAN)).toBe(true);
+    expect((await cleanFile(upload('foto.jpg', jpeg))).data.includes(SCAN)).toBe(true);
 
-    const image = cleanFile(upload('ecra.png', png)).data.toString('latin1');
+    const image = (await cleanFile(upload('ecra.png', png))).data.toString('latin1');
     expect(image).not.toMatch(/Maria|GPS|trailing/);
     expect(image).toContain('pixels');
   });
 
-  it('refuses other types, and content that is not what the name says', () => {
+  it('refuses other types, and content that is not what the name says', async () => {
     for (const name of ['virus.exe', 'pagina.html', 'macro.doc', 'macro.xlsm', 'sem-extensao', 'x.constructor']) {
-      expect(() => cleanFile(upload(name))).toThrow(BadRequestException);
+      await expect(cleanFile(upload(name))).rejects.toThrow(BadRequestException);
     }
     for (const name of ['falso.jpg', 'falso.png', 'falso.docx']) {
-      expect(() => cleanFile(upload(name))).toThrow(BadRequestException);
+      await expect(cleanFile(upload(name))).rejects.toThrow(BadRequestException);
     }
-    expect(() => cleanFile(upload('vazio.txt', Buffer.alloc(0)))).toThrow(BadRequestException);
-    expect(() => cleanFile(upload('binario.txt', Buffer.from([65, 0, 66])))).toThrow(BadRequestException);
-    expect(cleanFile(upload('nota.pdf')).ext).toBe('pdf');
+    await expect(cleanFile(upload('vazio.txt', Buffer.alloc(0)))).rejects.toThrow(BadRequestException);
+    await expect(cleanFile(upload('binario.txt', Buffer.from([65, 0, 66])))).rejects.toThrow(BadRequestException);
+    expect((await cleanFile(upload('nota.pdf'))).ext).toBe('pdf');
   });
 });
 
@@ -79,7 +87,7 @@ const facts = (over: Partial<CaseFacts> = {}): CaseFacts => ({ assignedToId: nul
 const NAMES = { officer: ['Ana', 'Costa'], deputy: ['Bruno', 'Dias'], handler: ['Carla', 'Esteves'], other: ['Duarte', 'Faria'] };
 const team: Channel = {
   team: Object.entries(NAMES).map(([id, [firstName, lastName]]) => ({
-    id, firstName, lastName, email: `${id}@x.pt`, active: true, twoStep: true,
+    id, firstName, lastName, email: `${id}@x.pt`, active: true, twoStep: true, admin: false,
     role: id === 'officer' ? 'OFFICER' : id === 'deputy' ? 'DEPUTY' : 'HANDLER',
   })),
 };

@@ -3641,7 +3641,7 @@
       "message": "Mensagem",
       "attach": "Juntar ficheiros",
       "filesHint": "Até 5 ficheiros de 10 MB: PDF, imagens (JPG, PNG), texto, Word, Excel ou OpenDocument.",
-      "metadataWarning": "Os documentos podem guardar o nome de quem os criou. Se quer manter o anonimato, confirme isso antes de enviar. Das imagens retiramos o local, a data e o aparelho.",
+      "metadataWarning": "Antes de guardar, retiramos dos ficheiros o autor e outros dados escondidos (nas fotografias, também o local, a data e o aparelho). O que está escrito ou visível não é alterado: confirme que não o identifica.",
       "send": "Enviar",
       "sending": "A enviar…",
       "you": "Eu",

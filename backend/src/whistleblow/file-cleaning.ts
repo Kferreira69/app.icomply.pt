@@ -1,9 +1,11 @@
-// What may be attached in the whistleblowing conversation. The content has to match the extension, and a picture
-// loses what the camera wrote in it (place, time, device, author): a reporter may not know it is there.
+// What may be attached in the whistleblowing conversation. The content has to match the extension, and every file
+// loses what it says about who made it (place, time, device, author): a reporter may not know it is there.
 import { BadRequestException } from '@nestjs/common';
+import { cleanOffice } from './office-cleaning';
+import { cleanPdf } from './pdf-cleaning';
 
 const NOT_ACCEPTED = 'Tipo de ficheiro não aceite. Envie PDF, imagens (JPG ou PNG), texto, Word, Excel ou OpenDocument.';
-const DAMAGED = 'O ficheiro não corresponde ao seu tipo ou está danificado.';
+const DAMAGED = 'O ficheiro não corresponde ao seu tipo, está protegido ou está danificado.';
 
 const startsWith = (data: Buffer, bytes: string) => data.subarray(0, bytes.length).toString('latin1') === bytes;
 
@@ -75,25 +77,35 @@ function cleanPng(data: Buffer): Buffer | null {
 }
 
 const same = (test: (data: Buffer) => boolean) => (data: Buffer) => (test(data) ? data : null);
-const zipped = same((data) => startsWith(data, 'PK\x03\x04'));
+/** A picture inside a document, told by its content: the name it was given may not match. */
+const picture = (data: Buffer) => cleanJpeg(data) ?? cleanPng(data) ?? data;
+
+const office = async (data: Buffer) => (startsWith(data, 'PK\x03\x04') ? cleanOffice(data, picture) : null);
+const pdf = async (data: Buffer) => (startsWith(data, '%PDF-') ? cleanPdf(data, cleanJpeg) : null);
 
 // By extension: what is stored, or `null` when the content is something else. Formats that can carry macros are out.
-const ACCEPTED: Record<string, (data: Buffer) => Buffer | null> = {
-  pdf: same((data) => startsWith(data, '%PDF-')),
+const ACCEPTED: Record<string, (data: Buffer) => Buffer | null | Promise<Buffer | null>> = {
+  pdf,
   jpg: cleanJpeg,
   jpeg: cleanJpeg,
   png: cleanPng,
   txt: same((data) => !data.includes(0)),
-  docx: zipped,
-  xlsx: zipped,
-  odt: zipped,
-  ods: zipped,
+  docx: office,
+  xlsx: office,
+  odt: office,
+  ods: office,
 };
 
-export function cleanFile(file: { originalname: string; buffer: Buffer }): { ext: string; data: Buffer } {
+export async function cleanFile(file: { originalname: string; buffer: Buffer }): Promise<{ ext: string; data: Buffer }> {
   const ext = (file.originalname.split('.').pop() ?? '').toLowerCase();
   if (!Object.prototype.hasOwnProperty.call(ACCEPTED, ext)) throw new BadRequestException(NOT_ACCEPTED);
-  const data = file.buffer.length ? ACCEPTED[ext](file.buffer) : null;
+  let data: Buffer | null = null;
+  try {
+    if (file.buffer.length) data = await ACCEPTED[ext](file.buffer);
+  } catch {
+    // Damaged, protected by a password or not something we can clean: never stored as it came.
+    throw new BadRequestException(DAMAGED);
+  }
   if (!data) throw new BadRequestException(DAMAGED);
   return { ext, data };
 }
