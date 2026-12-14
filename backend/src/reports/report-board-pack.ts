@@ -18,9 +18,9 @@ import { gdprStatus, incidentReport } from './report-privacy-incidents';
 /** The sections a board pack can have, in the order they are written, and the modules each one shows. */
 export const BOARD_SECTIONS = {
   compliance_overview: [],
-  risk_summary: [],
+  risk_summary: ['risks'],
   incident_overview: ['nis2', 'dora', 'itsm'],
-  audit_results: [],
+  audit_results: ['audits'],
   vendor_risk: ['vendors'],
   policy_status: ['policies'],
   nis2_compliance: ['nis2'],

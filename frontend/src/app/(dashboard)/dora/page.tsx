@@ -9,7 +9,7 @@ import {
   Activity, AlertTriangle, CheckCircle, Clock, Plus,
   Shield, Zap, AlertCircle, BarChart2, X, Building2, TrendingUp,
 } from 'lucide-react';
-import { cn, instantOf, localDateTime } from '@/lib/utils';
+import { cn, formatDateTime, instantOf, localDateTime } from '@/lib/utils';
 import { ModuleGuard } from '@/components/module-guard';
 import { usePermissions } from '@/hooks/use-permissions';
 
@@ -118,13 +118,23 @@ function IncidentModal({ incident, readOnly, onClose, onSave }: {
 
   const set = (field: string, value: any) => setForm(f => ({ ...f, [field]: value }));
 
+  // The detection date of a saved incident is sent only when it was changed here: the field goes down
+  // to the minute, and sending it back untouched would read as a correction.
+  const correctingDetection = !!incident && form.detectedAt !== localDateTime(incident.detectedAt);
+  const { data: detail } = useQuery({
+    queryKey: ['dora-incident', incident?.id],
+    queryFn: () => doraApi.getIncident(incident.id).then(r => r.data),
+    enabled: !!incident,
+  });
+  const corrections: { at: string; from: string; to: string; by: string | null }[] = detail?.detectionCorrections ?? [];
+
   const handleSubmit = () => {
     onSave({
       ...form,
       affectedSystems: form.affectedSystems.split(',').map((s: string) => s.trim()).filter(Boolean),
       // An emptied optional field goes as null: leaving it out would keep the old value.
       estimatedLoss: form.estimatedLoss === '' ? null : Number(form.estimatedLoss),
-      detectedAt: instantOf(form.detectedAt),
+      detectedAt: incident && !correctingDetection ? undefined : instantOf(form.detectedAt),
       resolvedAt: instantOf(form.resolvedAt) || null,
       rootCause: form.rootCause || null,
       regulatoryRef: form.regulatoryRef || null,
@@ -194,8 +204,9 @@ function IncidentModal({ incident, readOnly, onClose, onSave }: {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('detectedAt')} *</label>
-              <input type="datetime-local" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-500"
-                disabled={!!incident} value={form.detectedAt} onChange={e => set('detectedAt', e.target.value)} />
+              <input type="datetime-local" className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                value={form.detectedAt} onChange={e => set('detectedAt', e.target.value)} />
+              {correctingDetection && <p className="text-xs text-amber-700 mt-1">{t('detectedAtNotice')}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('resolvedAt')}</label>
@@ -203,6 +214,21 @@ function IncidentModal({ incident, readOnly, onClose, onSave }: {
                 value={form.resolvedAt} onChange={e => set('resolvedAt', e.target.value)} />
             </div>
           </div>
+          {corrections.length > 0 && (
+            <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+              <p className="text-xs font-medium text-gray-700">{t('detectedAtCorrections')}</p>
+              <ul className="mt-1 space-y-0.5 text-xs text-gray-600">
+                {corrections.map(c => (
+                  <li key={c.at}>
+                    {t('detectedAtCorrection', {
+                      when: formatDateTime(c.at), who: c.by ?? t('detectedAtRemovedUser'),
+                      from: formatDateTime(c.from), to: formatDateTime(c.to),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{t('impact')}</label>
             <input className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
@@ -433,7 +459,7 @@ export default function DoraPage() {
   });
   const updateIncident = useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => doraApi.updateIncident(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['dora-incidents'] }); qc.invalidateQueries({ queryKey: ['dora-dashboard'] }); setIncidentModal({ open: false }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['dora-incidents'] }); qc.invalidateQueries({ queryKey: ['dora-incident'] }); qc.invalidateQueries({ queryKey: ['dora-dashboard'] }); setIncidentModal({ open: false }); },
   });
   const createTest = useMutation({
     mutationFn: (data: any) => doraApi.createTest(data),

@@ -269,7 +269,8 @@ function BreachModal({ onClose, onSave, initial, error }: { onClose: () => void;
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="breach-authority-at">{t('authorityNotifiedAt')}</label>
-              <input id="breach-authority-at" type="datetime-local" className="w-full border rounded-lg px-3 py-2 text-sm" value={form.supervisoryAuthorityNotifiedAt} onChange={e => set('supervisoryAuthorityNotifiedAt', e.target.value)} />
+              <input id="breach-authority-at" type="datetime-local" className="w-full border rounded-lg px-3 py-2 text-sm" aria-describedby="breach-authority-hint" value={form.supervisoryAuthorityNotifiedAt} onChange={e => set('supervisoryAuthorityNotifiedAt', e.target.value)} />
+              {!form.supervisoryAuthorityNotifiedAt && <p id="breach-authority-hint" className="text-xs text-gray-500 mt-1">{t('authorityDateHint')}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="breach-authority-ref">{t('authorityReference')}</label>
@@ -339,7 +340,11 @@ function RopaTab() {
     queryFn: () => gdprApi.activities.list().then(r => r.data),
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr', 'activities'] });
+  // Os contadores do topo vêm do resumo: atualizar em conjunto com a lista.
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['gdpr', 'activities'] });
+    qc.invalidateQueries({ queryKey: ['gdpr', 'dashboard'] });
+  };
 
   const createMutation = useMutation({
     mutationFn: (data: any) => gdprApi.activities.create(data),
@@ -471,7 +476,10 @@ function BreachesTab() {
     queryFn: () => gdprApi.breaches.list().then(r => r.data),
   });
 
-  const invalidate = () => qc.invalidateQueries({ queryKey: ['gdpr', 'breaches'] });
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['gdpr', 'breaches'] });
+    qc.invalidateQueries({ queryKey: ['gdpr', 'dashboard'] });
+  };
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const failed = (e: any) => setSaveError(e?.response?.data?.message?.toString() ?? t('breachSaveError'));
@@ -536,7 +544,8 @@ function BreachesTab() {
                 const discovered = new Date(b.discoveredAt);
                 const notified = b.supervisoryAuthorityNotifiedAt ? new Date(b.supervisoryAuthorityNotifiedAt) : null;
                 const hoursElapsed = Math.round((Date.now() - discovered.getTime()) / 3_600_000);
-                const over72h = hoursElapsed > 72 && !notified && b.status !== 'CLOSED';
+                // only the recorded notification date clears the warning: closing the breach does not
+                const over72h = hoursElapsed > 72 && !notified;
                 return (
                   <tr key={b.id} className={`hover:bg-gray-50 transition-colors ${over72h ? 'bg-red-50/30' : ''}`}>
                     <td className="px-4 py-3">

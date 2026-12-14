@@ -12,6 +12,12 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useOpenOnNew } from '@/hooks/use-open-on-new';
 import { RecordGovernanceButton } from '@/components/governance/record-governance';
 
+// Uma ação está em atraso quando o prazo passou e ainda não terminou. O estado OVERDUE nunca
+// é gravado pelo servidor, por isso o contador e o filtro «Em Atraso» usam a mesma regra das linhas a vermelho.
+const isLate = (c: any) =>
+  c.status === 'OVERDUE' || (isOverdue(c.dueDate) && c.status !== 'CLOSED' && c.status !== 'CANCELLED');
+const matchesStatus = (c: any, status: string) => (status === 'OVERDUE' ? isLate(c) : c.status === status);
+
 // Who is responsible and which finding the action answers.
 function CapaLinkFields({ register, capa, readOnly }: { register: UseFormRegister<any>; capa?: any; readOnly?: boolean }) {
   const t = useTranslations('capa');
@@ -225,7 +231,7 @@ export default function CapaPage() {
   });
 
   const allCapas: any[] = data || [];
-  const capas = statusFilter ? allCapas.filter(c => c.status === statusFilter) : allCapas;
+  const capas = statusFilter ? allCapas.filter(c => matchesStatus(c, statusFilter)) : allCapas;
 
   return (
     <div className="space-y-4">
@@ -255,7 +261,7 @@ export default function CapaPage() {
         {Object.entries(CAPA_STATUS_LABELS).map(([status, label]) => (
           <div key={status} className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 text-center">
             <p className="text-2xl font-bold text-gray-900">
-              {allCapas.filter(c => c.status === status).length}
+              {allCapas.filter(c => matchesStatus(c, status)).length}
             </p>
             <p className="text-xs text-gray-500">{label}</p>
           </div>
@@ -285,7 +291,7 @@ export default function CapaPage() {
                   </td>
                 </tr>
               ) : capas.map((c: any) => (
-                <tr key={c.id} className={cn('border-b border-gray-100 hover:bg-gray-50', isOverdue(c.dueDate) && c.status !== 'CLOSED' && 'bg-red-50/30')}>
+                <tr key={c.id} className={cn('border-b border-gray-100 hover:bg-gray-50', isLate(c) && 'bg-red-50/30')}>
                   <td className="px-4 py-3">
                     <p className="text-sm font-medium text-gray-900">{c.title}</p>
                     <p className="text-xs text-gray-400 line-clamp-1">{c.description}</p>
@@ -302,7 +308,7 @@ export default function CapaPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className={cn('flex items-center gap-1 text-xs', isOverdue(c.dueDate) && c.status !== 'CLOSED' ? 'text-red-600 font-medium' : 'text-gray-500')}>
+                    <div className={cn('flex items-center gap-1 text-xs', isLate(c) ? 'text-red-600 font-medium' : 'text-gray-500')}>
                       <Calendar className="w-3.5 h-3.5" />
                       {formatDate(c.dueDate)}
                     </div>

@@ -4378,6 +4378,11 @@ model Nis2IncidentNotification {
   earlyWarningAt    DateTime?  // 24h deadline
   initialReportAt   DateTime?  // 72h deadline
   finalReportAt     DateTime?  // 1 month deadline
+  // Portugal (DL 125/2025, arts. 41.º-44.º): see nis2-incidents/nis2-deadlines.ts
+  significantAt       DateTime?  // found significant: the 24h and 72h count from here (detection while empty)
+  impactEndedAt       DateTime?  // end of significant impact
+  impactEndNotifiedAt DateTime?  // notification of that end; the final report counts from here
+  resolvedAt          DateTime?  // resolved within 2h of detection: only the end-of-impact notification
   earlyWarningText  String?    @db.Text
   initialReportText String?    @db.Text
   finalReportText   String?    @db.Text
@@ -4386,7 +4391,7 @@ model Nis2IncidentNotification {
   authorityCountry  String?   // PT, DE, FR, ES, etc.
   submittedAt       DateTime?
   submissionRef     String?   // reference given by authority
-  status            String    @default("DRAFT") // DRAFT | EARLY_WARNING_SENT | INITIAL_REPORT_SENT | FINAL_REPORT_SENT | CLOSED
+  status            String    @default("DRAFT") // DRAFT | EARLY_WARNING_SENT | INITIAL_REPORT_SENT | IMPACT_END_SENT | FINAL_REPORT_SENT | CLOSED
   responsibleId     String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -4458,6 +4463,7 @@ model ManagementBodyMember {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actions      ManagementBodyAction[]
+  attendances  MeetingAttendance[]
 
   @@index([organizationId, isActive])
   @@map("management_body_members")
@@ -5051,11 +5057,13 @@ model Meeting {
   location       String?
   videoUrl       String?
   agenda         String?       // newline-separated agenda items
+  agendaItems    Json?         // [{ text, discussed }]; `agenda` keeps the texts
   minutes        String?       // full meeting minutes text
   minutesSavedAt DateTime?
   notes          String?
   quorumRequired Int           @default(0)
   createdById    String
+  importKey      String?       // id of a meeting brought over from the browser, so it is never imported twice
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -5066,18 +5074,21 @@ model Meeting {
 
   @@index([organizationId, status])
   @@index([organizationId, scheduledAt])
+  @@unique([organizationId, importKey])
   @@map("meetings")
 }
 
 model MeetingAttendance {
   id        String           @id @default(cuid())
   meetingId String
-  userId    String
+  userId    String?
+  memberId  String?          // management body member, who need not have a user account
   name      String           // denormalized in case user is external
   status    AttendanceStatus @default(ABSENT)
 
-  meeting   Meeting          @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  meeting   Meeting               @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  user      User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  member    ManagementBodyMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
 
   @@unique([meetingId, userId])
   @@map("meeting_attendances")

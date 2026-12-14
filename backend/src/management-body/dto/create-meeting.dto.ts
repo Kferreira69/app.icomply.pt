@@ -1,5 +1,7 @@
-import { IsString, IsOptional, IsEnum, IsDateString, IsInt, Min, IsUrl } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsDateString, IsInt, Min, IsArray, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AgendaItemDto, InviteeDto } from './meeting-lists.dto';
 
 export enum MeetingTypeDto {
   ORDINARY = 'ORDINARY',
@@ -46,4 +48,18 @@ export class CreateMeetingDto {
   @IsInt()
   @Min(0)
   quorumRequired?: number;
+
+  @ApiPropertyOptional({ type: () => [AgendaItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => AgendaItemDto)
+  agendaItems?: AgendaItemDto[];
+
+  @ApiPropertyOptional({ type: () => [InviteeDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => InviteeDto)
+  invitees?: InviteeDto[];
 }

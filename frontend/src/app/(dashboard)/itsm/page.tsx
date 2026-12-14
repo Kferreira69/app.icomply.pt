@@ -8,6 +8,7 @@ import { itsmApi } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useAuthStore } from '@/store/auth-store';
+import { ModuleGuard } from '@/components/module-guard';
 import {
   Settings, AlertCircle, Bug, Plus, Pencil, X,
   CheckCircle2, Clock, AlertTriangle, Circle, MinusCircle,
@@ -323,7 +324,7 @@ const TABS = [
   { id: 'problems',  label: 'problemManagement',   icon: Bug },
 ];
 
-export default function ItsmPage() {
+function ItsmContent() {
   const tr = useTranslations('itsm');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
@@ -490,5 +491,15 @@ export default function ItsmPage() {
       {editItem?.type === 'incident' && <IncidentModal initial={editItem.item} onClose={() => setEditItem(null)} onSave={d => updateIncidentMut.mutate({ id: editItem.item.id, data: d })} />}
       {editItem?.type === 'problem' && <ProblemModal initial={editItem.item} onClose={() => setEditItem(null)} onSave={d => updateProblemMut.mutate({ id: editItem.item.id, data: d })} />}
     </div>
+  );
+}
+
+// Sem acesso ao módulo (por exemplo, Jurídico) a API recusa as listas; sem esta
+// guarda o ecrã mostraria «Nenhum incidente registado», como se não houvesse dados.
+export default function ItsmPage() {
+  return (
+    <ModuleGuard moduleKey="itsm">
+      <ItsmContent />
+    </ModuleGuard>
   );
 }

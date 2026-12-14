@@ -54,6 +54,14 @@ export interface ReportOptions {
   addon: boolean;
   /** The kinds of report this person may ask for. */
   kinds: string[];
+  /** Why the other kinds are not offered, and the areas each one is missing. */
+  unavailable?: Record<string, { reason: 'profile' | 'plan'; areas: string[] } | undefined>;
+  /** Areas a report leaves out for this person. */
+  partial?: Record<string, string[] | undefined>;
+  /** The kinds this person may schedule: those they may see in full. */
+  schedulable?: string[];
+  /** Whether the history may be hiding reports of areas this person cannot see. */
+  limited?: boolean;
   /** Whether this person may ask for the consolidated audit report. */
   consolidated: boolean;
 }

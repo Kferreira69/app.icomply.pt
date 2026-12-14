@@ -59,15 +59,20 @@ function ScheduleForm({ initial, options, definitions, language, saving, error, 
 }) {
   const t = useTranslations('reports');
   const ta = useTranslations('reportsAdvanced');
-  const [form, setForm] = useState<Form>(initial);
+  // A new schedule starts on a kind this person may schedule.
+  const [form, setForm] = useState<Form>(() => {
+    const first = initial === EMPTY && !options?.schedulable?.includes(initial.type) ? options?.schedulable?.[0] : undefined;
+    return first ? { ...initial, type: first } : initial;
+  });
   const set = (key: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
   const addon = !!options?.addon;
   const saved = form.type.startsWith('def:');
   // A schedule that already sends something keeps it, even when it is not offered any more.
+  const offered = options?.schedulable ?? [];
   const kinds = [...new Set<string>([
-    ...REPORT_KINDS.filter((k) => options?.kinds.includes(k)),
-    ...(addon ? ADDON_KINDS.filter((k) => k !== 'AUDIT_REPORT' || options?.consolidated) : []),
+    ...REPORT_KINDS.filter((k) => offered.includes(k)),
+    ...(addon ? ADDON_KINDS.filter((k) => offered.includes(k)) : []),
     ...(saved ? [] : [form.type]),
   ])];
   const kindName = (k: string) => (k === 'AUDIT_REPORT' ? t('consolidatedAudits') : t(`type.${k}`));

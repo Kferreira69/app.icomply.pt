@@ -11,7 +11,9 @@ function make() {
     update: jest.fn().mockImplementation(async ({ data }: any) => ({ id: 'n1', ...data })),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  const prisma: any = { nis2IncidentNotification: model, user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) } };
+  // an organisation outside Portugal: these cases follow the order of the directive (the Portuguese rule has its own spec)
+  const organization = { findUnique: jest.fn().mockResolvedValue({ country: 'ES' }) };
+  const prisma: any = { nis2IncidentNotification: model, organization, user: { findFirst: jest.fn().mockResolvedValue({ id: 'u2' }) } };
   return { service: new Nis2IncidentsService(prisma, {} as any), prisma, model };
 }
 

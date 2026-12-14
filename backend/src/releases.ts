@@ -18,6 +18,35 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.70',
+    date: '2026-12-14',
+    title: 'Órgão de Gestão, prazos NIS2, relatórios por módulo e acertos',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'As reuniões e decisões do Órgão de Gestão passam a ficar guardadas na plataforma e visíveis aos colegas com acesso. As que estavam só no seu browser podem ser importadas no próprio ecrã.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'NIS2: as organizações em Portugal passam a ter os prazos de notificação do Decreto-Lei 125/2025, incluindo a notificação do fim de impacto e o relatório final em dias úteis.',
+          'Cada relatório segue os módulos e o plano da organização: o ecrã explica o que não está disponível e os relatórios já gerados mantêm-se.',
+          'Em DORA, quem pode escrever corrige a data de deteção de um incidente já registado, e a alteração fica registada.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'No RGPD, o aviso das 72 horas de uma violação de dados só desaparece quando a data de notificação fica preenchida.',
+          'Nas Aprovações, votar atualiza de imediato as listas e os contadores, e nas Políticas quem só tem leitura deixa de ver as ações de alteração.',
+          'Acertos em ecrãs de ITSM, RACI, CAPA, RGPD, Monitorização de Conformidade e Biblioteca de Controlos.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.69',
     date: '2026-12-14',
     title: 'Pedidos de titulares, Canal de Denúncias, Trust Center e acesso por plano',

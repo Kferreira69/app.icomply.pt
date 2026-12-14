@@ -637,7 +637,28 @@
     },
     "documentLanguage": "Langue du document",
     "consolidatedAudits": "Audits, constats et CAPA",
-    "runSkipped": "Non généré : le rapport enregistré nécessite le module Advanced Reporting."
+    "runSkipped": "Non généré : le rapport enregistré nécessite le module Advanced Reporting.",
+    "historyLimited": "Seuls les rapports des domaines auxquels vous avez accès sont affichés.",
+    "access": {
+      "profile": "Pas d’accès à : {areas}",
+      "plan": "Non inclus dans l’offre : {areas}",
+      "partial": "Non inclus, faute d’accès : {areas}"
+    },
+    "area": {
+      "projects": "Projets",
+      "risks": "Risques",
+      "tasks": "Tâches",
+      "evidence": "Preuves",
+      "audits": "Audits",
+      "capa": "CAPA",
+      "soa": "Déclaration d’applicabilité",
+      "vendors": "Fournisseurs",
+      "policies": "Politiques",
+      "gdpr": "RGPD",
+      "nis2": "NIS2",
+      "dora": "DORA",
+      "itsm": "Exploitation informatique"
+    }
   },
   "reportsAdvanced": {
     "tab_general": "Rapports",
@@ -1380,6 +1401,10 @@
     "affectedSystems": "Systèmes affectés",
     "detectedAt": "Détecté le",
     "resolvedAt": "Résolu le",
+    "detectedAtNotice": "La correction est enregistrée avec votre nom, la date et la valeur précédente.",
+    "detectedAtCorrections": "Corrections de la date de détection",
+    "detectedAtCorrection": "{when} · {who} : de {from} à {to}",
+    "detectedAtRemovedUser": "utilisateur supprimé",
     "rootCause": "Cause racine",
     "impact": "Impact",
     "estimatedLoss": "Perte estimée (€)",
@@ -1819,6 +1844,7 @@
     "breachTitlePlaceholder": "Ex : Exposition non autorisée de données clients",
     "discoveredAt": "Date de découverte",
     "authorityNotifiedAt": "Notification à l’autorité de contrôle",
+    "authorityDateHint": "L’alerte des 72 heures ne disparaît qu’une fois cette date enregistrée.",
     "authorityReference": "Référence donnée par l’autorité",
     "subjectsNotifiedAt": "Communication aux personnes concernées",
     "severityLabel": "Gravité",
@@ -2314,7 +2340,22 @@
       "affectedServices": "Services affectés",
       "affectedServicesPlaceholder": "Ex. : service d’authentification",
       "register": "Déclarer l’incident",
-      "expired": "EXPIRÉ"
+      "expired": "EXPIRÉ",
+      "articlePt": "Décret-loi 125/2025, art. 40 à 44",
+      "submitStage": "Enregistrer l’envoi : {stage}",
+      "thirtyWorkingDays": "30 jours ouvrables",
+      "stepPt": {
+        "EARLY_WARNING": "Notification initiale",
+        "INITIAL_REPORT": "Mise à jour",
+        "IMPACT_END": "Fin de l’impact",
+        "FINAL_REPORT": "Rapport final"
+      },
+      "tilePt": {
+        "EARLY_WARNING": "Dès qu’il est jugé important",
+        "INITIAL_REPORT": "Si nécessaire",
+        "IMPACT_END": "Après la fin de l’impact",
+        "FINAL_REPORT": "Après avoir notifié la fin de l’impact"
+      }
     },
     "severity": {
       "SIGNIFICANT": "Important",
@@ -2341,10 +2382,33 @@
       "finalSent": "Rapport final envoyé",
       "confirmRegister": "Enregistrer « {stage} » comme envoyé ? Cet enregistrement ne peut pas être annulé.",
       "confirmFinal": "Enregistrer « {stage} » comme envoyé ? L’incident passe aux archives et cet enregistrement ne peut pas être annulé.",
-      "previousFirst": "Enregistrez d’abord l’étape précédente."
+      "previousFirst": "Enregistrez d’abord l’étape précédente.",
+      "stagePt": {
+        "EARLY_WARNING": "Notification initiale (24 h)",
+        "INITIAL_REPORT": "Mise à jour (72 h)",
+        "IMPACT_END": "Fin de l’impact important (24 h)",
+        "FINAL_REPORT": "Rapport final (30 jours ouvrables)"
+      },
+      "waiting": "En attente de la fin de l’impact",
+      "afterImpactEnd": "Court après la notification de fin d’impact",
+      "waived": "Non requise",
+      "ifNeeded": "Si nécessaire",
+      "dueBy": "Avant le {date}",
+      "impactDateFirst": "Indiquez d’abord la date de fin de l’impact important.",
+      "initialPendingKpi": "Notifications initiales en attente"
     },
     "tabCompliance": "Conformité",
-    "tabDeadlines": "Délais / Notifications"
+    "tabDeadlines": "Délais / Notifications",
+    "law": {
+      "title": "Dates à partir desquelles courent les délais",
+      "significantAt": "Jugé important le",
+      "impactEndedAt": "Fin de l’impact important",
+      "resolvedAt": "Incident résolu le",
+      "hint": "Les 24 h et 72 h courent à partir du moment où l’incident est jugé important (vide : à partir de la détection). La notification de fin d’impact est due 24 h après sa fin.",
+      "significantHint": "Les 24 h et 72 h courent à partir d’ici. Si vide, à partir de la détection.",
+      "exempt": "Résolu dans les 2 heures suivant la détection : seule la notification de fin d’impact important est obligatoire (art. 41).",
+      "interim": "Si l’incident est toujours en cours après le délai du rapport final, l’autorité peut demander des rapports intermédiaires hebdomadaires (art. 44)."
+    }
   },
   "settings": {
     "title": "Paramètres",
@@ -5307,15 +5371,15 @@
       "new": "Nouvelle Réunion",
       "edit": "Modifier la Réunion",
       "types": {
-        "ORDINARIA": "Réunion Ordinaire",
-        "EXTRAORDINARIA": "Réunion Extraordinaire",
-        "COMISSAO": "Comité"
+        "ORDINARY": "Réunion Ordinaire",
+        "EXTRAORDINARY": "Réunion Extraordinaire",
+        "COMMITTEE": "Comité"
       },
       "statuses": {
-        "AGENDADA": "Planifiée",
-        "EM_CURSO": "En Cours",
-        "CONCLUIDA": "Terminée",
-        "CANCELADA": "Annulée"
+        "SCHEDULED": "Planifiée",
+        "IN_PROGRESS": "En Cours",
+        "COMPLETED": "Terminée",
+        "CANCELLED": "Annulée"
       },
       "agenda": "Ordre du jour",
       "minutes": "Procès-verbal",
@@ -5337,6 +5401,9 @@
       "saveChanges": "Enregistrer les modifications",
       "create": "Créer la réunion",
       "join": "Rejoindre la réunion",
+      "markInProgress": "Marquer en cours",
+      "markCompleted": "Marquer comme terminée",
+      "reopen": "Rouvrir la réunion",
       "noAgenda": "Aucun point défini à l’ordre du jour.",
       "agendaHint": "Cliquez sur un point pour le marquer comme traité",
       "lastSaved": "Dernier enregistrement : {date}",
@@ -5352,9 +5419,9 @@
       "quorumSummary": "{present, plural, one {# présent} other {# présents}} sur {invited, plural, one {# invité} other {# invités}} (minimum : {required})",
       "noInvitees": "Aucun invité enregistré.",
       "attendanceStatus": {
-        "PRESENTE": "Présent",
-        "REMOTO": "À distance",
-        "AUSENTE": "Absent"
+        "PRESENT": "Présent",
+        "REMOTE": "À distance",
+        "ABSENT": "Absent"
       },
       "videoconference": "Visioconférence",
       "invitedLabel": "{count, plural, one {invité} other {invités}}",
@@ -5362,12 +5429,18 @@
       "noQuorum": "Sans quorum",
       "decisionsCount": "{count, plural, one {# décision} other {# décisions}}",
       "minutesAvailable": "Procès-verbal disponible",
-      "viewDetail": "Voir le détail"
+      "viewDetail": "Voir le détail",
+      "confirmDelete": "Supprimer la réunion « {title} », avec le procès-verbal, les présences et les décisions ? Elle disparaîtra pour toute l’organisation.",
+      "confirmDeleteDecision": "Supprimer cette décision ? Elle disparaîtra pour toute l’organisation.",
+      "minutesChanged": "Une autre personne a enregistré le procès-verbal entre-temps.",
+      "loadCurrentMinutes": "Charger la version actuelle",
+      "confirmLoadMinutes": "Le texte saisi et non enregistré sera remplacé par la version actuelle. Continuer ?"
     },
     "decisionStatus": {
-      "PENDENTE": "En attente",
-      "EM_CURSO": "En cours",
-      "CONCLUIDA": "Terminée"
+      "PENDING": "En attente",
+      "IN_PROGRESS": "En cours",
+      "COMPLETED": "Terminée",
+      "CANCELLED": "Annulée"
     },
     "actionType": {
       "APPROVAL": "Approbation",
@@ -5411,10 +5484,10 @@
       "addAction": "Ajouter une action / approbation"
     },
     "meetings": {
-      "localData": "données locales — réunions enregistrées dans le navigateur",
       "emptyStatus": "Aucune réunion avec le statut « {status} »",
       "empty": "Aucune réunion programmée",
-      "createFirst": "Créer la première réunion"
+      "createFirst": "Créer la première réunion",
+      "loadError": "Impossible de charger les réunions."
     },
     "memberForm": {
       "fullName": "Nom complet *",
@@ -5429,6 +5502,20 @@
       "type": "Type d’action",
       "titlePlaceholder": "Ex. : Approbation de la politique de sécurité NIS2",
       "framework": "Référentiel"
+    },
+    "saveError": "L’enregistrement a échoué. Veuillez réessayer.",
+    "localImport": {
+      "title": "{count, plural, one {# réunion enregistrée uniquement dans ce navigateur} other {# réunions enregistrées uniquement dans ce navigateur}}",
+      "explanation": "Ces réunions n’indiquent pas à quelle organisation elles appartiennent et peuvent être d’une autre organisation utilisant ce navigateur. Ne les affichez et ne les importez que si elles sont à cette organisation. Une copie reste dans ce navigateur.",
+      "readOnly": "Ces réunions ne sont pas dans la plateforme et votre compte ne permet pas de les importer. Demandez à une personne ayant un accès en écriture dans cette organisation de le faire dans ce navigateur.",
+      "decisions": "{count, plural, =0 {aucune décision} one {# décision} other {# décisions}}",
+      "import": "Importer",
+      "download": "Télécharger une copie",
+      "confirm": "{count, plural, one {Importer # réunion} other {Importer # réunions}} dans l’organisation « {organization} » ?",
+      "done": "{imported, plural, =0 {Aucune nouvelle réunion importée.} one {# réunion importée.} other {# réunions importées.}}",
+      "existing": "{count, plural, one {# avait déjà été importée.} other {# avaient déjà été importées.}}",
+      "failed": "{count, plural, one {# n’a pas été importée et reste enregistrée dans ce navigateur :} other {# n’ont pas été importées et restent enregistrées dans ce navigateur :}}",
+      "statement": "Je confirme que ces réunions appartiennent à l’organisation « {organization} »."
     }
   },
   "diagnostic": {

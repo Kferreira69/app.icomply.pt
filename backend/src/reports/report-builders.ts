@@ -105,18 +105,24 @@ export function activity(d: { from?: Date; to?: Date }, counts: [string, any[], 
   };
 }
 
-const periodActivity = (d: ReportDataset, tr: Tr) =>
-  activity(d, [
-    ['Riscos registados', d.risks, 'createdAt'],
-    ['Riscos fechados', d.risks.filter((r) => r.status === 'CLOSED'), 'closedAt'],
-    ['Tarefas criadas', d.tasks, 'createdAt'],
-    ['Tarefas concluídas', d.tasks.filter((t) => t.status === 'DONE'), 'completedAt'],
-    ['Evidências submetidas', d.evidence, 'createdAt'],
+/** Whether a part of the application goes into this report. */
+type Has = (area: string) => boolean;
+
+/** What happened in the period, in the areas the report is about. */
+function periodActivity(d: ReportDataset, tr: Tr, has: Has) {
+  const rows: [string, string, any[], string][] = [
+    ['risks', 'Riscos registados', d.risks, 'createdAt'],
+    ['risks', 'Riscos fechados', d.risks.filter((r) => r.status === 'CLOSED'), 'closedAt'],
+    ['tasks', 'Tarefas criadas', d.tasks, 'createdAt'],
+    ['tasks', 'Tarefas concluídas', d.tasks.filter((t) => t.status === 'DONE'), 'completedAt'],
+    ['evidence', 'Evidências submetidas', d.evidence, 'createdAt'],
     // by the date of the audit, not of the day it was marked as completed in the application
-    ['Auditorias concluídas', d.audits.filter((a) => a.status === 'COMPLETED').map((a) => ({ ended: a.endDate ?? a.completedAt })), 'ended'],
-    ['CAPA abertas no período', d.capas, 'createdAt'],
-    ['CAPA fechadas', d.capas.filter((c) => c.status === 'CLOSED'), 'closedAt'],
-  ], tr);
+    ['audits', 'Auditorias concluídas', d.audits.filter((a) => a.status === 'COMPLETED').map((a) => ({ ended: a.endDate ?? a.completedAt })), 'ended'],
+    ['capa', 'CAPA abertas no período', d.capas, 'createdAt'],
+    ['capa', 'CAPA fechadas', d.capas.filter((c) => c.status === 'CLOSED'), 'closedAt'],
+  ];
+  return activity(d, rows.filter(([area]) => has(area)).map(([, label, items, date]) => [label, items, date]), tr);
+}
 
 export const riskRows = (risks: any[], tr: Tr) =>
   risks.map((r) => [
@@ -159,7 +165,7 @@ export const attentionBlock = (rows: [string, number, string][], tr: Tr, empty: 
 
 // ── Compliance summary ────────────────────────────────────────
 
-function complianceSummary(d: ReportDataset, f: Facts, tr: Tr): Content {
+function complianceSummary(d: ReportDataset, f: Facts, tr: Tr, has: Has): Content {
   const coverage = percent(f.validEvidence.length, d.evidence.length);
   const completion = percent(f.doneTasks.length, f.activeTasks.length);
   const summary: string[] = [];
@@ -170,10 +176,12 @@ function complianceSummary(d: ReportDataset, f: Facts, tr: Tr): Content {
     const index = d.scoreIsOfProjects
       ? tr('O progresso médio dos projetos filtrados é de {score}%.', { score: d.complianceScore })
       : tr('O índice de conformidade da organização é de {score}%.', { score: d.complianceScore });
-    summary.push(`${index} ${tr.n(d.projects.length, '{n} projeto no âmbito.', '{n} projetos no âmbito.')}`);
-    summary.push(
-      `${tr.n(f.openRisks.length, 'Há {n} risco em aberto.', 'Há {n} riscos em aberto.')} ${tr.n(f.highRisks.length, 'Crítico ou alto: {n}.', 'Críticos ou altos: {n}.')}`,
-    );
+    summary.push(has('projects') ? `${index} ${tr.n(d.projects.length, '{n} projeto no âmbito.', '{n} projetos no âmbito.')}` : index);
+    if (has('risks')) {
+      summary.push(
+        `${tr.n(f.openRisks.length, 'Há {n} risco em aberto.', 'Há {n} riscos em aberto.')} ${tr.n(f.highRisks.length, 'Crítico ou alto: {n}.', 'Críticos ou altos: {n}.')}`,
+      );
+    }
     if (f.activeTasks.length) {
       summary.push(tr('{pct}% das tarefas estão concluídas ({done} de {total}). Atrasadas: {late}.', {
         pct: completion, done: f.doneTasks.length, total: f.activeTasks.length, late: f.overdueTasks.length,
@@ -186,71 +194,74 @@ function complianceSummary(d: ReportDataset, f: Facts, tr: Tr): Content {
     }
   }
 
+  const only = <T>(rows: [string, T][]) => rows.filter(([area]) => has(area)).map(([, row]) => row);
   const kpis: Kpi[] = [
     { label: tr(d.scoreIsOfProjects ? 'Progresso médio' : 'Índice de conformidade'), value: `${d.complianceScore}%`, tone: scoreTone(d.complianceScore) },
-    { label: tr('Riscos críticos/altos'), value: f.highRisks.length, tone: goodWhenZero(f.highRisks.length, 'serious') },
-    { label: tr('Tarefas atrasadas'), value: f.overdueTasks.length, tone: goodWhenZero(f.overdueTasks.length) },
-    { label: tr('Evidências válidas'), value: d.evidence.length ? `${coverage}%` : '—' },
-    { label: tr('Auditorias concluídas'), value: `${f.completedAudits.length}/${d.audits.length}` },
-    { label: tr('CAPA em aberto'), value: f.openCapas.length, tone: f.overdueCapas.length ? 'warning' : 'neutral' },
+    ...only<Kpi>([
+      ['risks', { label: tr('Riscos críticos/altos'), value: f.highRisks.length, tone: goodWhenZero(f.highRisks.length, 'serious') }],
+      ['tasks', { label: tr('Tarefas atrasadas'), value: f.overdueTasks.length, tone: goodWhenZero(f.overdueTasks.length) }],
+      ['evidence', { label: tr('Evidências válidas'), value: d.evidence.length ? `${coverage}%` : '—' }],
+      ['audits', { label: tr('Auditorias concluídas'), value: `${f.completedAudits.length}/${d.audits.length}` }],
+      ['capa', { label: tr('CAPA em aberto'), value: f.openCapas.length, tone: f.overdueCapas.length ? 'warning' : 'neutral' }],
+    ]),
   ];
 
   const sections: Section[] = [
     {
       title: tr('Pontos que pedem atenção'),
-      blocks: [attentionBlock([
-        ['Riscos críticos ou altos sem plano de tratamento', f.highWithoutPlan.length, 'Definir o plano e o responsável'],
-        ['Tarefas atrasadas', f.overdueTasks.length, 'Reagendar ou concluir'],
-        ['Evidências expiradas', f.expiredEvidence.length, 'Renovar a evidência'],
-        ['Evidências a expirar em 30 dias', f.expiringEvidence.length, 'Preparar a renovação'],
-        ['Evidências por rever', f.pendingEvidence.length, 'Aprovar ou rejeitar'],
-        ['CAPA em atraso', f.overdueCapas.length, 'Fechar ou justificar o novo prazo'],
-        ['Constatações de auditoria por resolver', f.openFindings.length, 'Tratar e fechar'],
-        ['Constatações sem ação corretiva', f.findingsWithoutCapa.length, 'Associar ação corretiva'],
-      ], tr, 'Nada a assinalar: sem atrasos, expirações ou riscos altos sem plano.')],
+      blocks: [attentionBlock(only<[string, number, string]>([
+        ['risks', ['Riscos críticos ou altos sem plano de tratamento', f.highWithoutPlan.length, 'Definir o plano e o responsável']],
+        ['tasks', ['Tarefas atrasadas', f.overdueTasks.length, 'Reagendar ou concluir']],
+        ['evidence', ['Evidências expiradas', f.expiredEvidence.length, 'Renovar a evidência']],
+        ['evidence', ['Evidências a expirar em 30 dias', f.expiringEvidence.length, 'Preparar a renovação']],
+        ['evidence', ['Evidências por rever', f.pendingEvidence.length, 'Aprovar ou rejeitar']],
+        ['capa', ['CAPA em atraso', f.overdueCapas.length, 'Fechar ou justificar o novo prazo']],
+        ['audits', ['Constatações de auditoria por resolver', f.openFindings.length, 'Tratar e fechar']],
+        ['audits', ['Constatações sem ação corretiva', f.findingsWithoutCapa.length, 'Associar ação corretiva']],
+      ]), tr, 'Nada a assinalar: sem atrasos, expirações ou riscos altos sem plano.')],
     },
   ];
 
-  const period = periodActivity(d, tr);
+  const period = periodActivity(d, tr, has);
   if (period) sections.push(period);
 
-  sections.push(
-    {
+  const parts: [string[], Section][] = [
+    [['projects'], {
       title: tr('Projetos'),
       blocks: [
         { kind: 'bars', title: tr('Progresso por projeto'), suffix: '%', max: 100, bars: d.projects.slice(0, 15).map((p) => ({ label: p.name, value: Math.round(p.complianceScore ?? 0) })), empty: tr('Sem projetos no âmbito.') },
         {
           kind: 'table',
-          columns: [col(tr('Projeto'), 3), col(tr('Norma'), 2), col(tr('Estado'), 1.1), col(tr('Progresso'), 1), col(tr('Tarefas concluídas'), 1.3), col(tr('Data alvo'), 1.1)],
+          columns: [col(tr('Projeto'), 3), col(tr('Norma'), 2), col(tr('Estado'), 1.1), col(tr('Progresso'), 1), ...(has('tasks') ? [col(tr('Tarefas concluídas'), 1.3)] : []), col(tr('Data alvo'), 1.1)],
           rows: d.projects.map((p) => {
             const tasks = f.activeTasks.filter((t) => t.projectId === p.id);
             return [
               p.name, p.framework?.name ?? '—', tr.label(PROJECT_STATUS_PT, p.status), `${Math.round(p.complianceScore ?? 0)}%`,
-              `${tasks.filter((t) => t.status === 'DONE').length}/${tasks.length}`, tr.day(p.targetDate),
+              ...(has('tasks') ? [`${tasks.filter((t) => t.status === 'DONE').length}/${tasks.length}`] : []), tr.day(p.targetDate),
             ];
           }),
           empty: tr('Sem projetos no âmbito.'),
         },
       ],
-    },
-    {
+    }],
+    [['risks'], {
       title: tr('Riscos'),
       blocks: [
         { kind: 'bars', title: tr('Riscos em aberto por nível'), bars: levelBars(f.openRisks, tr), empty: tr('Sem riscos em aberto.') },
         { kind: 'table', title: tr('Os 10 riscos em aberto mais elevados'), columns: riskColumns(tr), rows: riskRows(f.openRisks.slice(0, 10), tr), empty: tr('Sem riscos em aberto.') },
       ],
-    },
-    {
-      title: tr('Tarefas e evidências'),
-      blocks: [
-        { kind: 'bars', title: tr('Tarefas por estado'), bars: countBars(d.tasks, 'status', TASK_STATUS_PT, tr), empty: tr('Sem tarefas.') },
-        { kind: 'bars', title: tr('Evidências por estado'), bars: countBars(d.evidence, 'status', EVIDENCE_STATUS_PT, tr), empty: tr('Sem evidências.') },
-      ],
-    },
-    {
-      title: tr('Auditorias e ações corretivas'),
-      blocks: [
-        {
+    }],
+    [['tasks', 'evidence'], {
+      title: tr(has('tasks') && has('evidence') ? 'Tarefas e evidências' : has('tasks') ? 'Tarefas' : 'Evidências'),
+      blocks: only<Block>([
+        ['tasks', { kind: 'bars', title: tr('Tarefas por estado'), bars: countBars(d.tasks, 'status', TASK_STATUS_PT, tr), empty: tr('Sem tarefas.') }],
+        ['evidence', { kind: 'bars', title: tr('Evidências por estado'), bars: countBars(d.evidence, 'status', EVIDENCE_STATUS_PT, tr), empty: tr('Sem evidências.') }],
+      ]),
+    }],
+    [['audits', 'capa'], {
+      title: tr(has('audits') && has('capa') ? 'Auditorias e ações corretivas' : has('audits') ? 'Auditorias' : 'CAPA em aberto'),
+      blocks: only<Block>([
+        ['audits', {
           kind: 'table',
           title: tr('Auditorias'),
           columns: [col(tr('Auditoria'), 3), col(tr('Tipo'), 1.2), col(tr('Estado'), 1.1), col(tr('Concluída em'), 1.2), col(tr('Constatações'), 1), col(tr('Por resolver'), 1)],
@@ -260,17 +271,18 @@ function complianceSummary(d: ReportDataset, f: Facts, tr: Tr): Content {
             (a.findings ?? []).filter((x: any) => !CLOSED_FINDING.includes(x.status)).length,
           ]),
           empty: tr('Sem auditorias registadas.'),
-        },
-        {
+        }],
+        ['capa', {
           kind: 'table',
           title: tr('CAPA em aberto'),
           columns: [col(tr('Ação'), 3.4), col(tr('Responsável'), 1.6), col(tr('Estado'), 1.4), col(tr('Prazo'), 1.1)],
           rows: f.openCapas.map((c) => [c.title, person(c.assignee), tr.label(CAPA_STATUS_PT, c.status), tr.day(c.dueDate)]),
           empty: tr('Sem CAPA em aberto.'),
-        },
-      ],
-    },
-  );
+        }],
+      ]),
+    }],
+  ];
+  sections.push(...parts.filter(([areas]) => areas.some(has)).map(([, section]) => section));
 
   return { summary, kpis, sections };
 }
@@ -314,7 +326,7 @@ function riskRegister(d: ReportDataset, f: Facts, tr: Tr): Content {
       blocks: [{ kind: 'table', columns: riskColumns(tr), rows: riskRows(d.risks, tr), empty: tr('Sem riscos registados.') }],
     },
   ];
-  const period = periodActivity(d, tr);
+  const period = periodActivity(d, tr, (area) => area === 'risks');
   if (period) sections.unshift(period);
 
   const kpis: Kpi[] = [
@@ -370,7 +382,7 @@ function taskStatus(d: ReportDataset, f: Facts, tr: Tr): Content {
     { title: tr('Tarefas atrasadas'), blocks: [{ kind: 'table', columns: taskColumns, rows: taskRows(f.overdueTasks), empty: tr('Sem tarefas atrasadas.') }] },
     { title: tr('Lista completa'), blocks: [{ kind: 'table', columns: taskColumns, rows: taskRows(d.tasks), empty: tr('Sem tarefas.') }] },
   ];
-  const period = periodActivity(d, tr);
+  const period = periodActivity(d, tr, (area) => area === 'tasks');
   if (period) sections.unshift(period);
 
   const kpis: Kpi[] = [
@@ -386,7 +398,7 @@ function taskStatus(d: ReportDataset, f: Facts, tr: Tr): Content {
 
 // ── Evidence gaps ─────────────────────────────────────────────
 
-function evidenceGap(d: ReportDataset, f: Facts, tr: Tr): Content {
+function evidenceGap(d: ReportDataset, f: Facts, tr: Tr, has: Has): Content {
   const coverage = percent(f.validEvidence.length, d.evidence.length);
   const emptyProjects = d.projects.filter((p) => !d.evidence.some((e) => e.projectId === p.id));
   const summary = d.evidence.length || f.openTasks.length
@@ -397,7 +409,7 @@ function evidenceGap(d: ReportDataset, f: Facts, tr: Tr): Content {
         tr('Evidências expiradas: {expired}. A expirar em 30 dias: {expiring}. Rejeitadas: {rejected}.', {
           expired: f.expiredEvidence.length, expiring: f.expiringEvidence.length, rejected: f.rejectedEvidence.length,
         }),
-        tr('Tarefas em aberto sem qualquer evidência: {n}.', { n: f.tasksWithoutEvidence.length }),
+        ...(has('tasks') ? [tr('Tarefas em aberto sem qualquer evidência: {n}.', { n: f.tasksWithoutEvidence.length })] : []),
       ]
     : [tr('Não há evidências nem tarefas para os filtros escolhidos.')];
 
@@ -413,30 +425,30 @@ function evidenceGap(d: ReportDataset, f: Facts, tr: Tr): Content {
       title: tr('Cobertura'),
       blocks: [
         { kind: 'bars', title: tr('Evidências por estado'), bars: countBars(d.evidence.map((e) => ({ state: f.isExpired(e) ? 'EXPIRED' : e.status })), 'state', EVIDENCE_STATUS_PT, tr), empty: tr('Sem evidências.') },
-        {
-          kind: 'table', title: tr('Projetos sem nenhuma evidência'),
+        ...(has('projects') ? [{
+          kind: 'table' as const, title: tr('Projetos sem nenhuma evidência'),
           columns: [col(tr('Projeto'), 3), col(tr('Norma'), 2), col(tr('Estado'), 1)],
           rows: emptyProjects.map((p) => [p.name, p.framework?.name ?? '—', tr.label(PROJECT_STATUS_PT, p.status)]),
           empty: tr(d.projects.length ? 'Todos os projetos têm pelo menos uma evidência.' : 'Sem projetos no âmbito.'),
-        },
+        }] : []),
       ],
     },
-    {
+    ...(has('tasks') ? [{
       title: tr('Tarefas em aberto sem evidência'),
       blocks: [{
-        kind: 'table',
+        kind: 'table' as const,
         columns: [col(tr('Tarefa'), 3.2), col(tr('Projeto'), 2), col(tr('Responsável'), 1.5), col(tr('Prazo'), 1.1)],
         rows: f.tasksWithoutEvidence.map((t) => [t.title, t.project?.name ?? '—', person(t.assignee), tr.day(t.dueDate)]),
         empty: tr('Todas as tarefas em aberto têm evidência associada.'),
       }],
-    },
+    }] : []),
     section('Evidências expiradas', f.expiredEvidence, 'Sem evidências expiradas.'),
     section('A expirar nos próximos 30 dias', f.expiringEvidence, 'Nenhuma evidência a expirar em 30 dias.'),
     section('Rejeitadas', f.rejectedEvidence, 'Sem evidências rejeitadas.'),
     section('Por rever', f.pendingEvidence, 'Sem evidências por rever.'),
     section('Todas as evidências', d.evidence, 'Sem evidências.'),
   ];
-  const period = periodActivity(d, tr);
+  const period = periodActivity(d, tr, (area) => area === 'evidence' || (area === 'tasks' && has('tasks')));
   if (period) sections.unshift(period);
 
   const kpis: Kpi[] = [
@@ -445,7 +457,7 @@ function evidenceGap(d: ReportDataset, f: Facts, tr: Tr): Content {
     { label: tr('Por rever'), value: f.pendingEvidence.length, tone: f.pendingEvidence.length ? 'warning' : 'neutral' },
     { label: tr('Expiradas'), value: f.expiredEvidence.length, tone: goodWhenZero(f.expiredEvidence.length, 'critical') },
     { label: tr('A expirar (30 dias)'), value: f.expiringEvidence.length, tone: goodWhenZero(f.expiringEvidence.length) },
-    { label: tr('Tarefas sem evidência'), value: f.tasksWithoutEvidence.length, tone: goodWhenZero(f.tasksWithoutEvidence.length, 'serious') },
+    ...(has('tasks') ? [{ label: tr('Tarefas sem evidência'), value: f.tasksWithoutEvidence.length, tone: goodWhenZero(f.tasksWithoutEvidence.length, 'serious') }] : []),
   ];
   return { summary, kpis, sections };
 }
@@ -478,9 +490,25 @@ export function filterList(d: ReportDataset, tr: Tr): { label: string; value: st
   ];
 }
 
-export function buildReport(kind: BasicKind, d: ReportDataset, lang: Lang = 'pt'): ReportDoc {
+/** The dataset without the parts that do not go into the report, so that nothing of them can be written. */
+function only(d: ReportDataset, has: Has): ReportDataset {
+  return {
+    ...d,
+    projects: has('projects') ? d.projects : [],
+    risks: has('risks') ? d.risks : [],
+    tasks: has('tasks') ? d.tasks : [],
+    evidence: has('evidence') ? d.evidence : [],
+    audits: has('audits') ? d.audits : [],
+    capas: has('capa') ? d.capas : [],
+  };
+}
+
+/** `areas` are the parts that go into the report; without them, all of it. */
+export function buildReport(kind: BasicKind, dataset: ReportDataset, lang: Lang = 'pt', areas?: readonly string[]): ReportDoc {
   const tr = translator(lang);
-  const content = BUILDERS[kind](d, analyse(d), tr);
+  const has: Has = (area) => !areas || areas.includes(area);
+  const d = only(dataset, has);
+  const content = BUILDERS[kind](d, analyse(d), tr, has);
   const notes = [tr('Os estados apresentados são os da data de emissão.')];
   if (d.from || d.to) notes.push(tr('O período considera os registos que existiam nesse intervalo; a secção «Atividade no período» conta o que foi criado ou concluído nele.'));
   if (d.scoreIsOfProjects) notes.push(tr('Com filtro de projeto ou norma, o índice é a média do progresso dos projetos no âmbito e ficam de fora os registos sem projeto.'));

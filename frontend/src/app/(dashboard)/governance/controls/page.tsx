@@ -192,7 +192,7 @@ export default function UnifiedControlsPage() {
     try {
       setLoading(true);
       setFailed(false);
-      setControls(await unifiedControlsApi.listAll({ domain: domainFilter || undefined }));
+      setControls(await unifiedControlsApi.listAll());
     } catch {
       setControls([]);
       setFailed(true);
@@ -201,7 +201,7 @@ export default function UnifiedControlsPage() {
     }
   };
 
-  useEffect(() => { load(); }, [domainFilter]);
+  useEffect(() => { load(); }, []);
 
   const handleSeed = async () => {
     setSeeding(true);
@@ -248,7 +248,10 @@ export default function UnifiedControlsPage() {
   const selectAll = () => setSelected(new Set(filtered.map(c => c.id)));
   const clearSelection = () => setSelected(new Set());
 
-  const filtered = controls.filter(c => {
+  // The domain is filtered here so that an empty domain is not read as an empty library.
+  const inDomain = domainFilter ? controls.filter(c => c.domain === domainFilter) : controls;
+
+  const filtered = inDomain.filter(c => {
     if (search && !c.title.toLowerCase().includes(search.toLowerCase()) &&
         !c.description?.toLowerCase().includes(search.toLowerCase())) return false;
     if (statusFilter && c.status !== statusFilter) return false;
@@ -260,10 +263,10 @@ export default function UnifiedControlsPage() {
   const allShownSelected = selectedShown.length === filtered.length;
 
   // Stats
-  const total = controls.length;
-  const implemented = controls.filter(c => c.status === 'IMPLEMENTED' || c.status === 'VERIFIED').length;
-  const gaps = controls.filter(c => c.status === 'GAP').length;
-  const inProgress = controls.filter(c => c.status === 'IN_PROGRESS').length;
+  const total = inDomain.length;
+  const implemented = inDomain.filter(c => c.status === 'IMPLEMENTED' || c.status === 'VERIFIED').length;
+  const gaps = inDomain.filter(c => c.status === 'GAP').length;
+  const inProgress = inDomain.filter(c => c.status === 'IN_PROGRESS').length;
   const coveragePct = total > 0 ? Math.round((implemented / total) * 100) : 0;
 
   return (

@@ -766,6 +766,7 @@ export const nis2IncidentsApi = {
   list:           ()                              => api.get('/nis2-incidents'),
   get:            (id: string)                    => api.get(`/nis2-incidents/${id}`),
   getNca:         ()                              => api.get('/nis2-incidents/nca'),
+  regime:         ()                              => api.get('/nis2-incidents/regime'),
   create:         (data: any)                     => api.post('/nis2-incidents', data),
   update:         (id: string, data: any)         => api.put(`/nis2-incidents/${id}`, data),
   submit:         (id: string, type: string)      => api.post(`/nis2-incidents/${id}/submit/${type}`, {}),
@@ -798,6 +799,19 @@ export const managementBodyApi = {
   removeMember:(id: string)                    => api.delete(`/management-body/${id}`),
   addAction:   (memberId: string, data: any)   => api.post(`/management-body/${memberId}/actions`, data),
   acknowledge: (actionId: string)              => api.put(`/management-body/actions/${actionId}/acknowledge`, {}),
+
+  listMeetings:  ()                            => api.get('/management-body/meetings'),
+  createMeeting: (data: any)                   => api.post('/management-body/meetings', data),
+  updateMeeting: (id: string, data: any)       => api.patch(`/management-body/meetings/${id}`, data),
+  deleteMeeting: (id: string)                  => api.delete(`/management-body/meetings/${id}`),
+  saveMinutes:   (id: string, minutes: string, baseSavedAt: string | null) =>
+    api.patch(`/management-body/meetings/${id}/minutes`, { minutes, baseSavedAt }),
+  setAttendance: (meetingId: string, attendeeId: string, status: string) =>
+    api.patch(`/management-body/meetings/${meetingId}/attendees/${attendeeId}`, { status }),
+  addDecision:    (meetingId: string, data: any) => api.post(`/management-body/meetings/${meetingId}/decisions`, data),
+  updateDecision: (id: string, data: any)        => api.patch(`/management-body/decisions/${id}`, data),
+  deleteDecision: (id: string)                   => api.delete(`/management-body/decisions/${id}`),
+  importBrowserMeeting: (meeting: object)        => api.post('/management-body/meetings/import', meeting),
 };
 
 // ── Board Reports ─────────────────────────────────────────────

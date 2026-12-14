@@ -17,6 +17,7 @@ export class Nis2IncidentsController {
 
   @Get()       @RequireModule('nis2', 1) list(@CurrentUser('organizationId') orgId: string) { return this.svc.list(orgId); }
   @Get('nca')  @RequireModule('nis2', 1) getNca() { return this.svc.getNcaList(); }
+  @Get('regime') @RequireModule('nis2', 1) regime(@CurrentUser('organizationId') orgId: string) { return this.svc.regime(orgId); }
   @Get(':id')  @RequireModule('nis2', 1) get(@Param('id') id: string, @CurrentUser('organizationId') orgId: string) { return this.svc.get(id, orgId); }
 
   @Post()
@@ -33,7 +34,7 @@ export class Nis2IncidentsController {
 
   @Post(':id/submit/:type')
   @RequireModule('nis2', 2)
-  @ApiOperation({ summary: 'Submit notification to NCA (EARLY_WARNING | INITIAL_REPORT | FINAL_REPORT)' })
+  @ApiOperation({ summary: 'Submit notification to NCA (EARLY_WARNING | INITIAL_REPORT | IMPACT_END | FINAL_REPORT)' })
   submit(@Param('id') id: string, @Param('type') type: any, @CurrentUser('organizationId') orgId: string) {
     return this.svc.submitNotification(id, orgId, type);
   }

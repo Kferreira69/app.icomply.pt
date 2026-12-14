@@ -5,7 +5,7 @@ import { DoraService } from './dora.service';
 const setup = () => {
   const prisma = {
     doraIncident: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'i1', organizationId: 'org1' }),
+      findFirst: jest.fn().mockResolvedValue({ id: 'i1', organizationId: 'org1', detectedAt: new Date('2026-01-01T10:00') }),
       update: jest.fn().mockResolvedValue({}),
     },
     doraTest: {
@@ -35,7 +35,7 @@ const written = (fn: jest.Mock) => fn.mock.calls[0][0].data;
 describe('DoraService.updateIncident', () => {
   it('writes the editable fields and nothing else', async () => {
     const { prisma, service } = setup();
-    await service.updateIncident('org1', 'i1', {
+    await service.updateIncident('org1', 'u1', 'i1', {
       ...readBack,
       title: ' Falha de rede ',
       description: 'Descrição',
@@ -75,7 +75,7 @@ describe('DoraService.updateIncident', () => {
 
   it('leaves alone what was not sent', async () => {
     const { prisma, service } = setup();
-    await service.updateIncident('org1', 'i1', { status: 'CLOSED' } as any);
+    await service.updateIncident('org1', 'u1', 'i1', { status: 'CLOSED' } as any);
     expect(written(prisma.doraIncident.update)).toStrictEqual({ status: 'CLOSED' });
   });
 
@@ -89,14 +89,14 @@ describe('DoraService.updateIncident', () => {
     [{ resolvedAt: 'ontem' }],
   ])('refuses %j', async (body) => {
     const { prisma, service } = setup();
-    await expect(service.updateIncident('org1', 'i1', body as any)).rejects.toThrow(BadRequestException);
+    await expect(service.updateIncident('org1', 'u1', 'i1', body as any)).rejects.toThrow(BadRequestException);
     expect(prisma.doraIncident.update).not.toHaveBeenCalled();
   });
 
   it('does not find an incident that the organisation does not have', async () => {
     const { prisma, service } = setup();
     prisma.doraIncident.findFirst.mockResolvedValue(null);
-    await expect(service.updateIncident('org1', 'i1', { title: 'x' })).rejects.toThrow(NotFoundException);
+    await expect(service.updateIncident('org1', 'u1', 'i1', { title: 'x' })).rejects.toThrow(NotFoundException);
     expect(prisma.doraIncident.update).not.toHaveBeenCalled();
   });
 });

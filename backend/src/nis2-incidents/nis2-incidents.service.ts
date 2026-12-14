@@ -2,25 +2,23 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { PrismaService } from '../common/prisma/prisma.service';
 import { MailService } from '../common/mail/mail.service';
 import { date, oneOf, required, text, textList } from '../common/utils/input';
-import { finalReportDue } from './nis2-deadlines';
+import { NIS2_SENT_FIELD, nis2Stages, regimeOf, resolvedWithinTwoHours, type Nis2Regime, type Nis2StageKey } from './nis2-deadlines';
 import { createWithReference } from '../common/utils/reference';
 
 export const NIS2_INCIDENT_SEVERITIES = ['SIGNIFICANT', 'MAJOR', 'CRITICAL'] as const;
-const NIS2_SUBMISSION_TYPES = ['EARLY_WARNING', 'INITIAL_REPORT', 'FINAL_REPORT'] as const;
-// Article 23 notifications are recorded in this order, each of them once.
-const NIS2_STAGES = {
-  EARLY_WARNING:  { field: 'earlyWarningAt',  status: 'EARLY_WARNING_SENT' },
-  INITIAL_REPORT: { field: 'initialReportAt', status: 'INITIAL_REPORT_SENT' },
-  FINAL_REPORT:   { field: 'finalReportAt',   status: 'FINAL_REPORT_SENT' },
-} as const;
+const NIS2_SUBMISSION_TYPES = ['EARLY_WARNING', 'INITIAL_REPORT', 'IMPACT_END', 'FINAL_REPORT'] as const;
+// Furthest first is last: the status of an incident is the furthest stage on record.
+const NIS2_STAGE_STATUS: Record<Nis2StageKey, string> = {
+  EARLY_WARNING: 'EARLY_WARNING_SENT',
+  INITIAL_REPORT: 'INITIAL_REPORT_SENT',
+  IMPACT_END: 'IMPACT_END_SENT',
+  FINAL_REPORT: 'FINAL_REPORT_SENT',
+};
 // The submission workflow moves DRAFT → *_SENT by itself (submitNotification); the only status
 // a user may set by hand is closing the incident.
 const NIS2_MANUAL_STATUSES = ['CLOSED'] as const;
 
-// NIS2 Article 23 timeline:
-// T+24h: Early warning to NCA
-// T+72h: Initial notification to NCA
-// T+1month: Final report to NCA
+// The deadlines of each notification are worked out in nis2-deadlines.ts.
 
 const NCA_CONTACTS: Record<string, { name: string; url: string; email?: string }> = {
   PT: { name: 'CNCS — Centro Nacional de Cibersegurança',       url: 'https://www.cncs.gov.pt',      email: 'incidentes@cncs.gov.pt' },
@@ -39,12 +37,26 @@ const NCA_CONTACTS: Record<string, { name: string; url: string; email?: string }
 export class Nis2IncidentsService {
   constructor(private prisma: PrismaService, private mail: MailService) {}
 
+  async regime(organizationId: string): Promise<{ regime: Nis2Regime }> {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { country: true } });
+    return { regime: regimeOf(org?.country) };
+  }
+
+  /** The record with the rule that applies to it and the notifications it asks for. */
+  private withStages<T extends { detectionDate: Date }>(incident: T, regime: Nis2Regime) {
+    return { ...incident, regime, resolvedInTwoHours: regime === 'PT' && resolvedWithinTwoHours(incident), stages: nis2Stages(incident, regime) };
+  }
+
   async list(organizationId: string) {
-    return (this.prisma as any).nis2IncidentNotification.findMany({
-      where: { organizationId },
-      orderBy: { incidentDate: 'desc' },
-      include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
-    });
+    const [{ regime }, incidents] = await Promise.all([
+      this.regime(organizationId),
+      this.prisma.nis2IncidentNotification.findMany({
+        where: { organizationId },
+        orderBy: { incidentDate: 'desc' },
+        include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
+      }),
+    ]);
+    return incidents.map((i) => this.withStages(i, regime));
   }
 
   private strList(v: unknown, label: string): string[] {
@@ -55,6 +67,23 @@ export class Nis2IncidentsService {
     const d = date(v, label);
     if (!d) throw new BadRequestException(`${label} é obrigatória`);
     return d;
+  }
+
+  /** A date that may be left empty, of something that has already happened. */
+  private pastDate(v: unknown, label: string): Date | null {
+    const d = date(v, label) ?? null;
+    // five minutes of slack for a clock that runs ahead
+    if (d && d.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException(`${label} não pode ser no futuro`);
+    return d;
+  }
+
+  /** The dates of Decreto-Lei 125/2025: when it was found significant, when the impact ended and when it was resolved. */
+  private lawDates(dto: any): Record<string, Date | null> {
+    const data: Record<string, Date | null> = {};
+    if (dto?.significantAt !== undefined) data.significantAt = this.pastDate(dto.significantAt, 'Data em que se concluiu que é significativo');
+    if (dto?.impactEndedAt !== undefined) data.impactEndedAt = this.pastDate(dto.impactEndedAt, 'Data do fim do impacto');
+    if (dto?.resolvedAt !== undefined) data.resolvedAt = this.pastDate(dto.resolvedAt, 'Data de resolução');
+    return data;
   }
 
   private async assertResponsible(organizationId: string, userId: unknown): Promise<string | null> {
@@ -81,6 +110,7 @@ export class Nis2IncidentsService {
       impactDescription: text(dto?.impactDescription),
       authorityName: text(dto?.authorityName, 200),
       authorityCountry: text(dto?.authorityCountry, 10)?.toUpperCase() ?? null,
+      ...this.lawDates(dto),
     };
     // NIS2-INC-nnnnnn, not repeated inside the organisation (the reference is quoted to the authority).
     return createWithReference<any>(
@@ -98,15 +128,9 @@ export class Nis2IncidentsService {
       include: { responsible: { select: { id: true, firstName: true, lastName: true } } },
     });
     if (!n) throw new NotFoundException('Incident notification not found');
-    // Calculate deadlines
-    const detected = new Date(n.detectionDate);
-    const deadlines = {
-      earlyWarning: new Date(detected.getTime() + 24 * 3600000),
-      initialReport: new Date(detected.getTime() + 72 * 3600000),
-      finalReport: finalReportDue(detected, n.initialReportAt ? new Date(n.initialReportAt) : null),
-    };
+    const { regime } = await this.regime(organizationId);
     const nca = NCA_CONTACTS[n.authorityCountry || 'EU'] || NCA_CONTACTS['EU'];
-    return { ...n, deadlines, nca };
+    return { ...this.withStages<any>(n, regime), nca };
   }
 
   async update(id: string, organizationId: string, dto: any) {
@@ -134,33 +158,47 @@ export class Nis2IncidentsService {
     if (dto?.status !== undefined) data.status = oneOf(dto.status, NIS2_MANUAL_STATUSES, 'Estado');
     if (dto?.responsibleId !== undefined) data.responsibleId = await this.assertResponsible(organizationId, dto.responsibleId);
 
+    Object.assign(data, this.lawDates(dto));
+
     return (this.prisma as any).nis2IncidentNotification.update({ where: { id }, data });
   }
 
-  async submitNotification(id: string, organizationId: string, rawType: 'EARLY_WARNING' | 'INITIAL_REPORT' | 'FINAL_REPORT') {
+  async submitNotification(id: string, organizationId: string, rawType: Nis2StageKey) {
     const type = oneOf(rawType, NIS2_SUBMISSION_TYPES, 'Tipo de notificação');
     const incident = await this.get(id, organizationId);
-    const { field } = NIS2_STAGES[type];
-    if (incident[field]) throw new ConflictException('Esta notificação já está registada neste incidente');
-    if (type !== 'EARLY_WARNING' && !incident.earlyWarningAt) throw new ConflictException('Registe primeiro o alerta precoce');
-    if (type === 'FINAL_REPORT' && !incident.initialReportAt) throw new ConflictException('Registe primeiro o relatório inicial');
+    if (incident[NIS2_SENT_FIELD[type]]) throw new ConflictException('Esta notificação já está registada neste incidente');
+    const stage = incident.stages.find((s) => s.key === type);
+    if (!stage) throw new BadRequestException('Esta notificação não se aplica ao país da organização');
+    if (!stage.canRegister) throw new ConflictException(this.missingStep(incident, type));
 
     // The status is the furthest stage on record, so filling a gap never moves it back.
-    const reached = NIS2_SUBMISSION_TYPES.filter(t => t === type || incident[NIS2_STAGES[t].field]);
+    const reached = NIS2_SUBMISSION_TYPES.filter((t) => t === type || incident[NIS2_SENT_FIELD[t]]);
+    // Resolved within two hours (art. 41.º/2): the end-of-impact notification is all there is to send.
+    const done = incident.status === 'CLOSED' || (type === 'IMPACT_END' && incident.resolvedInTwoHours);
     const now = new Date();
     // The notice is recorded once: the write only happens while the stage is still empty, so two clicks (or two
     // people) at the same time cannot both register it, nor overwrite the time of the first.
     const model = (this.prisma as any).nis2IncidentNotification;
     const { count } = await model.updateMany({
-      where: { id, organizationId, [field]: null },
+      where: { id, organizationId, [NIS2_SENT_FIELD[type]]: null },
       data: {
-        [field]: now,
-        status: incident.status === 'CLOSED' ? 'CLOSED' : NIS2_STAGES[reached[reached.length - 1]].status,
+        [NIS2_SENT_FIELD[type]]: now,
+        status: done ? 'CLOSED' : NIS2_STAGE_STATUS[reached[reached.length - 1]],
         submittedAt: type === 'FINAL_REPORT' ? now : undefined,
       },
     });
     if (!count) throw new ConflictException('Esta notificação já está registada neste incidente');
     return model.findFirst({ where: { id, organizationId } });
+  }
+
+  /** What has to be recorded before this notification can be. */
+  private missingStep(incident: any, type: Nis2StageKey): string {
+    if (incident.regime === 'EU') {
+      return incident.earlyWarningAt ? 'Registe primeiro o relatório inicial' : 'Registe primeiro o alerta precoce';
+    }
+    if (type === 'FINAL_REPORT') return 'Registe primeiro a notificação do fim de impacto significativo';
+    if (type === 'IMPACT_END' && !incident.impactEndedAt) return 'Indique primeiro a data do fim do impacto significativo';
+    return 'Registe primeiro a notificação inicial';
   }
 
   async generateReport(id: string, organizationId: string, type: string): Promise<string> {

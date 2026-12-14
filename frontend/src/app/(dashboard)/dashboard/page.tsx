@@ -399,7 +399,7 @@ function RecentActivity() {
   };
   const actionLabel = (action: string) => {
     if (action?.toLowerCase() === 'create') return t('exec.verb.create');
-    if (action?.toLowerCase() === 'update') return t('exec.verb.update');
+    if (action?.toLowerCase().startsWith('update')) return t('exec.verb.update'); // also UPDATE_DETECTED_AT
     return t('exec.verb.delete');
   };
 
