@@ -32,7 +32,7 @@ export const iguardDocsFr: IGuardDocsContent = {
       serviceMac: 'Installer comme service (LaunchAgent)',
       download: 'Télécharger (PowerShell en tant qu’administrateur)',
       configure: 'Configurer',
-      serviceWindows: 'Installer comme service Windows',
+      serviceWindows: 'Installer comme tâche planifiée Windows',
       serverScript: 'Script d’installation (recommandé pour les serveurs)',
       serverMode: 'Configurer en mode serveur',
       serviceSystemd: 'Installer comme service systemd',
@@ -40,7 +40,7 @@ export const iguardDocsFr: IGuardDocsContent = {
     linuxServerHeading: 'Serveur Linux (mode server)',
     windowsNoteBefore: 'Sous Windows, SmartScreen peut signaler les fichiers exécutables non signés. Cliquez sur',
     windowsNoteAction: 'Informations complémentaires → Exécuter quand même',
-    windowsNoteAfter: '. iGuard ne contient aucun logiciel malveillant — vous pouvez vérifier l’empreinte SHA256 dans le panneau d’administration.',
+    windowsNoteAfter: '. iGuard ne contient aucun logiciel malveillant — vous pouvez vérifier l’empreinte SHA256 sur https://app.icomply.pt/downloads/SHA256SUMS.',
   },
   commands: {
     title: 'Référence des Commandes',
@@ -64,7 +64,7 @@ export const iguardDocsFr: IGuardDocsContent = {
     },
     status: { desc: 'Affiche la configuration actuelle et le dernier rapport.' },
     service: {
-      desc: 'Gère le service en arrière-plan (systemd / LaunchAgent / Windows Service).',
+      desc: 'Gère le service en arrière-plan (systemd / LaunchAgent / tâche planifiée Windows).',
       flags: [
         ['install', 'Installe et active le service'],
         ['uninstall', 'Supprime le service'],
@@ -91,14 +91,14 @@ export const iguardDocsFr: IGuardDocsContent = {
   },
   probes: {
     title: 'Sondes Réseau',
-    intro: 'Les sondes réseau (Network Probes) analysent activement les sous-réseaux pour découvrir automatiquement les appareils et évaluer les risques d’exposition. Elles se configurent dans le panneau iGuard → Réseau.',
+    intro: 'Les sondes réseau (Network Probes) recherchent les appareils connectés à un sous-réseau, sans agent sur ceux-ci. Elles se configurent dans le panneau iGuard → Réseau.',
     flowTitle: 'Fonctionnement',
     steps: [
       'Créez une sonde dans le panneau iGuard → onglet Réseau → Nouvelle sonde (définissez le sous-réseau CIDR, ex. : 192.168.1.0/24)',
-      'Copiez le jeton de la sonde et installez l’agent sur le serveur qui effectuera l’analyse',
-      'L’agent analyse le sous-réseau et remonte les appareils découverts (IP, MAC, fabricant, système, ports ouverts)',
-      'Les appareils sont classés automatiquement selon le risque (score 0–100)',
-      'Les appareils gérés par iGuard apparaissent comme « Géré » ; les autres comme « Non géré »',
+      'Copiez le jeton de la sonde et exécutez la commande affichée sous celle-ci sur un ordinateur Linux ou macOS de ce réseau ; rien n’est installé',
+      'La sonde utilise ping, la table ARP et un petit nombre de ports, et envoie les appareils trouvés (IP, MAC, nom et ports ouverts)',
+      'Elle reconnaît les routeurs et les imprimantes ; les autres restent sans catégorie',
+      'Chaque exécution est un relevé : relancez la commande pour actualiser',
     ],
   },
   checks: {

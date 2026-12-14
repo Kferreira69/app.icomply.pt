@@ -32,7 +32,7 @@ export const iguardDocsEn: IGuardDocsContent = {
       serviceMac: 'Install as a service (LaunchAgent)',
       download: 'Download (PowerShell as Administrator)',
       configure: 'Configure',
-      serviceWindows: 'Install as a Windows service',
+      serviceWindows: 'Install as a Windows scheduled task',
       serverScript: 'Installation script (recommended for servers)',
       serverMode: 'Configure in server mode',
       serviceSystemd: 'Install as a systemd service',
@@ -40,7 +40,7 @@ export const iguardDocsEn: IGuardDocsContent = {
     linuxServerHeading: 'Linux Server (server mode)',
     windowsNoteBefore: 'On Windows, SmartScreen may warn about unsigned executable files. Click',
     windowsNoteAction: 'More info → Run anyway',
-    windowsNoteAfter: '. iGuard contains no malware — you can check the SHA256 hash in the administration panel.',
+    windowsNoteAfter: '. iGuard contains no malware — you can check the SHA256 hash at https://app.icomply.pt/downloads/SHA256SUMS.',
   },
   commands: {
     title: 'Command Reference',
@@ -64,7 +64,7 @@ export const iguardDocsEn: IGuardDocsContent = {
     },
     status: { desc: 'Shows the current configuration and the last report.' },
     service: {
-      desc: 'Manages the background service (systemd / LaunchAgent / Windows Service).',
+      desc: 'Manages the background service (systemd / LaunchAgent / Windows scheduled task).',
       flags: [
         ['install', 'Installs and enables the service'],
         ['uninstall', 'Removes the service'],
@@ -91,14 +91,14 @@ export const iguardDocsEn: IGuardDocsContent = {
   },
   probes: {
     title: 'Network Probes',
-    intro: 'Network Probes actively scan subnets to discover devices automatically and assess exposure risks. They are configured in the iGuard panel → Network.',
+    intro: 'Network Probes look for the devices connected to a subnet, with no agent on them. They are configured in the iGuard panel → Network.',
     flowTitle: 'How it works',
     steps: [
       'Create a probe in the iGuard panel → Network tab → New probe (define the CIDR subnet, e.g. 192.168.1.0/24)',
-      'Copy the probe token and install the agent on the server that will do the scanning',
-      'The agent scans the subnet and reports the devices it discovers (IP, MAC, vendor, OS, open ports)',
-      'Devices are automatically ranked by risk (score 0–100)',
-      'Devices managed by iGuard appear as "Managed"; the others as "Unmanaged"',
+      'Copy the probe token and run the command shown below the probe on a Linux or macOS computer in that network; nothing is installed',
+      'The probe uses ping, the ARP table and a short set of ports, and sends the devices it finds (IP, MAC, name and open ports)',
+      'It recognises routers and printers; the others have no category',
+      'Each run is one reading: run the command again to update',
     ],
   },
   checks: {

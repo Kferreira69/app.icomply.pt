@@ -32,7 +32,7 @@ export const iguardDocsEs: IGuardDocsContent = {
       serviceMac: 'Instalar como servicio (LaunchAgent)',
       download: 'Descargar (PowerShell como Administrador)',
       configure: 'Configurar',
-      serviceWindows: 'Instalar como servicio de Windows',
+      serviceWindows: 'Instalar como tarea programada de Windows',
       serverScript: 'Script de instalación (recomendado para servidores)',
       serverMode: 'Configurar en modo servidor',
       serviceSystemd: 'Instalar como servicio systemd',
@@ -40,7 +40,7 @@ export const iguardDocsEs: IGuardDocsContent = {
     linuxServerHeading: 'Linux Server (modo server)',
     windowsNoteBefore: 'En Windows, SmartScreen puede advertir sobre ejecutables sin firmar. Haga clic en',
     windowsNoteAction: 'Más información → Ejecutar de todas formas',
-    windowsNoteAfter: '. iGuard no contiene malware — puede verificar el hash SHA256 en el panel de administración.',
+    windowsNoteAfter: '. iGuard no contiene malware — puede verificar el hash SHA256 en https://app.icomply.pt/downloads/SHA256SUMS.',
   },
   commands: {
     title: 'Referencia de Comandos',
@@ -64,7 +64,7 @@ export const iguardDocsEs: IGuardDocsContent = {
     },
     status: { desc: 'Muestra la configuración actual y el último informe.' },
     service: {
-      desc: 'Gestiona el servicio en segundo plano (systemd / LaunchAgent / Windows Service).',
+      desc: 'Gestiona el servicio en segundo plano (systemd / LaunchAgent / tarea programada de Windows).',
       flags: [
         ['install', 'Instala y activa el servicio'],
         ['uninstall', 'Elimina el servicio'],
@@ -91,14 +91,14 @@ export const iguardDocsEs: IGuardDocsContent = {
   },
   probes: {
     title: 'Sondas de Red',
-    intro: 'Las sondas de red (Network Probes) analizan activamente las subredes para descubrir dispositivos de forma automática y evaluar riesgos de exposición. Se configuran en el panel iGuard → Red.',
+    intro: 'Las sondas de red (Network Probes) buscan los equipos conectados a una subred, sin agente en ellos. Se configuran en el panel iGuard → Red.',
     flowTitle: 'Cómo funciona',
     steps: [
       'Cree una sonda en el panel iGuard → pestaña Red → Nueva sonda (defina la subred CIDR, p. ej. 192.168.1.0/24)',
-      'Copie el token de la sonda e instale el agente en el servidor que hará el análisis',
-      'El agente analiza la subred y comunica los dispositivos descubiertos (IP, MAC, fabricante, SO, puertos abiertos)',
-      'Los dispositivos se clasifican automáticamente por riesgo (puntuación 0–100)',
-      'Los dispositivos gestionados por iGuard aparecen como "Gestionado"; los demás como "No gestionado"',
+      'Copie el token de la sonda y ejecute el comando que aparece debajo en un ordenador Linux o macOS de esa red; no se instala nada',
+      'La sonda usa ping, la tabla ARP y un conjunto reducido de puertos, y envía los equipos encontrados (IP, MAC, nombre y puertos abiertos)',
+      'Reconoce routers e impresoras; los demás quedan sin categoría',
+      'Cada ejecución es una lectura: vuelva a ejecutar el comando para actualizar',
     ],
   },
   checks: {
