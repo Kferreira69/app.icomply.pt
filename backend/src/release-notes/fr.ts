@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.69': {
+    title: "Demandes des personnes concernées, Canal de signalement, Trust Center et accès par forfait",
+    items: [[
+      "Les administrateurs reçoivent désormais un avis, dans l’application et par e-mail, lorsqu’une demande arrive par le formulaire public du RGPD, sans donnée sur son auteur.",
+    ], [
+      "Lorsqu’une personne quitte l’équipe du Canal de signalement ou que son compte est désactivé, ses dossiers peuvent être confiés à une autre et l’équipe peut être enregistrée.",
+      "Une demande d’une personne concernée déjà reçue peut toujours être lue et traitée, même sans le forfait qui inclut le RGPD.",
+      "L’import Excel respecte le forfait : chaque type exige le même forfait que l’écran où ce contenu est créé.",
+      "Le menu affiche un cadenas sur ce que le forfait n’inclut pas, et un accès expiré s’ouvre à nouveau lorsqu’il est de nouveau accordé.",
+      "Dans le Trust Center, un accès accordé par l’équipe iComply permet de publier la page, et le résumé public affiche le nombre d’audits et de fournisseurs lorsque ces sections sont activées.",
+    ]],
+  },
   '2026.12.68': {
     title: 'Canal de signalement : équipe du canal et accès par dossier',
     items: [[

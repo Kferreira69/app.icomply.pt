@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.69': {
+    title: "Data subject requests, Whistleblowing channel, Trust Center and plan access",
+    items: [[
+      "Administrators now receive an alert, in the application and by email, when a request arrives through the public GDPR form, with no data about who sent it.",
+    ], [
+      "When someone leaves the Whistleblowing channel team or has their account deactivated, their cases can be passed to another person and the team can be saved.",
+      "A data subject request that has been received can always be read and handled, even without the plan that includes GDPR.",
+      "Excel import follows the plan: each type needs the same plan as the screen where that content is created.",
+      "The menu shows a padlock on what the plan does not include, and access that had expired opens again when it is granted anew.",
+      "In the Trust Center, access granted by the iComply team now allows publishing the page, and the public summary shows the number of audits and vendors when those sections are on.",
+    ]],
+  },
   '2026.12.68': {
     title: 'Whistleblowing channel: channel team and access by case',
     items: [[
