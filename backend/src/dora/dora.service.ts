@@ -105,6 +105,16 @@ const minuteOf = (d: Date) => Math.floor(d.getTime() / 60_000);
 // The entry of the audit trail that records who corrected the detection date of an incident.
 const DETECTION_CORRECTED = 'UPDATE_DETECTED_AT';
 
+const RESOLVED_BEFORE_DETECTED = 'Data de resolução não pode ser anterior à data de deteção';
+
+// Only a resolution date being set or changed is checked: a record that already holds the two out
+// of order can still be edited in its other fields.
+function checkResolution(next: Date | null | undefined, stored: Date | null, detectedAt: Date): void {
+  if (!next) return;
+  if (stored && minuteOf(stored) === minuteOf(next)) return;
+  if (minuteOf(next) < minuteOf(detectedAt)) throw new BadRequestException(RESOLVED_BEFORE_DETECTED);
+}
+
 /** The corrected detection date, or null when the one sent is the one already stored. */
 function detectionCorrection(sentValue: unknown, current: Date, resolvedAt: Date | null): Date | null {
   if (!sent(sentValue)) return null;
@@ -112,7 +122,7 @@ function detectionCorrection(sentValue: unknown, current: Date, resolvedAt: Date
   if (minuteOf(next) === minuteOf(current)) return null;
   if (next.getTime() > Date.now() + 5 * 60_000) throw new BadRequestException('Data de deteção não pode ser no futuro');
   if (resolvedAt && minuteOf(resolvedAt) < minuteOf(next)) {
-    throw new BadRequestException('Data de resolução não pode ser anterior à data de deteção');
+    throw new BadRequestException(RESOLVED_BEFORE_DETECTED);
   }
   return next;
 }
@@ -334,6 +344,8 @@ export class DoraService {
 
   async createIncident(organizationId: string, userId: string, data: CreateDoraIncidentDto) {
     const fields = incidentChanges(data);
+    const detected = requiredDate(data?.detectedAt, 'Data de deteção');
+    checkResolution(fields.resolvedAt, null, detected);
     return this.prisma.doraIncident.create({
       data: {
         ...fields,
@@ -343,7 +355,7 @@ export class DoraService {
         description: fields.description ?? '',
         severity: oneOf(data?.severity, Object.values(DoraIncidentSeverity), 'Gravidade'),
         category: oneOf(data?.category, Object.values(DoraIncidentCategory), 'Categoria'),
-        detectedAt: requiredDate(data?.detectedAt, 'Data de deteção'),
+        detectedAt: detected,
       },
       include: { reportedBy: { select: { id: true, firstName: true, lastName: true } } },
     });
@@ -354,6 +366,7 @@ export class DoraService {
     const changes = incidentChanges(data);
     const resolvedAt = changes.resolvedAt !== undefined ? changes.resolvedAt : current.resolvedAt;
     const detectedAt = detectionCorrection(data?.detectedAt, current.detectedAt, resolvedAt);
+    checkResolution(changes.resolvedAt, current.resolvedAt, detectedAt ?? current.detectedAt);
     const include = { reportedBy: { select: { id: true, firstName: true, lastName: true } } };
 
     if (!detectedAt) return this.prisma.doraIncident.update({ where: { id }, data: changes, include });
