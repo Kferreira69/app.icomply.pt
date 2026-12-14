@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
       <h1 className="text-2xl font-bold text-gray-900 mb-1">{t('forgotPasswordTitle')}</h1>
       <p className="text-gray-500 text-sm mb-6">{t('forgotPasswordDesc')}</p>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">{t('email')}</label>
           <div className="relative">

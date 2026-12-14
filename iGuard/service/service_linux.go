@@ -16,12 +16,10 @@ After=network.target
 
 [Service]
 Type=oneshot
-ExecStart={{.BinaryPath}} run
+Environment="HOME={{.Home}}"
+ExecStart="{{.BinaryPath}}" run
 StandardOutput=append:{{.LogPath}}
 StandardError=append:{{.LogPath}}
-
-[Install]
-WantedBy=default.target
 `))
 
 var timerTemplate = template.Must(template.New("timer").Parse(`[Unit]
@@ -37,7 +35,16 @@ WantedBy=timers.target
 
 const unitName = "iguard"
 
+// asRoot: "sudo iguard service install" has no user session for "systemctl --user" to talk to.
+var asRoot = os.Geteuid() == 0
+
+// systemUnitDir is a variable for the tests.
+var systemUnitDir = "/etc/systemd/system"
+
 func unitDir() (string, error) {
+	if asRoot {
+		return systemUnitDir, os.MkdirAll(systemUnitDir, 0755)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
@@ -68,6 +75,11 @@ func Install(intervalHours int) error {
 	if err != nil {
 		return err
 	}
+	// a system service starts without HOME: without it the agent would not find its configuration
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
 	dir, err := unitDir()
 	if err != nil {
 		return err
@@ -82,7 +94,8 @@ func Install(intervalHours int) error {
 	if err := unitTemplate.Execute(sf, struct {
 		BinaryPath string
 		LogPath    string
-	}{self, lp}); err != nil {
+		Home       string
+	}{self, lp, home}); err != nil {
 		return err
 	}
 
@@ -128,8 +141,11 @@ func Stop() error {
 	return systemctlUser("stop", unitName+".timer")
 }
 
+// systemctlUser talks to the system manager when run as root, to the user's own otherwise.
 func systemctlUser(args ...string) error {
-	args = append([]string{"--user"}, args...)
+	if !asRoot {
+		args = append([]string{"--user"}, args...)
+	}
 	out, err := exec.Command("systemctl", args...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("systemctl %v: %s: %w", args, string(out), err)

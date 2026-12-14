@@ -109,12 +109,13 @@ func Uninstall() error {
 	return nil
 }
 
-// Start loads the launchd agent.
+// Start loads the launchd agent. Install already loaded it, so it is unloaded first.
 func Start() error {
 	path, err := plistPath()
 	if err != nil {
 		return err
 	}
+	_ = launchctl("unload", path)
 	return launchctl("load", path)
 }
 

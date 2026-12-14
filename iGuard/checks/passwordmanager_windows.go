@@ -4,7 +4,6 @@ package checks
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 )
 
@@ -48,10 +47,9 @@ func checkPasswordManager() bool {
 	}
 
 	// Fallback: check registry uninstall keys via PowerShell.
-	out, err := exec.Command("powershell", "-NonInteractive", "-Command",
-		`Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Select-Object -ExpandProperty DisplayName`).Output()
+	out, err := powershell(`Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* | Select-Object -ExpandProperty DisplayName`)
 	if err == nil {
-		upper := strings.ToUpper(string(out))
+		upper := strings.ToUpper(out)
 		for _, pm := range knownPMNames {
 			if strings.Contains(upper, strings.ToUpper(pm)) {
 				return true

@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.71': {
+    title: "Registrar Riesgo en portátiles, instalación de iGuard y ajustes",
+    items: [[
+      "iGuard: las instrucciones de instalación del agente y de la sonda de red están corregidas, y una verificación que no se pudo hacer deja de contar como hecha.",
+      "Componentes básicos de la plataforma actualizados como parte del mantenimiento de seguridad.",
+    ], [
+      "En pantallas de portátil, las ventanas para registrar y editar un riesgo caben en la pantalla y el botón de guardar queda accesible.",
+      "El Centro de Formación y la Ayuda indican ahora «Próximamente» en los vídeos que aún se están preparando, sin botón de reproducción ni duración.",
+      "Una solicitud de un interesado o una denuncia recién llegada abre enseguida su pantalla.",
+      "Al iniciar sesión, un correo no válido muestra el aviso de la aplicación, y el panel deja de repetir el «+» en las acciones rápidas.",
+    ]],
+  },
   '2026.12.70': {
     title: "Órgano de dirección, plazos NIS2, informes por módulo y ajustes",
     items: [[

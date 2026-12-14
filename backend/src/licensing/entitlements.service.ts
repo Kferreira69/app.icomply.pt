@@ -1,6 +1,7 @@
-import { ForbiddenException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { onDomainEvent } from '../common/events/domain-events';
 import { DEFAULT_FLAGS, KEPT_REASON, keepFeature } from '../feature-flags/feature-flags.service';
 import {
   Decision, Enforcement, FEATURES, OrgFacts, PLAN_RANK, decide, decideAny, enforcementOf, planGaps, refuses,
@@ -27,7 +28,7 @@ export interface Entitlement {
  * In `log` mode the API only records what it would refuse, so the operator can see who is affected first.
  */
 @Injectable()
-export class EntitlementsService implements OnModuleInit {
+export class EntitlementsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('PlanAccess');
   private facts = new Map<string, { value: OrgFacts; until: number }>();
   private flagCache?: { value: Record<string, string>; until: number };
@@ -36,7 +37,17 @@ export class EntitlementsService implements OnModuleInit {
 
   constructor(private prisma: PrismaService, private config: ConfigService) {}
 
+  private unsubscribe?: () => void;
+
+  onModuleDestroy() {
+    this.unsubscribe?.();
+  }
+
   async onModuleInit() {
+    // Receiving one opens its own screen (see `decide`): the answer kept for a few seconds must not outlive it.
+    this.unsubscribe = onDomainEvent((organizationId, event) => {
+      if (event === 'dsar.received' || event === 'whistleblow.received') this.invalidate(organizationId);
+    });
     try {
       await this.keepCustomLicences();
     } catch (error) {
@@ -57,10 +68,19 @@ export class EntitlementsService implements OnModuleInit {
     });
     // the Trust Center is sold on its own: it is never kept
     const keys = DEFAULT_FLAGS.filter(f => f.requiredPlan !== 'FREE' && f.key !== 'trust_center').map(f => f.key);
+    if (!orgs.length) return;
+    // Only what is missing is created and reported: a restart with nothing to add says nothing.
+    const rows: any[] = await db.featureFlag.findMany({
+      where: { organizationId: { in: orgs.map(o => o.id) } }, select: { organizationId: true, licenseId: true, key: true },
+    });
+    const had = new Set(rows.map(r => `${r.organizationId}|${r.licenseId ?? ''}|${r.key}`));
+    let given = 0;
     for (const org of orgs) {
-      for (const key of keys) await keepFeature(db, org, key, KEPT_REASON.custom);
+      const missing = keys.filter(key => !had.has(`${org.id}|${org.license?.id ?? ''}|${key}`));
+      for (const key of missing) await keepFeature(db, org, key, KEPT_REASON.custom);
+      if (missing.length) given++;
     }
-    if (orgs.length) this.logger.warn(`${orgs.length} organização(ões) CUSTOM mantêm o acesso por exceção`);
+    if (given) this.logger.warn(`${given} organização(ões) CUSTOM receberam exceções para manter o acesso`);
   }
 
   /** The exceptions the rule created by itself that are still on: what to check after a deploy. */

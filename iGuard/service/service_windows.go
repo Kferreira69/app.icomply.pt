@@ -16,16 +16,13 @@ func Install(intervalHours int) error {
 	if err != nil {
 		return fmt.Errorf("resolving binary path: %w", err)
 	}
-	// Use schtasks to create a task that runs every N hours.
-	// /SC HOURLY /MO N runs the task every N hours.
-	// We use the current user's account (/RU "") so no password is needed.
-	cmd := exec.Command("schtasks", "/Create", "/F",
+	// The task runs with the current account, so no password is needed.
+	args := []string{"/Create", "/F",
 		"/TN", taskName,
 		"/TR", fmt.Sprintf(`"%s" run`, self),
-		"/SC", "HOURLY",
-		"/MO", fmt.Sprintf("%d", intervalHours),
 		"/RL", "HIGHEST",
-	)
+	}
+	cmd := exec.Command("schtasks", append(args, scheduleArgs(intervalHours)...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("schtasks /Create: %s: %w", string(out), err)

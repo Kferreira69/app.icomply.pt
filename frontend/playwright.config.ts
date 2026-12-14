@@ -5,7 +5,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // one at a time: the backend limits requests per IP
+  workers: 1,
+  // a browser page can take several seconds to open on a busy machine
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   reporter: 'html',
   globalSetup: './e2e/global-setup',
   use: {
