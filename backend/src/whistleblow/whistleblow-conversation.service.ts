@@ -3,6 +3,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
+import { assertNoVirus } from '../common/scan/virus-scan';
 import { safeFileName } from '../common/storage/upload-rules';
 import { required, text } from '../common/utils/input';
 import { CHANNEL_POLICY, conversationAccess } from './channel-policy';
@@ -230,6 +231,7 @@ export class WhistleblowConversationService {
     // One at a time: unpacking several documents at once would multiply the memory a message can take.
     const cleaned: Array<{ ext: string; data: Buffer; name: string }> = [];
     for (const [i, file] of files.entries()) {
+      await assertNoVirus(file.buffer);
       const { ext, data } = await cleanFile(file);
       cleaned.push({ ext, data, name: keepNames ? safeFileName(file.originalname) : `anexo-${before + i + 1}.${ext}` });
     }

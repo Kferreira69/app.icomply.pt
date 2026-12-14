@@ -54,6 +54,8 @@ beforeAll(async () => {
   onePage = Buffer.from(await doc.save());
 });
 
+jest.mock('../../common/scan/virus-scan', () => ({ assertNoVirus: jest.fn(async () => undefined) }));
+
 const upload = (originalname: string, buffer: Buffer = onePage) => ({ originalname, buffer });
 
 describe('what may be attached', () => {

@@ -1,0 +1,29 @@
+# Antivirus (ClamAV) shared by the three environments. It checks the files attached in the whistleblowing channel.
+#
+# The deploys do not start it: it takes 1.5 to 3 GB of RAM, so check the server first. Start it once, by hand:
+#   docker network inspect icomply-scan >/dev/null 2>&1 || docker network create icomply-scan
+#   docker compose -f clamav/docker-compose.clamav.yml up -d
+# While it is not running, attachments are refused and messages without files go through.
+name: icomply-clamav
+
+networks:
+  icomply-scan:
+    external: true    # only this scanner and the three backends
+  updates:            # outbound, for the virus definitions
+
+volumes:
+  icomply_clamav_db:
+
+services:
+  clamav:
+    image: clamav/clamav:stable
+    container_name: icomply_clamav
+    restart: unless-stopped
+    networks:
+      icomply-scan:
+        aliases: [clamav]
+      updates:
+    volumes:
+      - icomply_clamav_db:/var/lib/clamav
+    mem_limit: 3g
+    cpus: 1

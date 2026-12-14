@@ -71,7 +71,7 @@ function collectGarbage(doc: PDFDocument) {
 export async function cleanPdf(data: Buffer, cleanJpeg: CleanJpeg): Promise<Buffer> {
   // Strict: an object the library cannot read would be written back as it was, with whatever it says.
   const doc = await PDFDocument.load(data, { updateMetadata: false, throwOnInvalidObject: true });
-  if (!doc.getPageCount()) throw new Error("no pages");
+  if (!doc.getPageCount()) throw new Error(); // nothing to show: not a document
   const { context } = doc;
   context.trailerInfo.Info = undefined;
   context.trailerInfo.ID = undefined;
