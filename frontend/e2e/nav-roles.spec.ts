@@ -120,6 +120,6 @@ test('"create new" offers only what the role can write, and is not there without
 
   await open(page, '/dashboard', 'TECNICO_IT', everyModule(1, { tasks: 2, evidence: 2 }));
   await createButton(page).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: /Criar novo/ }); // the help panel is a dialog too
   await expect(dialog.getByRole('button')).toHaveCount(3); // close, evidence, task
 });
