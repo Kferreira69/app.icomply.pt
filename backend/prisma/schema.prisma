@@ -353,6 +353,8 @@ model Organization {
   doraIncidents     DoraIncident[]
   doraTests         DoraTest[]
   whistleblowReports     WhistleblowReport[]
+  whistleblowChannel      WhistleblowChannel?
+  whistleblowAuditEntries WhistleblowAuditEntry[]
   codesOfConduct         CodeOfConduct[]
   whistleblowTrainings   WhistleblowTraining[]
   trustCenter            TrustCenterSettings?
@@ -2278,6 +2280,7 @@ model WhistleblowReport {
   persons          WhistleblowPerson[]
   evidences        WhistleblowEvidence[]
   timeline         WhistleblowTimeline[]
+  members          WhistleblowCaseMember[]
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -2333,6 +2336,58 @@ model WhistleblowTimeline {
 
   @@index([reportId, createdAt])
   @@map("whistleblow_timeline")
+}
+
+// ── Who handles the channel ───────────────────────────────────
+
+// One row per organisation that has designated its people. Only then does access become per case.
+model WhistleblowChannel {
+  organizationId String   @id
+  officerId      String
+  deputyId       String?
+  handlerIds     String[] @default([])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("whistleblow_channels")
+}
+
+enum WhistleblowCaseRole {
+  SUPPORT  // helps the person the case is assigned to
+  EXCLUDED // set aside: conflict of interest or named in the report
+}
+
+model WhistleblowCaseMember {
+  id          String              @id @default(uuid())
+  reportId    String
+  userId      String
+  kind        WhistleblowCaseRole
+  reason      String?
+  createdById String
+  createdAt   DateTime            @default(now())
+
+  report WhistleblowReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, userId, kind])
+  @@map("whistleblow_case_members")
+}
+
+// Only ever added to: who opened a case and who changed what. Never anything about a reporter's connection.
+model WhistleblowAuditEntry {
+  id             String   @id @default(uuid())
+  organizationId String
+  reportId       String?
+  actorId        String
+  action         String // READ, UPDATE, NOTE, TEAM, EXCLUDE, DESIGNATION
+  details        Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, reportId, createdAt])
+  @@map("whistleblow_audit_entries")
 }
 
 // ── Code of Conduct ───────────────────────────────────────────

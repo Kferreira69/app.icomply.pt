@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.68': {
+    title: 'Canal de Denuncias: equipo del canal y acceso por caso',
+    items: [[
+      'El administrador puede designar al responsable de cumplimiento normativo, al suplente y a quienes tramitan las denuncias. A partir de ahí cada caso solo lo ve quien lo tiene, y el administrador y los demás se quedan con los totales. La primera designación no se puede deshacer.',
+      'Solo se puede designar a quien tiene acceso de edición al Canal de Denuncias y la verificación en dos pasos activada.',
+      'Cada caso tiene ahora un responsable y hasta tres personas de apoyo, con motivo al cambiar, declaración de conflicto de intereses y registro de quién lo abrió y modificó. Quien figura como denunciado en una denuncia deja de verla.',
+      'Quien tiene el caso ve el nombre y los contactos de quien se identificó.',
+      'Una denuncia nueva genera un aviso en la aplicación y por correo, solo con la referencia y el plazo. Sin equipo designado, el aviso llega a los administradores.',
+    ], [
+      'El plazo para acusar recibo aparece ahora como 7 días naturales, que es lo que siempre se ha contado, y no como 7 días hábiles.',
+    ]],
+  },
   '2026.12.67': {
     title: "Trust Center: add-on, resumen de riesgos y más perfiles para configurarlo",
     items: [[

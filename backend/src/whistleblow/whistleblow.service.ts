@@ -2,12 +2,13 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { WhistleblowStatus, WhistleblowTimelineEvent } from '../generated/prisma/client';
 import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
 import { randomBytes, randomInt } from 'crypto';
+import { CHANNEL_POLICY } from './channel-policy';
+import { WhistleblowChannelService } from './whistleblow-channel.service';
 
 const WB_CATEGORIES = [
   'CORRUPTION', 'FRAUD', 'BRIBERY', 'CONFLICT_OF_INTEREST', 'ABUSE_OF_POWER', 'EMBEZZLEMENT',
@@ -69,6 +70,18 @@ const WB_DETAIL_SELECT = {
   },
 } as const;
 
+// Added for who has a case, once the organisation has designated its people.
+const WB_REPORTER_SELECT = {
+  reporterName: true,
+  reporterEmail: true,
+  reporterPhone: true,
+  reporterDept: true,
+  reporterRelation: true,
+} as const;
+
+/** `null`: no restriction by case. */
+const onlyThese = (ids: string[] | null) => (ids ? { id: { in: ids } } : {});
+
 // ── Reference code generator ──────────────────────────────────
 // Random, not a counter: the column is unique across every organisation (a per-organisation counter made the second
 // organisation collide with the first), and a counter tells an anonymous reporter how many reports there are.
@@ -91,7 +104,10 @@ function countByMonth(dates: Date[]) {
 
 @Injectable()
 export class WhistleblowService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private channel: WhistleblowChannelService,
+  ) {}
 
   // ── Public: Submit Report ────────────────────────────────────
 
@@ -153,10 +169,11 @@ export class WhistleblowService {
     // failure half way never leaves a report the reporter was not given the reference of. The reference is random:
     // on the (very rare) clash with another one a new one is drawn.
     let referenceCode = '';
+    let reportId = '';
     for (let attempt = 1; ; attempt++) {
       referenceCode = generateReferenceCode();
       try {
-        await this.prisma.whistleblowReport.create({
+        const created = await this.prisma.whistleblowReport.create({
           data: {
             ...data,
             organizationId,
@@ -173,13 +190,18 @@ export class WhistleblowService {
             },
             ...(persons.length && { persons: { createMany: { data: persons } } }),
           },
+          select: { id: true },
         });
+        reportId = created.id;
         break;
       } catch (e: any) {
         if (e?.code === 'P2002' && attempt < 3) continue;
         throw e;
       }
     }
+
+    // Not awaited: the reporter's answer does not wait for the mail server.
+    void this.channel.newReport(organizationId, reportId, referenceCode, ackDeadline);
 
     return {
       referenceCode,
@@ -237,8 +259,9 @@ export class WhistleblowService {
 
   // ── Management: List Reports ──────────────────────────────────
 
-  async listReports(organizationId: string, filters?: any) {
-    const where: any = { organizationId };
+  async listReports(organizationId: string, filters?: any, userId?: string) {
+    const { ids } = await this.channel.scope(organizationId, userId);
+    const where: any = { organizationId, ...onlyThese(ids) };
     if (filters?.status) where.status = oneOf(filters.status, WB_STATUSES, 'Estado');
     if (filters?.category) where.category = oneOf(filters.category, WB_CATEGORIES, 'Categoria');
 
@@ -266,18 +289,27 @@ export class WhistleblowService {
 
   // ── Management: Get Single Report ────────────────────────────
 
-  async getReport(organizationId: string, id: string) {
+  async getReport(organizationId: string, id: string, userId: string) {
+    const { channel, facts, lead } = await this.channel.open(organizationId, id, userId);
+    const withReporter = !!channel && CHANNEL_POLICY.showReporterToCaseTeam;
     const report = await this.prisma.whistleblowReport.findFirst({
       where: { id, organizationId },
-      select: WB_DETAIL_SELECT,
+      select: { ...WB_DETAIL_SELECT, ...(withReporter ? WB_REPORTER_SELECT : {}) },
     });
     if (!report) throw new NotFoundException('Denúncia não encontrada.');
-    return report;
+    // Written before answering: a case is not shown without a record of who saw it.
+    await this.channel.recordRead(organizationId, id, userId);
+    return channel && facts ? { ...report, team: this.channel.caseTeam(channel, facts, lead) } : report;
   }
 
   // ── Management: Update Report Status ─────────────────────────
 
   async updateReport(organizationId: string, id: string, dto: any, userId: string) {
+    const { channel } = await this.channel.open(organizationId, id, userId);
+    // With a designated team, a case changes hands only through the assignment, which checks conflicts.
+    if (channel && dto?.assignedToId !== undefined) {
+      throw new BadRequestException('Use a atribuição do caso para mudar o responsável.');
+    }
     const report = await this.prisma.whistleblowReport.findFirst({
       where: { id, organizationId },
     });
@@ -352,8 +384,10 @@ export class WhistleblowService {
       if (reason) data.extensionReason = reason;
     }
 
+    const changed = Object.keys(data).filter((key) => data[key] !== undefined);
+
     // The change and its timeline entries (immutable) are one write: a status never changes without its trace.
-    return this.prisma.whistleblowReport.update({
+    const updated = await this.prisma.whistleblowReport.update({
       where: { id },
       data: {
         ...data,
@@ -362,30 +396,37 @@ export class WhistleblowService {
       // The page reads the report again after saving.
       select: { id: true, status: true },
     });
+
+    if (changed.length) {
+      const pick = (source: any) => Object.fromEntries(changed.map((key) => [key, source[key] ?? null]));
+      await this.channel.record(organizationId, id, userId, 'UPDATE', { before: pick(report), after: pick(data) });
+    }
+
+    return updated;
   }
 
   // ── Management: Add Internal Note ────────────────────────────
 
   async addNote(organizationId: string, reportId: string, note: string, userId: string) {
-    const report = await this.prisma.whistleblowReport.findFirst({
-      where: { id: reportId, organizationId },
-      select: { id: true },
-    });
-    if (!report) throw new NotFoundException('Denúncia não encontrada.');
-    return this.prisma.whistleblowTimeline.create({
+    const { row } = await this.channel.open(organizationId, reportId, userId);
+    const created = await this.prisma.whistleblowTimeline.create({
       data: {
-        reportId: report.id,
+        reportId: row.id,
         event: WhistleblowTimelineEvent.NOTE_ADDED,
         description: required(note, 'Nota', 5000),
         actorId: userId,
         actorRole: 'MANAGER',
       },
     });
+    await this.channel.record(organizationId, row.id, userId, 'NOTE');
+    return created;
   }
 
   // ── Dashboard ─────────────────────────────────────────────────
 
-  async getDashboard(organizationId: string) {
+  async getDashboard(organizationId: string, userId?: string) {
+    // The totals are of the whole channel; the two lists only name cases the person may open.
+    const { ids } = await this.channel.scope(organizationId, userId);
     const now = new Date();
     const [
       total,
@@ -422,7 +463,7 @@ export class WhistleblowService {
         },
       }),
       this.prisma.whistleblowReport.findMany({
-        where: { organizationId },
+        where: { organizationId, ...onlyThese(ids) },
         select: {
           id: true,
           referenceCode: true,
@@ -438,6 +479,7 @@ export class WhistleblowService {
       this.prisma.whistleblowReport.findMany({
         where: {
           organizationId,
+          ...onlyThese(ids),
           status: { notIn: ['CONCLUDED', 'UNFOUNDED', 'ARCHIVED'] },
           resolutionDeadline: {
             gte: now,

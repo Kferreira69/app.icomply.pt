@@ -2,6 +2,18 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.68': {
+    title: 'Whistleblowing channel: channel team and access by case',
+    items: [[
+      'An administrator can name the compliance officer, the deputy and the people who handle reports. From then on each case is only seen by those who have it, and the administrator and everyone else only see totals. The first designation cannot be undone.',
+      'Only people with edit access to the Whistleblowing channel and two-step verification on can be named.',
+      'Each case now has one person in charge and up to three supporting, with a reason when it changes hands, conflict of interest declarations and a record of who opened and changed it. Anyone named as reported in a report no longer sees it.',
+      'Those who have the case see the name and contacts of a reporter who identified themselves.',
+      'A new report raises an alert in the app and by email, with the reference and deadline only. With no team named, the alert goes to the administrators.',
+    ], [
+      'The deadline to acknowledge receipt now reads 7 days, which is what was always counted, instead of 7 working days.',
+    ]],
+  },
   '2026.12.67': {
     title: "Trust Center: add-on, risk summary and more roles can configure it",
     items: [[

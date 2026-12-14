@@ -18,6 +18,29 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.68',
+    date: '2026-12-14',
+    title: 'Canal de Denúncias: equipa do canal e acesso por caso',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'O administrador pode designar o responsável pelo cumprimento normativo, o suplente e quem trata as denúncias. A partir daí cada caso é visto só por quem o tem, e o administrador e os restantes ficam com os totais. A primeira designação não se desfaz.',
+          'Só pode ser designado quem tem acesso de edição ao Canal de Denúncias e a verificação em dois passos ativa.',
+          'Cada caso passa a ter um responsável e até três pessoas de apoio, com motivo na troca, declaração de conflito de interesses e registo de quem o abriu e alterou. Quem é indicado como visado numa denúncia deixa de a ver.',
+          'Quem tem o caso vê o nome e os contactos de quem se identificou.',
+          'Uma denúncia nova gera aviso na aplicação e por email, só com a referência e o prazo. Sem equipa designada, o aviso vai para os administradores.',
+        ],
+      },
+      {
+        kind: 'corrigido',
+        items: [
+          'O prazo para confirmar a receção aparece agora como 7 dias seguidos, que é o que sempre se contou, e não como 7 dias úteis.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.67',
     date: '2026-12-09',
     title: 'Trust Center: add-on, resumo dos riscos e mais perfis a configurar',
