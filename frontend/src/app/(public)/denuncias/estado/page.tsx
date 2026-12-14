@@ -105,7 +105,7 @@ export default function CheckStatusPage() {
               onChange={e => setToken(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleCheck()}
               placeholder={t('public.tokenPlaceholder')}
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
+              className="min-w-0 flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
             />
             <button
               onClick={() => handleCheck()}
