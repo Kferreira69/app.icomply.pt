@@ -2909,6 +2909,7 @@
       "handler": "Case owner",
       "unassigned": "Unassigned",
       "support": "Support",
+      "handlerGone": "The person who had this case can no longer handle it. Choose someone else, or leave it unassigned, and give the reason.",
       "reassignReason": "Reason for changing the owner",
       "saveAssignment": "Save assignment",
       "declareConflict": "Declare a conflict of interest",

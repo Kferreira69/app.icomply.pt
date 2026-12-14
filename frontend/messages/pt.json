@@ -2909,6 +2909,7 @@
       "handler": "Responsável pelo caso",
       "unassigned": "Por atribuir",
       "support": "Apoio",
+      "handlerGone": "Quem tinha este caso já não o pode tratar. Escolha outra pessoa, ou deixe por atribuir, e indique o motivo.",
       "reassignReason": "Motivo da mudança de responsável",
       "saveAssignment": "Guardar atribuição",
       "declareConflict": "Declarar conflito de interesses",

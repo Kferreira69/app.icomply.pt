@@ -2909,6 +2909,7 @@
       "handler": "Responsable du dossier",
       "unassigned": "Non attribué",
       "support": "Appui",
+      "handlerGone": "La personne qui avait ce dossier ne peut plus le traiter. Choisissez quelqu’un d’autre, ou laissez-le non attribué, et indiquez le motif.",
       "reassignReason": "Motif du changement de responsable",
       "saveAssignment": "Enregistrer l’attribution",
       "declareConflict": "Déclarer un conflit d’intérêts",
