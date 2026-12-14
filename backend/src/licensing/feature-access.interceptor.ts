@@ -1,8 +1,7 @@
-import { CallHandler, ExecutionContext, ForbiddenException, Injectable, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { EntitlementsService } from './entitlements.service';
 import { REQUIRE_FEATURE_KEY } from './require-feature.decorator';
-import { refuses } from './entitlements';
 
 /**
  * Applies the plan rule to the controllers marked with @RequireFeature. An interceptor, like the licence one: it runs
@@ -21,16 +20,7 @@ export class FeatureAccessInterceptor implements NestInterceptor {
     const organizationId: string | undefined = req.user?.organizationId;
     if (!organizationId) return next.handle();
 
-    const decision = await this.entitlements.decide(organizationId, features);
-    if (decision.allowed) return next.handle();
-
-    const facts = await this.entitlements.factsFor(organizationId);
-    this.entitlements.record(organizationId, features, facts.plan, req.method);
-    if (refuses(this.entitlements.mode(), req.method)) {
-      throw new ForbiddenException(decision.disabled
-        ? 'Esta funcionalidade está desativada.'
-        : 'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.');
-    }
+    await this.entitlements.assert(organizationId, features, req.method);
     return next.handle();
   }
 }

@@ -1,17 +1,32 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { StorageService } from '../common/storage/storage.service';
+import { EntitlementsService } from '../licensing/entitlements.service';
 
 /** What `processImport` knows how to read. */
 export const IMPORT_TYPES = [
   'TASKS', 'RISKS', 'CONTROLS', 'ROPA', 'ASSET_INVENTORY', 'TREATMENT_PLAN', 'ACTION_PLAN', 'POLICIES', 'GAP_ANALYSIS_ISO27001',
 ];
 
+/** What each type writes into: importing needs the same plan as creating it on its own screen. */
+export const IMPORT_FEATURE: Record<string, string> = {
+  TASKS: 'tasks',
+  RISKS: 'risks_basic',
+  ASSET_INVENTORY: 'risks_basic',
+  TREATMENT_PLAN: 'risks_basic',
+  ACTION_PLAN: 'capa',
+  POLICIES: 'policies',
+  ROPA: 'gdpr_basic',
+  GAP_ANALYSIS_ISO27001: 'soa',
+  CONTROLS: 'unified_controls',
+};
+
 @Injectable()
 export class ExcelImportService {
   constructor(
     private prisma: PrismaService,
     private storage: StorageService,
+    private entitlements: EntitlementsService,
   ) {}
 
   // exceljs is CommonJS: this build has no `.default`, so the module itself is what comes back.
@@ -32,6 +47,7 @@ export class ExcelImportService {
     // An unknown type would "import" nothing and still report success
     if (typeof type !== 'string' || !IMPORT_TYPES.includes(type)) throw new BadRequestException('Tipo de importação inválido');
     if (!/\.xlsx$/i.test(file.originalname || '')) throw new BadRequestException('Só são aceites ficheiros Excel (.xlsx)');
+    await this.entitlements.assert(organizationId, [IMPORT_FEATURE[type]], 'POST');
 
     // The rows are written into this project: it has to belong to the caller's organisation.
     if (projectId) {

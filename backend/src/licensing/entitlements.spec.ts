@@ -7,6 +7,7 @@ import { ADDON_CATALOGUE, MODULE_CATALOGUE, PLANS } from './licensing.service';
 import {
   DISABLED, FEATURES, OrgFacts, decide, decideAny, defOf, enforcementOf, planGaps, refuses,
 } from './entitlements';
+import { EntitlementsService } from './entitlements.service';
 import { FeatureAccessInterceptor } from './feature-access.interceptor';
 import { RequireFeature } from './require-feature.decorator';
 
@@ -187,6 +188,7 @@ describe('FeatureAccessInterceptor', () => {
       factsFor: jest.fn().mockResolvedValue({ plan: 'FREE' }),
       record: jest.fn(),
     };
+    entitlements.assert = EntitlementsService.prototype.assert;
     return { entitlements, interceptor: new FeatureAccessInterceptor(new Reflector(), entitlements) };
   };
 

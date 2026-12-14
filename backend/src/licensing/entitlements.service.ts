@@ -1,9 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { DEFAULT_FLAGS, KEPT_REASON, keepFeature } from '../feature-flags/feature-flags.service';
 import {
-  Decision, Enforcement, FEATURES, OrgFacts, PLAN_RANK, decide, decideAny, enforcementOf, planGaps,
+  Decision, Enforcement, FEATURES, OrgFacts, PLAN_RANK, decide, decideAny, enforcementOf, planGaps, refuses,
 } from './entitlements';
 
 const PLATFORM_ORG = 'contemporary constellation';
@@ -106,6 +106,7 @@ export class EntitlementsService implements OnModuleInit {
       where: { organizationId, licenseId: null, enabled: true }, select: { key: true, expiresAt: true },
     });
     const received = await (this.prisma as any).whistleblowReport.findFirst({ where: { organizationId }, select: { id: true } });
+    const request = await (this.prisma as any).dataSubjectRequest.findFirst({ where: { organizationId }, select: { id: true } });
     const org: any = await (this.prisma as any).organization.findUnique({
       where: { id: organizationId },
       select: {
@@ -131,6 +132,7 @@ export class EntitlementsService implements OnModuleInit {
         .map((f: any) => f.key)),
     };
     if (received) (value.grants as Set<string>).add('whistleblow_reports');
+    if (request) (value.grants as Set<string>).add('dsar_requests');
     this.facts.set(organizationId, { value, until: now + FACTS_MS });
     return value;
   }
@@ -139,6 +141,19 @@ export class EntitlementsService implements OnModuleInit {
   async decide(organizationId: string, features: string[]): Promise<Decision> {
     const [flags, facts] = await Promise.all([this.flags(), this.factsFor(organizationId)]);
     return decideAny(features, flags, facts);
+  }
+
+  /** Refuses what the plan does not include, as the rollout mode says; whatever it would refuse is recorded. */
+  async assert(organizationId: string, features: string[], method: string): Promise<void> {
+    const decision = await this.decide(organizationId, features);
+    if (decision.allowed) return;
+
+    const facts = await this.factsFor(organizationId);
+    this.record(organizationId, features, facts.plan, method);
+    if (!refuses(this.mode(), method)) return;
+    throw new ForbiddenException(decision.disabled
+      ? 'Esta funcionalidade está desativada.'
+      : 'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.');
   }
 
   /** What the menu and the screen need: one answer per feature. */

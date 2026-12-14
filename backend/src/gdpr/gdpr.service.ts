@@ -8,6 +8,7 @@ import { date, intBetween, oneOf, required, text } from '../common/utils/input';
 import {
   Actor, CLOSED_STATUSES, DSAR_STATUSES, DSAR_TYPES, EMAIL_RE, assertDsarAddon, dsarDefaultDue, endOfDay, recordDsarEvent,
 } from './dsar-common';
+import { alertDsarReceived } from './dsar-alerts';
 import {
   Prisma, ProcessingActivityStatus, DpiaStatus, DpiaOutcome, BreachStatus, BreachSeverity, LegalBasis,
 } from '../generated/prisma/client';
@@ -726,6 +727,8 @@ export class GdprService {
     });
     await recordDsarEvent(this.prisma, dsar.id, 'CREATED', null, 'Recebido pelo formulário público');
     emitDomainEvent(org.id, 'dsar.received', { id: dsar.id, requestType: dsar.requestType, dueAt: dsar.dueAt });
+    // not awaited: the person who asked does not wait for the mail server, and a failed alert does not lose the request
+    void alertDsarReceived(this.prisma, this.mail, { id: dsar.id, organizationId: org.id, requestType, dueAt: dsar.dueAt });
 
     // Send confirmation email to requester. The page only says so when it really left: without a mail provider nothing is sent.
     let confirmationSent = false;

@@ -23,7 +23,7 @@ const dsarUpload = FileInterceptor('file', {
 @ApiTags('GDPR')
 @ApiBearerAuth('JWT')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequireFeature('gdpr_basic')
+@RequireFeature('dsar_requests')
 @Controller('gdpr/dsar')
 export class DsarController {
   constructor(private readonly workflow: DsarWorkflowService) {}

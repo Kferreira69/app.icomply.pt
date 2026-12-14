@@ -3370,6 +3370,7 @@
     "importType": "Tipo de Importação",
     "projectLabel": "Projeto (obrigatório para Tarefas)",
     "selectProject": "Selecionar projeto...",
+    "uploadFailed": "Não foi possível importar o ficheiro.",
     "invalidFileType": "Apenas ficheiros Excel (.xlsx, .xls) são aceites.",
     "uploading": "A carregar ficheiro...",
     "dropZoneTitle": "Arraste o ficheiro Excel aqui",
@@ -7395,6 +7396,7 @@
       "needs": "plano mínimo {plan}",
       "give": "Abrir",
       "remove": "Retirar",
+      "expired": "expirada em {date}",
       "error": "Não foi possível guardar a exceção."
     }
   },

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { PanelLeftClose, PanelLeftOpen, Plus, Search, Star, History, SlidersHorizontal } from 'lucide-react';
+import { Lock, PanelLeftClose, PanelLeftOpen, Plus, Search, Star, History, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LocaleSwitcher } from '@/i18n/locale-switcher';
 import { APP_VERSION } from '@/lib/releases';
@@ -122,8 +122,9 @@ export function NavRail({ panelOpen, onTogglePanel }: {
           <span className={cn('truncate', item.label.startsWith('↳') && 'pl-3')} title={label}>{label}</span>
           {item.badge && <span className="ml-auto rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">{item.badge}</span>}
           {plan !== 'FREE' && (
-            <span className={cn('ml-auto rounded px-1 text-[9px] font-bold',
+            <span className={cn('ml-auto inline-flex items-center gap-0.5 rounded px-1 text-[9px] font-bold',
               gated ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800')}>
+              {gated && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
               {PLAN_BADGE[plan] ?? 'PRO'}
             </span>
           )}

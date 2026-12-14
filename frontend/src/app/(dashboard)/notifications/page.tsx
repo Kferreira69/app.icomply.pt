@@ -100,6 +100,7 @@ const ENTITY_ROUTE: Record<string, string> = {
   Capa: '/capa',
   Audit: '/audits',
   WhistleblowReport: '/denuncias',
+  DataSubjectRequest: '/gdpr?tab=dsar',
   // reminders about a group of items name no single one: they open the list
   Vulnerability: '/vulnerabilities',
   RegulatoryFeed: '/regulatory-feed',

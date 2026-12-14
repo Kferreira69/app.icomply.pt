@@ -160,7 +160,7 @@ export function buildNavModel(t: NavT, ctx: NavContext, flagsMap: Record<string,
         {
           key: 'privacy', label: t('privacyGovernance'), icon: Eye, color: 'bg-purple-600 text-white',
           items: [
-            { href: '/gdpr',     label: t('item.gdpr'), icon: ShieldCheck, flagKey: 'gdpr_basic' },
+            { href: '/gdpr',     label: t('item.gdpr'), icon: ShieldCheck, flagKey: 'gdpr_basic', feature: 'dsar_requests' },
             { href: '/iso27701', label: 'ISO 27701 — PIMS',    icon: Eye,         flagKey: 'iso27701' },
             { href: '/standards/ISO_27018', label: t('item.iso27018'), icon: FileCheck2 },
           ],
