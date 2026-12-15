@@ -3,16 +3,19 @@
  *
  *   node scripts/check-nav-parity.mjs        (or: npm run check:nav)
  *
- * It runs the real menu code (src/components/layout/nav-model.ts and nav-areas.ts), not a copy, for:
+ * It runs the real menu code (src/components/layout/nav-model.ts, nav-access.ts and nav-areas.ts), not a copy, for:
  *   - the roles that see different entries: a normal user, the platform's administrator (backoffice + support desk)
  *     and the support agent (only the support desk);
- *   - the features of the backoffice: all on, each one switched off alone, and all switched off.
+ *   - the features of the backoffice: all on, each one switched off alone, and all switched off;
+ *   - what the role can open: unknown permissions, no module at all, and every role of the server's matrix
+ *     (backend/src/permissions/permissions.service.ts).
  * and fails when:
  *   - an entry of the menu is in no area, or only in "Other" (a new page has to be given its place in nav-areas.ts);
  *   - an area is empty, has no name, or two areas share a key;
  *   - a governance of the model has no area with the same name, icon and colour, or an area misses one of its pages;
  *   - a page is not recognised as active when the browser is on it or below it;
- *   - a text of the menu is missing in one of the four languages.
+ *   - a text of the menu is missing in one of the four languages;
+ *   - a page of the menu does not say who may open it (nav-access.ts), or names a module the server does not have.
  * Exit code 1 on any problem.
  */
 import { createRequire } from 'node:module';
@@ -32,6 +35,7 @@ Module._resolveFilename = function (request, ...rest) {
 };
 
 const { buildNavModel } = require(join(root, 'src/components/layout/nav-model.ts'));
+const { visibleByRole, PAGE_NEEDS, OPEN_PAGES } = require(join(root, 'src/components/layout/nav-access.ts'));
 const { buildAreas, activeHref, HOME_AREA, FAVOURITES_AREA, OTHER_AREA, AREAS_BEFORE, AREAS_AFTER } = require(join(root, 'src/components/layout/nav-areas.ts'));
 
 const LOCALES = ['pt', 'en', 'es', 'fr'];
@@ -69,13 +73,41 @@ const FLAG_SETS = [
   ...[...flagKeys].map(k => [`${k} off`, { [k]: 'DISABLED' }]),
 ];
 
+// who may open each page: the role matrix is read from the server, so that the two cannot drift silently
+const matrixSource = readFileSync(join(root, '../backend/src/permissions/permissions.service.ts'), 'utf8');
+const matrix = {};
+for (const [, module, row] of matrixSource.matchAll(/^\s+(\w+):\s+\{ (SUPER_ADMIN:[^}]*)\}/gm)) {
+  matrix[module] = Object.fromEntries(row.split(',').filter(c => c.includes(':')).map(c => c.split(':').map(x => x.trim())));
+}
+if (Object.keys(matrix).length < 30) fail('access', 'the module matrix of the server could not be read');
+const roleNames = Object.keys(Object.values(matrix)[0] ?? {});
+const PEOPLE = [
+  ['permissions unknown', {}],
+  ['no module', { role: 'VIEWER', permissions: Object.fromEntries(Object.keys(matrix).map(m => [m, 0])) }],
+  ...roleNames.map(role => [role, { role, permissions: Object.fromEntries(Object.entries(matrix).map(([m, row]) => [m, Number(row[role])])) }]),
+];
+
+const modelHrefs = new Set([ROLES.platformAdmin, ROLES.supportAgent].flatMap(role => buildNavModel(t, role, {}).allNavItems.map(i => i.href)));
+for (const href of modelHrefs) {
+  const listed = [href in PAGE_NEEDS, OPEN_PAGES.includes(href)].filter(Boolean).length;
+  if (listed !== 1) fail('access', `${href} has to be in PAGE_NEEDS or in OPEN_PAGES of nav-access.ts (in one of them)`);
+}
+for (const [href, need] of Object.entries(PAGE_NEEDS)) {
+  if (!modelHrefs.has(href)) fail('access', `${href} of PAGE_NEEDS is not a page of the menu`);
+  for (const m of need.modules ?? []) if (!matrix[m]) fail('access', `${href}: the server has no module "${m}"`);
+  for (const r of need.roles ?? []) if (!roleNames.includes(r)) fail('access', `${href}: the server has no role "${r}"`);
+}
+
 let checked = 0;
 let entries = 0;
 for (const [roleName, role] of Object.entries(ROLES)) {
-  for (const [flagName, flags] of FLAG_SETS) {
+  for (const [flagName, flags, person] of [
+    ...FLAG_SETS.map(([name, set]) => [name, set, {}]),
+    ...PEOPLE.map(([name, who]) => [name, {}, who]),
+  ]) {
     const scenario = `${roleName} / ${flagName}`;
     checked++;
-    const { sections, allNavItems } = buildNavModel(t, role, flags);
+    const { sections, allNavItems } = visibleByRole(buildNavModel(t, role, flags).sections, person);
     const areas = buildAreas(sections, allNavItems, t);
     entries += allNavItems.length;
 
@@ -141,4 +173,4 @@ if (problems.length) {
   console.error(`Menu: ${problems.length} problem(s)\n` + [...new Set(problems)].map(p => `  - ${p}`).join('\n'));
   process.exit(1);
 }
-console.log(`Menu OK: ${checked} scenarios (${Object.keys(ROLES).length} roles x ${FLAG_SETS.length} feature sets), ${entries} entries placed, no entry left in "Other", texts in ${LOCALES.length} languages.`);
+console.log(`Menu OK: ${checked} scenarios (${Object.keys(ROLES).length} kinds of user x ${FLAG_SETS.length} feature sets and ${PEOPLE.length} role views), ${entries} entries placed, no entry left in "Other", texts in ${LOCALES.length} languages.`);

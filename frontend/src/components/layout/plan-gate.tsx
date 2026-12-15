@@ -17,10 +17,10 @@ const under = (pathname: string, href: string) => pathname === href || pathname.
 export function PlanGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const knownPlan = useAuthStore((s) => Boolean((s.user?.organization as { plan?: string } | undefined)?.plan));
-  const { allNavItems, flagsPending, entitlementsPending, access } = useNavModel();
+  const { allPages, flagsPending, entitlementsPending, access } = useNavModel();
 
   // The most specific menu entry for this address (the menu is the single list of pages and plans).
-  const item = allNavItems
+  const item = allPages
     .filter((i) => under(pathname, i.href))
     .sort((a, b) => b.href.length - a.href.length)[0];
   const ruled = Boolean(item && featureOf(item));

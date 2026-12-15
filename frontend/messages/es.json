@@ -916,7 +916,11 @@
         "delete": "eliminó"
       },
       "noHistory": "Todavía sin historial",
-      "noHistoryHint": "La evolución de la puntuación a lo largo del tiempo aún no se registra. La puntuación actual está en la parte superior del panel."
+      "noHistoryHint": "La evolución de la puntuación a lo largo del tiempo aún no se registra. La puntuación actual está en la parte superior del panel.",
+      "noAccess": "Sin acceso",
+      "noDetailAccess": "Sin acceso al detalle",
+      "noAccessCard": "Su perfil no tiene acceso a esta información",
+      "onlyYourAreas": "Solo en las áreas a las que tiene acceso"
     },
     "noRisksRegisteredShort": "Ningún riesgo registrado"
   },

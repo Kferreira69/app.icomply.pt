@@ -916,7 +916,11 @@
         "delete": "a supprimé"
       },
       "noHistory": "Pas encore d’historique",
-      "noHistoryHint": "L’évolution du score dans le temps n’est pas encore enregistrée. Le score actuel figure en haut du tableau de bord."
+      "noHistoryHint": "L’évolution du score dans le temps n’est pas encore enregistrée. Le score actuel figure en haut du tableau de bord.",
+      "noAccess": "Aucun accès",
+      "noDetailAccess": "Aucun accès au détail",
+      "noAccessCard": "Votre profil n’a pas accès à ces informations",
+      "onlyYourAreas": "Uniquement dans les domaines auxquels vous avez accès"
     },
     "noRisksRegisteredShort": "Aucun risque enregistré"
   },
