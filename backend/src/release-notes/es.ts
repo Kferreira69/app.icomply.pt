@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.74': {
+    title: "Canal de Denuncias: conversación, anexos y verificación de archivos",
+    items: [[
+      "En el Canal de Denuncias, quien denuncia y el equipo responsable pueden intercambiar mensajes y anexos en el propio caso, con recordatorios de plazos. Los anexos se envían sin los datos de quien los creó.",
+      "Los archivos cargados pasan por una verificación antivirus antes de guardarse.",
+    ], [
+      "El contenido del Canal de Denuncias se guarda cifrado y los administradores de la organización ven solo las cifras del canal; cada caso queda con el equipo designado.",
+    ]],
+  },
   '2026.12.73': {
     title: "Menú y panel por perfil",
     items: [[

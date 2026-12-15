@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.74': {
+    title: "Canal de signalement : échanges, pièces jointes et analyse des fichiers",
+    items: [[
+      "Dans le canal de signalement, la personne qui signale et l’équipe responsable peuvent échanger des messages et des pièces jointes dans le dossier, avec des rappels d’échéances. Les pièces jointes sont transmises sans les données de leur auteur.",
+      "Les fichiers téléversés passent par une vérification antivirus avant d’être enregistrés.",
+    ], [
+      "Le contenu du canal de signalement est désormais chiffré, et les administrateurs de l’organisation ne voient que les chiffres du canal ; chaque dossier reste avec l’équipe désignée.",
+    ]],
+  },
   '2026.12.73': {
     title: "Menu et tableau de bord par profil",
     items: [[

@@ -18,6 +18,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.74',
+    date: '2026-12-15',
+    title: 'Canal de Denúncias: conversa, anexos e verificação de ficheiros',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'No Canal de Denúncias, quem denuncia e a equipa responsável podem trocar mensagens e anexos no próprio caso, com lembretes dos prazos. Os anexos seguem sem os dados de quem os criou.',
+          'Os ficheiros carregados passam por uma verificação antivírus antes de serem guardados.',
+        ],
+      },
+      {
+        kind: 'melhorado',
+        items: [
+          'O conteúdo do Canal de Denúncias fica protegido com cifra, e os administradores da organização veem apenas os números do canal; o caso fica com a equipa nomeada para ele.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.73',
     date: '2026-12-15',
     title: 'Menu e painel por perfil',
