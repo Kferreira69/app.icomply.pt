@@ -25,5 +25,9 @@ services:
       updates:
     volumes:
       - icomply_clamav_db:/var/lib/clamav
+    # The ceiling keeps a memory spike inside this container: the kernel stops the scanner, Docker restarts it, and
+    # the rest of the server is not touched. Without swap, that ceiling is what protects the others.
     mem_limit: 3g
+    # If the whole server ever runs short, this is the first thing to stop (the database and the app come last).
+    oom_score_adj: 500
     cpus: 1
