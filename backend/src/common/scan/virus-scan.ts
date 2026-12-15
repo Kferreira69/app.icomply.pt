@@ -6,7 +6,10 @@ import * as net from 'net';
 const INFECTED = 'O ficheiro contém software malicioso e não foi aceite.';
 const UNAVAILABLE = 'De momento não é possível verificar anexos. Envie a mensagem sem ficheiros ou tente mais tarde.';
 const CHUNK = 64 * 1024;
+// Without an answer for this long, the file counts as not checked. It is silence, not the total time of the check.
 const TIMEOUT_MS = 60_000;
+// The scanner is shared by the three environments and has little memory: each server sends it this many files at once.
+const AT_ONCE = 2;
 
 const logger = new Logger('VirusScan');
 
@@ -37,6 +40,22 @@ function ask(host: string, port: number, data: Buffer): Promise<string> {
   });
 }
 
+let running = 0;
+const waiting: Array<() => void> = [];
+
+/** Runs the job when one of the places is free; the one that finishes hands its place to the next in line. */
+async function inTurn<T>(job: () => Promise<T>): Promise<T> {
+  if (running >= AT_ONCE) await new Promise<void>((go) => waiting.push(go));
+  else running++;
+  try {
+    return await job();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
 // Buffers the scanner has already passed, so that a second check of the same upload does not send it again.
 const passed = new WeakSet<Buffer>();
 
@@ -50,7 +69,7 @@ export async function isClean(data: Buffer): Promise<boolean> {
   }
   let answer = '';
   try {
-    answer = await ask(host, Number(process.env.CLAMAV_PORT) || 3310, data);
+    answer = await inTurn(() => ask(host, Number(process.env.CLAMAV_PORT) || 3310, data));
   } catch (e: any) {
     logger.error(`File not checked: ${e?.message}`);
     return false;
