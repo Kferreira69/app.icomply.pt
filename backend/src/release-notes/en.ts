@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.73': {
+    title: "Menu and dashboard by role",
+    items: [[
+      "The menu now shows only the pages your role can open, and the main dashboard no longer shows zeros where you have no access.",
+      "The “Create new” button now offers only what your role can create, and read-only users no longer see it. Pages that your organisation plan does not include stay in the menu, with a padlock.",
+    ]],
+  },
   '2026.12.72': {
     title: "Forms on shorter screens and DORA dates",
     items: [[

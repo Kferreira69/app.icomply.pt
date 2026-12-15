@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.73': {
+    title: "Menú y panel por perfil",
+    items: [[
+      "El menú muestra ahora solo las páginas que su perfil puede abrir, y el panel principal ya no muestra ceros donde no tiene acceso.",
+      "El botón «Crear nuevo» ofrece solo lo que el perfil puede crear, y quien solo consulta deja de verlo. Las páginas que el plan de la organización no incluye siguen en el menú, con candado.",
+    ]],
+  },
   '2026.12.72': {
     title: "Formularios en pantallas bajas y fechas de DORA",
     items: [[

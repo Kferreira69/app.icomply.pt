@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.73',
+    date: '2026-12-15',
+    title: 'Menu e painel por perfil',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'O menu mostra agora apenas as páginas que o seu perfil pode abrir, e o painel principal deixa de mostrar zeros onde não há acesso.',
+          'O botão «Criar novo» oferece só o que o perfil pode criar, e quem só consulta deixa de o ver. As páginas que o plano da organização não inclui continuam no menu, com cadeado.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.72',
     date: '2026-12-14',
     title: 'Formulários em ecrãs baixos e datas do DORA',
