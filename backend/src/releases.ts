@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.72',
+    date: '2026-12-14',
+    title: 'Formulários em ecrãs baixos e datas do DORA',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Em ecrãs mais baixos, os formulários em janela deslocam-se por dentro e o botão de gravar fica ao alcance.',
+          'Num incidente DORA, a data de resolução já não pode ser anterior à data de deteção, nem ao registar nem ao editar.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.71',
     date: '2026-12-14',
     title: 'Registar Risco em portáteis, instalação do iGuard e acertos',

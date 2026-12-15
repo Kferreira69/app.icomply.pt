@@ -52,7 +52,7 @@ function MetricModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-start justify-between gap-3">
           <div>
             <span className="text-xs font-mono text-gray-400">{metric.standardCode} · {metric.framework}</span>
@@ -160,7 +160,7 @@ function ReportModal({ onClose, onSave }: { onClose: () => void; onSave: (d: any
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b flex items-center justify-between">
           <h2 className="text-base font-semibold">{t('newReportTitle')}</h2>
           <button onClick={onClose}><X className="w-4 h-4 text-gray-400" /></button>

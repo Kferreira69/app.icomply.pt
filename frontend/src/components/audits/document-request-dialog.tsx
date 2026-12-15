@@ -66,7 +66,7 @@ export function DocumentRequestDialog({ auditId, title, initialDocs, onClose }: 
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div role="dialog" aria-label={title} className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+      <div role="dialog" aria-label={title} className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-base font-bold text-gray-900">{title}</h3>
           <button type="button" onClick={onClose} aria-label={tCommon('close')} className="p-1 hover:bg-gray-100 rounded-lg">

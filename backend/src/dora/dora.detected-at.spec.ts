@@ -109,3 +109,48 @@ describe('DORA incident: correcting the detection date', () => {
       .toBe('Resolution date cannot be earlier than the detection date');
   });
 });
+
+describe('DORA incident: a resolution cannot come before the detection', () => {
+  const EARLIER = '2026-03-10T08:00:00.000Z';
+  const LATER = '2026-03-10T11:00:00.000Z';
+
+  it('refuses a resolution before the stored detection when only the resolution is sent', async () => {
+    const { prisma, service } = setup();
+    await expect(save(service, { resolvedAt: EARLIER })).rejects.toThrow('Data de resolução não pode ser anterior à data de deteção');
+    expect(prisma.doraIncident.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses it too when the screen sends the unchanged detection date along', async () => {
+    const { prisma, service } = setup();
+    await expect(save(service, { detectedAt: '2026-03-10T09:15:00.000Z', resolvedAt: EARLIER })).rejects.toThrow(BadRequestException);
+    expect(prisma.doraIncident.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['after the detection', LATER],
+    ['in the same minute as the detection', '2026-03-10T09:15:00.000Z'],
+    ['cleared', null],
+  ])('accepts a resolution that is %s', async (_, resolvedAt) => {
+    const { prisma, service } = setup();
+    await save(service, { resolvedAt });
+    expect(prisma.doraIncident.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('still saves the other fields of a record whose stored dates are already out of order', async () => {
+    const { prisma, service } = setup({ resolvedAt: new Date(EARLIER) });
+    await save(service, { status: 'CLOSED', resolvedAt: EARLIER });
+    expect(prisma.doraIncident.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to register an incident resolved before it was detected', async () => {
+    const { prisma, service } = setup();
+    prisma.doraIncident.create = jest.fn().mockResolvedValue({ id: 'i2' });
+    const body = { title: 'Falha', severity: 'MINOR', category: 'AVAILABILITY', detectedAt: LATER, resolvedAt: EARLIER };
+
+    await expect(service.createIncident('org1', 'u1', body as any)).rejects.toThrow('Data de resolução não pode ser anterior à data de deteção');
+    expect(prisma.doraIncident.create).not.toHaveBeenCalled();
+
+    await service.createIncident('org1', 'u1', { ...body, resolvedAt: LATER } as any);
+    expect(prisma.doraIncident.create).toHaveBeenCalledTimes(1);
+  });
+});

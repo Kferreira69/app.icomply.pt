@@ -47,7 +47,7 @@ export function TaskDialog({ item, onClose, onCreated }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <form onSubmit={submit} role="dialog" aria-modal="true" aria-label={t('createTask')} className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-5 space-y-4">
+      <form onSubmit={submit} role="dialog" aria-modal="true" aria-label={t('createTask')} className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">{t('createTask')}</h2>
           <button type="button" onClick={onClose} aria-label={t('close')} className="p-2 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100">
