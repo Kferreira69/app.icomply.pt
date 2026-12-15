@@ -7,11 +7,14 @@ import { useAuthStore } from '@/store/auth-store';
 import { api } from '@/lib/api';
 import { useEntitlements } from '@/hooks/use-entitlements';
 import { featureOf, isLocked, requiredPlanOf } from '@/lib/entitlements';
+import { usePermissions } from '@/hooks/use-permissions';
 import { buildNavModel, type NavLeaf, type NavT } from './nav-model';
+import { visibleByRole } from './nav-access';
 
 /**
  * The entries of the menu for the signed-in user: labels, icons, plans and role rules (see nav-model.ts).
  * Used by the menu itself, the assistant, the plan gate and the feature gate, so they never drift apart.
+ * `sections` and `allNavItems` are what the role can open (nav-access.ts); the gates need every page, `allPages`.
  */
 export function useNavModel() {
   const { user } = useAuthStore();
@@ -39,11 +42,17 @@ export function useNavModel() {
     [t, isCCAdmin, isSupportAgent, isSupportStaff, supportWaiting, flagsMap],
   );
 
+  const { permissions } = usePermissions();
+  const visible = useMemo(
+    () => visibleByRole(model.sections, { role: user?.role, permissions }),
+    [model, user?.role, permissions],
+  );
+
   /** What each entry asks for and whether it is closed to this organisation. */
   const access = {
     planOf: (item: NavLeaf) => requiredPlanOf(featureOf(item), entitlements, flagsMap, item.flagKey),
     isLocked: (item: NavLeaf) => isLocked(featureOf(item), entitlements, { plan: userPlan, flags: flagsMap, flagKey: item.flagKey }),
   };
 
-  return { ...model, flagsMap, flagsPending, entitlements, entitlementsPending, userPlan, isSupportAgent, access };
+  return { ...model, ...visible, allPages: model.allNavItems, flagsMap, flagsPending, entitlements, entitlementsPending, userPlan, isSupportAgent, access };
 }

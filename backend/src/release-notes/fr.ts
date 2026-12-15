@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.73': {
+    title: "Menu et tableau de bord par profil",
+    items: [[
+      "Le menu n’affiche désormais que les pages que votre profil peut ouvrir, et le tableau de bord n’affiche plus de zéros là où vous n’avez pas accès.",
+      "Le bouton « Créer » propose seulement ce que le profil peut créer, et les profils en lecture seule ne le voient plus. Les pages que le forfait de l’organisation n’inclut pas restent dans le menu, avec un cadenas.",
+    ]],
+  },
   '2026.12.72': {
     title: "Formulaires sur écrans bas et dates DORA",
     items: [[

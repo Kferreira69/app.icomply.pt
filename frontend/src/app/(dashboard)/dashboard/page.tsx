@@ -11,7 +11,7 @@ import {
 import {
   AlertTriangle, AlertCircle, Activity, ChevronRight, CheckCircle2, XCircle,
   TrendingUp, TrendingDown, BarChart3, Calendar, Shield, Target,
-  ShieldCheck, FileText, Clock, CheckSquare, Zap,
+  ShieldCheck, FileText, Clock, CheckSquare, Zap, Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -36,6 +36,24 @@ const isOpenCapa = (c: any) => c.status !== 'CLOSED' && c.status !== 'CANCELLED'
 const isOpenAudit = (a: any) => a.status !== 'COMPLETED' && a.status !== 'CANCELLED';
 // where each register of the incidents card lists its incidents
 const INCIDENT_PAGES: Record<string, string> = { gdpr: '/gdpr?tab=breaches', nis2: '/nis2/incidents', dora: '/dora', itsm: '/itsm' };
+// GET /audit-logs is limited by role, not by module (@Roles(COMPLIANCE_MANAGER) and above, see
+// backend/src/audit-logs): the same roles here, so that nobody else asks for it
+const AUDIT_TRAIL_ROLES = ['SUPER_ADMIN', 'ADMIN', 'CISO', 'COMPLIANCE_MANAGER', 'LEGAL'];
+
+// 'denied': the profile has no access, so nothing is asked for. 'unknown': no answer (yet).
+// Neither is the same as an empty register, and neither is shown as zero.
+type Access = 'denied' | 'unknown' | 'ready';
+
+/** Body of a card that has nothing it may, or can, show. */
+function Unavailable({ denied }: { denied: boolean }) {
+  const t = useTranslations('dashboard');
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
+      {denied && <Lock className="w-8 h-8 text-gray-300 mb-2" />}
+      <p className="text-sm text-gray-400">{denied ? t('exec.noAccessCard') : t('exec.noData')}</p>
+    </div>
+  );
+}
 
 // ─────────────────────────────────────────────────────────────────
 // SECTION 1 — KPI Strip
@@ -84,12 +102,14 @@ function KpiCard({ title, value, sub, icon: Icon, iconBg, iconColor, trend, href
   return href ? <Link href={href}>{inner}</Link> : inner;
 }
 
-function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
+function KpiStrip({ dashData, summary, riskList, capaList, auditList, access, denied }: {
   dashData: any;
   summary: any;
   riskList: any[];
   capaList: any[];
   auditList: any[];
+  access: { risks: Access; capa: Access; audits: Access };
+  denied: (module: string) => boolean;
 }) {
   const t = useTranslations('dashboard');
   // unknown (still loading, or no access to reports) is shown as such, never as 0 %
@@ -109,8 +129,16 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
   ];
   const upcomingDeadlines = upcoming.length;
   const criticalIncidents: number | undefined = dashData?.incidents?.critical;
-  // open the first register that has one of the counted incidents
-  const incidentRegister = Object.keys(INCIDENT_PAGES).find(k => dashData?.incidents?.bySource?.[k] > 0) ?? 'gdpr';
+  // open the first register, among those the profile may see, that has one of the counted incidents
+  const registers = Object.keys(INCIDENT_PAGES).filter(k => !denied(k));
+  const incidentRegister = registers.find(k => dashData?.incidents?.bySource?.[k] > 0)
+    ?? (criticalIncidents ? undefined : registers[0]);
+
+  // The totals of /organizations/my/dashboard stay; what comes from a list the profile cannot read does not
+  const openRisksValue: number | undefined = access.risks === 'ready' ? openRisks : dashData?.risks?.open;
+  const capaValue: number | undefined = access.capa === 'ready' ? pendingCapas : dashData?.capa?.open;
+  const deadlineSources = Object.values(access).filter(a => a !== 'denied');
+  const deadlinesKnown = deadlineSources.length > 0 && deadlineSources.every(a => a === 'ready');
 
   const scoreColor =
     complianceScore === undefined ? { bg: 'bg-gray-100', icon: 'text-gray-500' } :
@@ -122,43 +150,50 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
     {
       title: t('exec.complianceScore'),
       value: complianceScore === undefined ? '—' : `${complianceScore}%`,
-      sub: complianceScore === undefined ? t('exec.noData') : complianceScore >= 80 ? t('exec.compliant') : complianceScore >= 60 ? t('exec.needsAttention') : t('exec.criticalLevel'),
+      sub: denied('reports') ? t('exec.noAccess') : complianceScore === undefined ? t('exec.noData') : complianceScore >= 80 ? t('exec.compliant') : complianceScore >= 60 ? t('exec.needsAttention') : t('exec.criticalLevel'),
       icon: ShieldCheck,
       iconBg: scoreColor.bg,
       iconColor: scoreColor.icon,
-      href: '/reports',
+      href: denied('reports') ? undefined : '/reports',
     },
     {
       title: t('kpi.openRisks'),
-      value: openRisks,
-      sub: criticalRisks > 0 ? t('exec.criticalCount', { count: criticalRisks }) : t('exec.noneCritical'),
+      value: openRisksValue ?? '—',
+      sub: access.risks === 'denied' ? t(openRisksValue === undefined ? 'exec.noAccess' : 'exec.noDetailAccess')
+        : access.risks === 'unknown' ? t('exec.noData')
+        : criticalRisks > 0 ? t('exec.criticalCount', { count: criticalRisks }) : t('exec.noneCritical'),
       icon: AlertTriangle,
       iconBg: criticalRisks > 0 ? 'bg-red-100' : 'bg-orange-100',
       iconColor: criticalRisks > 0 ? 'text-red-600' : 'text-orange-600',
-      href: '/risks',
+      href: access.risks === 'denied' ? undefined : '/risks',
     },
     {
       title: t('exec.activeAudits'),
-      value: activeAudits,
-      sub: t('exec.totalCount', { count: auditList.length }),
+      value: access.audits === 'ready' ? activeAudits : '—',
+      sub: access.audits === 'denied' ? t('exec.noAccess')
+        : access.audits === 'unknown' ? t('exec.noData')
+        : t('exec.totalCount', { count: auditList.length }),
       icon: Target,
       iconBg: 'bg-purple-100',
       iconColor: 'text-purple-600',
-      href: '/audits',
+      href: access.audits === 'denied' ? undefined : '/audits',
     },
     {
       title: t('exec.pendingCapas'),
-      value: pendingCapas,
-      sub: pendingCapas > 0 ? t('exec.followUp') : t('exec.allResolved'),
+      value: capaValue ?? '—',
+      sub: capaValue === undefined ? t(access.capa === 'denied' ? 'exec.noAccess' : 'exec.noData')
+        : capaValue > 0 ? t('exec.followUp') : t('exec.allResolved'),
       icon: AlertCircle,
       iconBg: pendingCapas > 0 ? 'bg-amber-100' : 'bg-green-100',
       iconColor: pendingCapas > 0 ? 'text-amber-600' : 'text-green-600',
-      href: '/capa',
+      href: access.capa === 'denied' ? undefined : '/capa',
     },
     {
       title: t('exec.upcoming30'),
-      value: upcomingDeadlines,
-      sub: t('exec.next30Items'),
+      value: deadlinesKnown ? upcomingDeadlines : '—',
+      sub: deadlineSources.length === 0 ? t('exec.noAccess')
+        : !deadlinesKnown ? t('exec.noData')
+        : deadlineSources.length < Object.keys(access).length ? t('exec.onlyYourAreas') : t('exec.next30Items'),
       icon: Clock,
       iconBg: upcomingDeadlines > 5 ? 'bg-orange-100' : 'bg-blue-100',
       iconColor: upcomingDeadlines > 5 ? 'text-orange-600' : 'text-blue-600',
@@ -170,7 +205,7 @@ function KpiStrip({ dashData, summary, riskList, capaList, auditList }: {
       icon: Zap,
       iconBg: criticalIncidents ? 'bg-red-100' : 'bg-gray-100',
       iconColor: criticalIncidents ? 'text-red-600' : 'text-gray-500',
-      href: INCIDENT_PAGES[incidentRegister],
+      href: incidentRegister ? INCIDENT_PAGES[incidentRegister] : undefined,
     },
   ];
 
@@ -314,7 +349,7 @@ function ComplianceTrendChart({ trendData }: { trendData: TrendPoint[] }) {
   );
 }
 
-function RiskSeverityChart({ riskList }: { riskList: any[] }) {
+function RiskSeverityChart({ riskList, access }: { riskList: any[]; access: Access }) {
   const t = useTranslations('dashboard');
   const counts = RISK_SEVERITY.map(item => ({
     ...item,
@@ -329,7 +364,9 @@ function RiskSeverityChart({ riskList }: { riskList: any[] }) {
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
         <BarChart3 className="w-4 h-4 text-orange-500" /> {t('exec.risksBySeverity')}
       </h3>
-      {total === 0 ? (
+      {access !== 'ready' ? (
+        <Unavailable denied={access === 'denied'} />
+      ) : total === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-8 text-center">
           <CheckCircle2 className="w-8 h-8 text-green-400 mb-2" />
           <p className="text-sm text-gray-400">{t('noRisksRegisteredShort')}</p>
@@ -374,11 +411,14 @@ function RiskSeverityChart({ riskList }: { riskList: any[] }) {
 function RecentActivity() {
   const t = useTranslations('dashboard');
   const locale = useLocale();
+  const { user } = useAuthStore();
+  const allowed = AUDIT_TRAIL_ROLES.includes(user?.role ?? '');
   const { data } = useQuery({
     queryKey: ['audit-logs', 'recent'],
     queryFn: () => auditLogsApi.list({ limit: 8 }).then(r => r.data),
+    enabled: allowed,
   });
-  const logs: any[] = data?.data ?? data ?? [];
+  const logs: any[] = allowed ? data?.data ?? data ?? [] : [];
 
   const ACTION_ICON: Record<string, React.ElementType> = {
     CREATE: CheckCircle2,
@@ -408,7 +448,9 @@ function RecentActivity() {
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
         <Activity className="w-4 h-4 text-purple-600" /> {t('recentActivity')}
       </h3>
-      {logs.length === 0 ? (
+      {!allowed || data === undefined ? (
+        <Unavailable denied={!allowed} />
+      ) : logs.length === 0 ? (
         <div className="flex-1 flex items-center justify-center py-6">
           <p className="text-sm text-gray-400">{t('noActivity')}</p>
         </div>
@@ -443,12 +485,13 @@ function RecentActivity() {
 function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   const t = useTranslations('dashboard');
   const { user } = useAuthStore();
+  const denied = usePermissions().permissions?.tasks === 0;
   const { data } = useQuery({
     queryKey: ['tasks', 'mine-dashboard'],
     queryFn: () => tasksApi.list({ assigneeId: user?.id, limit: 10 }).then(r => r.data),
-    enabled: !!user?.id,
+    enabled: !!user?.id && !denied,
   });
-  const tasks: any[] = data?.data ?? [];
+  const tasks: any[] = denied ? [] : data?.data ?? [];
   const active = tasks.filter((x: any) => x.status !== 'DONE' && x.status !== 'CANCELLED');
 
   const STATUS_DOT: Record<string, string> = {
@@ -463,11 +506,15 @@ function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
         <h3 className="text-sm font-semibold text-gray-900 flex items-center gap-2">
           <CheckSquare className="w-4 h-4 text-blue-600" /> {t('exec.myTasks')}
         </h3>
-        <Link href="/tasks" className="text-xs text-blue-600 hover:underline flex items-center gap-0.5">
-          {t('exec.seeAll')} <ChevronRight className="w-3 h-3" />
-        </Link>
+        {!denied && (
+          <Link href="/tasks" className="text-xs text-blue-600 hover:underline flex items-center gap-0.5">
+            {t('exec.seeAll')} <ChevronRight className="w-3 h-3" />
+          </Link>
+        )}
       </div>
-      {active.length === 0 ? (
+      {denied || data === undefined ? (
+        <Unavailable denied={denied} />
+      ) : active.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
           <CheckCircle2 className="w-8 h-8 text-green-400 mb-2" />
           <p className="text-sm text-gray-500">{t('exec.noOpenTasks')}</p>
@@ -507,7 +554,9 @@ function MyOpenTasks({ onOpenDetail }: { onOpenDetail: (id: string) => void }) {
   );
 }
 
-function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[]; capaList: any[]; auditList: any[] }) {
+function UpcomingDeadlines({ riskList, capaList, auditList, access }: {
+  riskList: any[]; capaList: any[]; auditList: any[]; access: Access[];
+}) {
   const t = useTranslations('dashboard');
   const locale = useLocale();
   const now = new Date();
@@ -545,6 +594,9 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
       })),
   ] as DeadlineItem[]).sort((a, b) => a.daysLeft - b.daysLeft);
 
+  const sources = access.filter(a => a !== 'denied');
+  const known = sources.length > 0 && sources.every(a => a === 'ready');
+
   const TYPE_COLOR: Record<string, string> = {
     risk:  'bg-orange-100 text-orange-700',
     capa:  'bg-amber-100 text-amber-700',
@@ -556,7 +608,9 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
       <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center gap-2">
         <Calendar className="w-4 h-4 text-orange-500" /> {t('exec.deadlines14')}
       </h3>
-      {items.length === 0 ? (
+      {items.length === 0 && !known ? (
+        <Unavailable denied={sources.length === 0} />
+      ) : items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-6 text-center">
           <CheckCircle2 className="w-8 h-8 text-green-400 mb-2" />
           <p className="text-sm text-gray-500">{t('exec.noDeadlines14')}</p>
@@ -581,6 +635,9 @@ function UpcomingDeadlines({ riskList, capaList, auditList }: { riskList: any[];
             </Link>
           ))}
         </div>
+      )}
+      {sources.length > 0 && sources.length < access.length && (
+        <p className="text-[10px] text-gray-400 mt-3">{t('exec.onlyYourAreas')}</p>
       )}
     </div>
   );
@@ -636,6 +693,12 @@ export default function DashboardPage() {
   const { locked, entitlementsPending, flagsPending } = useEntitlements();
   const may = (feature: string) => !entitlementsPending && !flagsPending && !locked(feature);
 
+  // A module the profile has no access to (the server sends 0) is not asked for. If the permissions
+  // themselves cannot be read, the page asks as before: the server refuses what it must.
+  const { permissions, isLoading: loadingPermissions } = usePermissions();
+  const denied = (module: string) => permissions?.[module] === 0;
+  const mayAsk = (module: string) => !loadingPermissions && !denied(module);
+
   // ── Data fetching ───────────────────────────────────────────────
   const { data: dashData, isLoading } = useQuery({
     queryKey: ['dashboard'],
@@ -645,28 +708,37 @@ export default function DashboardPage() {
   const { data: summary } = useQuery({
     queryKey: ['reports', 'summary'],
     queryFn: () => reportsApi.summary().then(r => r.data),
+    enabled: mayAsk('reports'),
   });
 
   const { data: riskListData } = useQuery({
     queryKey: ['risks', 'list', {}],
     queryFn: () => risksApi.list({ limit: 200 }).then(r => r.data),
+    enabled: mayAsk('risks'),
   });
 
   const { data: capaListData } = useQuery({
     queryKey: ['capa', 'list', {}],
     queryFn: () => capaApi.list({ limit: 100 }).then(r => r.data),
-    enabled: may('capa'),
+    enabled: mayAsk('capa') && may('capa'),
   });
 
   const { data: auditListData } = useQuery({
     queryKey: ['audits', 'list', {}],
     queryFn: () => auditsApi.list({ limit: 100 }).then(r => r.data),
-    enabled: may('audits'),
+    enabled: mayAsk('audits') && may('audits'),
   });
 
-  const riskList = rows(riskListData);
-  const capaList = rows(capaListData);
-  const auditList = rows(auditListData);
+  const accessTo = (module: string, data: unknown): Access =>
+    denied(module) ? 'denied' : data === undefined ? 'unknown' : 'ready';
+  const access = {
+    risks: accessTo('risks', riskListData),
+    capa: accessTo('capa', capaListData),
+    audits: accessTo('audits', auditListData),
+  };
+  const riskList = access.risks === 'ready' ? rows(riskListData) : [];
+  const capaList = access.capa === 'ready' ? rows(capaListData) : [];
+  const auditList = access.audits === 'ready' ? rows(auditListData) : [];
   const domainScores: any[] = dashData?.domainScores ?? [];
 
   // No score history is recorded yet: without it the chart says so, it never draws example values
@@ -680,7 +752,7 @@ export default function DashboardPage() {
     return t('greeting.evening');
   };
 
-  if (isLoading) {
+  if (isLoading || loadingPermissions) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full" />
@@ -710,6 +782,8 @@ export default function DashboardPage() {
         riskList={riskList}
         capaList={capaList}
         auditList={auditList}
+        access={access}
+        denied={denied}
       />
 
       {/* ── Section 2: Framework Coverage Grid ────────────── */}
@@ -721,7 +795,7 @@ export default function DashboardPage() {
           <ComplianceTrendChart trendData={trendData} />
         </div>
         <div className="lg:col-span-1">
-          <RiskSeverityChart riskList={riskList} />
+          <RiskSeverityChart riskList={riskList} access={access.risks} />
         </div>
       </div>
 
@@ -729,7 +803,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <RecentActivity />
         <MyOpenTasks onOpenDetail={setDetailTaskId} />
-        <UpcomingDeadlines riskList={riskList} capaList={capaList} auditList={auditList} />
+        <UpcomingDeadlines riskList={riskList} capaList={capaList} auditList={auditList} access={Object.values(access)} />
       </div>
 
       {/* ── Section 5: Quick Actions ───────────────────────── */}
