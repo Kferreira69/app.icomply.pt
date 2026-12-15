@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.72': {
+    title: "Forms on shorter screens and DORA dates",
+    items: [[
+      "On shorter screens, forms opened in a window now scroll inside it, so the save button can be reached.",
+      "On a DORA incident, the resolution date can no longer be earlier than the detection date, either when recording or when editing.",
+    ]],
+  },
   '2026.12.71': {
     title: "Record Risk on laptops, iGuard installation and fixes",
     items: [[

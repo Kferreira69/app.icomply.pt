@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.72': {
+    title: "Formulaires sur écrans bas et dates DORA",
+    items: [[
+      "Sur les écrans moins hauts, les formulaires en fenêtre défilent à l’intérieur et le bouton d’enregistrement reste accessible.",
+      "Pour un incident DORA, la date de résolution ne peut plus être antérieure à la date de détection, ni à l’enregistrement ni à la modification.",
+    ]],
+  },
   '2026.12.71': {
     title: "Enregistrer un risque sur portable, installation d’iGuard et corrections",
     items: [[
