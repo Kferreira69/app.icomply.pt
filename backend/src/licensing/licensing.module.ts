@@ -10,6 +10,7 @@ import { FeatureAccessInterceptor } from './feature-access.interceptor';
 import { StripePaymentsService } from './stripe/stripe-payments.service';
 import { AiWalletModule } from '../ai-billing/ai-wallet.module';
 import { AddonSubscriptionService } from './stripe/addon-subscription.service';
+import { SubscriptionChangesService } from './stripe/subscription-changes.service';
 
 @Module({
   imports:     [MailModule, AiWalletModule],
@@ -18,6 +19,7 @@ import { AddonSubscriptionService } from './stripe/addon-subscription.service';
     LicensingService,
     StripePaymentsService,
     AddonSubscriptionService,
+    SubscriptionChangesService,
     LicenceAccessService,
     EntitlementsService,
     { provide: APP_INTERCEPTOR, useClass: LicenceAccessInterceptor },

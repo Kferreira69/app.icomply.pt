@@ -12,9 +12,9 @@ import { MoloniBilling, vatTreatment, BillingCustomer } from './moloni/moloni.bi
 import { articleCatalogue } from './moloni/moloni.articles';
 import {
   BillingError, InvoiceLine, PriceList, PLAN_CODES, addPeriod, billingAnchor, buildInvoiceLines, cycleLabel,
-  invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle,
-} from './billing-lines';
+  invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle, round2 } from './billing-lines';
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
+import { dayOf, partLines, rangeText, startOf, type Part } from './stripe/billing-period';
 import { ADDON_EXPIRED_MESSAGE, addonEndDate, addonExpired, addonInForce } from './addon-validity';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
@@ -652,10 +652,14 @@ export class LicensingService {
       if (e instanceof BillingError) throw new BadRequestException(e.message);
       throw e;
     }
-    if (!built.lines.length) {
+    // what Stripe charged for part of a period comes with its days, or with its lines already made
+    const part = source === 'stripe' ? (dto.part as Part | undefined) : undefined;
+    const given = source === 'stripe' ? (dto.lines as InvoiceLine[] | undefined) : undefined;
+    let lines = given ?? (part ? partLines(built.lines, part) : built.lines);
+    if (!lines.length) {
       throw new BadRequestException('Nada a faturar: o plano não tem preço e não há módulos ou add-ons pagos ativos.');
     }
-    const amounts = invoiceTotals(built.subtotal, taxRate);
+    const amounts = invoiceTotals(round2(lines.reduce((s, l) => s + l.qty * l.unitPrice, 0)), taxRate);
 
     // pré-pago: o período começa na data da fatura e vence nesse dia.
     // advanceNextBilling: fatura à mão do próximo período (a data avança, para não ser faturado outra vez)
@@ -664,8 +668,10 @@ export class LicensingService {
     if (advance && await this.prisma.licenseInvoice.findFirst({ where: { licenseId: license.id, periodStart: start, status: { not: 'CANCELLED' } } })) {
       throw new BadRequestException('Este período já tem fatura.');
     }
-    const end = dto.periodEnd ? new Date(dto.periodEnd) : periodEnd(start, built.cycle);
-    const pt = (d: Date) => d.toLocaleDateString('pt-PT', { timeZone: 'UTC' });
+    const end = part ? startOf(part.to) : dto.periodEnd ? new Date(dto.periodEnd) : periodEnd(start, built.cycle);
+    const pt = (d: Date) => d.toLocaleDateString('pt-PT', { timeZone: 'Europe/Lisbon' });
+    // every line of the invoice says which days it is for
+    if (!part && !given) lines = lines.map(l => ({ ...l, name: `${l.name}, ${rangeText(dayOf(start), dayOf(end))}` }));
 
     const invoice = await this.prisma.licenseInvoice.create({
       data: {
@@ -676,7 +682,7 @@ export class LicensingService {
         totalAmount: amounts.total,
         currency:    'EUR',
         status:      'DRAFT',
-        lines:       built.lines as any,
+        lines:       lines as any,
         description: dto.description || `iComply ${license.plan} (${cycleLabel(built.cycle)}): ${pt(start)} a ${pt(end)}`,
         periodStart: start,
         periodEnd:   end,

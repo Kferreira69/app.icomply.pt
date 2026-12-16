@@ -11,6 +11,8 @@ import { LicensingService } from '../licensing.service';
 import { LicenceAccessService } from '../licence-access.service';
 import { AiWalletService } from '../../ai-billing/ai-wallet.service';
 import { stripeStatus } from './stripe.config';
+import { alignedBilling, centsWithVat, dayOf, nextFirst, partLines, partUntil, productName, startOf, addDays, rangeText } from './billing-period';
+import { PART_INVOICE } from './subscription-changes.service';
 
 // loaded at start-up on purpose: if the package is missing the application must fail, not ignore payments
 const StripeSdk = require('stripe');
@@ -130,22 +132,43 @@ export class StripePaymentsService {
       await this.db.license.update({ where: { id: licence.id }, data: { stripeCustomerId: customerId } });
     }
 
-    const metadata = { organizationId, planKey: licence.plan, billingCycle: cycle };
+    // monthly subscriptions renew on the 1st: today only the days until then are charged
+    const today = dayOf(new Date());
+    const part = cycle === 'MONTHLY' && alignedBilling((k) => this.config.get<string>(k)) ? partUntil(today, nextFirst(today), cycle) : null;
+    const aligned = part && part.days < part.of ? part : null;
+    const price = (l: { name: string; unitPrice: number }, recurring: boolean) => ({
+      currency: 'eur',
+      product_data: { name: productName(l.name, rate) },
+      unit_amount: centsWithVat(l.unitPrice, rate),
+      ...(recurring && { recurring: { interval: cycle === 'ANNUAL' ? 'year' : 'month' } }),
+    });
+
+    const metadata = {
+      organizationId, planKey: licence.plan, billingCycle: cycle,
+      ...(aligned && { partFrom: aligned.from, renewsOn: aligned.renewsOn }),
+    };
+    const euros = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+    const renewal = lines.reduce((sum, l) => sum + l.qty * centsWithVat(l.unitPrice, rate), 0);
     const params = {
       customer: customerId,
       payment_method_types: ['card', 'sepa_debit'],
       mode: 'subscription',
-      line_items: lines.map((l) => ({
-        price_data: {
-          currency: 'eur',
-          product_data: { name: rate ? `${l.name}, IVA ${rate} % incluído` : l.name },
-          unit_amount: Math.round(l.unitPrice * (1 + rate / 100) * 100),
-          recurring: { interval: cycle === 'ANNUAL' ? 'year' : 'month' },
-        },
-        quantity: l.qty,
-      })),
+      line_items: [
+        ...lines.map((l) => ({ price_data: price(l, true), quantity: l.qty })),
+        ...(aligned ? partLines(lines, aligned).map((l) => ({ price_data: price(l, false), quantity: l.qty })) : []),
+      ],
       metadata,
-      subscription_data: { metadata },
+      subscription_data: {
+        metadata,
+        ...(aligned && { billing_cycle_anchor: Math.floor(startOf(aligned.renewsOn).getTime() / 1000), proration_behavior: 'none' }),
+      },
+      ...(aligned && {
+        custom_text: { submit: { message:
+          `Hoje paga só o período ${rangeText(aligned.from, aligned.to)} (${aligned.days} de ${aligned.of} dias). ` +
+          `A partir de ${rangeText(aligned.renewsOn, aligned.renewsOn).replace('dia ', '')} paga ${euros(renewal)} por mês, sempre no dia 1. ` +
+          'Se cancelar, continua a usar até ao fim do mês já pago e não volta a ser cobrado.',
+        } },
+      }),
       success_url: `${this.frontendUrl}/settings/billing?success=1`,
       cancel_url: `${this.frontendUrl}/settings/billing?cancelled=1`,
     };
@@ -392,18 +415,22 @@ export class StripePaymentsService {
     if (!licence) return;
 
     const cycle = toCycle(billingCycle);
-    const start = new Date();
+    // a first payment that only covered the days until the renewal says which days they were
+    const { partFrom, renewsOn } = session.metadata;
+    const part = partFrom && renewsOn ? partUntil(partFrom, renewsOn, cycle) : null;
+    const start = part ? startOf(part.from) : new Date();
     await this.licensing.upsert(organizationId, {
       status: 'ACTIVE',
       stripeCustomerId: session.customer,
       stripeSubscriptionId: session.subscription ?? null,
-      nextBillingDate: addPeriod(start, cycle),
+      nextBillingDate: part ? startOf(part.renewsOn) : addPeriod(start, cycle),
     });
     await this.logEvent(licence.id, 'PAYMENT_SUCCEEDED', { checkoutSession: session.id });
-    await this.bill(organizationId, { stripeInvoiceId: session.id, periodStart: start }, session.amount_total);
+    await this.bill(organizationId, { stripeInvoiceId: session.id, periodStart: start, ...(part && { part }) }, session.amount_total);
   }
 
   private async onInvoicePaid(invoice: any) {
+    if (invoice.metadata?.icomply === 'part') return this.onPartPaid(invoice);
     const licence = await this.licenceOfCustomer(invoice.customer);
     const subscription = subscriptionOf(invoice);
     if (!licence || (licence.stripeSubscriptionId && subscription && subscription !== licence.stripeSubscriptionId)) return;
@@ -424,8 +451,27 @@ export class StripePaymentsService {
     await this.bill(licence.organizationId, { stripeInvoiceId: invoice.id, periodStart: start }, invoice.amount_paid);
   }
 
+  /** Something bought between two renewals: the invoice has the lines and the days that were charged. */
+  private async onPartPaid(invoice: any) {
+    if (await this.db.licenseInvoice.findFirst({ where: { stripeInvoiceId: invoice.id } })) return;
+    const written = await this.db.subscriptionEvent.findFirst({
+      where: { type: PART_INVOICE, metadata: { path: ['stripeInvoiceId'], equals: invoice.id } },
+      include: { license: true },
+    });
+    if (!written) throw new Error('O pagamento do Stripe não tem registo das linhas cobradas.');
+    const { lines, from, to } = written.metadata;
+    await this.logEvent(written.licenseId, 'PAYMENT_SUCCEEDED', { stripeInvoiceId: invoice.id });
+    await this.bill(written.license.organizationId, {
+      stripeInvoiceId: invoice.id, periodStart: startOf(from), lines, periodEnd: startOf(addDays(to, 0)),
+    }, invoice.amount_paid);
+  }
+
   private async onInvoiceFailed(invoice: any) {
     const licence = await this.licenceOfCustomer(invoice.customer);
+    if (licence && invoice.metadata?.icomply === 'part') {
+      // refused at the moment of charging, or a debit returned later: it does not put the whole licence in arrears
+      return void await this.logEvent(licence.id, 'PAYMENT_FAILED', { stripeInvoiceId: invoice.id });
+    }
     const subscription = subscriptionOf(invoice);
     if (!licence || (licence.stripeSubscriptionId && subscription && subscription !== licence.stripeSubscriptionId)) return;
 
@@ -451,7 +497,7 @@ export class StripePaymentsService {
   }
 
   /** The invoice of a Stripe payment. It only goes to Moloni when the amount charged is the amount invoiced. */
-  private async bill(organizationId: string, dto: { stripeInvoiceId: string; periodStart: Date }, chargedCents: number | undefined) {
+  private async bill(organizationId: string, dto: { stripeInvoiceId: string; periodStart: Date; [more: string]: unknown }, chargedCents: number | undefined) {
     let invoice: any;
     try {
       invoice = await this.licensing.createInvoice(organizationId, dto, 'stripe');

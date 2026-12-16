@@ -11,6 +11,7 @@ import {
   CheckCircle, ChevronDown, ChevronUp, Clock, AlertTriangle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { FirstPayment, SubscriptionExplained } from '@/components/billing/subscription-explained';
 
 // ── Constants ─────────────────────────────────────────────────
 
@@ -84,6 +85,13 @@ export default function BillingPage() {
   const { data: preview } = useQuery({
     queryKey: ['my-billing-preview'],
     queryFn: () => licensingApi.myBillingPreview().then(r => r.data),
+  });
+
+  // What is paid today, when it renews and until when a cancelled item can be used.
+  const { data: subscription } = useQuery({
+    queryKey: ['my-subscription'],
+    queryFn: () => licensingApi.mySubscription().then(r => r.data),
+    retry: false,
   });
 
   // The limit that applies (the number kept in the licence is not it for every plan).
@@ -209,9 +217,13 @@ export default function BillingPage() {
       {payment?.canPay && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
           <h2 className="text-base font-semibold text-gray-900">{t('payTitle')}</h2>
-          <p className="text-sm text-gray-600 mt-1">
-            {preview?.total ? t('payTextTotal', { cycle, total: money(preview.total) }) : t('payText', { cycle })}
-          </p>
+          {subscription?.enabled && subscription.firstPayment ? (
+            <FirstPayment summary={subscription} />
+          ) : (
+            <p className="text-sm text-gray-600 mt-1">
+              {preview?.total ? t('payTextTotal', { cycle, total: money(preview.total) }) : t('payText', { cycle })}
+            </p>
+          )}
           <button onClick={() => checkoutMutation.mutate()} disabled={checkoutMutation.isPending}
             className="mt-4 inline-flex items-center gap-1.5 bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50">
             {checkoutMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
@@ -228,6 +240,9 @@ export default function BillingPage() {
       {portalMutation.isError && (
         <p className="text-sm text-red-600">{errorOf(portalMutation.error) || t('portalError')}</p>
       )}
+
+      {/* ── Comprar, renovar e cancelar ──────────────────────── */}
+      {subscription && <SubscriptionExplained summary={subscription} />}
 
       {/* ── O que é faturado ─────────────────────────────────── */}
       {lines.length > 0 && (

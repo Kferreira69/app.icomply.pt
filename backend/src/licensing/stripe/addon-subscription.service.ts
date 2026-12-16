@@ -7,6 +7,7 @@ import { buildInvoiceLines, type PriceList } from '../billing-lines';
 import { addonExpired, addonInForce } from '../addon-validity';
 import { LicensingService } from '../licensing.service';
 import { stripeStatus } from './stripe.config';
+import { alignedBilling, dayOf } from './billing-period';
 
 const StripeSdk = require('stripe');
 
@@ -50,7 +51,7 @@ export class AddonSubscriptionService {
   async reconcile(now = new Date()) {
     if (this.running) return;
     const s = stripeStatus((k) => this.config.get<string>(k));
-    if (!s.ok) return;
+    if (!s.ok || !alignedBilling((k) => this.config.get<string>(k))) return;
     this.running = true;
     try {
       const licences: any[] = await this.db.license.findMany({
@@ -74,10 +75,12 @@ export class AddonSubscriptionService {
         for (const addon of licence.addons) {
           const last = [...licence.events].reverse()
             .find((e: any) => e.metadata?.addonKey === addon.addonKey && e.metadata?.subscription === licence.stripeSubscriptionId);
-          const expired = addon.enabled && addonExpired(addon, now);
+          // what counts is whether the add-on will still be in force when the subscription renews
+          const renewal = licence.nextBillingDate && new Date(licence.nextBillingDate) > now ? new Date(licence.nextBillingDate) : now;
+          const ends = addon.enabled && addonExpired(addon, renewal);
           let action: 'remove' | 'restore' | null = null;
-          if (expired && last?.type !== REMOVED) action = 'remove';
-          else if (addonInForce(addon, now) && last?.type === REMOVED) action = 'restore';
+          if (ends && last?.type !== REMOVED) action = 'remove';
+          else if (addonInForce(addon, renewal) && last?.type === REMOVED) action = 'restore';
           if (!action) continue;
           try {
             const needsAPerson = action === 'remove'
@@ -132,7 +135,7 @@ export class AddonSubscriptionService {
     if (items.length === 1) return `«${name}» é a única linha da subscrição: cancele a subscrição no Stripe se já não há nada a cobrar`;
 
     const [item] = found;
-    const what = { addonKey: addon.addonKey, item: item.id, price: item.price.id, quantity: item.quantity ?? 1 };
+    const what = { addonKey: addon.addonKey, item: item.id, price: item.price.id, quantity: item.quantity ?? 1, ...(licence.nextBillingDate && { renewsOn: dayOf(new Date(licence.nextBillingDate)) }) };
     await this.record(licence, REMOVING, what);
     await stripe.subscriptionItems.del(item.id, { proration_behavior: 'none' }, { idempotencyKey: `addon-end-${item.id}` });
     await this.record(licence, REMOVED, what);
@@ -141,7 +144,8 @@ export class AddonSubscriptionService {
   }
 
   private async restore(stripe: any, licence: any, addon: any, removed: any): Promise<string | null> {
-    const { price, quantity } = removed.metadata;
+    const { price, quantity, renewsOn } = removed.metadata;
+    if (renewsOn && renewsOn <= dayOf(new Date())) return 'o período pago já acabou: cobre os dias até à renovação em «Subscrição Stripe»';
     const item = await stripe.subscriptionItems.create(
       { subscription: licence.stripeSubscriptionId, price, quantity: quantity ?? 1, proration_behavior: 'none' },
       { idempotencyKey: `addon-back-${removed.id}` },
