@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.84': {
+    title: "Data subject requests in four languages",
+    items: [[
+      "On the public data subject request form, the request types and their descriptions now appear in Portuguese, English, Spanish or French. The confirmation email is sent in the language of the form.",
+    ]],
+  },
   '2026.12.83': {
     title: "VAT right to the cent",
     items: [[

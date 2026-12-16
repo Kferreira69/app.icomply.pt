@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.84': {
+    title: "Demandes des personnes concernées en quatre langues",
+    items: [[
+      "Dans le formulaire public de demandes des personnes concernées, les types de demande et leurs descriptions apparaissent désormais en portugais, en anglais, en espagnol ou en français. L’e-mail de confirmation est envoyé dans la langue du formulaire.",
+    ]],
+  },
   '2026.12.83': {
     title: "TVA exacte au centime",
     items: [[
