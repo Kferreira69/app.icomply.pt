@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.81': {
+    title: "Préparation du renouvellement le 1er",
+    items: [[
+      "Nous avons préparé une façon plus simple de payer l’abonnement mensuel : renouvellement toujours le 1er, paiement des seuls jours restants lors d’un achat ou de l’ajout d’un module, et résiliation avec usage jusqu’à la fin de la période payée. Ce n’est pas encore actif et rien ne change dans ce que vous payez aujourd’hui.",
+    ]],
+  },
   '2026.12.80': {
     title: "Préparation du solde prépayé d’IA",
     items: [[

@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.81': {
+    title: "Preparación de la renovación el día 1",
+    items: [[
+      "Hemos preparado una forma más sencilla de pagar la suscripción mensual: renovación siempre el día 1, pago solo de los días que faltan al comprar o añadir un complemento, y cancelación con uso hasta el final del periodo pagado. Todavía no está activo y no cambia nada en lo que paga hoy.",
+    ]],
+  },
   '2026.12.80': {
     title: "Preparación del saldo prepago de IA",
     items: [[
