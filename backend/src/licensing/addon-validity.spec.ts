@@ -314,6 +314,7 @@ describe('new code uses the shared rule', () => {
       'licenseAddon.findUnique', // toggleAddon, with addonExpired
       'addons: true',            // MRR, through buildInvoiceLines
     ],
+    'licensing/stripe/addon-subscription.service.ts': ['addons: {', 'addons: true'], // looks for rows with a date, to take their line out of the subscription
     'licensing/stripe/stripe-payments.service.ts': ['addons: true'], // checkout lines, through buildInvoiceLines
     'regulatory-feed/regulatory-monitor.service.ts': ['licenseAddon.count'], // with inForceWhere()
     'reports/advanced/advanced.service.ts': ['licenseAddon.findMany'],       // with inForceWhere()
