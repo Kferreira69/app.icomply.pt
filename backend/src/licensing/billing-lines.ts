@@ -113,9 +113,25 @@ export function buildInvoiceLines(licence: BillableLicence, list: PriceList, now
   return { cycle, lines, subtotal: round2(lines.reduce((s, l) => s + l.qty * l.unitPrice, 0)) };
 }
 
-export function invoiceTotals(subtotal: number, rate: number) {
-  const taxAmount = round2((subtotal * rate) / 100);
-  return { subtotal: round2(subtotal), taxAmount, total: round2(subtotal + taxAmount) };
+/** O IVA de uma linha, em cêntimos. Em inteiros, para que o meio cêntimo arredonde sempre para cima. */
+export function lineVatCents(net: number, rate: number): number {
+  return Math.round((Math.round(net * 100) * rate) / 100);
+}
+
+/**
+ * Os totais de uma fatura com estas linhas. O IVA arredonda-se linha a linha e soma-se: é assim que o Moloni calcula
+ * o documento que emite e é assim que o Stripe cobra (cada linha com o seu IVA). Arredondar sobre o subtotal dá, às
+ * vezes, um cêntimo diferente de ambos.
+ */
+export function invoiceTotals(lines: { qty?: number; unitPrice: number }[], rate: number) {
+  let net = 0;
+  let tax = 0;
+  for (const l of lines) {
+    const line = Math.round((l.qty ?? 1) * l.unitPrice * 100);
+    net += line;
+    tax += lineVatCents(line / 100, rate);
+  }
+  return { subtotal: net / 100, taxAmount: tax / 100, total: (net + tax) / 100 };
 }
 
 /**

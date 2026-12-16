@@ -1,5 +1,5 @@
 import { MoloniClient, MoloniError } from './moloni.client';
-import type { InvoiceLine } from '../billing-lines';
+import { invoiceTotals, type InvoiceLine } from '../billing-lines';
 import type { Article } from './moloni.articles';
 
 /**
@@ -79,7 +79,6 @@ export interface EmitResult {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const datetime = (d: Date) => `${day(d)} ${d.toISOString().slice(11, 19)}`;
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export class MoloniBilling {
   constructor(private readonly client: MoloniClient, private readonly opts: BillingOptions) {}
@@ -171,8 +170,8 @@ export class MoloniBilling {
         ...(exempt ? { exemption_reason: (input.treatment as any).code } : {}),
       });
     }
-    const net = round2(input.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0));
-    const total = round2(net + round2((net * rate) / 100));
+    // o Moloni calcula o total do documento com o IVA arredondado em cada linha: o pagamento tem de ser esse valor
+    const { total } = invoiceTotals(input.lines, rate);
 
     const body: Record<string, unknown> = {
       date: day(now),

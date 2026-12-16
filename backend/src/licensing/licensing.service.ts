@@ -623,10 +623,10 @@ export class LicensingService {
     const taxRate = treatment.kind === 'REVIEW' ? 23 : treatment.rate;
     const common = { taxRate, nextBillingDate: license.nextBillingDate, commitmentYears: license.commitmentYears };
     try {
-      const { cycle, lines, subtotal } = buildInvoiceLines(license, await this.priceList());
+      const { cycle, lines } = buildInvoiceLines(license, await this.priceList());
       const vatNote = treatment.kind === 'REVIEW' ? treatment.reason
         : treatment.kind === 'EXEMPT' ? `IVA - autoliquidação (${treatment.code})` : null;
-      return { ...common, cycle, lines, ...invoiceTotals(subtotal, taxRate), vatNote };
+      return { ...common, cycle, lines, ...invoiceTotals(lines, taxRate), vatNote };
     } catch (e: any) {
       if (!(e instanceof BillingError)) throw e;
       return { ...common, cycle: null, lines: [] as InvoiceLine[], subtotal: 0, taxAmount: 0, total: 0, vatNote: e.message };
@@ -659,7 +659,7 @@ export class LicensingService {
     if (!lines.length) {
       throw new BadRequestException('Nada a faturar: o plano não tem preço e não há módulos ou add-ons pagos ativos.');
     }
-    const amounts = invoiceTotals(round2(lines.reduce((s, l) => s + l.qty * l.unitPrice, 0)), taxRate);
+    const amounts = invoiceTotals(lines, taxRate);
 
     // pré-pago: o período começa na data da fatura e vence nesse dia.
     // advanceNextBilling: fatura à mão do próximo período (a data avança, para não ser faturado outra vez)
