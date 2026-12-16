@@ -432,7 +432,8 @@
     "acceptInviteIntro": "Defina a sua palavra-passe para ativar a conta.",
     "passwordRequiredLabel": "Palavra-passe *",
     "confirmRequiredLabel": "Confirmar Palavra-passe *",
-    "activateAccount": "Ativar Conta"
+    "activateAccount": "Ativar Conta",
+    "sessionExpired": "A sua sessão expirou. Entre outra vez para continuar."
   },
   "reports": {
     "complianceIndex": "Índice de Conformidade",
@@ -5392,7 +5393,11 @@
     "withoutAccount": "Sem conta nesta organização (não recebem email e só podem assinar depois de terem conta): {emails}",
     "notSent": "Não foi possível enviar o email a: {emails}. Tente reenviar mais tarde.",
     "emailNotConfigured": "O envio de email não está configurado neste ambiente: avise os signatários por outro meio.",
-    "actionFailed": "Não foi possível concluir a ação. Tente novamente."
+    "actionFailed": "Não foi possível concluir a ação. Tente novamente.",
+    "missing": {
+      "title": "Alguns números não aparecem",
+      "body": "O seu perfil não tem acesso a: {modules}. Os números que dependem desses módulos ficam de fora; se precisar deles, peça a um administrador da sua organização que ajuste o seu perfil."
+    }
   },
   "managementBody": {
     "title": "Órgão de Gestão",
@@ -8820,7 +8825,8 @@
       "mailDate": "Data/Hora: {date}",
       "mailBrowser": "Navegador: {browser}",
       "mailAttach": "O screenshot foi descarregado automaticamente (icomply-erro-*.png). Por favor, anexe-o a este email.",
-      "mailNoScreenshot": "— Por favor, anexe uma captura de ecrã do que estava a fazer antes do erro ocorrer. —"
+      "mailNoScreenshot": "— Por favor, anexe uma captura de ecrã do que estava a fazer antes do erro ocorrer. —",
+      "technical": "Detalhes técnicos"
     }
   },
   "dsarPublic": {
@@ -9821,5 +9827,88 @@
     "subtitle": "O que cada versão da iComply trouxe. Versão atual: {version}.",
     "loadError": "Não foi possível carregar as novidades.",
     "current": "Atual"
+  },
+  "access": {
+    "denied": {
+      "title": "Sem acesso a {page}",
+      "titleGeneric": "Sem acesso a esta página",
+      "thisPage": "esta página",
+      "adminsOnly": "Esta página só pode ser aberta por administradores da organização. O seu perfil ({role}) não tem esse acesso.",
+      "readOnly": "O seu perfil ({role}) só pode consultar esta informação. Abrir {page} exige permissão para editar.",
+      "noModule": "O seu perfil ({role}) não inclui o acesso a {page}.",
+      "askAdmin": "Se precisar dele, peça a um administrador da sua organização que ajuste o seu perfil.",
+      "askAdminIsAdmin": "Como administrador, pode dar este acesso ao perfil em Definições → Perfis e permissões.",
+      "toDashboard": "Ir para o painel",
+      "back": "Voltar",
+      "openRoles": "Abrir Perfis e permissões"
+    },
+    "notFound": {
+      "title": "Esta página não existe",
+      "body": "O endereço pode estar errado, ou a página foi movida ou já não existe. Escolha para onde quer ir.",
+      "dashboard": "Painel",
+      "search": "Pesquisar na aplicação",
+      "help": "Centro de ajuda",
+      "login": "Entrar",
+      "back": "Voltar à página anterior"
+    },
+    "request": {
+      "thisInformation": "esta informação",
+      "retry": "Tentar outra vez",
+      "forbiddenHint": "Peça a um administrador da sua organização que ajuste o seu perfil.",
+      "planHint": "Fale com a iComply (info@icomply.pt) para o ativar.",
+      "licenceHint": "Veja Definições → Faturação ou contacte o suporte.",
+      "forbidden": {
+        "title": "Não tem acesso a {subject}",
+        "body": "O seu perfil não tem permissão para ver esta informação."
+      },
+      "plan": {
+        "title": "{subject} não faz parte do seu plano",
+        "body": "Este módulo não está incluído no plano da sua organização."
+      },
+      "licence": {
+        "title": "A licença só permite consultar",
+        "body": "A licença da organização está em modo de só leitura ou suspensa, por isso {subject} não está disponível."
+      },
+      "notFound": {
+        "title": "Este registo já não existe",
+        "body": "Pode ter sido apagado ou o endereço está errado. Volte atrás ou escolha outra página."
+      },
+      "expired": {
+        "title": "A sua sessão expirou",
+        "body": "Entre outra vez para continuar."
+      },
+      "offline": {
+        "title": "Sem ligação ao servidor",
+        "body": "Não foi possível obter {subject}. Confirme a ligação à Internet e tente outra vez."
+      }
+    },
+    "banner": {
+      "forbidden": {
+        "title": "Parte desta página não está disponível para o seu perfil",
+        "body": "Algumas informações não aparecem porque o seu perfil não tem permissão para as ver. Se precisar delas, peça a um administrador da sua organização que ajuste o seu perfil."
+      },
+      "plan": {
+        "title": "Parte desta página não faz parte do seu plano",
+        "body": "Algumas informações não aparecem porque o plano da organização não inclui este módulo. Fale com a iComply (info@icomply.pt) para o ativar."
+      },
+      "licence": {
+        "title": "A licença só permite consultar",
+        "body": "A licença da organização está em modo de só leitura ou suspensa, por isso algumas informações não estão disponíveis. Veja Definições → Faturação ou contacte o suporte."
+      },
+      "notFound": {
+        "title": "Este registo já não existe",
+        "body": "Pode ter sido apagado ou o endereço está errado. Volte atrás ou escolha outra página no menu."
+      },
+      "toDashboard": "Ir para o painel",
+      "close": "Fechar"
+    },
+    "toast": {
+      "forbidden": "O seu perfil não tem permissão para fazer isto. Peça a um administrador da sua organização que ajuste o seu perfil.",
+      "plan": "Isto não faz parte do plano da sua organização. Fale com a iComply (info@icomply.pt).",
+      "licence": "A licença da organização está em modo de só leitura ou suspensa. Veja Definições → Faturação.",
+      "notFound": "Este registo já não existe. Pode ter sido apagado por outra pessoa.",
+      "expired": "A sua sessão expirou. Entre outra vez para continuar.",
+      "offline": "Sem ligação ao servidor. Confirme a ligação à Internet e tente outra vez."
+    }
   }
 }

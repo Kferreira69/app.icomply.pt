@@ -4,14 +4,19 @@ import { forwardRef, type SelectHTMLAttributes } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { tasksApi } from '@/lib/api';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export const NOBODY = 'none';
 
 export interface Person { id: string; firstName: string; lastName: string }
 
-// Only those who may change tasks get the list: for everyone else `people` stays undefined.
+// Only those who may change tasks get the list: for everyone else `people` stays undefined, and the server is not
+// asked (it would refuse, and the page would have to explain a refusal nobody caused).
 export function useAssignees() {
+  const { can } = usePermissions();
   return useQuery<Person[]>({
+    enabled: can('tasks', 2),
+    meta: { quiet: true },
     queryKey: ['task-assignees'],
     queryFn: () => tasksApi.assignees().then(r => r.data),
     staleTime: 60_000,

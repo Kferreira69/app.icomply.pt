@@ -3,30 +3,40 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertCircle, X } from 'lucide-react';
+import { classifyError, type AccessIssueKind } from '@/lib/access-errors';
 
 const EVENT = 'icomply:error';
 
-/** Shows why the server refused a change. Used by mutations that have no error handling of their own. */
+interface ErrorNotice { message: string; kind: AccessIssueKind | null }
+
+/**
+ * Shows why the server refused a change. Used by mutations that have no error handling of their own.
+ * A refusal of ACCESS (no permission, not in the plan, gone, no connection) is explained in the words of the
+ * app (access.toast.*), never with the sentence or the code of the server.
+ */
 export function showError(error: unknown) {
   if (typeof window === 'undefined') return;
   const response = (error as any)?.response;
   const data = response?.data;
+  const kind = classifyError(error);
   // The server's own sentence is only useful for refusals (4xx); anything else gets the generic one.
   const refused = response?.status >= 400 && response?.status < 500;
   const detail = Array.isArray(data?.errors) ? data.errors.join(' · ') : data?.message;
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: refused && typeof detail === 'string' ? detail : '' }));
+  const message = !kind && refused && typeof detail === 'string' ? detail : '';
+  window.dispatchEvent(new CustomEvent<ErrorNotice>(EVENT, { detail: { message, kind } }));
 }
 
 export function Toaster() {
   const t = useTranslations('appShell');
-  const [message, setMessage] = useState<string | null>(null);
+  const ta = useTranslations('access.toast');
+  const [notice, setNotice] = useState<ErrorNotice | null>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const onError = (event: Event) => {
-      setMessage((event as CustomEvent<string>).detail);
+      setNotice((event as CustomEvent<ErrorNotice>).detail);
       clearTimeout(timer);
-      timer = setTimeout(() => setMessage(null), 8000);
+      timer = setTimeout(() => setNotice(null), 8000);
     };
     window.addEventListener(EVENT, onError);
     return () => {
@@ -36,7 +46,8 @@ export function Toaster() {
   }, []);
 
   // '' stands for the generic sentence, written here in the chosen language
-  if (message === null) return null;
+  if (notice === null) return null;
+  const message = notice.kind ? ta(notice.kind) : notice.message;
   return (
     <div
       role="alert"
@@ -44,7 +55,7 @@ export function Toaster() {
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <p className="flex-1 break-words">{message || t('genericError')}</p>
-      <button type="button" onClick={() => setMessage(null)} aria-label={t('close')} className="shrink-0 text-red-500 hover:text-red-700">
+      <button type="button" onClick={() => setNotice(null)} aria-label={t('close')} className="shrink-0 text-red-500 hover:text-red-700">
         <X className="h-4 w-4" />
       </button>
     </div>

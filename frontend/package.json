@@ -11,6 +11,7 @@
     "type-check": "tsc --noEmit",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:nav": "node scripts/check-nav-parity.mjs",
+    "check:access": "node scripts/check-access-errors.mjs",
     "i18n:pull": "node scripts/pull-overrides.mjs",
     "test:e2e": "playwright test",
     "test:session": "playwright test -c playwright.session.config.ts",

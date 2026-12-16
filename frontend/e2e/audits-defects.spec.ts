@@ -155,7 +155,7 @@ test('a reader is not offered what the server would refuse', async ({ page }) =>
 test('an audit without access or that does not exist is explained', async ({ page }) => {
   test.slow();
   await openSignedIn(page, '/audits/a1', { permissions: { audits: 0 } });
-  await expect(page.getByRole('heading', { name: 'Acesso Restrito' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Sem acesso/ })).toBeVisible();
 
   await page.unrouteAll();
   await openSignedIn(page, '/audits/a1', { missingAudit: true });

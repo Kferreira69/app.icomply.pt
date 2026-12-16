@@ -121,8 +121,13 @@ export default function BoardReportsPage() {
   const tr = useTranslations('reports');
   const locale = useLocale();
   const qc = useQueryClient();
-  const { can } = usePermissions();
+  const { can, isLoading: permissionsLoading } = usePermissions();
   const canWrite = can('reports', 2);
+  // The numbers come from other modules; a profile without one is not asked for it (the server would refuse),
+  // and the page says which numbers are missing and why.
+  const tn = useTranslations('nav');
+  const DATA_MODULES = ['reports', 'risks', 'capa', 'audits', 'policies'] as const;
+  const missing = permissionsLoading ? [] : DATA_MODULES.filter((m) => !can(m));
   const myEmail = useAuthStore((state) => state.user?.email?.toLowerCase());
 
   const TABS: { key: Tab; label: string }[] = [
@@ -173,26 +178,31 @@ export default function BoardReportsPage() {
   const { data: summary } = useQuery<ReportOverview>({
     queryKey: ['reports', 'summary', {}],
     queryFn: () => reportsApi.summary().then(r => r.data),
+    enabled: can('reports'),
   });
 
   const { data: risksData } = useQuery({
     queryKey: ['risks', 'board'],
     queryFn: () => risksApi.list({ limit: 200 }).then(r => r.data),
+    enabled: can('risks'),
   });
 
   const { data: capaData } = useQuery({
     queryKey: ['capa', 'board'],
     queryFn: () => capaApi.list({ limit: 50 }).then(r => r.data),
+    enabled: can('capa'),
   });
 
   const { data: auditsData } = useQuery({
     queryKey: ['audits', 'board'],
     queryFn: () => auditsApi.list({ limit: 50 }).then(r => r.data),
+    enabled: can('audits'),
   });
 
   const { data: policyData } = useQuery({
     queryKey: ['policies', 'board'],
     queryFn: () => policiesApi.stats().then(r => r.data),
+    enabled: can('policies'),
   });
 
   // ── Derived data ──────────────────────────────────────────────
@@ -386,6 +396,13 @@ export default function BoardReportsPage() {
           </div>
         </div>
       </div>
+
+      {missing.length > 0 && (
+        <div role="status" data-access="board-missing" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
+          <p className="font-semibold">{t('missing.title')}</p>
+          <p className="mt-0.5 text-xs text-amber-800">{t('missing.body', { modules: missing.map((m) => tn(m)).join(', ') })}</p>
+        </div>
+      )}
 
       {/* ── Tab navigation ────────────────────────────────────── */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm print:hidden">
