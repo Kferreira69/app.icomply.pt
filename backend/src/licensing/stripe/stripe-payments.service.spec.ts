@@ -1,4 +1,5 @@
 import { StripePaymentsService } from './stripe-payments.service';
+import { startOf } from './billing-period';
 
 const StripeSdk = require('stripe');
 
@@ -14,6 +15,7 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     modules: [], addons: [], ...licence,
   };
   const events = new Map<string, any>();
+  const logged: any[] = [];
   const prisma: any = {
     organization: { findUnique: jest.fn(async () => ({ id: 'org1', name: 'Cliente', country: 'PT', license: row })) },
     license: {
@@ -22,7 +24,11 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
       update: jest.fn(async ({ data }) => Object.assign(row, data)),
     },
     licenseInvoice: { findFirst: jest.fn(async () => null), update: jest.fn() },
-    subscriptionEvent: { create: jest.fn(), count: jest.fn(async () => 0) },
+    subscriptionEvent: {
+      create: jest.fn(async ({ data }) => { logged.push(data); return data; }),
+      count: jest.fn(async () => 0),
+      findFirst: jest.fn(async ({ where }) => logged.find((e) => e.type === where.type && e.metadata[where.metadata.path[0]] === where.metadata.equals) ?? null),
+    },
     stripeEvent: {
       create: jest.fn(async ({ data }) => {
         if (events.has(data.id)) throw Object.assign(new Error('unique'), { code: 'P2002' });
@@ -59,7 +65,9 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     webhooks: new StripeSdk('sk_test_x').webhooks,
     customers: { create: jest.fn(async () => ({ id: 'cus_new' })) },
     checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_1', url: 'https://pay.test' })) } },
-    subscriptions: { cancel: jest.fn(async () => ({})) },
+    subscriptions: { cancel: jest.fn(async () => ({})), create: jest.fn(async () => ({ id: 'sub_new' })) },
+    paymentIntents: { retrieve: jest.fn(async (): Promise<any> => ({ id: 'pi_1', payment_method: 'pm_1' })) },
+    products: { create: jest.fn(async () => ({ id: 'prod_1' })) },
   };
   const service = new StripePaymentsService(
     prisma, { get: (k: string, d?: string) => env[k] ?? d } as any, licensing, access, wallet,
@@ -71,7 +79,7 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     const signature = stripe.webhooks.generateTestHeaderString({ payload: body, secret: SECRET });
     return service.handleWebhook(Buffer.from(body), signature);
   };
-  return { service, prisma, licensing, access, wallet, stripe, row, send };
+  return { service, prisma, licensing, access, wallet, stripe, row, send, logged };
 }
 
 const checkout = (payment_status: string) => ({
@@ -159,14 +167,37 @@ describe('Stripe webhook', () => {
 
 describe('online payment', () => {
   it('charges the agreed licence with VAT included and returns to the frontend', async () => {
-    const t = setup();
-    expect(await t.service.createCheckout('org1')).toMatchObject({ url: 'https://pay.test' });
-    const [params, options] = t.stripe.checkout.sessions.create.mock.calls[0] as any;
-    expect(params.mode).toBe('subscription');
-    expect(params.payment_method_types).toEqual(['card', 'sepa_debit']);
-    expect(params.line_items[0].price_data).toMatchObject({ unit_amount: 12300, recurring: { interval: 'month' } });
-    expect(params.success_url).toBe('https://front.test/settings/billing?success=1');
-    expect(options.idempotencyKey).toMatch(/^checkout-lic1-/);
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] }).setSystemTime(new Date('2027-02-01T12:00:00Z'));
+    try {
+      const t = setup();
+      expect(await t.service.createCheckout('org1')).toMatchObject({ url: 'https://pay.test' });
+      const [params, options] = t.stripe.checkout.sessions.create.mock.calls[0] as any;
+      expect(params.mode).toBe('subscription');
+      expect(params.line_items[0].price_data).toMatchObject({ unit_amount: 12300, recurring: { interval: 'month' } });
+      expect(params.success_url).toBe('https://front.test/settings/billing?success=1');
+      expect(options.idempotencyKey).toMatch(/^checkout-lic1-/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // parameters the Stripe API refuses or needs, seen against the real test mode
+  it.each(['2027-02-01T12:00:00Z', '2027-01-10T12:00:00Z'])('every session is one Stripe accepts (%s)', async (now) => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] }).setSystemTime(new Date(now));
+    try {
+      const t = setup();
+      await t.service.createCheckout('org1');
+      await t.service.createAiPackCheckout('org1', 50);
+      for (const [params] of t.stripe.checkout.sessions.create.mock.calls as any[][]) {
+        expect(params.payment_method_types).toBeUndefined();
+        expect(params.allowed_payment_method_types).toEqual(['card', 'sepa_debit']);
+        expect(params.managed_payments).toEqual({ enabled: false });
+        const oneTime = params.line_items.some((l: any) => !l.price_data.recurring);
+        if (oneTime) expect(params.subscription_data?.proration_behavior).toBeUndefined();
+      }
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each([
@@ -190,6 +221,96 @@ describe('online payment', () => {
     const t = setup({}, {});
     await expect(t.service.createCheckout('org1')).rejects.toMatchObject({ status: 400 });
     expect(await t.service.paymentOptions('org1')).toMatchObject({ canPay: false });
+  });
+});
+
+describe('a checkout that only takes the days until the 1st', () => {
+  const session = (payment_status: string) => ({
+    id: 'cs_1', payment_status, customer: 'cus_1', subscription: null, payment_intent: 'pi_1', amount_total: 12300,
+    metadata: { organizationId: 'org1', billingCycle: 'MONTHLY', partFrom: '2027-01-10', renewsOn: '2027-02-01', startSubscription: '1' },
+  });
+  const opened = async () => {
+    const t = setup();
+    await t.service.createCheckout('org1');
+    return t;
+  };
+
+  beforeEach(() => { jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] }).setSystemTime(new Date('2027-01-10T12:00:00Z')); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it('is a single payment that keeps the card, and writes down what will renew', async () => {
+    const t = await opened();
+    const [params] = t.stripe.checkout.sessions.create.mock.calls[0] as any;
+    expect(params.mode).toBe('payment');
+    expect(params.subscription_data).toBeUndefined();
+    expect(params.payment_intent_data.setup_future_usage).toBe('off_session');
+    expect(params.line_items.every((l: any) => !l.price_data.recurring)).toBe(true);
+    expect(params.metadata.startSubscription).toBe('1');
+    expect(t.logged).toEqual([{
+      licenseId: 'lic1', type: 'STRIPE_CHECKOUT_RENEWS',
+      metadata: { checkoutSession: 'cs_1', renewsOn: '2027-02-01', items: [expect.objectContaining({ amount: 12300, quantity: 1 })] },
+    }]);
+    // the same session again, from a second click: written down once
+    await t.service.createCheckout('org1');
+    expect(t.logged).toHaveLength(1);
+  });
+
+  it('once paid, the subscription is created anchored to the 1st, with the card that paid', async () => {
+    const t = await opened();
+    await t.send('checkout.session.completed', session('paid'));
+    expect(t.stripe.subscriptions.create).toHaveBeenCalledWith({
+      customer: 'cus_1', default_payment_method: 'pm_1', proration_behavior: 'none',
+      billing_cycle_anchor: startOf('2027-02-01').getTime() / 1000,
+      items: [{ quantity: 1, price_data: { currency: 'eur', product: 'prod_1', unit_amount: 12300, recurring: { interval: 'month' } } }],
+      metadata: session('paid').metadata,
+    }, { idempotencyKey: 'subscription-cs_1' });
+    expect(t.row.stripeSubscriptionId).toBe('sub_new');
+    expect(t.licensing.emitMoloni).toHaveBeenCalledWith('inv1', { paidNow: true });
+  });
+
+  it('a debit not yet confirmed already has its subscription, and confirming it does not make another', async () => {
+    const t = await opened();
+    await t.send('checkout.session.completed', session('unpaid'));
+    expect(t.row.stripeSubscriptionId).toBe('sub_new');
+    expect(t.licensing.createInvoice).not.toHaveBeenCalled();
+    await t.send('checkout.session.async_payment_succeeded', session('paid'));
+    expect(t.stripe.subscriptions.create).toHaveBeenCalledTimes(1);
+    expect(t.licensing.createInvoice).toHaveBeenCalledTimes(1);
+    expect(t.row.stripeSubscriptionId).toBe('sub_new');
+  });
+
+  it('a debit that is refused cancels that subscription', async () => {
+    const t = await opened();
+    await t.send('checkout.session.completed', session('unpaid'));
+    await t.send('checkout.session.async_payment_failed', session('unpaid'));
+    expect(t.stripe.subscriptions.cancel).toHaveBeenCalledWith('sub_new');
+    expect(t.row.stripeSubscriptionId).toBeNull();
+  });
+
+  it('a failure while creating the subscription leaves the event for Stripe to send again', async () => {
+    const t = await opened();
+    t.stripe.subscriptions.create.mockRejectedValueOnce(new Error('stripe away'));
+    await expect(t.send('checkout.session.completed', session('paid'))).rejects.toThrow('stripe away');
+    expect(t.licensing.createInvoice).not.toHaveBeenCalled();
+    await expect(t.send('checkout.session.completed', session('paid'))).resolves.toEqual({ received: true });
+    expect(t.licensing.createInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it('without the card, or without the record of what renews, nothing is activated', async () => {
+    const t = await opened();
+    t.stripe.paymentIntents.retrieve.mockResolvedValueOnce({ id: 'pi_1', payment_method: null });
+    await expect(t.send('checkout.session.completed', session('paid'), 'a')).rejects.toThrow('meio de pagamento');
+    await expect(t.send('checkout.session.completed', { ...session('paid'), id: 'cs_other' }, 'b')).rejects.toThrow('o que se renova');
+    expect(t.stripe.subscriptions.create).not.toHaveBeenCalled();
+    expect(t.licensing.upsert).not.toHaveBeenCalled();
+  });
+
+  it('handled only after the 1st: it renews on the next one and is left for a person', async () => {
+    const t = await opened();
+    jest.setSystemTime(new Date('2027-02-02T12:00:00Z'));
+    await t.send('checkout.session.completed', session('paid'));
+    expect((t.stripe.subscriptions.create.mock.calls[0] as any[])[0].billing_cycle_anchor).toBe(startOf('2027-03-01').getTime() / 1000);
+    expect(t.licensing.recordMoloniError).toHaveBeenCalledWith('lic1', 'cs_1', expect.stringContaining('a renovação de 2027-02-01 não foi cobrada'));
   });
 });
 
