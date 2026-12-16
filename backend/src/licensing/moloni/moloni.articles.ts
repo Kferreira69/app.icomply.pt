@@ -20,6 +20,7 @@ const OTHER: Article[] = [
   { reference: 'ICY-SERV-FORMACAO', name: 'iComply: Formação (dia)', price: 650, group: 'Serviço' },
   { reference: 'ICY-SERV-MIGRACAO', name: 'iComply: Migração de dados (dia)', price: 450, group: 'Serviço' },
   { reference: 'ICY-SERV-CONSULTORIA', name: 'iComply: Consultoria de conformidade (dia)', price: 750, group: 'Serviço' },
+  { reference: 'ICY-IA-PACK', name: 'iComply: Pack pré-pago de IA', price: 25, group: 'IA' },
   { reference: 'ICY-KYC-ARRANQUE', name: 'iComply: Verificação de identidade, taxa de arranque', price: 0, group: 'Verificação de identidade' },
   { reference: 'ICY-KYC-MENSAL', name: 'iComply: Verificação de identidade, mensalidade', price: 15, group: 'Verificação de identidade' },
   { reference: 'ICY-KYC-VERIF', name: 'iComply: Verificação de pessoa (KYC)', price: 2.5, group: 'Verificação de identidade' },

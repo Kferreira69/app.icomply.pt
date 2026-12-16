@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { APP_VERSION, RELEASES } from '../releases';
 import { AiCredentialsService, type OwnAiCredential } from './ai-credentials.service';
-import { AiUsageService, type AiCallUsage } from './ai-usage.service';
+import { AiUsageService, type AiCallBilling, type AiCallUsage } from './ai-usage.service';
+import { AiWalletService } from '../ai-billing/ai-wallet.service';
 import { AI_LABELLING_FACTS, AI_LABELLING_GUIDE } from '../ai-labelling/ai-labelling.assistant';
 
 interface ChatMessage {
@@ -15,6 +16,13 @@ interface ProviderReply {
   text: string;
   usage: AiCallUsage;
 }
+
+interface AnsweredRequest extends ProviderReply {
+  billing: AiCallBilling;
+}
+
+const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-5';
+const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 /** The AI feature a request came from, as counted in the usage page. */
 export type AiFeature = 'chat' | 'generate-policy' | 'gap-analysis' | 'audit-prep';
@@ -32,6 +40,7 @@ export class AiAssistantService {
     private config: ConfigService,
     private credentials: AiCredentialsService,
     private usage: AiUsageService,
+    private wallet: AiWalletService,
   ) {
     this.anthropicKey = this.config.get<string>('ANTHROPIC_API_KEY');
     this.openaiKey    = this.config.get<string>('OPENAI_API_KEY');
@@ -166,7 +175,7 @@ CAPACIDADES:
   ): Promise<ProviderReply> {
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY não configurada');
 
-    const requested = model || 'claude-sonnet-4-5';
+    const requested = model || DEFAULT_ANTHROPIC_MODEL;
     const response = await fetch(this.anthropicUrl, {
       method: 'POST',
       headers: {
@@ -217,7 +226,7 @@ CAPACIDADES:
       ...messages,
     ];
 
-    const requested = model || 'gpt-4o-mini';
+    const requested = model || DEFAULT_OPENAI_MODEL;
     const response = await fetch(this.openaiUrl, {
       method: 'POST',
       headers: {
@@ -278,7 +287,7 @@ CAPACIDADES:
     feature: AiFeature = 'chat',
   ): Promise<string> {
     const reply = await this.askProvider(organizationId, messages, currentModule);
-    await this.usage.record(organizationId, feature, reply.usage);
+    await this.usage.record(organizationId, feature, reply.usage, reply.billing);
     return reply.text;
   }
 
@@ -286,7 +295,7 @@ CAPACIDADES:
     organizationId: string,
     messages: ChatMessage[],
     currentModule?: string,
-  ): Promise<ProviderReply> {
+  ): Promise<AnsweredRequest> {
     const org = await this.prisma.organization.findUnique({
       where: { id: organizationId },
       select: { aiProvider: true, aiModel: true },
@@ -301,12 +310,36 @@ CAPACIDADES:
     const context      = await this.buildOrgContext(organizationId);
     const systemPrompt = this.buildSystemPrompt(context, currentModule);
 
-    if (own) return this.chatWithOwnKey(own, messages, systemPrompt);
+    if (own) return { ...(await this.chatWithOwnKey(own, messages, systemPrompt)), billing: { ownKey: true } };
 
     // the organisation's model override belongs to one provider: never send it to the other
     const claudeModel = model?.startsWith('claude') ? model : null;
     const openaiModel = model && !model.startsWith('claude') ? model : null;
 
+    // the models this request may end up on, to know how much balance to set aside for it
+    const models: string[] = [];
+    if (provider !== 'OPENAI' && this.anthropicKey) models.push(claudeModel || DEFAULT_ANTHROPIC_MODEL);
+    if (provider !== 'ANTHROPIC' && this.openaiKey) models.push(openaiModel || DEFAULT_OPENAI_MODEL);
+    // no key for the chosen provider: there is no request to pay for, and the error below says so
+    if (!models.length) await this.askPlatform(provider, messages, systemPrompt, claudeModel, openaiModel);
+
+    const inputChars = systemPrompt.length + messages.reduce((n, m) => n + m.content.length, 0);
+    const metered = await this.wallet.metered(
+      organizationId,
+      { models, inputChars },
+      () => this.askPlatform(provider, messages, systemPrompt, claudeModel, openaiModel),
+    );
+    return { ...metered.reply, billing: { ownKey: false, costUsd: metered.costUsd, chargedEur: metered.chargedEur } };
+  }
+
+  /** A request answered with the platform's own AI keys. */
+  private async askPlatform(
+    provider: string,
+    messages: ChatMessage[],
+    systemPrompt: string,
+    claudeModel: string | null,
+    openaiModel: string | null,
+  ): Promise<ProviderReply> {
     // ANTHROPIC only
     if (provider === 'ANTHROPIC') {
       if (!this.anthropicKey) {

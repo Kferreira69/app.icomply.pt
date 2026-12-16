@@ -49,6 +49,12 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     restoreAfterPayment: jest.fn(),
   };
   const access: any = { invalidate: jest.fn() };
+  const wallet: any = {
+    config: jest.fn(async () => ({ enabled: true, packs: [25, 50, 100], validityMonths: 12 })),
+    charges: jest.fn(async (_org: string, config: any) => config.enabled),
+    credit: jest.fn(async () => ({ id: 'credit1', created: true })),
+  };
+  prisma.licenseInvoice.create = jest.fn(async ({ data }: any) => ({ id: 'inv_pack', ...data }));
   const stripe = {
     webhooks: new StripeSdk('sk_test_x').webhooks,
     customers: { create: jest.fn(async () => ({ id: 'cus_new' })) },
@@ -56,7 +62,7 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     subscriptions: { cancel: jest.fn(async () => ({})) },
   };
   const service = new StripePaymentsService(
-    prisma, { get: (k: string, d?: string) => env[k] ?? d } as any, licensing, access,
+    prisma, { get: (k: string, d?: string) => env[k] ?? d } as any, licensing, access, wallet,
   );
   jest.spyOn(service as any, 'client').mockReturnValue(stripe);
 
@@ -65,7 +71,7 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     const signature = stripe.webhooks.generateTestHeaderString({ payload: body, secret: SECRET });
     return service.handleWebhook(Buffer.from(body), signature);
   };
-  return { service, prisma, licensing, access, stripe, row, send };
+  return { service, prisma, licensing, access, wallet, stripe, row, send };
 }
 
 const checkout = (payment_status: string) => ({
@@ -184,5 +190,83 @@ describe('online payment', () => {
     const t = setup({}, {});
     await expect(t.service.createCheckout('org1')).rejects.toMatchObject({ status: 400 });
     expect(await t.service.paymentOptions('org1')).toMatchObject({ canPay: false });
+  });
+});
+
+describe('prepaid AI packs', () => {
+  const pack = (payment_status: string, amount_total = 6150) => ({
+    id: 'cs_pack', payment_status, customer: 'cus_1', amount_total,
+    metadata: { kind: 'ai_pack', organizationId: 'org1', amountEur: '50', taxRate: '23' },
+  });
+
+  it('sells only the packs on sale, as a single payment with VAT on top', async () => {
+    const t = setup();
+    await expect(t.service.createAiPackCheckout('org1', 37)).rejects.toMatchObject({ status: 400 });
+    await expect(t.service.createAiPackCheckout('org1', '50')).rejects.toMatchObject({ status: 400 });
+    expect(t.stripe.checkout.sessions.create).not.toHaveBeenCalled();
+
+    await expect(t.service.createAiPackCheckout('org1', 50)).resolves.toEqual({ sessionId: 'cs_1', url: 'https://pay.test' });
+    const [params] = (t.stripe.checkout.sessions.create as jest.Mock).mock.calls[0];
+    expect(params.mode).toBe('payment');
+    expect(params.line_items).toHaveLength(1);
+    expect(params.line_items[0].price_data.unit_amount).toBe(6150);
+    expect(params.line_items[0].price_data.recurring).toBeUndefined();
+    expect(params.metadata).toEqual({ kind: 'ai_pack', organizationId: 'org1', amountEur: '50', taxRate: '23' });
+  });
+
+  it('sells nothing while the charging is switched off', async () => {
+    const t = setup();
+    t.wallet.config.mockResolvedValue({ enabled: false, packs: [25, 50, 100], validityMonths: 12 });
+    await expect(t.service.createAiPackCheckout('org1', 50)).rejects.toMatchObject({ status: 400 });
+    expect(t.stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('a paid pack adds the amount without VAT, invoices it and leaves the subscription alone', async () => {
+    const t = setup();
+    await t.send('checkout.session.completed', pack('paid'));
+    expect(t.wallet.credit).toHaveBeenCalledWith('org1', { kind: 'PACK', amount: 50, stripeSessionId: 'cs_pack' });
+    expect(t.prisma.licenseInvoice.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        amount: 50, taxRate: 23, taxAmount: 11.5, totalAmount: 61.5, status: 'PAID', stripeInvoiceId: 'cs_pack',
+        lines: [{ reference: 'ICY-IA-PACK', name: 'iComply: Pack pré-pago de IA de 50 €', qty: 1, unitPrice: 50 }],
+      }),
+    });
+    expect(t.licensing.emitMoloni).toHaveBeenCalledWith('inv_pack', { paidNow: true });
+    expect(t.licensing.upsert).not.toHaveBeenCalled();
+    expect(t.licensing.createInvoice).not.toHaveBeenCalled();
+    expect(t.prisma.license.update).not.toHaveBeenCalled();
+  });
+
+  it('a transfer still being collected adds nothing until the money is in', async () => {
+    const t = setup();
+    await t.send('checkout.session.completed', pack('unpaid'));
+    expect(t.wallet.credit).not.toHaveBeenCalled();
+    expect(t.prisma.license.update).not.toHaveBeenCalled();
+    await t.send('checkout.session.async_payment_succeeded', pack('paid'));
+    expect(t.wallet.credit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a transfer that fails adds nothing and cancels nothing', async () => {
+    const t = setup();
+    await t.send('checkout.session.async_payment_failed', pack('unpaid'));
+    expect(t.wallet.credit).not.toHaveBeenCalled();
+    expect(t.stripe.subscriptions.cancel).not.toHaveBeenCalled();
+    expect(t.prisma.subscriptionEvent.create).toHaveBeenCalledWith({ data: { licenseId: expect.any(String), type: 'AI_PACK_FAILED', metadata: { checkoutSession: 'cs_pack' } } });
+  });
+
+  it('a second event about the same session does not invoice twice', async () => {
+    const t = setup();
+    t.prisma.licenseInvoice.findFirst.mockResolvedValue({ id: 'inv_pack' });
+    await t.send('checkout.session.completed', pack('paid'));
+    expect(t.prisma.licenseInvoice.create).not.toHaveBeenCalled();
+    expect(t.licensing.emitMoloni).not.toHaveBeenCalled();
+  });
+
+  it('a charge that does not match the invoice is not sent to Moloni', async () => {
+    const t = setup();
+    await t.send('checkout.session.completed', pack('paid', 5000));
+    expect(t.wallet.credit).toHaveBeenCalledTimes(1);
+    expect(t.licensing.emitMoloni).not.toHaveBeenCalled();
+    expect(t.licensing.recordMoloniError).toHaveBeenCalled();
   });
 });

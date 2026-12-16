@@ -143,6 +143,8 @@ enum ControlStatus {
 }
 
 enum NotificationType {
+  // Prepaid AI balance close to the end, or at the end
+  AI_BALANCE
   // Tasks
   TASK_ASSIGNED
   TASK_DUE_SOON       // 3 days before due date
@@ -310,6 +312,8 @@ model Organization {
   vulnerabilityPolicy VulnerabilityPolicy?
   orgRoles        OrgRole[]
   aiCreditUsage   AiCreditUsage[]
+  aiWallet        AiWallet?
+  aiCredits       AiCredit[]
   aiCredential    OrgAiCredential?
   raciAssignments   RaciAssignment[]
   approvalRequests   ApprovalRequest[]
@@ -2008,11 +2012,60 @@ model AiCreditUsage {
   outputTokens   Int      @default(0)
   totalTokens    Int      @default(0)
   costUsd        Decimal? @db.Decimal(10,6)
+  ownKey         Boolean  @default(false) // answered with the organisation's own AI key
+  chargedEur     Decimal? @db.Decimal(14,6) // taken from the prepaid balance; null while the charging is off
   endpoint       String?  // ai-assistant, report-generation, etc.
   createdAt      DateTime @default(now())
 
   @@index([organizationId, createdAt])
   @@map("ai_credit_usage")
+}
+
+// ── Prepaid AI balance ────────────────────────────────────────
+
+model AiBillingSettings {
+  id             String   @id @default("default")
+  enabled        Boolean  @default(false)
+  multiplier     Decimal  @default(1.5) @db.Decimal(4,2)
+  eurPerUsd      Decimal  @default(0.9317) @db.Decimal(8,4)
+  packs          Json     // euros without VAT: [25, 50, 100]
+  validityMonths Int      @default(12)
+  courtesyEur    Decimal  @default(25) @db.Decimal(10,2)
+  prices         Json     // [{ model, input, output }], USD per million tokens
+  updatedById    String?
+  updatedAt      DateTime @updatedAt
+
+  @@map("ai_billing_settings")
+}
+
+model AiWallet {
+  organizationId String    @id
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  baseline       Decimal   @default(0) @db.Decimal(14,6) // balance right after the last top-up
+  held           Decimal   @default(0) @db.Decimal(14,6) // set aside for requests being answered
+  heldAt         DateTime?
+  warnedLevel    Int       @default(0) // 0, 80, 95 or 100: what the administrators were already told
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@map("ai_wallets")
+}
+
+model AiCredit {
+  id              String    @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind            String    // PACK, MANUAL, COURTESY
+  amount          Decimal   @db.Decimal(14,6) // euros without VAT
+  remaining       Decimal   @db.Decimal(14,6)
+  expiresAt       DateTime
+  stripeSessionId String?   @unique
+  note            String?
+  createdById     String?
+  cancelledAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([organizationId, expiresAt])
+  @@map("ai_credits")
 }
 
 // ── SSO Configuration ─────────────────────────────────────────
