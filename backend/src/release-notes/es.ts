@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.82': {
+    title: "Confirmación al desactivar un complemento caducado",
+    items: [[
+      "En la gestión de licencias, desactivar un complemento que ya ha caducado ahora explica lo que ocurre y pide confirmación.",
+    ]],
+  },
   '2026.12.81': {
     title: "Preparación de la renovación el día 1",
     items: [[

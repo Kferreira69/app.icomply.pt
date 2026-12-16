@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.82',
+    date: '2026-12-16',
+    title: 'Confirmação ao desligar um add-on expirado',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Na gestão de licenças, desligar um add-on que já expirou passa a explicar o que acontece e a pedir confirmação.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.81',
     date: '2026-12-16',
     title: 'Preparação da renovação ao dia 1',
