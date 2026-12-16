@@ -174,7 +174,8 @@ export class SubscriptionChangesService {
       add('addon', a.addonKey, line, a.expiresAt ? dayOf(new Date(a.expiresAt)) : null);
     }
 
-    const continuing = items.filter((i) => !i.endsOn).reduce((s, i) => s + centsWithVat(i.price, rate), 0);
+    const renewing = items.filter((i) => !i.endsOn);
+    const continuing = renewing.reduce((s, i) => s + centsWithVat(i.price, rate), 0);
     let firstPayment: (Part & { total: number; lines: InvoiceLine[] }) | null = null;
     if (enabled && !subscribed && cycle === 'MONTHLY' && built.lines.length) {
       const part = partUntil(today, nextFirst(today), cycle);
@@ -186,6 +187,7 @@ export class SubscriptionChangesService {
       enabled: enabled && licence.collectionMethod === 'STRIPE',
       subscribed, cycle, rate, renewsOn, licenceEndsOn, items, firstPayment,
       renewalTotal: continuing / 100,
+      renewalNet: renewing.reduce((s, i) => s + Math.round(i.price * 100), 0) / 100,
     };
   }
 

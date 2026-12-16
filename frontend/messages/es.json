@@ -2429,6 +2429,7 @@
   },
   "billing": {
     "renewal": {
+      "activeUntil": "Activo hasta el {date}",
       "title": "Comprar, renovar y cancelar",
       "payToday": "Hoy paga {amount}, IVA incluido",
       "payTodayPart": "Es el periodo del {from} al {to}: {days} de los {of} días del mes. A partir del {renews} paga {renewal} al mes, IVA incluido, siempre el día 1.",

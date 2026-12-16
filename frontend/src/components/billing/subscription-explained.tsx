@@ -12,6 +12,7 @@ export interface SubscriptionSummary {
   renewsOn?: string | null;
   licenceEndsOn?: string | null;
   renewalTotal?: number;
+  renewalNet?: number;
   items?: { kind: 'plan' | 'module' | 'addon'; key: string; name: string; price: number; endsOn: string | null }[];
   firstPayment?: {
     from: string; to: string; renewsOn: string; days: number; of: number; total: number;

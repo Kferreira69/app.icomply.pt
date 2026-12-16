@@ -140,7 +140,9 @@ export default function BillingPage() {
   const activeAddons    = (addons as any[]).filter(a => a.enabled);
   const expiredAddons   = (addons as any[]).filter(a => a.expired);
   const lines           = (preview?.lines ?? []) as { reference: string; name: string; qty: number; unitPrice: number }[];
-  const subtotal        = Number(preview?.subtotal ?? 0);
+  // with a running subscription, what will be charged is what renews: a cancelled item is paid for and ends
+  const running         = !!subscription?.enabled && !!subscription.subscribed;
+  const subtotal        = Number((running ? subscription.renewalNet : preview?.subtotal) ?? 0);
   const money           = (n: number) => new Intl.NumberFormat(numberLocale, { style: 'currency', currency: 'EUR' }).format(Number(n));
   const cycle           = isAnnual ? 'annual' : 'monthly';
   const hasStripe       = !!payment?.portal;
@@ -245,7 +247,7 @@ export default function BillingPage() {
       {subscription && <SubscriptionExplained summary={subscription} />}
 
       {/* ── O que é faturado ─────────────────────────────────── */}
-      {lines.length > 0 && (
+      {lines.length > 0 && !running && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
           <h2 className="text-base font-semibold text-gray-900 mb-1">{t('detailTitle')}</h2>
           <p className="text-xs text-gray-400 mb-3">
@@ -314,7 +316,7 @@ export default function BillingPage() {
                 <div key={addon.addonKey} className="flex items-center gap-3 px-3 py-2.5 bg-violet-50 rounded-lg border border-violet-100">
                   <Package className="w-4 h-4 text-violet-600 flex-shrink-0" />
                   <span className="text-sm text-gray-700 flex-1">{info?.label || addon.addonKey}</span>
-                  <span className="text-xs text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">{t('addonActive')}</span>
+                  <span className="text-xs text-violet-600 bg-violet-100 px-2 py-0.5 rounded-full">{addon.expiresAt ? t('renewal.activeUntil', { date: formatDate(addon.expiresAt) }) : t('addonActive')}</span>
                 </div>
               );
             })}

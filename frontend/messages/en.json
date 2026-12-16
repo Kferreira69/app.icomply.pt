@@ -2429,6 +2429,7 @@
   },
   "billing": {
     "renewal": {
+      "activeUntil": "Active until {date}",
       "title": "Buying, renewing and cancelling",
       "payToday": "Today you pay {amount}, VAT included",
       "payTodayPart": "It covers {from} to {to}: {days} of the {of} days in the month. From {renews} you pay {renewal} a month, VAT included, always on the 1st.",
