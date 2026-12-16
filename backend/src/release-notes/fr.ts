@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.75': {
+    title: "Messages clairs quand une page n’est pas disponible",
+    items: [[
+      "Lorsque votre profil ne peut pas ouvrir une page, l’application explique pourquoi et à qui demander l’accès. Si seule une partie de la page est indisponible, un avis en haut en donne la raison.",
+      "Une adresse inexistante affiche des liens vers le Tableau de bord, la Recherche et l’Aide, et lorsque la session expire l’écran de connexion l’indique.",
+    ]],
+  },
   '2026.12.74': {
     title: "Canal de signalement : échanges, pièces jointes et analyse des fichiers",
     items: [[
