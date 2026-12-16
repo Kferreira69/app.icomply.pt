@@ -60,6 +60,8 @@ export const apiDocsPt = {
         'GET /ai-assistant/key': 'Estado da chave de IA (admin; nunca devolve a chave)',
         'PUT /ai-assistant/key': 'Validar e guardar a chave: provider, apiKey, model (admin)',
         'DELETE /ai-assistant/key': 'Remover a chave da organização (admin)',
+        'GET /ai-usage/balance': 'Saldo pré-pago de IA da organização (os valores só para administradores)',
+        'POST /licensing/stripe/ai-pack': 'Abrir o pagamento de um pack de IA: amount (admin)',
         'GET /health/releases': 'Versões da aplicação e o que cada uma trouxe (público)',
       },
     },

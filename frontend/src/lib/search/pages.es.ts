@@ -123,7 +123,7 @@ const text: PagesText = {
     '/settings/audit-log': ['Registro de auditoría', 'actividad historial de acciones quién hizo'],
     '/settings/legal': ['Avisos legales', 'dpa acuerdo de encargo del tratamiento subencargados privacidad aviso oposición rgpd'],
     '/settings/translations': ['Traducciones', 'idiomas textos personalizar'],
-    '/settings/ai-usage': ['Uso de IA', 'créditos consumo ia tokens clave api propia anthropic openai chatgpt claude'],
+    '/settings/ai-usage': ['Uso de IA', 'créditos consumo ia tokens saldo pack comprar clave api propia anthropic openai chatgpt claude'],
   },
 };
 

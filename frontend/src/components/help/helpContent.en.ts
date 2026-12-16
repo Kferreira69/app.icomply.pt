@@ -484,6 +484,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Your own AI key',
         text: "In Settings, AI usage, the administrator can store the organisation's API key (Anthropic or OpenAI). Consumption is then billed to your provider account and the AI Copilot add-on drops from €99 to €49/month.",
       },
+      {
+        heading: 'AI balance',
+        text: 'When iComply has AI charging switched on, the assistant and the AI tools spend from your organisation’s prepaid balance. Administrators are warned at 80% and at 95%, and buy more under Settings, AI usage. Without a balance the AI stops until there is a new pack. With your own key there is no balance to spend.',
+      },
     ],
     tips: ['Type / to see the shortcuts.', 'Always check the answers before using them in an official document.'],
   },

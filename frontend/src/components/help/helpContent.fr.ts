@@ -484,6 +484,10 @@ const content: Record<string, HelpContent> = {
         heading: 'Votre propre clé d’IA',
         text: 'Dans Paramètres, Utilisation de l’IA, l’administrateur peut enregistrer la clé d’API de l’organisation (Anthropic ou OpenAI). La consommation est alors facturée sur le compte du fournisseur et le module AI Copilot passe de 99 € à 49 €/mois.',
       },
+      {
+        heading: 'Solde d’IA',
+        text: 'Lorsque iComply a activé la facturation de l’IA, l’assistant et les outils d’IA dépensent un solde prépayé de l’organisation. Les administrateurs sont avertis à 80 % et à 95 %, et en achètent dans Paramètres, Utilisation de l’IA. Sans solde, l’IA s’arrête jusqu’à un nouveau pack. Avec votre propre clé, il n’y a pas de solde à dépenser.',
+      },
     ],
     tips: ['Saisissez / pour voir les raccourcis.', 'Vérifiez toujours les réponses avant de les utiliser dans un document officiel.'],
   },

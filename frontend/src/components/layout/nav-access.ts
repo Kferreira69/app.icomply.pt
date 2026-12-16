@@ -95,7 +95,7 @@ export const PAGE_NEEDS: Record<string, NavNeed> = {
  */
 export const OPEN_PAGES = [
   '/dashboard', '/signatures', '/approvals', '/raci', '/intake', '/board-reports', '/compliance-monitor', '/academy',
-  '/backoffice/licensing', '/backoffice/feature-flags', '/backoffice/leads', '/backoffice/legal', '/backoffice/kyc-terms',
+  '/backoffice/licensing', '/backoffice/feature-flags', '/backoffice/leads', '/backoffice/legal', '/backoffice/kyc-terms', '/backoffice/ai-billing',
   '/admin/support',
 ];
 

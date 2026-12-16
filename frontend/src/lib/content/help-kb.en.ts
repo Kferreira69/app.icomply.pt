@@ -85,6 +85,10 @@ const text: HelpKbText = {
           body: 'An administrator opens the menu under their name → AI usage → "Organisation AI key", chooses Anthropic or OpenAI and pastes the API key. The key is validated with the provider, stored encrypted and never shown again; consumption is billed to your provider account and the AI Copilot add-on drops from €99 to €49/month. A Claude or ChatGPT subscription is not an API key. With your key, a summary of the compliance data is sent to the chosen provider.',
         },
         {
+          title: 'How the AI balance works and how to buy more',
+          body: 'Under Settings → AI usage you see how much of the prepaid balance has been spent. Administrators see the amount in euros, the packs on sale (excl. VAT) and how long each top-up is valid, and buy with "Buy pack": the balance is added once the payment is confirmed. They are warned in the application and by email at 80%, at 95% and when the balance runs out. Without a balance the assistant and the AI tools stop; the rest of the application carries on. An organisation with its own AI key spends no balance. The balance only appears once iComply has switched charging on.',
+        },
+        {
           title: 'How much identity verification costs',
           body: 'Manual mode is free. Automatic verification costs €15 per month, with €15 of usage included: within that pack, a person (KYC) counts €1.20, a company (KYB) €4.40 and sanctions/PEP screening €0.40. The pack covers, for example, 12 people, or 3 companies, or 37 screenings, or a mix. Outside the pack you pay €2.50 per person, €9.00 per company and €0.75 per screening; what you do not use does not carry over to the following month and the first month is charged in full. There is no set-up fee, the monthly cap is adjustable (€250 by default) and prices exclude VAT. The terms proposed to you and accepted by an administrator are the ones that apply. The pack can be agreed to fit your usage; a change to the monthly fee or to prices only takes effect from the following monthly fee (or the next annual fee), with the current terms remaining in force until then.',
         },

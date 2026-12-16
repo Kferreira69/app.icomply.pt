@@ -61,6 +61,8 @@ export const apiDocsEs: ApiDocsContent = {
         'GET /ai-assistant/key': 'Estado de la clave de IA (admin; nunca devuelve la clave)',
         'PUT /ai-assistant/key': 'Validar y guardar la clave: provider, apiKey, model (admin)',
         'DELETE /ai-assistant/key': 'Eliminar la clave de la organización (admin)',
+        'GET /ai-usage/balance': 'Saldo prepago de IA de la organización (los importes solo para administradores)',
+        'POST /licensing/stripe/ai-pack': 'Abrir el pago de un pack de IA: amount (admin)',
         'GET /health/releases': 'Versiones de la aplicación y lo que aportó cada una (público)',
       },
     },

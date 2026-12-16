@@ -123,7 +123,7 @@ const text: PagesText = {
     '/settings/audit-log': ['Audit log', 'activity action history who did what'],
     '/settings/legal': ['Legal notices', 'dpa data processing agreement sub-processors privacy notice objection gdpr'],
     '/settings/translations': ['Translations', 'languages customise texts'],
-    '/settings/ai-usage': ['AI usage', 'credits consumption ai tokens own api key anthropic openai chatgpt claude'],
+    '/settings/ai-usage': ['AI usage', 'credits consumption ai tokens balance pack buy own api key anthropic openai chatgpt claude'],
   },
 };
 

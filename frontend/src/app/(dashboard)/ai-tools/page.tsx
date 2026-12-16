@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { aiAssistantApi } from '@/lib/api';
+import { AiBalanceNotice, useRefreshAiBalance } from '@/components/ai/ai-balance';
 import { Brain, FileText, Search, ClipboardList, Loader2, Copy, CheckCircle, ChevronDown, Sparkles, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
@@ -89,16 +90,27 @@ export default function AiToolsPage() {
   const [gapResult, setGapResult]       = useState<string | null>(null);
   const [auditResult, setAuditResult]   = useState<string | null>(null);
 
+  const refreshBalance = useRefreshAiBalance();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // a request stopped by the prepaid balance says so; other failures keep the behaviour they had
+  const around = {
+    onMutate: () => setRefusal(null),
+    onError: (e: any) => { if (e?.response?.status === 402) setRefusal(e.response.data?.message ?? null); },
+    onSettled: refreshBalance,
+  };
   const policyMutation = useMutation({
     mutationFn: () => aiAssistantApi.generatePolicy(policyForm).then(r => r.data),
+    ...around,
     onSuccess: (d: any) => setPolicyResult(d.policy),
   });
   const gapMutation = useMutation({
     mutationFn: () => aiAssistantApi.gapAnalysis(gapForm).then(r => r.data),
+    ...around,
     onSuccess: (d: any) => setGapResult(d.analysis),
   });
   const auditMutation = useMutation({
     mutationFn: () => aiAssistantApi.auditPrep(auditForm).then(r => r.data),
+    ...around,
     onSuccess: (d: any) => setAuditResult(d.checklist),
   });
 
@@ -122,6 +134,8 @@ export default function AiToolsPage() {
 
   return (
     <div className="space-y-6">
+      <AiBalanceNotice />
+      {refusal && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">{refusal}</p>}
       {/* Header */}
       <div className="bg-gradient-to-br from-violet-700 to-blue-700 rounded-2xl p-6 text-white">
         <div className="flex items-center gap-3 mb-2">
