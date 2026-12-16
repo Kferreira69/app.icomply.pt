@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.79': {
+    title: "Vigencia de los complementos: avisos y reactivación",
+    items: [[
+      "Facturación muestra la fecha en la que expiró un complemento.",
+      "Para volver a activar un complemento cuya vigencia terminó, hay que elegir una fecha nueva o confirmar que queda sin plazo.",
+    ]],
+  },
   '2026.12.78': {
     title: "Vigencia de los complementos",
     items: [[
