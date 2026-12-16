@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.80': {
+    title: "Prepaid AI balance, in preparation",
+    items: [[
+      "We have prepared a prepaid AI balance: once it is switched on, administrators will be able to buy packs, follow usage and be warned before the balance runs out. It is not active yet and nothing changes in what you pay.",
+    ]],
+  },
   '2026.12.79': {
     title: "Add-on validity: notices and reactivation",
     items: [[
