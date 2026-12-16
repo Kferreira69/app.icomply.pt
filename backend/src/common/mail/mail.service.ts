@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Lang } from '../i18n/language';
+import { DSAR_CONFIRMATION } from './dsar-confirmation';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
@@ -405,21 +407,23 @@ export class MailService {
     `);
   }
 
-  async sendDsarConfirmation(email: string, subjectName: string, orgName: string, requestId: string): Promise<void> {
-    const name = escapeHtml(subjectName);
+  /** To whoever filled in the public form, in the language they read it in. */
+  async sendDsarConfirmation(email: string, subjectName: string | null, orgName: string, requestId: string, lang: Lang = 'pt'): Promise<void> {
+    const text = DSAR_CONFIRMATION[lang];
+    const name = subjectName ? escapeHtml(subjectName) : '';
     const org = escapeHtml(orgName);
-    await this.send(email, `Confirmação do seu pedido RGPD — ${orgName}`, `
+    await this.send(email, text.subject(orgName), `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h2 style="color: #1a56db;">Pedido RGPD registado</h2>
-        <p>Caro/a ${name},</p>
-        <p>Confirmamos a receção do seu pedido de exercício de direitos ao abrigo do RGPD submetido à <strong>${org}</strong>.</p>
+        <h2 style="color: #1a56db;">${text.title}</h2>
+        <p>${text.greeting(name)}</p>
+        <p>${text.received(org)}</p>
         <div style="background: #f8fafc; border-left: 4px solid #1a56db; padding: 12px 16px; margin: 20px 0; border-radius: 4px;">
-          <p style="margin: 0; font-size: 14px; color: #64748b;">Referência do pedido</p>
+          <p style="margin: 0; font-size: 14px; color: #64748b;">${text.reference}</p>
           <p style="margin: 4px 0 0; font-weight: bold; font-family: monospace;">${requestId.substring(0, 8).toUpperCase()}</p>
         </div>
-        <p>Nos termos do artigo 12.º do RGPD, a organização tem <strong>30 dias</strong> para responder ao seu pedido.</p>
+        <p>${text.deadline}</p>
         <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
-        <p style="color: #999; font-size: 12px;">Este email foi gerado automaticamente. iComply Governance Operating System.</p>
+        <p style="color: #999; font-size: 12px;">${text.automatic} iComply Governance Operating System.</p>
       </div>
     `);
   }

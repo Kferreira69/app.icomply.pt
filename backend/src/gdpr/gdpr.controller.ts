@@ -1,6 +1,7 @@
 import {
-  Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, HttpCode, HttpStatus,
+  Controller, Get, Post, Patch, Delete, Body, Headers, Param, Query, UseGuards, HttpCode, HttpStatus,
 } from '@nestjs/common';
+import { requestedLanguage } from '../common/i18n/language';
 import { Public } from '../common/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -244,7 +245,7 @@ export class GdprController {
   @Post('dsar/public/:orgSlug/submit')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Submit a DSAR request publicly (no auth)' })
-  submitPublicDsar(@Param('orgSlug') orgSlug: string, @Body() dto: any) {
-    return this.service.submitPublicDsar(orgSlug, dto);
+  submitPublicDsar(@Param('orgSlug') orgSlug: string, @Body() dto: any, @Headers('accept-language') acceptLanguage?: string) {
+    return this.service.submitPublicDsar(orgSlug, dto, requestedLanguage(acceptLanguage) ?? 'pt');
   }
 }
