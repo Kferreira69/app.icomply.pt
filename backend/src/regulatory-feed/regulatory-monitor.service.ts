@@ -2,6 +2,7 @@
 // Collection runs only while some organisation has the add-on. It sends nothing about any customer: it reads
 // public feeds at fixed addresses.
 
+import { inForceWhere } from '../licensing/addon-validity';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -133,7 +134,7 @@ export class RegulatoryMonitorService {
   }
 
   private async anyoneSubscribed() {
-    return (await this.db.licenseAddon.count({ where: { addonKey: REGULATORY_ADDON_KEY, enabled: true } })) > 0;
+    return (await this.db.licenseAddon.count({ where: { addonKey: REGULATORY_ADDON_KEY, ...inForceWhere() } })) > 0;
   }
 
   // three times a day: the Diário da República feed only holds the current day

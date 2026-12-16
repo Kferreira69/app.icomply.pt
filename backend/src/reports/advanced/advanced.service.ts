@@ -1,4 +1,5 @@
 // The Advanced Reporting add-on: saved reports, the daily record of the indicators and the comparison between periods.
+import { inForceWhere } from '../../licensing/addon-validity';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -332,7 +333,7 @@ export class AdvancedReportingService {
   @Cron('30 2 * * *')
   async recordDay() {
     const addons = await this.prisma.licenseAddon.findMany({
-      where: { addonKey: REPORTING_ADDON_KEY, enabled: true },
+      where: { addonKey: REPORTING_ADDON_KEY, ...inForceWhere() },
       select: { license: { select: { organizationId: true } } },
     });
     for (const a of addons) {

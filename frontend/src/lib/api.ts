@@ -704,7 +704,7 @@ export const licensingApi = {
   upsert:          (orgId: string, data: any)       => api.put(`/licensing/clients/${orgId}`, data),
   createInvoice:   (orgId: string, data: any)       => api.post(`/licensing/clients/${orgId}/invoices`, data),
   markPaid:        (invoiceId: string, data?: any)  => api.put(`/licensing/invoices/${invoiceId}/paid`, data || {}),
-  toggleAddon:     (orgId: string, addonKey: string, enabled: boolean, prices: { price?: number; annualPrice?: number | null } = {}) =>
+  toggleAddon:     (orgId: string, addonKey: string, enabled: boolean, prices: { price?: number; annualPrice?: number | null; expiresAt?: string | null } = {}) =>
     api.patch(`/licensing/clients/${orgId}/addons/${addonKey}`, { enabled, ...prices }),
   billingData:     (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-data`),
   billingPreview:  (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-preview`),

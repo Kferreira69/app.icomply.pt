@@ -15,6 +15,7 @@ import {
   invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle,
 } from './billing-lines';
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
+import { addonEndDate, addonExpired, addonInForce } from './addon-validity';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
 import { EntitlementsService } from './entitlements.service';
@@ -871,17 +872,30 @@ export class LicensingService {
     const addon = await (this.prisma as any).licenseAddon.findUnique({
       where: { licenseId_addonKey: { licenseId: license.id, addonKey } },
     });
-    return !!addon?.enabled;
+    return addonInForce(addon);
   }
 
   async toggleAddon(
     organizationId: string, addonKey: string, enabled: boolean, actorId?: string,
-    negotiated: { price?: number; annualPrice?: number | null } = {},
+    negotiated: { price?: number; annualPrice?: number | null; expiresAt?: string | null } = {},
   ) {
     const license = await this.prisma.license.findUnique({ where: { organizationId } });
     if (!license) throw new NotFoundException('License not found');
     for (const v of [negotiated.price, negotiated.annualPrice]) {
       if (v !== undefined && v !== null && !(Number.isFinite(Number(v)) && Number(v) >= 0)) throw new BadRequestException('Preço inválido');
+    }
+    let validity: { expiresAt?: Date | null } = {};
+    if (negotiated.expiresAt !== undefined) {
+      validity = { expiresAt: addonEndDate(negotiated.expiresAt) };
+    } else if (enabled) {
+      // switching on again after the end date has passed starts without one; saving a price does not revive it
+      const stored = await (this.prisma as any).licenseAddon.findUnique({ where: { licenseId_addonKey: { licenseId: license.id, addonKey } } });
+      if (stored && addonExpired(stored)) {
+        if (!stored.enabled) validity = { expiresAt: null };
+        else if (negotiated.price === undefined && negotiated.annualPrice === undefined) {
+          throw new BadRequestException('Este add-on expirou. Indique uma nova data de validade ou remova a data.');
+        }
+      }
     }
 
     const dbEntry = await (this.prisma as any).addonCatalogueItem.findUnique({ where: { key: addonKey } });
@@ -896,15 +910,15 @@ export class LicensingService {
     };
     const result = await (this.prisma as any).licenseAddon.upsert({
       where: { licenseId_addonKey: { licenseId: license.id, addonKey } },
-      create: { licenseId: license.id, addonKey, enabled, price, ...prices },
-      update: { enabled, ...prices },
+      create: { licenseId: license.id, addonKey, enabled, price, ...prices, ...validity },
+      update: { enabled, ...prices, ...validity },
     });
 
     await (this.prisma as any).subscriptionEvent.create({
       data: {
         licenseId: license.id,
         type: Object.keys(prices).length ? 'ADDON_PRICE' : enabled ? 'ADDON_ADDED' : 'ADDON_REMOVED',
-        metadata: { addonKey, ...prices },
+        metadata: { addonKey, ...prices, ...('expiresAt' in validity && { expiresAt: validity.expiresAt?.toISOString() ?? null }) },
         createdById: actorId,
       },
     });

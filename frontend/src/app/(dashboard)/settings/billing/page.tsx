@@ -130,6 +130,7 @@ export default function BillingPage() {
   // as anuladas (testes, enganos) não interessam ao cliente
   const invoices        = (license.invoices || []).filter((i: any) => i.status !== 'CANCELLED');
   const activeAddons    = (addons as any[]).filter(a => a.enabled);
+  const expiredAddons   = (addons as any[]).filter(a => a.expired);
   const lines           = (preview?.lines ?? []) as { reference: string; name: string; qty: number; unitPrice: number }[];
   const subtotal        = Number(preview?.subtotal ?? 0);
   const money           = (n: number) => new Intl.NumberFormat(numberLocale, { style: 'currency', currency: 'EUR' }).format(Number(n));
@@ -289,7 +290,7 @@ export default function BillingPage() {
       </div>
 
       {/* ── Add-ons ───────────────────────────────────────────── */}
-      {activeAddons.length > 0 && (
+      {activeAddons.length + expiredAddons.length > 0 && (
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
           <h2 className="text-base font-semibold text-gray-900 mb-4">{t('activeAddons')}</h2>
           <div className="space-y-2">
@@ -303,6 +304,13 @@ export default function BillingPage() {
                 </div>
               );
             })}
+            {expiredAddons.map((addon: any) => (
+              <div key={addon.addonKey} className="flex items-center gap-3 px-3 py-2.5 bg-amber-50 rounded-lg border border-amber-100">
+                <Package className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <span className="text-sm text-gray-700 flex-1">{catalogue?.addons?.find((a: any) => a.key === addon.addonKey)?.label || addon.addonKey}</span>
+                <span className="text-xs text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">{t('addonExpiredOn', { date: formatDate(addon.expiresAt) })}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}

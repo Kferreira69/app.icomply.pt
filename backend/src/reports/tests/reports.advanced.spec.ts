@@ -212,7 +212,7 @@ describe('Advanced reporting – building', () => {
   it('records the day of every organisation with the add-on', async () => {
     const { advanced, prisma } = setup();
     await advanced.recordDay();
-    expect(prisma.licenseAddon.findMany.mock.calls[0][0].where).toEqual({ addonKey: 'advanced_reporting', enabled: true });
+    expect(prisma.licenseAddon.findMany.mock.calls[0][0].where).toEqual({ addonKey: 'advanced_reporting', enabled: true, OR: [{ expiresAt: null }, { expiresAt: { gt: expect.any(Date) } }] });
     expect(prisma.metricSnapshot.upsert).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,3 +1,4 @@
+import { inForceWhere } from './addon-validity';
 import { ForbiddenException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -134,7 +135,7 @@ export class EntitlementsService implements OnModuleInit, OnModuleDestroy {
         license: {
           select: {
             modules: { where: { enabled: true }, select: { module: true } },
-            addons: { where: { enabled: true }, select: { addonKey: true } },
+            addons: { where: inForceWhere(), select: { addonKey: true, expiresAt: true } },
             featureFlags: { where: { enabled: true }, select: { key: true, expiresAt: true } },
           },
         },
@@ -153,7 +154,9 @@ export class EntitlementsService implements OnModuleInit, OnModuleDestroy {
     };
     if (received) (value.grants as Set<string>).add('whistleblow_reports');
     if (request) (value.grants as Set<string>).add('dsar_requests');
-    this.facts.set(organizationId, { value, until: now + FACTS_MS });
+    // a remembered answer does not outlive the next add-on end date
+    const ends = (org?.license?.addons ?? []).filter((a: any) => a.expiresAt).map((a: any) => new Date(a.expiresAt).getTime());
+    this.facts.set(organizationId, { value, until: Math.min(now + FACTS_MS, ...ends) });
     return value;
   }
 

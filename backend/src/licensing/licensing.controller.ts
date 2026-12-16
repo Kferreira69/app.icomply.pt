@@ -234,11 +234,11 @@ export class LicensingController {
   async toggleAddon(
     @Param('orgId') orgId: string,
     @Param('addonKey') addonKey: string,
-    @Body() body: { enabled: boolean; price?: number; annualPrice?: number | null },
+    @Body() body: { enabled: boolean; price?: number; annualPrice?: number | null; expiresAt?: string | null },
     @Request() req: any,
   ) {
     await this.svc.assertSuperAdmin(req.user.userId);
-    return this.svc.toggleAddon(orgId, addonKey, body.enabled, req.user.userId, { price: body.price, annualPrice: body.annualPrice });
+    return this.svc.toggleAddon(orgId, addonKey, body.enabled, req.user.userId, { price: body.price, annualPrice: body.annualPrice, expiresAt: body.expiresAt });
   }
 
   @Patch('clients/:orgId/feature-flags/:key')

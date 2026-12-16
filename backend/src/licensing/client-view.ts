@@ -1,3 +1,4 @@
+import { addonExpired, addonInForce } from './addon-validity';
 /**
  * What the customer's own people get of their licence. The backoffice reads the whole record; here:
  * billing (prices, invoices, history) is for whoever manages the organisation, everybody else only gets
@@ -24,8 +25,12 @@ export function eventsForCustomer(events: any[]) {
 }
 
 export function addonsForCustomer(addons: any[], role: string | undefined) {
-  if (seesBilling(role)) return addons;
-  return addons.map(({ addonKey, enabled, expiresAt }) => ({ addonKey, enabled, expiresAt }));
+  // to the customer's screens, whoever is looking, an add-on past its end date is not switched on
+  const state = (a: { enabled?: boolean | null; expiresAt?: Date | string | null }) => ({
+    enabled: addonInForce(a), ...(a.enabled && addonExpired(a) && { expired: true }),
+  });
+  if (seesBilling(role)) return addons.map((a) => ({ ...a, ...state(a) }));
+  return addons.map(({ addonKey, enabled, expiresAt }) => ({ addonKey, expiresAt, ...state({ enabled, expiresAt }) }));
 }
 
 export function licenceForCustomer(licence: any, role: string | undefined) {
@@ -40,6 +45,7 @@ export function licenceForCustomer(licence: any, role: string | undefined) {
   }
   const own = { ...licence };
   for (const key of PLATFORM_ONLY) delete own[key];
+  if (own.addons) own.addons = addonsForCustomer(own.addons, role);
   if (own.events) own.events = eventsForCustomer(own.events);
   return own;
 }

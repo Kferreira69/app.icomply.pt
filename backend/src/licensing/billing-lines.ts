@@ -9,6 +9,7 @@
  * Cada linha corresponde a um artigo do Moloni, pela referência.
  */
 
+import { addonInForce } from './addon-validity';
 import { planInEffect } from '../identity-verification/kyc-billing';
 
 export type Cycle = 'MONTHLY' | 'ANNUAL';
@@ -94,7 +95,7 @@ export function buildInvoiceLines(licence: BillableLicence, list: PriceList, now
   }
 
   for (const a of licence.addons ?? []) {
-    if (!a.enabled || (a.expiresAt && new Date(a.expiresAt) <= now)) continue;
+    if (!addonInForce(a, now)) continue;
     const item = list.addons.find(x => x.key === a.addonKey);
     if (!item) continue; // add-on que já não se vende (o registo no cliente mantém-se, mas não se fatura)
     // verificação de identidade: a mensalidade é a do pack acordado e em vigor (15, 30, 45 € ou à medida)
