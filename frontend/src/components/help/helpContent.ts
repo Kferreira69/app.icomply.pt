@@ -378,6 +378,19 @@ export const helpContent: Record<string, HelpContent> = {
       'Se já tem uma DPIA, ligue-a e indique as secções para que remete.',
     ],
   },
+  'ai-labelling': {
+    title: 'Rotulagem de conteúdos de IA',
+    description: 'O registo do artigo 50.º do Regulamento de IA: o que cada conteúdo precisa, o aviso, a aprovação e as verificações.',
+    sections: [
+      { heading: 'Registar', text: 'Crie o conteúdo, responda às perguntas e guarde. O resultado diz o que o artigo 50.º pede.' },
+      { heading: 'Aprovar e publicar', text: 'O passo de aprovação mostra o que falta. Depois registe onde e quando publicou.' },
+      { heading: 'Verificar', text: 'Registe verificações e falhas; uma falha fica em aberto até ser corrigida.' },
+    ],
+    tips: [
+      'Preencha primeiro a política: os textos aprovados ficam prontos a usar.',
+      'Rever a ortografia não é revisão humana: é preciso verificar os factos.',
+    ],
+  },
   'regulatory-feed': {
     title: 'Atualizações regulatórias',
     description: 'Publicações das fontes oficiais, filtradas pelos temas da organização.',

@@ -456,6 +456,35 @@ const text: HelpKbText = {
         },
       ],
     },
+    'rotulagem-ia': {
+      label: 'AI labelling',
+      articles: [
+        {
+          title: 'What Article 50 asks, and of whom',
+          body: 'Since 2 August 2026, whoever provides a system that generates content marks it in a machine-readable format; whoever uses AI under their authority discloses deep fakes in images, audio or video, and texts published to inform the public on matters of public interest. People talking to an assistant must know it is AI, and people exposed to emotion recognition or biometric categorisation are informed. Earlier images, audio and video are not labelled retroactively; a text published from that date counts, even if written before.',
+        },
+        {
+          title: 'How to record and decide on content (AI Labelling add-on)',
+          body: 'In AI Governance → "AI labelling", click "New content", write the title and choose the format. In the "Questions" step say what AI did and your organisation’s role; further questions appear according to your answers and the result updates as you go. In "Treatment" confirm whether you label, write the notice (or use the policy wording), say where it appears and, if you provide the system, the technical marking. Click "Save". The application suggests; the organisation decides.',
+        },
+        {
+          title: 'Approve, publish, check and correct',
+          body: 'The "Approval and publication" step shows what is missing. Approving keeps a copy of the version with the approver’s name and date, available as a PDF. Then record where and when you published. In "Checks" record sample checks and reported failures, with what was found, the impact, the cause and the correction; a failure stays open until it is closed with its correction. The person responsible is alerted 7 days before the next check and again if it passes. To change approved content, open a new version: the creation date, human review and the confirmations have to be filled in again, and the published version is still checked until you publish the new one or withdraw it. If someone else changes the record while you have it open, you are asked to review it before saving or approving.',
+        },
+        {
+          title: 'Labelling policy, label kit and images',
+          body: 'In the "Policy" tab say who holds editorial responsibility, how decisions are made and approved, how often checks happen and the approved wording in four languages; download it as a PDF. In "Guide and label kit" copy captions, notes, web page code and spoken notice scripts; put the official EU icon (or “AI” with words in your language) in a corner of an image (the file does not leave your computer) and check whether a file already carries traces of marking. The application does not detect whether content was made by AI and does not embed watermarks.',
+        },
+        {
+          title: 'Team training: a 30-minute session',
+          body: 'For those who create, review or publish content. 1) 5 min: the four duties of Article 50 and the date of 2 August 2026. 2) 10 min: three real cases from your organisation classified together (a generated image, a public interest text, content that needs no label). 3) 5 min: what counts as human review — checking facts and being able to change or reject; fixing spelling does not count. 4) 5 min: where to put the notice on images, video, audio and text, and accessibility. 5) 5 min: whom to tell about a failure. Check questions: can an invented person who looks real be a deep fake? (yes); does a text reviewed only for spelling escape the notice? (no); can the notice be only in the metadata? (no). Record attendance and date in the policy, under "Awareness and training". The full course, with a test, is in the Training Centre.',
+        },
+        {
+          title: 'Practical examples',
+          body: 'Generated image of a person or place that looks real: label it. Obviously unreal illustration: not a deep fake. Photo of the real product on an AI-made background, without misleading about the product: not a deep fake. Public interest news or statement written by AI without review: state that it was AI-generated; with substantive review and editorial responsibility: exempt. Product description without health, safety or sustainability claims: no duty to label. AI translation of a public interest text: needs human review or a notice. Intimate content without consent: prohibited, labelled or not.',
+        },
+      ],
+    },
     'monitorizacao-regulatoria': {
       label: 'Regulatory updates',
       articles: [

@@ -104,6 +104,7 @@ const ENTITY_ROUTE: Record<string, string> = {
   // reminders about a group of items name no single one: they open the list
   Vulnerability: '/vulnerabilities',
   RegulatoryFeed: '/regulatory-feed',
+  AiContentItem: '/ai-labelling',
 };
 
 // ── Filter tabs ────────────────────────────────────────────────

@@ -363,6 +363,19 @@ const content: Record<string, HelpContent> = {
       'If you already have a DPIA, link it and state the sections it refers to.',
     ],
   },
+  'ai-labelling': {
+    title: 'Labelling of AI content',
+    description: 'The register for Article 50 of the AI Act: what each item needs, the notice, approval and checks.',
+    sections: [
+      { heading: 'Record', text: 'Create the content, answer the questions and save. The result says what Article 50 asks.' },
+      { heading: 'Approve and publish', text: 'The approval step shows what is missing. Then record where and when you published.' },
+      { heading: 'Check', text: 'Record checks and failures; a failure stays open until corrected.' },
+    ],
+    tips: [
+      'Fill in the policy first: the approved wording is then ready to use.',
+      'Spell-checking is not human review: the facts have to be checked.',
+    ],
+  },
   'regulatory-feed': {
     title: 'Regulatory updates',
     description: 'Publications from official sources, filtered by your organisation’s topics.',

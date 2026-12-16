@@ -43,6 +43,7 @@ iComply is a European SaaS Compliance Operating System that helps organizations 
 | API keys (scopes, expiry, rate limit, usage log), integration API (`/integration`) and signed webhooks with retries — add-on `api_access` | ✅ |
 | Vulnerability register (CVSS, deadlines per severity, daily alerts, scanner CSV import, treatment history, PDF report) — add-on `vulnerability_tracking` | ✅ |
 | Fundamental rights impact assessment (AI Act art. 27: guided questionnaire, kept approved versions, authority notification record, review alerts, PDF) — add-on `fria_engine` | ✅ |
+| Labelling of AI content (AI Act art. 50: guided classification, labelling policy, versioned approval, publication, checks and failures, Excel matrix, PDF, label tools) — add-on `ai_labelling` | ✅ |
 | Regulatory monitoring (official sources read daily, topic filter, per-organisation read state, email alerts, publication to change or task) — add-on `regulatory_monitoring` | ✅ |
 | Calendar versioning and release notes (`frontend/src/lib/releases.ts`, `backend/src/version.ts`) | ✅ |
 

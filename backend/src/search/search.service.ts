@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { DOC_STANDARDS, standardLabel } from '../quality-documents/document-standards';
 import { findStandard } from '../standards/standards.registry';
+import { contentRef } from '../ai-labelling/ai-labelling.rules';
 import {
   ParsedQuery, SearchField, TIER_ORDER, Tier, makeSnippet, matchFields, parseQuery,
 } from './search-text';
@@ -470,6 +471,21 @@ export class SearchService {
         title: r => r.name,
         subtitle: r => r.vendor ?? undefined,
         href: r => link('/ai-governance', r.name),
+      },
+      {
+        type: 'ai-content', label: 'Conteúdo de IA', module: 'aiGovernance',
+        find: org => p.aiContentItem.findMany({
+          where: { organizationId: org }, orderBy, take: CAP,
+          select: { id: true, number: true, title: true, channel: true, businessUnit: true, supplier: true },
+        }),
+        fields: r => [
+          { key: 'title', text: r.title, weight: W.TITLE, fuzzy: true },
+          { key: 'code', text: contentRef(r.number), weight: W.CODE },
+          { key: 'sub', text: `${r.channel ?? ''} ${r.businessUnit ?? ''} ${r.supplier ?? ''}`, weight: W.SUB },
+        ],
+        title: r => `${contentRef(r.number)} — ${r.title}`,
+        subtitle: r => r.channel ?? undefined,
+        href: r => link('/ai-labelling', r.title),
       },
       {
         type: 'hr-training', label: 'Formação (RH)', module: 'hrCompliance',

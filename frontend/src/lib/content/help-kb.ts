@@ -511,6 +511,38 @@ export const KB_CATEGORIES = [
     ],
   },
   {
+    id: 'rotulagem-ia',
+    label: 'Rotulagem de IA',
+    icon: Database,
+    color: 'bg-violet-100 text-violet-700',
+    articles: [
+      {
+        title: 'O que o artigo 50.º pede, e a quem',
+        body: 'Desde 2 de agosto de 2026, quem disponibiliza um sistema que gera conteúdos marca-os em formato legível por máquina; quem usa a IA sob a sua autoridade divulga as falsificações profundas em imagem, áudio ou vídeo, e os textos publicados para informar o público sobre matérias de interesse público. Quem fala com um assistente tem de saber que é uma IA, e quem está sujeito a reconhecimento de emoções ou categorização biométrica é informado. Não há rotulagem retroativa de imagens, áudio e vídeo anteriores; um texto publicado a partir daquela data conta, mesmo que tenha sido escrito antes.',
+      },
+      {
+        title: 'Como registar e decidir um conteúdo (add-on AI Labelling)',
+        body: 'Em Governação de IA → "Rotulagem de IA", clica "Novo conteúdo", escreve o título e escolhe o formato. No passo "Perguntas" indica o que a IA fez e o papel da organização; as perguntas seguintes aparecem conforme as respostas e o resultado é atualizado na hora. No passo "Tratamento" confirma se rotulas, escreve o aviso (ou usa o texto da política), indica onde aparece e, se fores o prestador do sistema, a marcação técnica. Carrega em "Guardar". A aplicação sugere; a decisão é da organização.',
+      },
+      {
+        title: 'Aprovar, publicar, verificar e corrigir',
+        body: 'No passo "Aprovação e publicação" vês o que falta. Ao aprovar fica guardada uma cópia da versão com o nome de quem aprovou e a data, disponível em PDF. Depois regista onde e quando publicaste. No passo "Verificações" regista as verificações por amostragem e as falhas comunicadas, com o que se encontrou, o impacto, a causa e a correção; uma falha fica em aberto até ser encerrada com a correção. Quem responde pelo conteúdo é avisado 7 dias antes da verificação seguinte e se ela passar. Para alterar um conteúdo aprovado, abre uma nova versão: a data de criação, a revisão humana e as confirmações têm de ser preenchidas de novo, e a versão publicada continua a ser verificada até publicares a nova ou a retirares. Se outra pessoa alterar o registo enquanto o tens aberto, a aplicação pede-te que o revejas antes de guardar ou aprovar.',
+      },
+      {
+        title: 'Política de rotulagem, kit de rótulos e imagem',
+        body: 'No separador "Política" indica quem tem a responsabilidade editorial, como se decide e aprova, a periodicidade das verificações e os textos aprovados em quatro línguas; descarrega-a em PDF. No separador "Guia e kit de rótulos" copias legendas, notas, código para a página web e guiões de aviso falado; aplicas o ícone oficial da UE (ou «AI» com palavras no teu idioma) num canto de uma imagem (o ficheiro não sai do computador) e vês se um ficheiro já traz indícios de marcação. A aplicação não deteta se um conteúdo foi feito por IA nem insere marcas de água.',
+      },
+      {
+        title: 'Formação da equipa: sessão de 30 minutos',
+        body: 'Para quem cria, revê ou publica conteúdos. 1) 5 min: os quatro deveres do artigo 50.º e a data de 2 de agosto de 2026. 2) 10 min: três casos reais da organização classificados em conjunto (uma imagem gerada, um texto de interesse público, um conteúdo que não precisa de rótulo). 3) 5 min: o que conta como revisão humana — verificar factos e poder alterar ou recusar; corrigir a ortografia não conta. 4) 5 min: onde colocar o aviso em imagem, vídeo, áudio e texto, e a acessibilidade. 5) 5 min: a quem comunicar uma falha. Perguntas de verificação: uma pessoa inventada com aspeto real pode ser uma falsificação profunda? (sim); um texto revisto só quanto à ortografia dispensa o aviso? (não); o aviso pode estar apenas nos metadados? (não). Regista a presença e a data na política, em "Sensibilização e formação". O curso completo, com teste, está no Centro de Formação.',
+      },
+      {
+        title: 'Exemplos práticos',
+        body: 'Imagem gerada de uma pessoa ou de um local com aspeto real: rotular. Ilustração claramente irreal: não é falsificação profunda. Fotografia do produto verdadeiro num fundo criado por IA, sem enganar sobre o produto: não é falsificação profunda. Notícia ou comunicado de interesse público escrito por IA sem revisão: indicar que foi gerado por IA; com revisão substantiva e responsabilidade editorial: dispensado. Descrição de produto sem alegações de saúde, segurança ou sustentabilidade: sem dever de rotulagem. Tradução por IA de um texto de interesse público: precisa de revisão humana ou de aviso. Conteúdo íntimo sem consentimento: proibido, com ou sem rótulo.',
+      },
+    ],
+  },
+  {
     id: 'monitorizacao-regulatoria',
     label: 'Atualizações regulatórias',
     icon: Database,

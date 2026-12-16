@@ -452,6 +452,35 @@ const text: HelpKbText = {
         },
       ],
     },
+    'rotulagem-ia': {
+      label: 'Étiquetage de l’IA',
+      articles: [
+        {
+          title: 'Ce que demande l’article 50, et à qui',
+          body: 'Depuis le 2 août 2026, le fournisseur d’un système qui génère des contenus les marque dans un format lisible par machine ; celui qui utilise l’IA sous sa propre autorité signale les hypertrucages (image, son ou vidéo) et les textes publiés pour informer le public sur des questions d’intérêt public. La personne qui parle à un assistant doit savoir qu’il s’agit d’une IA, et les personnes soumises à la reconnaissance des émotions ou à la catégorisation biométrique sont informées. Les images, sons et vidéos antérieurs ne sont pas étiquetés rétroactivement ; un texte publié à partir de cette date compte, même rédigé avant.',
+        },
+        {
+          title: 'Enregistrer un contenu et décider (module AI Labelling)',
+          body: 'Dans Gouvernance de l’IA → « Étiquetage de l’IA », cliquez sur « Nouveau contenu », saisissez le titre et choisissez le format. À l’étape « Questions », indiquez ce qu’a fait l’IA et le rôle de l’organisation ; les questions suivantes apparaissent selon vos réponses et le résultat se met à jour aussitôt. À l’étape « Traitement », confirmez l’étiquetage, rédigez la mention (ou reprenez le texte de la politique), indiquez son emplacement et, si vous fournissez le système, le marquage technique. Cliquez sur « Enregistrer ». L’application propose ; l’organisation décide.',
+        },
+        {
+          title: 'Approuver, publier, vérifier et corriger',
+          body: 'L’étape « Approbation et publication » montre ce qui manque. L’approbation conserve une copie de la version avec le nom de l’approbateur et la date, disponible en PDF. Indiquez ensuite où et quand vous avez publié. Dans « Vérifications », consignez les contrôles par échantillon et les défaillances signalées, avec le constat, l’impact, la cause et la correction ; une défaillance reste ouverte jusqu’à sa clôture avec la correction. La personne responsable est avertie 7 jours avant la vérification suivante, puis si la date est dépassée. Pour modifier un contenu approuvé, ouvrez une nouvelle version : la date de création, la révision humaine et les confirmations sont à remplir de nouveau, et la version publiée reste vérifiée jusqu’à la publication de la nouvelle ou son retrait. Si quelqu’un d’autre modifie la fiche pendant que vous l’avez ouverte, l’application vous demande de la vérifier avant d’enregistrer ou d’approuver.',
+        },
+        {
+          title: 'Politique d’étiquetage, kit d’étiquettes et images',
+          body: 'Dans l’onglet « Politique », indiquez qui assume la responsabilité éditoriale, comment on décide et approuve, la fréquence des vérifications et les textes approuvés en quatre langues ; téléchargez-la en PDF. Dans « Guide et kit d’étiquettes », copiez légendes, notes, code pour la page web et scripts d’avertissement parlé ; apposez l’icône officielle de l’UE (ou « AI » avec des mots dans votre langue) dans un coin d’une image (le fichier ne quitte pas votre ordinateur) et vérifiez si un fichier porte déjà des traces de marquage. L’application ne détecte pas si un contenu a été créé par IA et n’insère pas de filigranes.',
+        },
+        {
+          title: 'Formation de l’équipe : une séance de 30 minutes',
+          body: 'Pour celles et ceux qui créent, relisent ou publient des contenus. 1) 5 min : les quatre obligations de l’article 50 et la date du 2 août 2026. 2) 10 min : trois cas réels de l’organisation classés ensemble (une image générée, un texte d’intérêt public, un contenu sans étiquette nécessaire). 3) 5 min : ce qu’est une révision humaine — vérifier les faits et pouvoir modifier ou refuser ; corriger l’orthographe ne suffit pas. 4) 5 min : où placer la mention (image, vidéo, audio, texte) et l’accessibilité. 5) 5 min : à qui signaler une défaillance. Questions de contrôle : une personne inventée d’apparence réelle peut-elle être un hypertrucage ? (oui) ; un texte relu seulement pour l’orthographe est-il dispensé ? (non) ; la mention peut-elle figurer uniquement dans les métadonnées ? (non). Notez la présence et la date dans la politique, sous « Sensibilisation et formation ». Le cours complet, avec un test, se trouve dans le Centre de formation.',
+        },
+        {
+          title: 'Exemples pratiques',
+          body: 'Image générée d’une personne ou d’un lieu d’apparence réelle : étiqueter. Illustration manifestement irréelle : pas un hypertrucage. Photo du vrai produit sur un décor créé par IA, sans tromper sur le produit : pas un hypertrucage. Actualité ou communiqué d’intérêt public rédigé par IA sans révision : indiquer qu’il a été généré par IA ; avec révision substantielle et responsabilité éditoriale : dispensé. Description de produit sans allégations de santé, de sécurité ou de durabilité : aucune obligation. Traduction par IA d’un texte d’intérêt public : révision humaine ou mention nécessaire. Contenu intime sans consentement : interdit, étiqueté ou non.',
+        },
+      ],
+    },
     'monitorizacao-regulatoria': {
       label: 'Actualités réglementaires',
       articles: [

@@ -1419,6 +1419,29 @@ export const friaApi = {
   report:   (id: string, version: number) => api.get(`/fria/${id}/report.pdf`, { params: { version }, responseType: 'blob' }),
 };
 
+export const aiLabellingApi = {
+  features: () => api.get('/ai-labelling/features'),
+  options:  () => api.get('/ai-labelling/options'),
+  systems:  () => api.get('/ai-labelling/systems'),
+  list:     () => api.get('/ai-labelling'),
+  get:      (id: string) => api.get(`/ai-labelling/${id}`),
+  create:   (data: { title: string; formats: string[] }) => api.post('/ai-labelling', data),
+  update:   (id: string, data: Record<string, unknown>) => api.patch(`/ai-labelling/${id}`, data),
+  remove:   (id: string) => api.delete(`/ai-labelling/${id}`),
+  assess:   (data: Record<string, unknown>) => api.post('/ai-labelling/assess', data),
+  approve:  (id: string, revision?: number) => api.post(`/ai-labelling/${id}/approve`, { revision }),
+  publish:  (id: string, data: { publishedAt: string; publishedUrl: string }) => api.post(`/ai-labelling/${id}/publish`, data),
+  withdraw: (id: string) => api.post(`/ai-labelling/${id}/withdraw`, {}),
+  revise:   (id: string) => api.post(`/ai-labelling/${id}/revise`, {}),
+  addCheck:    (id: string, data: Record<string, string>) => api.post(`/ai-labelling/${id}/checks`, data),
+  updateCheck: (id: string, checkId: string, data: Record<string, unknown>) => api.patch(`/ai-labelling/${id}/checks/${checkId}`, data),
+  report:   (id: string, version: number) => api.get(`/ai-labelling/${id}/report.pdf`, { params: { version }, responseType: 'blob' }),
+  policy:     () => api.get('/ai-labelling/policy'),
+  savePolicy: (data: object) => api.put('/ai-labelling/policy', data),
+  policyReport: () => api.get('/ai-labelling/policy.pdf', { responseType: 'blob' }),
+  export:     () => api.get('/ai-labelling/export.xlsx', { responseType: 'blob' }),
+};
+
 export const vulnerabilitiesApi = {
   features: () => api.get('/vulnerabilities/features'),
   summary:  () => api.get('/vulnerabilities/summary'),

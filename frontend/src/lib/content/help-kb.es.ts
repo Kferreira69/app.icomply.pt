@@ -452,6 +452,35 @@ const text: HelpKbText = {
         },
       ],
     },
+    'rotulagem-ia': {
+      label: 'Etiquetado de IA',
+      articles: [
+        {
+          title: 'Qué exige el artículo 50, y a quién',
+          body: 'Desde el 2 de agosto de 2026, quien ofrece un sistema que genera contenidos los marca en formato legible por máquina; quien usa la IA bajo su autoridad revela las ultrasuplantaciones en imagen, audio o vídeo, y los textos publicados para informar al público sobre asuntos de interés público. Quien habla con un asistente debe saber que es una IA, y quien está sujeto a reconocimiento de emociones o categorización biométrica es informado. No hay etiquetado retroactivo de imágenes, audio y vídeo anteriores; un texto publicado a partir de esa fecha cuenta, aunque se escribiera antes.',
+        },
+        {
+          title: 'Cómo registrar y decidir un contenido (add-on AI Labelling)',
+          body: 'En Gobernanza de IA → "Etiquetado de IA", pulsa "Nuevo contenido", escribe el título y elige el formato. En el paso "Preguntas" indica qué hizo la IA y el papel de la organización; las preguntas siguientes aparecen según las respuestas y el resultado se actualiza al momento. En "Tratamiento" confirma si etiquetas, redacta el aviso (o usa el texto de la política), indica dónde aparece y, si eres el proveedor del sistema, el marcado técnico. Pulsa "Guardar". La aplicación sugiere; la decisión es de la organización.',
+        },
+        {
+          title: 'Aprobar, publicar, verificar y corregir',
+          body: 'En el paso "Aprobación y publicación" ves lo que falta. Al aprobar se guarda una copia de la versión con el nombre de quien aprobó y la fecha, disponible en PDF. Después registra dónde y cuándo publicaste. En "Verificaciones" registra las verificaciones por muestreo y los fallos comunicados, con lo encontrado, el impacto, la causa y la corrección; un fallo queda abierto hasta que se cierra con su corrección. La persona responsable recibe un aviso 7 días antes de la siguiente verificación y otro si se pasa la fecha. Para cambiar un contenido aprobado, abre una nueva versión: la fecha de creación, la revisión humana y las confirmaciones deben rellenarse de nuevo, y la versión publicada se sigue verificando hasta que publiques la nueva o la retires. Si otra persona cambia el registro mientras lo tienes abierto, la aplicación te pide que lo revises antes de guardar o aprobar.',
+        },
+        {
+          title: 'Política de etiquetado, kit de etiquetas e imágenes',
+          body: 'En la pestaña "Política" indica quién tiene la responsabilidad editorial, cómo se decide y aprueba, la periodicidad de las verificaciones y los textos aprobados en cuatro idiomas; descárgala en PDF. En "Guía y kit de etiquetas" copias pies, notas, código para la página web y guiones de aviso hablado; pones el icono oficial de la UE (o «AI» con palabras en tu idioma) en una esquina de una imagen (el archivo no sale del ordenador) y compruebas si un archivo ya trae indicios de marcado. La aplicación no detecta si un contenido se hizo con IA ni inserta marcas de agua.',
+        },
+        {
+          title: 'Formación del equipo: sesión de 30 minutos',
+          body: 'Para quien crea, revisa o publica contenidos. 1) 5 min: los cuatro deberes del artículo 50 y la fecha del 2 de agosto de 2026. 2) 10 min: tres casos reales de la organización clasificados en común (una imagen generada, un texto de interés público, un contenido que no necesita etiqueta). 3) 5 min: qué cuenta como revisión humana — comprobar los hechos y poder modificar o rechazar; corregir la ortografía no cuenta. 4) 5 min: dónde poner el aviso en imagen, vídeo, audio y texto, y la accesibilidad. 5) 5 min: a quién comunicar un fallo. Preguntas de comprobación: ¿una persona inventada con aspecto real puede ser una ultrasuplantación? (sí); ¿un texto revisado solo en la ortografía queda sin aviso? (no); ¿el aviso puede estar solo en los metadatos? (no). Anota la asistencia y la fecha en la política, en "Sensibilización y formación". El curso completo, con test, está en el Centro de Formación.',
+        },
+        {
+          title: 'Ejemplos prácticos',
+          body: 'Imagen generada de una persona o un lugar con aspecto real: etiquetar. Ilustración claramente irreal: no es ultrasuplantación. Foto del producto verdadero sobre un fondo creado por IA, sin engañar sobre el producto: no es ultrasuplantación. Noticia o comunicado de interés público escrito por IA sin revisión: indicar que fue generado por IA; con revisión sustantiva y responsabilidad editorial: exento. Descripción de producto sin alegaciones de salud, seguridad o sostenibilidad: sin obligación de etiquetar. Traducción por IA de un texto de interés público: necesita revisión humana o aviso. Contenido íntimo sin consentimiento: prohibido, con o sin etiqueta.',
+        },
+      ],
+    },
     'monitorizacao-regulatoria': {
       label: 'Actualidad regulatoria',
       articles: [

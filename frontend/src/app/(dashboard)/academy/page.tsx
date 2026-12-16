@@ -11,6 +11,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { VIDEOS, getVideos } from '@/lib/content/academy-videos';
+import { AI_LABELLING_COURSE_HREF, getAiLabellingCourse } from '@/lib/content/courses/ai-labelling';
 
 // ── Data ─────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ export default function AcademyPage() {
   const t = useTranslations('academyPage');
   const locale = useLocale();
   const videos = useMemo(() => getVideos(locale), [locale]);
+  const course = getAiLabellingCourse(locale);
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState(ALL);
   const [activeLevel, setActiveLevel] = useState<string | null>(null);
@@ -119,6 +121,21 @@ export default function AcademyPage() {
       </div>
 
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+
+        {/* ── Written course ───────────────────────────── */}
+        <Link
+          href={AI_LABELLING_COURSE_HREF}
+          className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-gray-900 rounded-2xl border border-indigo-200 dark:border-indigo-900 p-5 hover:shadow-md transition-shadow"
+        >
+          <div className="min-w-0">
+            <p className="text-[10px] font-medium uppercase tracking-wide text-indigo-600 dark:text-indigo-400">
+              {course.ui.card} · {course.duration} · {course.level}
+            </p>
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-white mt-1">{course.title}</h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{course.subtitle}</p>
+          </div>
+          <span className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium">{course.ui.open}</span>
+        </Link>
 
         {/* ── Search + filters ─────────────────────────── */}
         <div className="flex flex-col sm:flex-row gap-3">
