@@ -128,6 +128,21 @@ describe('add-on end dates and the Stripe subscription', () => {
     expect(types(t.events)).not.toContain('ADDON_STRIPE_RESTORED');
   });
 
+  it('an add-on that was never in the subscription ends without asking anybody', async () => {
+    const events = [{ type: 'ADDON_STRIPE_UNCHARGED', metadata: { addonKey: 'fria_engine', subscription: 'sub_1' } }];
+    const t = setup({ events, items: [item('si_plan', 'outra coisa')] });
+    await t.service.reconcile();
+    expect(t.stripe.subscriptionItems.del).not.toHaveBeenCalled();
+    expect(t.mail.sendNotification).not.toHaveBeenCalled();
+  });
+
+  it('if it was put in the subscription later, it is taken out like any other', async () => {
+    const events = [{ type: 'ADDON_STRIPE_UNCHARGED', metadata: { addonKey: 'fria_engine', subscription: 'sub_1' } }];
+    const t = setup({ events });
+    await t.service.reconcile();
+    expect(t.stripe.subscriptionItems.del).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['the line is not there', [item('si_plan', 'outra coisa'), item('si_x', 'mais outra')], 'não encontrei'],
     ['two lines have that name', [item('si_a', FRIA), item('si_b', FRIA)], 'há 2 linhas'],

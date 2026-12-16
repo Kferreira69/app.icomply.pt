@@ -9,7 +9,7 @@ import { EntitlementsService } from '../entitlements.service';
 import { LicensingService } from '../licensing.service';
 import { stripeStatus } from './stripe.config';
 import {
-  addDays, alignedBilling, centsWithVat, dayOf, nextFirst, partLines, partUntil, productName, startOf,
+  addDays, alignedBilling, centsWithVat, dayOf, firstPayment as firstPaymentOf, nextFirst, partLines, partUntil, productName, startOf,
   type Day, type Part,
 } from './billing-period';
 
@@ -22,6 +22,8 @@ const MODULE_ENDED = 'MODULE_STRIPE_ENDED';
 const LICENCE_ENDING = 'LICENCE_STRIPE_ENDING';
 const LICENCE_KEPT = 'LICENCE_STRIPE_KEPT';
 export const PART_INVOICE = 'STRIPE_PART_INVOICE';
+/** An add-on with an end date that has no line in the subscription: nothing to take out when the date comes. */
+export const ADDON_UNCHARGED = 'ADDON_STRIPE_UNCHARGED';
 
 const isExtra = (reference: string) => /^ICY-(MOD|ADDON|KYC)-/.test(reference);
 const OVER = ['canceled', 'incomplete_expired'];
@@ -182,7 +184,8 @@ export class SubscriptionChangesService {
     let firstPayment: (Part & { total: number; lines: InvoiceLine[] }) | null = null;
     if (enabled && !subscribed && cycle === 'MONTHLY' && built.lines.length) {
       const part = partUntil(today, nextFirst(today), cycle);
-      const lines = part.days === part.of ? built.lines : partLines(built.lines, part);
+      const first = firstPaymentOf(licence, list, part);
+      const lines = part.days === part.of && !first.untilEnd.length ? built.lines : first.now;
       firstPayment = { ...part, lines, total: lines.reduce((s, l) => s + centsWithVat(l.unitPrice, rate), 0) / 100 };
     }
 
@@ -315,12 +318,21 @@ export class SubscriptionChangesService {
     }
     const what = item ? { item: item.id, price: item.price.id, quantity: item.quantity ?? 1 } : {};
     if (kind === 'addon') {
-      // the last instant of the last day of use, in Lisbon
-      await this.db.licenseAddon.update({
-        where: { licenseId_addonKey: { licenseId: licence.id, addonKey: key } },
-        data: { expiresAt: new Date(startOf(renewsOn).getTime() - 1) },
-      });
-      if (item) await this.record(licence, 'ADDON_STRIPE_REMOVED', { addonKey: key, renewsOn, ...what }, actorId);
+      // the last instant of the last day of use, in Lisbon; a date that comes sooner stays as it is
+      const last = new Date(startOf(renewsOn).getTime() - 1);
+      const had = licence.addons.find((a: any) => a.addonKey === key)?.expiresAt;
+      const previous = had ? new Date(had) : null;
+      const shorten = !previous || previous > last;
+      if (shorten) {
+        await this.db.licenseAddon.update({
+          where: { licenseId_addonKey: { licenseId: licence.id, addonKey: key } },
+          data: { expiresAt: last },
+        });
+      }
+      // the date it had is written down, so that undoing the cancellation gives it back
+      const before = { addonKey: key, renewsOn, previousExpiresAt: previous?.toISOString() ?? null };
+      if (item) await this.record(licence, 'ADDON_STRIPE_REMOVED', { ...before, ...what }, actorId);
+      else if (shorten) await this.record(licence, ADDON_UNCHARGED, before, actorId);
     } else {
       await this.record(licence, MODULE_ENDING, { module: key, endsOn, renewsOn, ...what }, actorId);
     }
@@ -333,7 +345,7 @@ export class SubscriptionChangesService {
     const stripe = this.stripe();
     const org = await this.organisation(organizationId);
     const licence = org.license;
-    const { subscription } = await this.subscriptionOf(stripe, licence);
+    const { subscription, renewsOn } = await this.subscriptionOf(stripe, licence);
 
     if (kind === 'licence') {
       await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: false });
@@ -343,14 +355,36 @@ export class SubscriptionChangesService {
     if ((kind !== 'module' && kind !== 'addon') || !key) throw new BadRequestException('Indique o módulo ou o add-on a manter.');
     const removed = kind === 'addon'
       ? await this.db.subscriptionEvent.findFirst({
-          where: { licenseId: licence.id, type: { in: ['ADDON_STRIPE_REMOVED', 'ADDON_STRIPE_RESTORED'] }, metadata: { path: ['addonKey'], equals: key } },
+          where: { licenseId: licence.id, type: { in: ['ADDON_STRIPE_REMOVED', 'ADDON_STRIPE_RESTORED', ADDON_UNCHARGED] }, metadata: { path: ['addonKey'], equals: key } },
           orderBy: { createdAt: 'desc' },
         })
       : this.lastFor(await this.events(licence.id), licence.stripeSubscriptionId, key);
-    const cancelled = removed && [MODULE_ENDING, 'ADDON_STRIPE_REMOVED'].includes(removed.type) && removed.metadata?.subscription === subscription.id;
-    if (!cancelled || !removed.metadata.price) throw new BadRequestException('Não há um cancelamento por desfazer neste artigo.');
+    const uncharged = removed?.type === ADDON_UNCHARGED && 'previousExpiresAt' in (removed.metadata ?? {});
+    const cancelled = removed?.metadata?.subscription === subscription.id
+      && (uncharged || ([MODULE_ENDING, 'ADDON_STRIPE_REMOVED'].includes(removed.type) && removed.metadata.price));
+    if (!cancelled) throw new BadRequestException('Não há um cancelamento por desfazer neste artigo.');
     if (removed.metadata.renewsOn && removed.metadata.renewsOn <= this.today()) {
       throw new BadRequestException('O período pago já acabou: volte a ligar o artigo e cobre os dias até à renovação.');
+    }
+    // the date the add-on had before it was cancelled; a line taken out because of its date still has that date
+    let restored: Date | null = null;
+    if (kind === 'addon') {
+      const had = 'previousExpiresAt' in removed.metadata
+        ? removed.metadata.previousExpiresAt
+        : licence.addons.find((a: any) => a.addonKey === key)?.expiresAt;
+      restored = had ? new Date(had) : null;
+      if (addonExpired({ expiresAt: restored }, startOf(renewsOn))) {
+        throw new BadRequestException('A validade deste add-on acaba antes da renovação. Para continuar a renovar, mude ou retire a data em «Válido até».');
+      }
+    }
+    if (uncharged) {
+      await this.db.licenseAddon.update({
+        where: { licenseId_addonKey: { licenseId: licence.id, addonKey: key } },
+        data: { expiresAt: restored },
+      });
+      await this.record(licence, ADDON_UNCHARGED, { addonKey: key }, actorId);
+      this.entitlements.invalidate(organizationId);
+      return { kept: true };
     }
     const item = await stripe.subscriptionItems.create(
       { subscription: subscription.id, price: removed.metadata.price, quantity: removed.metadata.quantity ?? 1, proration_behavior: 'none' },
@@ -359,7 +393,7 @@ export class SubscriptionChangesService {
     if (kind === 'addon') {
       await this.db.licenseAddon.update({
         where: { licenseId_addonKey: { licenseId: licence.id, addonKey: key } },
-        data: { expiresAt: null },
+        data: { expiresAt: restored },
       });
       await this.record(licence, 'ADDON_STRIPE_RESTORED', { addonKey: key, item: item.id, price: removed.metadata.price }, actorId);
     } else {

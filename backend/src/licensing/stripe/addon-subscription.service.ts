@@ -14,6 +14,7 @@ const StripeSdk = require('stripe');
 const REMOVING = 'ADDON_STRIPE_REMOVING';
 const REMOVED = 'ADDON_STRIPE_REMOVED';
 const RESTORED = 'ADDON_STRIPE_RESTORED';
+const UNCHARGED = 'ADDON_STRIPE_UNCHARGED';
 const PROBLEM = 'ADDON_STRIPE_ERROR';
 /** The same problem is told to the platform's administrators once a day, not at every run. */
 const TELL_AGAIN_MS = 24 * 3_600_000;
@@ -65,7 +66,7 @@ export class AddonSubscriptionService {
         include: {
           addons: true,
           organization: { select: { name: true } },
-          events: { where: { type: { in: [REMOVING, REMOVED, RESTORED] } }, orderBy: { createdAt: 'asc' } },
+          events: { where: { type: { in: [REMOVING, REMOVED, RESTORED, UNCHARGED] } }, orderBy: { createdAt: 'asc' } },
         },
       });
       if (!licences.length) return;
@@ -127,6 +128,8 @@ export class AddonSubscriptionService {
       const product = i.price?.product?.name;
       return typeof product === 'string' && (product === name || product.startsWith(`${name}, IVA `));
     });
+    // it was never put in the subscription (it ended before the first renewal, or was cancelled before being charged)
+    if (!found.length && last?.type === UNCHARGED) return null;
     if (found.length !== 1) {
       return found.length
         ? `há ${found.length} linhas «${name}» na subscrição: retire a certa no Stripe`
