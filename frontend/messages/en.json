@@ -7446,6 +7446,8 @@
     "addonExpired": "Expired",
 
     "addonExpiredOn": "Expired on {date}: it gives no access and is not invoiced.",
+
+    "addonReactivateNoEnd": "{addon} expired on {date}. To switch it on with an end date, cancel and pick a new date in “Valid until”. Switch it on now with no end date?",
     "addonActivate": "Activate",
     "invoice": {
       "next": "Next invoice (based on what is saved)",

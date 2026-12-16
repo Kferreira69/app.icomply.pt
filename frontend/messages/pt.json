@@ -7446,6 +7446,8 @@
     "addonExpired": "Expirado",
 
     "addonExpiredOn": "Expirou a {date}: não dá acesso nem é faturado.",
+
+    "addonReactivateNoEnd": "{addon} expirou a {date}. Para o ligar com prazo, cancele e escolha uma nova data em «Válido até». Ligar agora sem prazo?",
     "addonActivate": "Activar",
     "invoice": {
       "next": "Próxima fatura (com o que está guardado)",

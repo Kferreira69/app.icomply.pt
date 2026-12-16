@@ -7446,6 +7446,8 @@
     "addonExpired": "Expiré",
 
     "addonExpiredOn": "Expiré le {date} : il ne donne pas accès et n’est pas facturé.",
+
+    "addonReactivateNoEnd": "{addon} a expiré le {date}. Pour l’activer avec une échéance, annulez et choisissez une nouvelle date dans « Valable jusqu’au ». L’activer maintenant sans échéance ?",
     "addonActivate": "Activer",
     "invoice": {
       "next": "Prochaine facture (selon ce qui est enregistré)",

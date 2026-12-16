@@ -851,7 +851,15 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                       </button>
                     )}
                     <button
-                      onClick={() => addonMutation.mutate({ key: addon.key, enabled: !enabled, prices: enabled ? {} : { ...prices, ...(typedDate ? { expiresAt: typedDate } : {}) } })}
+                      onClick={() => {
+                        if (enabled) return addonMutation.mutate({ key: addon.key, enabled: false, prices: {} });
+                        // the old end date has passed: a new one, or an explicit choice of none
+                        if (!typedDate && addonExpired(active)) {
+                          if (!window.confirm(t('addonReactivateNoEnd', { addon: addon.label, date: formatDate(active.expiresAt) }))) return;
+                          return addonMutation.mutate({ key: addon.key, enabled: true, prices: { ...prices, expiresAt: null } });
+                        }
+                        addonMutation.mutate({ key: addon.key, enabled: true, prices: { ...prices, ...(typedDate ? { expiresAt: typedDate } : {}) } });
+                      }}
                       disabled={addonMutation.isPending}
                       className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors', expired ? 'bg-amber-100 text-amber-800' : enabled ? 'bg-primary text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300')}
                     >
