@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.85',
+    date: '2026-12-16',
+    title: 'Página de pagamento atualizada',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Adaptámos a página de pagamento às regras atuais do fornecedor de pagamentos, incluindo a compra a meio do mês com renovação no dia 1.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.84',
     date: '2026-12-16',
     title: 'Pedidos de titulares nas quatro línguas',

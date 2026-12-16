@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.85': {
+    title: "Página de pago actualizada",
+    items: [[
+      "Hemos adaptado la página de pago a las reglas actuales del proveedor de pagos, incluida la compra a mitad de mes con renovación el día 1.",
+    ]],
+  },
   '2026.12.84': {
     title: "Solicitudes de interesados en cuatro idiomas",
     items: [[
