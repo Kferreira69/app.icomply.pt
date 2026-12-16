@@ -158,6 +158,18 @@ test('a refusal because of the plan says so in those words', async ({ page }) =>
   await expect(banner(page)).toContainText('não faz parte do seu plano');
 });
 
+test('a suspended licence is not described as read-only', async ({ page }) => {
+  await open(page, '/risks', 'ADMIN', everyModule(2), (path) =>
+    path.startsWith('/risks')
+      ? { status: 403, body: { statusCode: 403, message: 'O acesso está suspenso. Veja Definições → Faturação ou contacte o suporte.' } }
+      : undefined);
+  await expect(banner(page)).toHaveAttribute('data-kinds', 'suspended');
+  await expect(banner(page)).toContainText('O acesso está suspenso');
+  await expect(banner(page)).toContainText('não é possível consultar nem alterar');
+  await expect(banner(page)).not.toContainText('só permite consultar');
+  await expect(banner(page).getByRole('link', { name: 'Ir para o painel' })).toHaveCount(0);
+});
+
 test('a record that is gone says so', async ({ page }) => {
   await open(page, '/risks', 'ADMIN', everyModule(2), (path) =>
     path.startsWith('/risks') ? { status: 404, body: { statusCode: 404, message: 'Not Found' } } : undefined);
@@ -194,6 +206,21 @@ test('the board reports ask only for the numbers of the modules the profile has,
   const asked = opened.requests.join('\n');
   expect(asked).not.toMatch(/\/reports\/summary|\/capa\b|\/audits\b/);
   await expect(banner(page)).toHaveCount(0);
+});
+
+for (const path of ['/denuncias/estadoo', '/denuncias/submetr?org=exemplo', '/dsar']) {
+  test(`without a session, a mistyped public address is not found and does not ask to sign in: ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator('[data-access="not-found"]')).toBeVisible();
+    // the redirect to the sign-in screen used to happen right after the page took over: give it the time to
+    await page.waitForTimeout(1500);
+    expect(new URL(page.url()).pathname).toBe(path.split('?')[0]);
+  });
+}
+
+test('without a session, a page of the app still asks to sign in', async ({ page }) => {
+  await page.goto('/risks');
+  await page.waitForURL(/\/login/);
 });
 
 test('the sign-in screen says that the session ended, when that is why the person is back', async ({ page }) => {

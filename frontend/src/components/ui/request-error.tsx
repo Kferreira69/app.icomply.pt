@@ -8,7 +8,7 @@ import { ACCESS_KINDS, classifyError, type AccessIssueKind } from '@/lib/access-
 import { useRequestIssues } from '@/store/request-issues';
 
 const ICON: Record<AccessIssueKind, React.ElementType> = {
-  forbidden: ShieldOff, plan: Lock, licence: CreditCard, notFound: FileQuestion, expired: Lock, offline: WifiOff,
+  forbidden: ShieldOff, plan: Lock, licence: CreditCard, suspended: CreditCard, notFound: FileQuestion, expired: Lock, offline: WifiOff,
 };
 
 /**
@@ -30,7 +30,7 @@ export function RequestError({ error, onRetry, subject, compact = false }: {
   if (!kind) return null;
   const Icon = ICON[kind];
   const values = { subject: subject ?? t('thisInformation') };
-  const hint = kind === 'forbidden' ? t('forbiddenHint') : kind === 'plan' ? t('planHint') : kind === 'licence' ? t('licenceHint') : '';
+  const hint = kind === 'forbidden' ? t('forbiddenHint') : kind === 'plan' ? t('planHint') : kind === 'licence' || kind === 'suspended' ? t('licenceHint') : '';
   return (
     <div role="alert" data-access={`request-${kind}`}
       className={`rounded-xl border border-amber-100 bg-amber-50/60 text-center ${compact ? 'p-3' : 'p-6'}`}>
@@ -69,7 +69,7 @@ export function RequestIssuesBanner() {
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{t(`${lead}.title`)}</p>
         <p className="mt-0.5 text-xs text-amber-800">{t(`${lead}.body`)}</p>
-        {lead !== 'notFound' && <Link href="/dashboard" className="mt-1 inline-block text-xs font-semibold text-amber-900 underline">{t('toDashboard')}</Link>}
+        {lead !== 'notFound' && lead !== 'suspended' && <Link href="/dashboard" className="mt-1 inline-block text-xs font-semibold text-amber-900 underline">{t('toDashboard')}</Link>}
       </div>
       <button type="button" onClick={() => dismiss(pathname)} aria-label={t('close')} className="shrink-0 text-amber-500 hover:text-amber-700">
         <X className="h-4 w-4" />

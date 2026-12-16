@@ -1,12 +1,13 @@
 'use client';
 
 import { Suspense, useEffect, useState, useCallback } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useParams, useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
 import { markBrowserSession } from '@/lib/browser-session';
 import { NavRail } from '@/components/layout/nav-rail';
 import { PlanGate } from '@/components/layout/plan-gate';
 import { RoleGate } from '@/components/layout/access-denied';
+import { NotFoundCard } from '@/components/layout/not-found-card';
 import { RequestIssuesBanner } from '@/components/ui/request-error';
 import { AssistantPanel } from '@/components/assistant/assistant-panel';
 import { Topbar } from '@/components/layout/topbar';
@@ -29,6 +30,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const { isAuthenticated, user } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
+  // An address no page answers (the catch-all route). Without a session it may well be a public address typed wrong
+  // (the reporting channel, a data subject request): it gets the public "not found", never the sign-in screen.
+  const unknownAddress = Boolean(useParams()?.unknownPath);
+  // Until the browser has taken over, the session is not known (see below): nothing is drawn for such an address.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   const [panelOpen, setPanelOpen] = useState(true);
 
@@ -48,11 +55,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // state, even though the persisted session is already loaded. Decide from the store
   // itself; `isAuthenticated` stays in the dependencies so a later logout still redirects.
   useEffect(() => {
-    if (!useAuthStore.getState().isAuthenticated) {
+    if (!unknownAddress && !useAuthStore.getState().isAuthenticated) {
       sessionStorage.setItem('redirectAfterLogin', pathname);
       router.push('/login');
     }
-  }, [isAuthenticated, router, pathname]);
+  }, [isAuthenticated, router, pathname, unknownAddress]);
 
   // Support agents work only in the support desk: anything else goes back there.
   useEffect(() => {
@@ -74,7 +81,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [panelOpen]);
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated) return unknownAddress && mounted ? <NotFoundCard standalone /> : null;
 
   return (
     <HelpProvider>

@@ -9869,7 +9869,7 @@
       },
       "licence": {
         "title": "The licence only allows viewing",
-        "body": "The organisation’s licence is read-only or suspended, so {subject} is not available."
+        "body": "The organisation’s licence is read-only, so {subject} is not available."
       },
       "notFound": {
         "title": "This record no longer exists",
@@ -9882,6 +9882,10 @@
       "offline": {
         "title": "No connection to the server",
         "body": "We could not get {subject}. Check your internet connection and try again."
+      },
+      "suspended": {
+        "title": "Access is suspended",
+        "body": "The organisation’s licence is suspended, so {subject} is not available, not even for viewing."
       }
     },
     "banner": {
@@ -9895,22 +9899,27 @@
       },
       "licence": {
         "title": "The licence only allows viewing",
-        "body": "The organisation’s licence is read-only or suspended, so some information is not available. See Settings → Billing or contact support."
+        "body": "The organisation’s licence is read-only, so some information is not available. See Settings → Billing or contact support."
       },
       "notFound": {
         "title": "This record no longer exists",
         "body": "It may have been deleted, or the address is wrong. Go back or choose another page in the menu."
       },
       "toDashboard": "Go to the dashboard",
-      "close": "Close"
+      "close": "Close",
+      "suspended": {
+        "title": "Access is suspended",
+        "body": "The organisation’s licence is suspended: for now this information can be neither viewed nor changed. See Settings → Billing or contact support."
+      }
     },
     "toast": {
       "forbidden": "Your profile does not have permission to do this. Ask an administrator of your organisation to adjust your profile.",
       "plan": "This is not part of your organisation’s plan. Contact iComply (info@icomply.pt).",
-      "licence": "The organisation’s licence is read-only or suspended. See Settings → Billing.",
+      "licence": "The organisation’s licence is read-only. See Settings → Billing.",
       "notFound": "This record no longer exists. It may have been deleted by someone else.",
       "expired": "Your session has expired. Sign in again to continue.",
-      "offline": "No connection to the server. Check your internet connection and try again."
+      "offline": "No connection to the server. Check your internet connection and try again.",
+      "suspended": "Access is suspended: for now nothing can be viewed or changed. See Settings → Billing or contact support."
     }
   },
   "aiLabelling": {

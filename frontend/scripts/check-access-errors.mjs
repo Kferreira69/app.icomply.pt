@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 require('sucrase/register');
-const { classifyError, statusOf, requestPath, ACCESS_KINDS } = require(join(root, 'src/lib/access-errors.ts'));
+const { classifyError, ownRefusal, statusOf, requestPath, ACCESS_KINDS } = require(join(root, 'src/lib/access-errors.ts'));
 
 const problems = [];
 const expect = (name, got, want) => { if (got !== want) problems.push(`${name}: got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`); };
@@ -31,7 +31,52 @@ expect('403 without body', classifyError(http(403)), 'forbidden');
 expect('403 plan (PT)', classifyError(http(403, 'Esta funcionalidade não está incluída no plano da organização. Fale com a iComply para a ativar.')), 'plan');
 expect('403 off (PT)', classifyError(http(403, 'Esta funcionalidade está desativada.')), 'plan');
 expect('403 licence read-only', classifyError(http(403, 'A licença está em modo de só leitura por falta de pagamento. Regularize em Definições → Faturação.')), 'licence');
-expect('403 licence suspended', classifyError(http(403, 'O acesso está suspenso. Veja Definições → Faturação ou contacte o suporte.')), 'licence');
+expect('403 licence suspended', classifyError(http(403, 'O acesso está suspenso. Veja Definições → Faturação ou contacte o suporte.')), 'suspended');
+
+// the server answers in the language of the request
+for (const [kind, sentences] of Object.entries({
+  licence: [
+    'The licence is read-only due to non-payment. Settle it under Settings → Billing.',
+    'La licencia está en modo de solo lectura por falta de pago. Regularícela en Configuración → Facturación.',
+    'La licence est en lecture seule pour défaut de paiement. Régularisez dans Paramètres → Facturation.',
+  ],
+  suspended: [
+    'Access is suspended. See Settings → Billing or contact support.',
+    'El acceso está suspendido. Consulte Configuración → Facturación o contacte con el soporte.',
+    'L’accès est suspendu. Consultez Paramètres → Facturation ou contactez l’assistance.',
+  ],
+  plan: [
+    'This feature is not included in the plan of the organisation. Contact iComply to activate it.',
+    'Esta funcionalidad no está incluida en el plan de la organización. Hable con iComply para activarla.',
+    'Cette fonctionnalité n’est pas incluse dans le plan de l’organisation. Contactez iComply pour l’activer.',
+    'This feature is switched off.', 'Esta funcionalidad está desactivada.', 'Cette fonctionnalité est désactivée.',
+    'As automações não estão disponíveis no plano ou na licença desta organização',
+    'Automations are not available in this organisation’s plan or licence',
+    'Las automatizaciones no están disponibles en el plan o la licencia de esta organización',
+    'Les automatisations ne sont pas disponibles dans le plan ou la licence de cette organisation',
+  ],
+})) for (const sentence of sentences) expect(`403 ${kind}: ${sentence}`, classifyError(http(403, sentence)), kind);
+
+// refusals that talk about the plan, the licence or suspending someone, and are none of the above
+const withReason = [
+  'O plano permite 5 utilizadores e já estão ocupados 5 (ativos e convidados). Suspenda ou elimine quem já não precisa, ou contacte a iComply para aumentar o limite.',
+  'The plan allows 5 users and 5 places are taken (active and invited). Suspend or delete those you no longer need, or contact iComply to raise the limit.',
+  'El plan permite 5 usuarios y ya hay 5 plazas ocupadas (activos e invitados). Suspenda o elimine a quienes ya no necesite, o contacte con iComply para aumentar el límite.',
+  'Le plan autorise 5 utilisateurs et 5 places sont déjà prises (actifs et invités). Suspendez ou supprimez les comptes inutiles, ou contactez iComply pour augmenter la limite.',
+  'Não pode suspender a sua própria conta', 'You cannot suspend your own account',
+  'No puede suspender su propia cuenta', 'Vous ne pouvez pas suspendre votre propre compte',
+  'Acesso restrito ao backoffice da Contemporary Constellation',
+];
+for (const sentence of withReason) {
+  expect(`403 with a reason of its own: ${sentence}`, classifyError(http(403, sentence)), 'forbidden');
+  expect(`the reason is kept: ${sentence}`, ownRefusal(http(403, sentence)), sentence);
+}
+for (const sentence of [
+  undefined, 'Forbidden', 'Forbidden resource', 'Sem permissão para este recurso', 'Access denied', 'Acesso negado', 'Acceso denegado', 'Accès refusé',
+  'Sem permissão para aceder ao módulo: risks', 'No permission to access the module: risks', 'Sin permiso para acceder al módulo: risks',
+  'Vous n’avez pas l’autorisation d’accéder au module : risks', 'Insufficient permissions. Required: ADMIN',
+]) expect(`no reason of its own: ${sentence}`, ownRefusal(http(403, sentence)), null);
+expect('a form error is not a refusal', ownRefusal(http(400, 'x')), null);
 expect('403 array message', classifyError(http(403, ['Access denied'])), 'forbidden');
 expect('no connection', classifyError({ code: 'ERR_NETWORK' }), 'offline');
 expect('timeout', classifyError({ code: 'ECONNABORTED' }), 'offline');
@@ -47,7 +92,7 @@ expect('only access kinds are collected', ACCESS_KINDS.includes('expired') || AC
 const LOCALES = ['pt', 'en', 'es', 'fr'];
 const messages = Object.fromEntries(LOCALES.map((l) => [l, JSON.parse(readFileSync(join(root, 'messages', `${l}.json`), 'utf8'))]));
 const get = (m, path) => path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), m);
-const KINDS = ['forbidden', 'plan', 'licence', 'notFound', 'expired', 'offline'];
+const KINDS = ['forbidden', 'plan', 'licence', 'suspended', 'notFound', 'expired', 'offline'];
 const needed = [
   'auth.sessionExpired', 'appShell.error.technical', 'boardReports.missing.title', 'boardReports.missing.body',
   ...['title', 'titleGeneric', 'thisPage', 'adminsOnly', 'readOnly', 'noModule', 'askAdmin', 'askAdminIsAdmin', 'toDashboard', 'back', 'openRoles'].map((k) => `access.denied.${k}`),

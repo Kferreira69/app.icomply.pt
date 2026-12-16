@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertCircle, X } from 'lucide-react';
-import { classifyError, type AccessIssueKind } from '@/lib/access-errors';
+import { classifyError, ownRefusal, type AccessIssueKind } from '@/lib/access-errors';
 
 const EVENT = 'icomply:error';
 
@@ -12,13 +12,15 @@ interface ErrorNotice { message: string; kind: AccessIssueKind | null }
 /**
  * Shows why the server refused a change. Used by mutations that have no error handling of their own.
  * A refusal of ACCESS (no permission, not in the plan, gone, no connection) is explained in the words of the
- * app (access.toast.*), never with the sentence or the code of the server.
+ * app (access.toast.*), never with the code. A refusal that comes with a reason of its own (the seats of the plan
+ * are taken, one cannot suspend oneself) keeps the server's sentence.
  */
 export function showError(error: unknown) {
   if (typeof window === 'undefined') return;
   const response = (error as any)?.response;
   const data = response?.data;
-  const kind = classifyError(error);
+  const own = ownRefusal(error);
+  const kind = own ? null : classifyError(error);
   // The server's own sentence is only useful for refusals (4xx); anything else gets the generic one.
   const refused = response?.status >= 400 && response?.status < 500;
   const detail = Array.isArray(data?.errors) ? data.errors.join(' · ') : data?.message;
