@@ -7492,6 +7492,9 @@
 
     "addonExpiredOn": "Caducó el {date}: no da acceso ni se factura.",
 
+
+    "addonSwitchOffExpired": "{addon} caducó el {date} y el cliente ya no puede usarlo.\n\nSi lo desactiva, deja de aparecer como caducado, aquí y en la Facturación del cliente. Para renovarlo, cancele y elija una nueva fecha en «Válido hasta».\n\n¿Desactivar el complemento?",
+
     "addonReactivateNoEnd": "{addon} caducó el {date}. Para activarlo con plazo, cancele y elija una nueva fecha en «Válido hasta». ¿Activarlo ahora sin plazo?",
     "addonActivate": "Activar",
     "invoice": {

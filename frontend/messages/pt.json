@@ -7492,6 +7492,9 @@
 
     "addonExpiredOn": "Expirou a {date}: não dá acesso nem é faturado.",
 
+
+    "addonSwitchOffExpired": "{addon} expirou a {date} e o cliente já não o pode usar.\n\nSe o desligar, deixa de aparecer como expirado, aqui e na Faturação do cliente. Para o renovar, cancele e escolha uma nova data em «Válido até».\n\nDesligar o add-on?",
+
     "addonReactivateNoEnd": "{addon} expirou a {date}. Para o ligar com prazo, cancele e escolha uma nova data em «Válido até». Ligar agora sem prazo?",
     "addonActivate": "Activar",
     "invoice": {

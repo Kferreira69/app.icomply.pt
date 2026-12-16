@@ -7492,6 +7492,9 @@
 
     "addonExpiredOn": "Expiré le {date} : il ne donne pas accès et n’est pas facturé.",
 
+
+    "addonSwitchOffExpired": "{addon} a expiré le {date} et le client ne peut plus l’utiliser.\n\nSi vous le désactivez, il n’apparaîtra plus comme expiré, ni ici ni dans la Facturation du client. Pour le renouveler, annulez et choisissez une nouvelle date dans « Valable jusqu’au ».\n\nDésactiver le module ?",
+
     "addonReactivateNoEnd": "{addon} a expiré le {date}. Pour l’activer avec une échéance, annulez et choisissez une nouvelle date dans « Valable jusqu’au ». L’activer maintenant sans échéance ?",
     "addonActivate": "Activer",
     "invoice": {
