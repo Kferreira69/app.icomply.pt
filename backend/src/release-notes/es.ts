@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.83': {
+    title: "IVA exacto al céntimo",
+    items: [[
+      "El IVA se calcula ahora línea a línea, como en el documento de factura. El importe mostrado antes de pagar, el importe cobrado y el de la factura son el mismo, al céntimo.",
+    ]],
+  },
   '2026.12.82': {
     title: "Confirmación al desactivar un complemento caducado",
     items: [[

@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.83',
+    date: '2026-12-16',
+    title: 'IVA certo ao cêntimo',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'O IVA passa a ser calculado linha a linha, como no documento de faturação. O valor mostrado antes de pagar, o valor cobrado e o da fatura são o mesmo, ao cêntimo.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.82',
     date: '2026-12-16',
     title: 'Confirmação ao desligar um add-on expirado',
