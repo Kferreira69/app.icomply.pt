@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.76',
+    date: '2026-12-16',
+    title: 'Rotulagem de conteúdos de IA',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Novo add-on Rotulagem de IA: ajuda a decidir se um conteúdo feito com IA tem de ser assinalado ao abrigo do artigo 50.º do Regulamento de IA, a escolher o rótulo, a aprová-lo e a guardar a evidência.',
+          'Inclui uma política de rotulagem, os ícones oficiais da União Europeia e um curso curto para a equipa.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.75',
     date: '2026-12-16',
     title: 'Mensagens claras quando uma página não está disponível',

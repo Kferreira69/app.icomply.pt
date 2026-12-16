@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.76': {
+    title: "Etiquetado de contenidos de IA",
+    items: [[
+      "Nuevo complemento Etiquetado de IA: ayuda a decidir si un contenido hecho con IA debe señalarse conforme al artículo 50 del Reglamento de IA, a elegir la etiqueta, aprobarla y guardar la evidencia.",
+      "Incluye una política de etiquetado, los iconos oficiales de la Unión Europea y un curso corto para el equipo.",
+    ]],
+  },
   '2026.12.75': {
     title: "Mensajes claros cuando una página no está disponible",
     items: [[
