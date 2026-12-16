@@ -314,6 +314,20 @@ describe('what the customer reads', () => {
     });
   });
 
+  it.each([
+    ['with a subscription', {}],
+    ['before paying for the first time', { stripeSubscriptionId: null, nextBillingDate: null }],
+  ])('%s, an add-on valid until after the renewal renews and is in the total', async (_name, licence) => {
+    const t = setup({ licence, addons: [{ addonKey: 'fria_engine', enabled: true, price: 39, expiresAt: new Date('2027-03-15T23:59:59.999Z') }] });
+    await expect(t.service.summary('org1')).resolves.toMatchObject({
+      renewsOn: '2027-02-01', renewalTotal: 170.97, renewalNet: 139,
+      items: [
+        { kind: 'plan', endsOn: null },
+        { kind: 'addon', key: 'fria_engine', price: 39, endsOn: null },
+      ],
+    });
+  });
+
   it('with the licence cancelled, nothing renews', async () => {
     const t = setup({ events: [{ type: 'LICENCE_STRIPE_ENDING', metadata: { subscription: 'sub_1', endsOn: '2027-01-31' } }] });
     const summary: any = await t.service.summary('org1');

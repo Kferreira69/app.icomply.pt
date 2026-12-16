@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { BillingError, buildInvoiceLines, toCycle, type InvoiceLine, type PriceList } from '../billing-lines';
 import { vatTreatment } from '../moloni/moloni.billing';
+import { addonExpired } from '../addon-validity';
 import { EntitlementsService } from '../entitlements.service';
 import { LicensingService } from '../licensing.service';
 import { stripeStatus } from './stripe.config';
@@ -171,7 +172,9 @@ export class SubscriptionChangesService {
     for (const a of licence.addons) {
       const line = this.lineFor(licence, list, 'addon', a.addonKey);
       if (!line || !built.lines.some((l) => l.reference === line.reference)) continue; // off or past its date
-      add('addon', a.addonKey, line, a.expiresAt ? dayOf(new Date(a.expiresAt)) : null);
+      // a date after the renewal is not a cancellation: it renews once more and is charged
+      const ends = !!renewsOn && addonExpired(a, startOf(renewsOn));
+      add('addon', a.addonKey, line, ends ? dayOf(new Date(a.expiresAt)) : null);
     }
 
     const renewing = items.filter((i) => !i.endsOn);
