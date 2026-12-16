@@ -354,7 +354,7 @@ describe('the checkout and its payment', () => {
       webhooks: new StripeSdk('sk_test_x').webhooks,
       checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_1', url: 'https://pay.test' })) } },
     };
-    const service = new StripePaymentsService(prisma, { get: (k: string, d?: string) => (env as any)[k] ?? d } as any, licensing, access);
+    const service = new StripePaymentsService(prisma, { get: (k: string, d?: string) => (env as any)[k] ?? d } as any, licensing, access, {} as any);
     jest.spyOn(service as any, 'client').mockReturnValue(stripe);
     const send = (type: string, object: any) => {
       const body = JSON.stringify({ id: `evt_${type}_${events.push(type)}`, type, livemode: env === LIVE, data: { object } });
