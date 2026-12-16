@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.78': {
+    title: "Validité des modules",
+    items: [[
+      "Un module souscrit pour une durée déterminée cesse d’être actif à la fin de sa validité. Ce qui a déjà été créé n’est pas supprimé.",
+    ]],
+  },
   '2026.12.77': {
     title: "Messages d’accès plus clairs",
     items: [[

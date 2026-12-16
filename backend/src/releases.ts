@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.78',
+    date: '2026-12-16',
+    title: 'Validade dos add-ons',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Um add-on contratado com prazo deixa de estar ativo quando chega o fim da validade. O que já foi criado não se apaga.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.77',
     date: '2026-12-16',
     title: 'Mensagens de acesso mais claras',

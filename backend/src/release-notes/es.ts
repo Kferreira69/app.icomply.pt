@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.78': {
+    title: "Vigencia de los complementos",
+    items: [[
+      "Un complemento contratado por un plazo deja de estar activo cuando termina su vigencia. Lo que ya se ha creado no se borra.",
+    ]],
+  },
   '2026.12.77': {
     title: "Mensajes de acceso más claros",
     items: [[
