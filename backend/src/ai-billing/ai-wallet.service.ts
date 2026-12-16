@@ -2,6 +2,7 @@ import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { escapeHtml, MailService } from '../common/mail/mail.service';
+import { inForceWhere } from '../licensing/addon-validity';
 import {
   addMonths, chargeEur, costUsd, DEFAULT_CONFIG, EMPTY_BELOW_EUR, levelFor, micro, percentUsed,
   type AiBillingConfig, type BalanceLevel, type ModelPrice,
@@ -321,7 +322,7 @@ export class AiWalletService {
         aiCredential: { is: null },
         aiCredits: { none: { kind: 'COURTESY' } },
         OR: [
-          { license: { is: { addons: { some: { addonKey: 'ai_copilot', enabled: true } } } } },
+          { license: { is: { addons: { some: { addonKey: 'ai_copilot', ...inForceWhere() } } } } },
           { license: { is: { modules: { some: { module: 'aiAssistant', enabled: true } } } } },
           { aiCreditUsage: { some: {} } },
         ],

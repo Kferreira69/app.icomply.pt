@@ -297,6 +297,7 @@ describe('new code uses the shared rule', () => {
    * grants anything (then use inForceWhere() or addonInForce()) and add it here with the reason.
    */
   const reviewed: Record<string, string[]> = {
+    'ai-billing/ai-wallet.service.ts': ['addons: {'], // who gets the courtesy balance, with inForceWhere()
     'identity-verification/identity-verification.service.ts': [
       'licenseAddon.findUnique', // provider choice and agreed terms (metadata); access is asked with hasActiveAddon
       'licenseAddon.findMany',   // provider routing for every organisation (metadata only)
