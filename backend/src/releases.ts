@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.86',
+    date: '2026-12-17',
+    title: 'Débito direto no fim do mês',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Ao comprar por débito direto perto do fim do mês, a renovação do dia 1 só é cobrada depois de o banco confirmar o primeiro pagamento. Se o primeiro pagamento for recusado, a renovação não é cobrada.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.85',
     date: '2026-12-16',
     title: 'Página de pagamento atualizada',

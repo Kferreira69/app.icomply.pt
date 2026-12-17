@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.86': {
+    title: "Direct debit at the end of the month",
+    items: [[
+      "When you buy by direct debit close to the end of the month, the renewal on the 1st is only charged after the bank confirms the first payment. If the first payment is declined, the renewal is not charged.",
+    ]],
+  },
   '2026.12.85': {
     title: "Payment page updated",
     items: [[
