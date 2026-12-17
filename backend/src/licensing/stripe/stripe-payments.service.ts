@@ -570,15 +570,17 @@ export class StripePaymentsService {
   private async onInvoicePaid(invoice: any) {
     if (invoice.metadata?.icomply === 'part') return this.onPartPaid(invoice);
     const licence = await this.licenceOfCustomer(invoice.customer);
+    if (!licence) return;
     const subscription = subscriptionOf(invoice);
-    if (!licence || (licence.stripeSubscriptionId && subscription && subscription !== licence.stripeSubscriptionId)) return;
-
-    // the first charge is handled by the checkout events
-    if (invoice.billing_reason === 'subscription_create') return;
+    // before the check of the current subscription: the customer may have bought again, and this still has to be refunded
     if (invoice.billing_reason === 'subscription_cycle' && await this.ofRefusedCheckout(subscription)) {
       return void await this.licensing.recordMoloniError(licence.id, invoice.id,
         `o Stripe cobrou ${(Number(invoice.amount_paid) / 100).toFixed(2)} € de renovação de uma compra cujo primeiro pagamento foi recusado: não foi enviada ao Moloni, rever e reembolsar.`);
     }
+    if (licence.stripeSubscriptionId && subscription && subscription !== licence.stripeSubscriptionId) return;
+
+    // the first charge is handled by the checkout events
+    if (invoice.billing_reason === 'subscription_create') return;
     await this.licensing.restoreAfterPayment(licence.id);
     if (invoice.billing_reason !== 'subscription_cycle') return;
 

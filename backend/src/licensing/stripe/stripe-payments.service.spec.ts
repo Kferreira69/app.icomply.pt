@@ -398,6 +398,28 @@ describe('a checkout that only takes the days until the 1st', () => {
       expect(t.licensing.recordMoloniError).toHaveBeenCalledWith('lic1', 'in_feb', expect.stringContaining('162.98 € de renovação'));
     });
 
+    it('the same when the customer has bought again before that renewal arrives', async () => {
+      const t = await waiting();
+      await t.send('checkout.session.async_payment_failed', session('unpaid'));
+      t.row.stripeSubscriptionId = 'sub_again';
+      await t.send('invoice.payment_succeeded', renewal);
+      expect(t.licensing.createInvoice).not.toHaveBeenCalled();
+      expect(t.licensing.emitMoloni).not.toHaveBeenCalled();
+      expect(t.licensing.restoreAfterPayment).not.toHaveBeenCalled();
+      expect(t.licensing.recordMoloniError).toHaveBeenCalledTimes(1);
+      expect(t.licensing.recordMoloniError).toHaveBeenCalledWith('lic1', 'in_feb', expect.stringContaining('162.98 € de renovação'));
+      expect(t.row.stripeSubscriptionId).toBe('sub_again');
+    });
+
+    it('a renewal of another subscription, from no refused purchase, is still left alone', async () => {
+      const t = await waiting();
+      t.row.stripeSubscriptionId = 'sub_again';
+      await t.send('invoice.payment_succeeded', renewal);
+      expect(t.licensing.createInvoice).not.toHaveBeenCalled();
+      expect(t.licensing.restoreAfterPayment).not.toHaveBeenCalled();
+      expect(t.licensing.recordMoloniError).not.toHaveBeenCalled();
+    });
+
     it('a renewal refused after the first payment was refused does not put the licence in arrears', async () => {
       const t = await waiting();
       await t.send('checkout.session.async_payment_failed', session('unpaid'));
