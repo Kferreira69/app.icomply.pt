@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.87': {
+    title: "Declined direct debit: review of charges",
+    items: [[
+      "If a charge arrives that is linked to a direct debit purchase declined by the bank, it is flagged to our team for review, even if you have made a new purchase in the meantime.",
+    ]],
+  },
   '2026.12.86': {
     title: "Direct debit at the end of the month",
     items: [[

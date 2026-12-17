@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.87': {
+    title: "Prélèvement refusé : vérification des débits",
+    items: [[
+      "Si un débit lié à un achat par prélèvement refusé par la banque arrive, il est signalé à notre équipe pour vérification, même si vous avez fait un nouvel achat entre-temps.",
+    ]],
+  },
   '2026.12.86': {
     title: "Prélèvement en fin de mois",
     items: [[

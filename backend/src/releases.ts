@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.87',
+    date: '2026-12-17',
+    title: 'Débito direto recusado: revisão de cobranças',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Se chegar uma cobrança ligada a uma compra por débito direto que o banco recusou, fica assinalada à nossa equipa para ser revista, mesmo que entretanto tenha feito uma compra nova.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.86',
     date: '2026-12-17',
     title: 'Débito direto no fim do mês',

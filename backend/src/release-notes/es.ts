@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.87': {
+    title: "Adeudo rechazado: revisión de cobros",
+    items: [[
+      "Si llega un cobro vinculado a una compra por adeudo directo rechazada por el banco, queda señalado a nuestro equipo para su revisión, aunque entretanto haya hecho una compra nueva.",
+    ]],
+  },
   '2026.12.86': {
     title: "Adeudo directo a fin de mes",
     items: [[
