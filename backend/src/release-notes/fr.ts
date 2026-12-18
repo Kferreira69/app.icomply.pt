@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.83': {
+    title: "TVA exacte au centime",
+    items: [[
+      "La TVA est désormais calculée ligne par ligne, comme sur la facture. Le montant affiché avant de payer, le montant débité et celui de la facture sont identiques, au centime près.",
+    ]],
+  },
   '2026.12.82': {
     title: "Confirmation avant de désactiver un module expiré",
     items: [[

@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.83': {
+    title: "VAT right to the cent",
+    items: [[
+      "VAT is now calculated line by line, as on the invoice document. The amount shown before paying, the amount charged and the invoice amount are the same, to the cent.",
+    ]],
+  },
   '2026.12.82': {
     title: "Confirmation when switching off an expired add-on",
     items: [[

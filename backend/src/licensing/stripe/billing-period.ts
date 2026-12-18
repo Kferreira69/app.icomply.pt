@@ -3,7 +3,7 @@
  * days left until the renewal date, and whatever is cancelled can be used until the day before it.
  * All days are calendar days in Lisbon.
  */
-import { addonReference, buildInvoiceLines, round2, type BillableLicence, type Cycle, type InvoiceLine, type PriceList } from '../billing-lines';
+import { addonReference, buildInvoiceLines, lineVatCents, round2, type BillableLicence, type Cycle, type InvoiceLine, type PriceList } from '../billing-lines';
 import { addonExpired } from '../addon-validity';
 import { stripeStatus } from './stripe.config';
 
@@ -116,5 +116,6 @@ export function firstPayment(licence: BillableLicence, list: PriceList, p: Part)
   return { renews, once, untilEnd: short.map((l) => ending.get(l.reference)!.key), now: [...partLines(renews, p), ...once] };
 }
 
-export const centsWithVat = (net: number, rate: number) => Math.round(net * (1 + rate / 100) * 100);
+/** What Stripe charges for one line: the same cents that line has on the invoice. */
+export const centsWithVat = (net: number, rate: number) => Math.round(net * 100) + lineVatCents(net, rate);
 export const productName = (lineName: string, rate: number) => (rate ? `${lineName}, IVA ${rate} % incluído` : lineName);

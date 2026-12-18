@@ -89,7 +89,12 @@ describe('linhas da fatura', () => {
   });
 
   it('IVA sobre a soma das linhas', () => {
-    expect(invoiceTotals(399, 23)).toEqual({ subtotal: 399, taxAmount: 91.77, total: 490.77 });
+    expect(invoiceTotals([{ unitPrice: 399 }], 23)).toEqual({ subtotal: 399, taxAmount: 91.77, total: 490.77 });
+    // VAT is rounded on each line: on the subtotal these two would come to 115,66
+    expect(invoiceTotals([{ unitPrice: 70.97 }, { unitPrice: 23.06 }], 23)).toEqual({ subtotal: 94.03, taxAmount: 21.62, total: 115.65 });
+    // half a cent goes up
+    expect(invoiceTotals([{ unitPrice: 32.5 }], 23)).toEqual({ subtotal: 32.5, taxAmount: 7.48, total: 39.98 });
+    expect(invoiceTotals([{ unitPrice: 70.97 }, { unitPrice: 23.06 }], 0)).toEqual({ subtotal: 94.03, taxAmount: 0, total: 94.03 });
   });
 });
 

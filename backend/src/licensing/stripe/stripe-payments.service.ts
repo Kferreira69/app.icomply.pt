@@ -4,7 +4,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { BillingError, addPeriod, buildInvoiceLines, toCycle } from '../billing-lines';
+import { BillingError, addPeriod, buildInvoiceLines, invoiceTotals, toCycle } from '../billing-lines';
 import { vatTreatment } from '../moloni/moloni.billing';
 import { collectionOf } from '../collection';
 import { LicensingService } from '../licensing.service';
@@ -227,7 +227,7 @@ export class StripePaymentsService {
         price_data: {
           currency: 'eur',
           product_data: { name: rate ? `${name}, IVA ${rate} % incluído` : name },
-          unit_amount: Math.round(amount * (1 + rate / 100) * 100),
+          unit_amount: centsWithVat(amount, rate),
         },
         quantity: 1,
       }],
@@ -270,14 +270,14 @@ export class StripePaymentsService {
       return;
     }
     const taxRate = Number(session.metadata.taxRate);
-    const taxAmount = Math.round(amount * taxRate) / 100;
+    const { taxAmount, total } = invoiceTotals([{ unitPrice: amount }], taxRate);
     const invoice = await this.db.licenseInvoice.create({
       data: {
         licenseId: licence.id,
         amount,
         taxRate,
         taxAmount,
-        totalAmount: Math.round((amount + taxAmount) * 100) / 100,
+        totalAmount: total,
         currency: 'EUR',
         status: 'PAID',
         paidAt: new Date(),
@@ -522,7 +522,8 @@ export class StripePaymentsService {
 
   private async emitIfMatches(invoice: any, chargedCents: number | undefined) {
     const charged = typeof chargedCents === 'number' ? chargedCents / 100 : undefined;
-    if (charged === undefined || Math.abs(charged - Number(invoice.totalAmount)) > 0.05) {
+    // to the cent: both sides round the VAT the same way, so any difference is a line that does not belong
+    if (chargedCents === undefined || chargedCents !== Math.round(Number(invoice.totalAmount) * 100)) {
       await this.licensing.recordMoloniError(invoice.licenseId, invoice.id,
         `o Stripe cobrou ${charged?.toFixed(2) ?? '?'} € e a fatura calculada é ${Number(invoice.totalAmount).toFixed(2)} €: não foi enviada ao Moloni, rever.`);
       return;
