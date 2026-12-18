@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.78': {
+    title: "Add-on validity",
+    items: [[
+      "An add-on contracted for a set period stops being active when that period ends. Nothing already created is deleted.",
+    ]],
+  },
   '2026.12.77': {
     title: "Clearer access messages",
     items: [[

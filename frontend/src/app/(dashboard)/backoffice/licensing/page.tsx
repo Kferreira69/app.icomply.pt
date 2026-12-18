@@ -67,6 +67,9 @@ function StatCard({ icon: Icon, label, value, sub, color }: { icon: any; label: 
 const FIXED_PLANS = ['STARTER', 'PROFESSIONAL', 'ENTERPRISE'];
 const numOrNull = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v));
 const dateInput = (d: any) => (d ? String(d).slice(0, 10) : '');
+// an add-on's end date is a day in Portugal: it is valid until that day is over
+const lisbonDay = (d: any) => (d ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date(d)) : '');
+const addonExpired = (a: any) => !!a?.expiresAt && new Date(a.expiresAt).getTime() <= Date.now();
 const formatAmount = (locale: string, n: any) =>
   `${new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false }).format(Number(n ?? 0))} €`;
 const apiError = (e: any, fallback: string) => {
@@ -372,6 +375,8 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
   const [invoiceForm, setInvoiceForm] = useState<{ description: string; dueDate: string; sendToMoloni: boolean; advance: boolean | null }>(
     { description: '', dueDate: '', sendToMoloni: true, advance: null });
   const [addonPrices, setAddonPrices] = useState<Record<string, string>>({});
+
+  const [addonDates, setAddonDates] = useState<Record<string, string>>({});
   // só o que for alterado é gravado
   const [billingEdits, setBillingEdits] = useState<Record<string, string>>({});
   const { data: billingData } = useQuery({
@@ -454,9 +459,13 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
     if (window.confirm(`${t('cancelInvoiceConfirm', { amount: Number(inv.totalAmount).toFixed(2) })}${warning}`)) cancelMutation.mutate(inv.id);
   };
   const addonMutation = useMutation({
-    mutationFn: (v: { key: string; enabled: boolean; prices: { price?: number; annualPrice?: number | null } }) =>
+    mutationFn: (v: { key: string; enabled: boolean; prices: { price?: number; annualPrice?: number | null; expiresAt?: string | null } }) =>
       licensingApi.toggleAddon(org.id, v.key, v.enabled, v.prices),
-    onSuccess: (_r, v) => { setAddonPrices(p => { const { [v.key]: _omit, ...rest } = p; return rest; }); refresh(); },
+    onSuccess: (_r, v) => {
+      setAddonPrices(p => { const { [v.key]: _omit, ...rest } = p; return rest; });
+      setAddonDates(p => { const { [v.key]: _omit, ...rest } = p; return rest; });
+      refresh();
+    },
   });
 
   const annual = form?.billingCycle === 'ANNUAL';
@@ -794,6 +803,9 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
               {catalogue.addons?.map((addon: any) => {
                 const active = licence?.addons?.find((a: any) => a.addonKey === addon.key);
                 const enabled = active?.enabled ?? false;
+                const expired = enabled && addonExpired(active);
+                const typedDate = addonDates[addon.key];
+                const dateValue = typedDate ?? (enabled ? lisbonDay(active?.expiresAt) : '');
                 const saved = active ? (annual ? active.annualPrice : active.price) : null;
                 const typed = addonPrices[addon.key];
                 const value = typed ?? (saved === null || saved === undefined ? '' : String(Number(saved)));
@@ -805,12 +817,26 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   : annual ? { annualPrice: numOrNull(typed) }
                   : typed === '' ? {} : { price: Number(typed) };
                 return (
-                  <div key={addon.key} className={cn('flex flex-wrap items-center gap-3 p-3 rounded-xl border transition-colors', enabled ? 'border-primary/30 bg-blue-50/50' : 'border-gray-100 bg-gray-50/50')}>
+                  <div key={addon.key} className={cn('flex flex-wrap items-center gap-3 p-3 rounded-xl border transition-colors', expired ? 'border-amber-200 bg-amber-50/60' : enabled ? 'border-primary/30 bg-blue-50/50' : 'border-gray-100 bg-gray-50/50')}>
                     <Package className={cn('w-4 h-4 flex-shrink-0', enabled ? 'text-primary' : 'text-gray-400')} />
                     <div className="flex-1 min-w-0">
                       <p className={cn('text-sm font-medium', enabled ? 'text-gray-900' : 'text-gray-500')}>{addon.label}</p>
                       <p className="text-xs text-gray-400">{t('addonListPrices', { monthly: String(addon.monthlyPrice), annual: String(addon.annualPrice) })}</p>
+                      {expired && <p className="text-xs text-amber-700 mt-0.5">{t('addonExpiredOn', { date: formatDate(active.expiresAt) })}</p>}
                     </div>
+                    <label className="flex items-center gap-1 text-xs text-gray-400" title={t('addonValidUntilHint')}>
+                      {t('addonValidUntil')}
+                      <input type="date" value={dateValue} min={lisbonDay(new Date())}
+                        aria-label={t('addonValidUntilAria', { addon: addon.label })}
+                        onChange={e => setAddonDates(p => ({ ...p, [addon.key]: e.target.value }))}
+                        className="border border-gray-200 rounded px-2 py-1 text-xs text-gray-700" />
+                    </label>
+                    {enabled && typedDate !== undefined && (
+                      <button onClick={() => addonMutation.mutate({ key: addon.key, enabled: true, prices: { expiresAt: typedDate || null } })} disabled={addonMutation.isPending}
+                        className="px-3 py-1 rounded-lg text-xs font-medium bg-green-100 text-green-700 hover:bg-green-200">
+                        {t('addonSaveValidity')}
+                      </button>
+                    )}
                     <div className="flex items-center gap-1">
                       <input type="number" step="0.01" min="0" value={value} placeholder={String(fallback)}
                         aria-label={t('addonPriceAria', { addon: addon.label })}
@@ -825,11 +851,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                       </button>
                     )}
                     <button
-                      onClick={() => addonMutation.mutate({ key: addon.key, enabled: !enabled, prices: enabled ? {} : prices })}
+                      onClick={() => addonMutation.mutate({ key: addon.key, enabled: !enabled, prices: enabled ? {} : { ...prices, ...(typedDate ? { expiresAt: typedDate } : {}) } })}
                       disabled={addonMutation.isPending}
-                      className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors', enabled ? 'bg-primary text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300')}
+                      className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors', expired ? 'bg-amber-100 text-amber-800' : enabled ? 'bg-primary text-white' : 'bg-gray-200 text-gray-600 hover:bg-gray-300')}
                     >
-                      {enabled ? t('addonActive') : t('addonActivate')}
+                      {expired ? t('addonExpired') : enabled ? t('addonActive') : t('addonActivate')}
                     </button>
                   </div>
                 );
@@ -1226,7 +1252,7 @@ export default function LicensingPage() {
                 {filtered.map((org: any) => {
                   const lic = org.license;
                   const enabledModules = lic?.modules?.filter((m: any) => m.enabled) || [];
-                  const enabledAddons  = lic?.addons?.filter((a: any) => a.enabled) || [];
+                  const enabledAddons  = lic?.addons?.filter((a: any) => a.enabled && !addonExpired(a)) || [];
                   const hasStripe = !!lic?.stripeCustomerId;
                   const hasMoloni = !!lic?.moloniCustomerId;
                   return (

@@ -11,6 +11,7 @@ function db(opts: { price?: number; listed?: number; ownKey?: boolean }) {
       findMany: async () => [],
     },
     licenseAddon: {
+      findUnique: jest.fn().mockResolvedValue(null),
       updateMany: async ({ where, data }: any) => {
         if (where.price === addon.price) addon.price = data.price;
       },

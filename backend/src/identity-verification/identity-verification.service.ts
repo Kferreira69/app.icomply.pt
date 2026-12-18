@@ -1,3 +1,4 @@
+import { addonExpired } from '../licensing/addon-validity';
 import {
   BadGatewayException, BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException,
 } from '@nestjs/common';
@@ -456,8 +457,8 @@ export class IdentityVerificationService {
     for (const a of addons) {
       const org = a.license?.organization;
       const plan = planForMonth(this.commercialFrom(a).history, to);
-      // a switched-off add-on stops being charged (past consumption is still listed)
-      if (org && plan?.monthlyFee && a.enabled !== false) plans.set(org.id, { name: org.name, plan });
+      // a switched-off add-on, or one whose end date passed before the month began, stops being charged (past consumption is still listed)
+      if (org && plan?.monthlyFee && a.enabled !== false && !addonExpired(a, from)) plans.set(org.id, { name: org.name, plan });
     }
     const billing = [...new Set([...consumption.keys(), ...plans.keys()])]
       .map(id => ({

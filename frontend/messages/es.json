@@ -2531,6 +2531,8 @@
     "noActiveModules": "No hay módulos activos",
     "showInactive": "Ver módulos no activos ({count})",
     "hideInactive": "Ocultar módulos no activos ({count})",
+
+    "addonExpiredOn": "Caducó el {date}",
     "activeAddons": "Add-ons activos",
     "addonActive": "Activo",
     "invoicesReceipts": "Facturas y recibos",
@@ -7432,6 +7434,18 @@
     "addonPriceAria": "Precio de {addon}",
     "savePrice": "Guardar precio",
     "addonActive": "Activo",
+
+    "addonValidUntil": "Válido hasta",
+
+    "addonValidUntilHint": "El add-on funciona hasta el final de este día. Sin fecha, no caduca.",
+
+    "addonValidUntilAria": "Válido hasta, {addon}",
+
+    "addonSaveValidity": "Guardar validez",
+
+    "addonExpired": "Caducado",
+
+    "addonExpiredOn": "Caducó el {date}: no da acceso ni se factura.",
     "addonActivate": "Activar",
     "invoice": {
       "next": "Próxima factura (con lo guardado)",

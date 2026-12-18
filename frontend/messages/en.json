@@ -2531,6 +2531,8 @@
     "noActiveModules": "No active modules",
     "showInactive": "Show inactive modules ({count})",
     "hideInactive": "Hide inactive modules ({count})",
+
+    "addonExpiredOn": "Expired on {date}",
     "activeAddons": "Active add-ons",
     "addonActive": "Active",
     "invoicesReceipts": "Invoices and receipts",
@@ -7432,6 +7434,18 @@
     "addonPriceAria": "Price of {addon}",
     "savePrice": "Save price",
     "addonActive": "Active",
+
+    "addonValidUntil": "Valid until",
+
+    "addonValidUntilHint": "The add-on works until the end of this day. With no date, it does not expire.",
+
+    "addonValidUntilAria": "Valid until, {addon}",
+
+    "addonSaveValidity": "Save end date",
+
+    "addonExpired": "Expired",
+
+    "addonExpiredOn": "Expired on {date}: it gives no access and is not invoiced.",
     "addonActivate": "Activate",
     "invoice": {
       "next": "Next invoice (based on what is saved)",
