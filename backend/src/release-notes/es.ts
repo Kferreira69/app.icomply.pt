@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.86': {
+    title: "Adeudo directo a fin de mes",
+    items: [[
+      "Al comprar por adeudo directo cerca de fin de mes, la renovación del día 1 solo se cobra después de que el banco confirme el primer pago. Si el primer pago es rechazado, la renovación no se cobra.",
+    ]],
+  },
   '2026.12.85': {
     title: "Página de pago actualizada",
     items: [[

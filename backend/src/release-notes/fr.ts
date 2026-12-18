@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.86': {
+    title: "Prélèvement en fin de mois",
+    items: [[
+      "Lors d’un achat par prélèvement en fin de mois, le renouvellement du 1er n’est débité qu’après confirmation du premier paiement par la banque. Si le premier paiement est refusé, le renouvellement n’est pas débité.",
+    ]],
+  },
   '2026.12.85': {
     title: "Page de paiement mise à jour",
     items: [[

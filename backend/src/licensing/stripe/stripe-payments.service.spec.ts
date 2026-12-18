@@ -65,7 +65,14 @@ function setup(licence: any = {}, env: Record<string, string> = ENV) {
     webhooks: new StripeSdk('sk_test_x').webhooks,
     customers: { create: jest.fn(async () => ({ id: 'cus_new' })) },
     checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_1', url: 'https://pay.test' })) } },
-    subscriptions: { cancel: jest.fn(async () => ({})), create: jest.fn(async () => ({ id: 'sub_new' })) },
+    subscriptions: {
+      cancel: jest.fn(async () => ({})), create: jest.fn(async () => ({ id: 'sub_new' })), update: jest.fn(async () => ({})),
+      retrieve: jest.fn(async (): Promise<any> => ({ status: 'active', pause_collection: { behavior: 'keep_as_draft' } })),
+    },
+    invoices: {
+      list: jest.fn(async (): Promise<any> => ({ data: [] })), finalizeInvoice: jest.fn(async () => ({})),
+      pay: jest.fn(async () => ({})), voidInvoice: jest.fn(async () => ({})),
+    },
     paymentIntents: { retrieve: jest.fn(async (): Promise<any> => ({ id: 'pi_1', payment_method: 'pm_1' })) },
     products: { create: jest.fn(async () => ({ id: 'prod_1' })) },
   };
@@ -285,6 +292,126 @@ describe('a checkout that only takes the days until the 1st', () => {
     await t.send('checkout.session.async_payment_failed', session('unpaid'));
     expect(t.stripe.subscriptions.cancel).toHaveBeenCalledWith('sub_new');
     expect(t.row.stripeSubscriptionId).toBeNull();
+  });
+
+  describe('a debit that confirms after the 1st', () => {
+    const paused = { pause_collection: { behavior: 'keep_as_draft' } };
+    const held = { data: [{ id: 'in_feb', billing_reason: 'subscription_cycle' }, { id: 'in_other', billing_reason: 'manual' }] };
+    const waiting = async () => {
+      const t = await opened();
+      await t.send('checkout.session.completed', session('unpaid'));
+      t.stripe.subscriptions.update.mockClear();
+      t.stripe.invoices.list.mockResolvedValue(held);
+      return t;
+    };
+    const renewal = { id: 'in_feb', customer: 'cus_1', subscription: 'sub_new', billing_reason: 'subscription_cycle', amount_paid: 16298 };
+
+    it('the renewal is held from the moment the subscription exists', async () => {
+      const t = await opened();
+      await t.send('checkout.session.completed', session('unpaid'));
+      expect(t.stripe.subscriptions.update).toHaveBeenCalledWith('sub_new', paused);
+      expect(t.stripe.invoices.finalizeInvoice).not.toHaveBeenCalled();
+      expect(t.stripe.invoices.pay).not.toHaveBeenCalled();
+    });
+
+    it('a card holds nothing', async () => {
+      const t = await opened();
+      await t.send('checkout.session.completed', session('paid'));
+      expect(t.stripe.subscriptions.update).not.toHaveBeenCalled();
+      expect(t.stripe.invoices.list).not.toHaveBeenCalled();
+    });
+
+    it('a pause that fails leaves the event for Stripe to send again, with the same subscription', async () => {
+      const t = await opened();
+      t.stripe.subscriptions.update.mockRejectedValueOnce(new Error('stripe away'));
+      await expect(t.send('checkout.session.completed', session('unpaid'))).rejects.toThrow('stripe away');
+      await t.send('checkout.session.completed', session('unpaid'));
+      expect(t.stripe.subscriptions.update).toHaveBeenCalledTimes(2);
+      expect(t.stripe.subscriptions.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('when the money comes in, the held renewal is released and collected', async () => {
+      const t = await waiting();
+      await t.send('checkout.session.async_payment_succeeded', session('paid'));
+      expect(t.stripe.subscriptions.update).toHaveBeenCalledWith('sub_new', { pause_collection: '' });
+      expect(t.stripe.invoices.finalizeInvoice.mock.calls).toEqual([['in_feb', { auto_advance: true }]]);
+      expect(t.stripe.invoices.pay.mock.calls).toEqual([['in_feb']]);
+      expect(t.licensing.createInvoice).toHaveBeenCalledTimes(1);
+    });
+
+    it('a renewal that cannot be collected at once does not hold back the first invoice', async () => {
+      const t = await waiting();
+      t.stripe.invoices.pay.mockRejectedValueOnce(new Error('bank away'));
+      await t.send('checkout.session.async_payment_succeeded', session('paid'));
+      expect(t.licensing.createInvoice).toHaveBeenCalledTimes(1);
+    });
+
+    it('a release that fails is tried again, even with the first invoice already written', async () => {
+      const t = await waiting();
+      t.stripe.invoices.finalizeInvoice.mockRejectedValueOnce(new Error('stripe away'));
+      await expect(t.send('checkout.session.async_payment_succeeded', session('paid'))).rejects.toThrow('stripe away');
+      t.prisma.licenseInvoice.findFirst.mockResolvedValue({ id: 'inv1' });
+      t.stripe.subscriptions.retrieve.mockResolvedValue({ status: 'active', pause_collection: null });
+      await t.send('checkout.session.async_payment_succeeded', session('paid'));
+      expect(t.stripe.invoices.pay).toHaveBeenCalledWith('in_feb');
+    });
+
+    it('the money came in before the "waiting" event was handled: nothing stays held', async () => {
+      const t = await opened();
+      t.stripe.paymentIntents.retrieve.mockResolvedValue({ id: 'pi_1', payment_method: 'pm_1', status: 'succeeded' });
+      await t.send('checkout.session.completed', session('unpaid'));
+      expect(t.stripe.subscriptions.update.mock.calls).toEqual([['sub_new', paused], ['sub_new', { pause_collection: '' }]]);
+    });
+
+    it('a refused debit closes the held renewal without trying to collect it', async () => {
+      const t = await waiting();
+      await t.send('checkout.session.async_payment_failed', session('unpaid'));
+      expect(t.stripe.subscriptions.cancel).toHaveBeenCalledWith('sub_new');
+      expect(t.stripe.invoices.finalizeInvoice.mock.calls).toEqual([['in_feb', { auto_advance: false }]]);
+      expect(t.stripe.invoices.voidInvoice.mock.calls).toEqual([['in_feb']]);
+      expect(t.stripe.invoices.pay).not.toHaveBeenCalled();
+      expect(t.stripe.subscriptions.update).not.toHaveBeenCalled();
+    });
+
+    it('a held renewal that cannot be closed does not stop the refusal from being recorded', async () => {
+      const t = await waiting();
+      t.stripe.invoices.voidInvoice.mockRejectedValueOnce(new Error('stripe away'));
+      await expect(t.send('checkout.session.async_payment_failed', session('unpaid'))).resolves.toEqual({ received: true });
+      expect(t.row.stripeSubscriptionId).toBeNull();
+    });
+
+    it('the refusal handled first: the "waiting" event starts nothing', async () => {
+      const t = await opened();
+      await t.send('checkout.session.async_payment_failed', session('unpaid'));
+      await t.send('checkout.session.completed', session('unpaid'));
+      expect(t.stripe.subscriptions.create).not.toHaveBeenCalled();
+      expect(t.row.stripeSubscriptionId).toBeNull();
+    });
+
+    it('a renewal collected after the first payment was refused does not go to Moloni', async () => {
+      const t = await waiting();
+      await t.send('checkout.session.async_payment_failed', session('unpaid'));
+      await t.send('invoice.payment_succeeded', renewal);
+      expect(t.licensing.createInvoice).not.toHaveBeenCalled();
+      expect(t.licensing.emitMoloni).not.toHaveBeenCalled();
+      expect(t.licensing.restoreAfterPayment).not.toHaveBeenCalled();
+      expect(t.licensing.recordMoloniError).toHaveBeenCalledWith('lic1', 'in_feb', expect.stringContaining('162.98 € de renovação'));
+    });
+
+    it('a renewal refused after the first payment was refused does not put the licence in arrears', async () => {
+      const t = await waiting();
+      await t.send('checkout.session.async_payment_failed', session('unpaid'));
+      await t.send('invoice.payment_failed', renewal);
+      expect(t.row.status).toBe('ACTIVE');
+    });
+
+    it('the renewal of a purchase that was confirmed is invoiced as always', async () => {
+      const t = await waiting();
+      await t.send('checkout.session.async_payment_succeeded', session('paid'));
+      t.licensing.createInvoice.mockClear();
+      await t.send('invoice.payment_succeeded', renewal);
+      expect(t.licensing.createInvoice).toHaveBeenCalledWith('org1', expect.objectContaining({ stripeInvoiceId: 'in_feb' }), 'stripe');
+    });
   });
 
   it('a failure while creating the subscription leaves the event for Stripe to send again', async () => {

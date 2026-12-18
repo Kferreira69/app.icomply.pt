@@ -211,6 +211,61 @@ export class StripePaymentsService {
     return this.db.subscriptionEvent.findFirst({ where: { type, metadata: { path: ['checkoutSession'], equals: checkoutSession } } });
   }
 
+  private intentOf(session: any) {
+    return this.ready().stripe.paymentIntents.retrieve(
+      typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
+    );
+  }
+
+  /**
+   * A debit takes days to confirm and the 1st can come first: until the money of the first payment is in, Stripe keeps
+   * the renewal as a draft and debits nothing.
+   */
+  private async holdRenewals(session: any, subscription: string) {
+    await this.ready().stripe.subscriptions.update(subscription, { pause_collection: { behavior: 'keep_as_draft' } });
+    // Stripe does not promise the order of its events: the money may be in already
+    if ((await this.intentOf(session)).status === 'succeeded') await this.releaseRenewals(subscription);
+  }
+
+  private async heldRenewals(subscription: string): Promise<{ id: string }[]> {
+    const drafts = await this.ready().stripe.invoices.list({ subscription, status: 'draft', limit: 20 });
+    return drafts.data.filter((i: any) => i.billing_reason === 'subscription_cycle');
+  }
+
+  private async releaseRenewals(subscription: string) {
+    const { stripe } = this.ready();
+    const current = await stripe.subscriptions.retrieve(subscription);
+    if (current.status === 'canceled') return;
+    if (current.pause_collection) await stripe.subscriptions.update(subscription, { pause_collection: '' });
+    for (const invoice of await this.heldRenewals(subscription)) {
+      await stripe.invoices.finalizeInvoice(invoice.id, { auto_advance: true });
+      // collected now instead of in an hour; if it cannot be, Stripe tries again as with any renewal
+      await stripe.invoices.pay(invoice.id).catch((e: any) => this.logger.warn(`renewal ${invoice.id} not collected yet: ${e.message}`));
+    }
+  }
+
+  /** Stripe does not delete the draft of a subscription: it is closed without ever trying to collect it. */
+  private async voidHeldRenewals(subscription: string) {
+    const { stripe } = this.ready();
+    try {
+      for (const invoice of await this.heldRenewals(subscription)) {
+        await stripe.invoices.finalizeInvoice(invoice.id, { auto_advance: false });
+        await stripe.invoices.voidInvoice(invoice.id);
+      }
+    } catch (e: any) {
+      this.logger.error(`held renewals of ${subscription} not voided: ${e.message}`);
+    }
+  }
+
+  /** A subscription made for a checkout whose first payment was then refused. */
+  private async ofRefusedCheckout(subscription: string | undefined): Promise<boolean> {
+    if (!subscription) return false;
+    const made = await this.db.subscriptionEvent.findFirst({
+      where: { type: CHECKOUT_SUBSCRIPTION, metadata: { path: ['subscription'], equals: subscription } },
+    });
+    return !!made && !!(await this.checkoutEvent('PAYMENT_FAILED', made.metadata.checkoutSession));
+  }
+
   /** The subscription of a checkout. One that only took the days until the renewal has none yet: it is made here, once. */
   private async subscriptionFor(session: any, licence: any): Promise<string | null> {
     if (session.subscription || !session.metadata?.startSubscription) return session.subscription ?? null;
@@ -220,9 +275,7 @@ export class StripePaymentsService {
     if (!agreed) throw new Error('O pagamento do Stripe não tem registo do que se renova.');
 
     const { stripe } = this.ready();
-    const intent = await stripe.paymentIntents.retrieve(
-      typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
-    );
+    const intent = await this.intentOf(session);
     const method = typeof intent.payment_method === 'string' ? intent.payment_method : intent.payment_method?.id;
     if (!method) throw new Error('O pagamento do Stripe não guardou o meio de pagamento para as renovações.');
 
@@ -425,7 +478,7 @@ export class StripePaymentsService {
         // SEPA only confirms days later: nothing changes until the money is in
         return obj.payment_status === 'unpaid' ? this.onPaymentPending(obj) : this.onCheckoutPaid(obj);
       case 'checkout.session.async_payment_succeeded':
-        return this.onCheckoutPaid(obj);
+        return this.onCheckoutPaid(obj, true);
       case 'checkout.session.async_payment_failed':
         return this.onCheckoutFailed(obj);
       case 'invoice.payment_succeeded':
@@ -451,8 +504,12 @@ export class StripePaymentsService {
     const { organizationId } = session.metadata || {};
     const licence = organizationId && await this.db.license.findUnique({ where: { organizationId } });
     if (!licence) return;
+    const ours = !!session.metadata.startSubscription;
+    // the refusal can be handled before this event: there is nothing left to start
+    if (ours && await this.checkoutEvent('PAYMENT_FAILED', session.id)) return;
     // the subscription is kept so that a second one cannot be started while this one is being collected
     const subscription = await this.subscriptionFor(session, licence);
+    if (ours && subscription) await this.holdRenewals(session, subscription);
     await this.db.license.update({
       where: { id: licence.id },
       data: { stripeCustomerId: session.customer, stripeSubscriptionId: subscription },
@@ -474,12 +531,18 @@ export class StripePaymentsService {
     if (s.ok && subscription) {
       await this.client(s.secretKey).subscriptions.cancel(subscription)
         .catch((e: any) => this.logger.error(`subscription ${subscription} not cancelled: ${e.message}`));
+      if (session.metadata.startSubscription) await this.voidHeldRenewals(subscription);
     }
   }
 
-  private async onCheckoutPaid(session: any) {
+  private async onCheckoutPaid(session: any, confirmedLater = false) {
     const { organizationId, billingCycle } = session.metadata || {};
     if (!organizationId) return;
+    // before the check below: if this fails, the event comes again with the invoice already written
+    if (confirmedLater && session.metadata.startSubscription) {
+      const made = await this.checkoutEvent(CHECKOUT_SUBSCRIPTION, session.id);
+      if (made) await this.releaseRenewals(made.metadata.subscription);
+    }
     // one checkout, one invoice. Plan and modules stay as agreed: paying never changes them
     if (await this.db.licenseInvoice.findFirst({ where: { stripeInvoiceId: session.id } })) return;
     const licence = await this.db.license.findUnique({ where: { organizationId } });
@@ -512,6 +575,10 @@ export class StripePaymentsService {
 
     // the first charge is handled by the checkout events
     if (invoice.billing_reason === 'subscription_create') return;
+    if (invoice.billing_reason === 'subscription_cycle' && await this.ofRefusedCheckout(subscription)) {
+      return void await this.licensing.recordMoloniError(licence.id, invoice.id,
+        `o Stripe cobrou ${(Number(invoice.amount_paid) / 100).toFixed(2)} € de renovação de uma compra cujo primeiro pagamento foi recusado: não foi enviada ao Moloni, rever e reembolsar.`);
+    }
     await this.licensing.restoreAfterPayment(licence.id);
     if (invoice.billing_reason !== 'subscription_cycle') return;
 
@@ -553,6 +620,7 @@ export class StripePaymentsService {
     await this.logEvent(licence.id, 'PAYMENT_FAILED', { stripeInvoiceId: invoice.id });
     // a first payment that fails never opened anything; a failed renewal starts the 14 and 30 day deadlines
     if (invoice.billing_reason === 'subscription_create' || !LIVE_STATUSES.includes(licence.status)) return;
+    if (await this.ofRefusedCheckout(subscription)) return;
     await this.db.license.update({
       where: { id: licence.id },
       data: { status: 'PAST_DUE', pastDueSince: licence.pastDueSince ?? new Date() },
