@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.84',
+    date: '2026-12-16',
+    title: 'Pedidos de titulares nas quatro línguas',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'No formulário público de pedidos de titulares de dados, os tipos de pedido e as suas descrições passam a aparecer em português, inglês, espanhol ou francês. O email de confirmação é enviado na língua do formulário.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.83',
     date: '2026-12-16',
     title: 'IVA certo ao cêntimo',

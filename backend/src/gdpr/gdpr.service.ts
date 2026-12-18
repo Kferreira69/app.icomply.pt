@@ -1,4 +1,5 @@
 import { emitDomainEvent } from '../common/events/domain-events';
+import type { Lang } from '../common/i18n/language';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { MailService } from '../common/mail/mail.service';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -698,7 +699,8 @@ export class GdprService {
     };
   }
 
-  async submitPublicDsar(orgSlug: string, dto: any) {
+  /** `lang`: the language the person was reading the form in, for the confirmation e-mail. */
+  async submitPublicDsar(orgSlug: string, dto: any, lang: Lang = 'pt') {
     const org = await this.prisma.organization.findUnique({
       where: { slug: orgSlug },
       select: { id: true, name: true },
@@ -734,7 +736,7 @@ export class GdprService {
     let confirmationSent = false;
     if (this.mail.getMode() !== 'stub') {
       try {
-        await this.mail.sendDsarConfirmation(subjectEmail, subjectName || 'Titular', org.name, dsar.id);
+        await this.mail.sendDsarConfirmation(subjectEmail, subjectName, org.name, dsar.id, lang);
         confirmationSent = true;
       } catch { /* best-effort */ }
     }

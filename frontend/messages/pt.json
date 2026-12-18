@@ -8901,6 +8901,36 @@
     }
   },
   "dsarPublic": {
+    "types": {
+      "ACCESS": {
+        "label": "Direito de Acesso (Art. 15)",
+        "description": "Obter cópia dos seus dados pessoais"
+      },
+      "RECTIFICATION": {
+        "label": "Direito de Retificação (Art. 16)",
+        "description": "Corrigir dados inexatos ou incompletos"
+      },
+      "ERASURE": {
+        "label": "Direito ao Apagamento (Art. 17)",
+        "description": "Solicitar a eliminação dos seus dados"
+      },
+      "RESTRICTION": {
+        "label": "Direito de Limitação (Art. 18)",
+        "description": "Limitar o tratamento dos seus dados"
+      },
+      "PORTABILITY": {
+        "label": "Direito à Portabilidade (Art. 20)",
+        "description": "Receber os seus dados em formato estruturado"
+      },
+      "OBJECTION": {
+        "label": "Direito de Oposição (Art. 21)",
+        "description": "Opor-se ao tratamento dos seus dados"
+      },
+      "AUTOMATED": {
+        "label": "Decisões Automatizadas (Art. 22)",
+        "description": "Não ficar sujeito a uma decisão tomada apenas por meios automatizados"
+      }
+    },
     "orgNotFound": "Organização não encontrada",
     "loadError": "Erro a carregar a página",
     "submitError": "Erro ao submeter",

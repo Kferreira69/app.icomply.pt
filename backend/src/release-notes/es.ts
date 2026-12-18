@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.84': {
+    title: "Solicitudes de interesados en cuatro idiomas",
+    items: [[
+      "En el formulario público de solicitudes de interesados, los tipos de solicitud y sus descripciones aparecen ahora en portugués, inglés, español o francés. El correo de confirmación se envía en el idioma del formulario.",
+    ]],
+  },
   '2026.12.83': {
     title: "IVA exacto al céntimo",
     items: [[

@@ -121,8 +121,9 @@ export default function DsarPublicPage() {
                     <input type="radio" name="type" value={rt.type} checked={form.type === rt.type}
                       onChange={e => setForm(p => ({ ...p, type: e.target.value }))} className="mt-0.5 flex-shrink-0" />
                     <div>
-                      <p className="text-sm font-medium text-gray-800">{rt.label}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{rt.description}</p>
+                      {/* the API names the types in Portuguese: its words are only used for a type this page does not know yet */}
+                      <p className="text-sm font-medium text-gray-800">{t.has(`types.${rt.type}.label`) ? t(`types.${rt.type}.label`) : rt.label}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{t.has(`types.${rt.type}.description`) ? t(`types.${rt.type}.description`) : rt.description}</p>
                     </div>
                   </label>
                 ))}
