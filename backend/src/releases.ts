@@ -18,6 +18,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.77',
+    date: '2026-12-16',
+    title: 'Mensagens de acesso mais claras',
+    changes: [
+      {
+        kind: 'corrigido',
+        items: [
+          'Um endereço público escrito com um erro mostra «Esta página não existe», em vez de pedir para iniciar sessão.',
+          'Quando o acesso da organização está suspenso, a mensagem diz isso mesmo. As recusas por limite de utilizadores já não são apresentadas como um problema de licença.',
+          'Ao designar a equipa do canal de denúncias, o ecrã explica quando falta ativar a autenticação de dois fatores e onde se ativa.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.76',
     date: '2026-12-16',
     title: 'Rotulagem de conteúdos de IA',

@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.77': {
+    title: "Clearer access messages",
+    items: [[
+      "A mistyped public address shows “This page does not exist” instead of asking you to sign in.",
+      "When your organisation’s access is suspended, the message says so. Refusals due to the user limit are no longer shown as a licence problem.",
+      "When assigning the whistleblowing channel team, the screen explains when two-factor authentication still needs to be turned on, and where.",
+    ]],
+  },
   '2026.12.76': {
     title: "AI content labelling",
     items: [[

@@ -2971,6 +2971,11 @@
       "designateHelp": "Solo pueden designarse personas que no sean administradores, con acceso de edición al Canal de Denuncias y con la verificación en dos pasos activada. Para designar a alguien de fuera, invítelo primero en Usuarios.",
       "choose": "Elegir…",
       "withoutTwoStep": "{name} (sin verificación en dos pasos)",
+      "noCandidates": "Nadie puede ser designado en este momento. Dé acceso de edición al Canal de Denuncias a una persona que no sea administrador o invite a alguien.",
+      "noneWithTwoStep": "Todavía no se puede designar a nadie, porque ninguna de estas personas tiene activada la verificación en dos pasos. Cada persona la activa con su propia cuenta, en Ajustes → Seguridad. Después, vuelva aquí.",
+      "someWithoutTwoStep": "Para designar a quien aparece sin verificación en dos pasos, esa persona tiene que activarla primero, con su propia cuenta, en Ajustes → Seguridad.",
+      "openSecurity": "Abrir Ajustes → Seguridad",
+      "openUsers": "Abrir Usuarios",
       "save": "Guardar equipo",
       "saved": "Equipo guardado.",
       "failed": "No se ha podido guardar.",
@@ -9869,7 +9874,7 @@
       },
       "licence": {
         "title": "La licencia solo permite consultar",
-        "body": "La licencia de la organización está en modo de solo lectura o suspendida, por eso {subject} no está disponible."
+        "body": "La licencia de la organización está en modo de solo lectura, por eso {subject} no está disponible."
       },
       "notFound": {
         "title": "Este registro ya no existe",
@@ -9882,6 +9887,10 @@
       "offline": {
         "title": "Sin conexión con el servidor",
         "body": "No se pudo obtener {subject}. Compruebe la conexión a Internet e inténtelo de nuevo."
+      },
+      "suspended": {
+        "title": "El acceso está suspendido",
+        "body": "La licencia de la organización está suspendida, por eso {subject} no está disponible, ni siquiera para consulta."
       }
     },
     "banner": {
@@ -9895,22 +9904,27 @@
       },
       "licence": {
         "title": "La licencia solo permite consultar",
-        "body": "La licencia de la organización está en modo de solo lectura o suspendida, por eso parte de la información no está disponible. Vea Ajustes → Facturación o contacte con el soporte."
+        "body": "La licencia de la organización está en modo de solo lectura, por eso parte de la información no está disponible. Vea Ajustes → Facturación o contacte con el soporte."
       },
       "notFound": {
         "title": "Este registro ya no existe",
         "body": "Puede haber sido eliminado o la dirección es incorrecta. Vuelva atrás o elija otra página en el menú."
       },
       "toDashboard": "Ir al panel",
-      "close": "Cerrar"
+      "close": "Cerrar",
+      "suspended": {
+        "title": "El acceso está suspendido",
+        "body": "La licencia de la organización está suspendida: por ahora no es posible consultar ni modificar esta información. Vea Ajustes → Facturación o contacte con el soporte."
+      }
     },
     "toast": {
       "forbidden": "Su perfil no tiene permiso para hacer esto. Pida a un administrador de su organización que ajuste su perfil.",
       "plan": "Esto no forma parte del plan de su organización. Hable con iComply (info@icomply.pt).",
-      "licence": "La licencia de la organización está en modo de solo lectura o suspendida. Vea Ajustes → Facturación.",
+      "licence": "La licencia de la organización está en modo de solo lectura. Vea Ajustes → Facturación.",
       "notFound": "Este registro ya no existe. Puede haberlo eliminado otra persona.",
       "expired": "Su sesión ha caducado. Entre de nuevo para continuar.",
-      "offline": "Sin conexión con el servidor. Compruebe la conexión a Internet e inténtelo de nuevo."
+      "offline": "Sin conexión con el servidor. Compruebe la conexión a Internet e inténtelo de nuevo.",
+      "suspended": "El acceso está suspendido: por ahora no es posible consultar ni modificar. Vea Ajustes → Facturación o contacte con el soporte."
     }
   },
   "aiLabelling": {

@@ -2,6 +2,14 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.77': {
+    title: "Mensajes de acceso más claros",
+    items: [[
+      "Una dirección pública mal escrita muestra «Esta página no existe», en lugar de pedir que inicie sesión.",
+      "Cuando el acceso de la organización está suspendido, el mensaje lo dice. Los rechazos por el límite de usuarios ya no se muestran como un problema de licencia.",
+      "Al designar el equipo del canal de denuncias, la pantalla explica cuándo falta activar la autenticación de dos factores y dónde se activa.",
+    ]],
+  },
   '2026.12.76': {
     title: "Etiquetado de contenidos de IA",
     items: [[

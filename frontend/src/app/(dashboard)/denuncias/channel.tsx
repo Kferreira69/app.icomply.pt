@@ -140,6 +140,7 @@ function DesignationForm({ channel, save }: { channel: ChannelInfo; save: UseMut
     <div className="bg-white border rounded-xl p-5 space-y-3">
       <h3 className="font-semibold text-gray-900">{t('designate')}</h3>
       <p className="text-xs text-gray-500">{t('designateHelp')}</p>
+      <EligibilityHint candidates={channel.candidates} />
 
       <label className="block text-sm">
         <span className="text-xs text-gray-500">{t('officer')}</span>
@@ -177,6 +178,23 @@ function DesignationForm({ channel, save }: { channel: ChannelInfo; save: UseMut
       {save.isError && <p className="text-sm text-red-600">{errorText(save.error, t('failed'))}</p>}
       {save.isSuccess && <p className="text-sm text-green-700">{t('saved')}</p>}
       <button onClick={submit} disabled={!officerId || save.isPending} className={PRIMARY}>{t('save')}</button>
+    </div>
+  );
+}
+
+/** What has to happen before someone on the list, or anyone at all, can be designated. */
+function EligibilityHint({ candidates }: { candidates: ChannelInfo['candidates'] }) {
+  const t = useTranslations('denuncias.channel');
+  if (candidates.length && candidates.every(c => c.twoStep)) return null;
+
+  const [message, href, link] = !candidates.length
+    ? [t('noCandidates'), '/settings/users', t('openUsers')]
+    : [t(candidates.some(c => c.twoStep) ? 'someWithoutTwoStep' : 'noneWithTwoStep'), '/settings/security', t('openSecurity')];
+
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+      <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+      <p>{message} <Link href={href} className="font-medium underline">{link}</Link></p>
     </div>
   );
 }

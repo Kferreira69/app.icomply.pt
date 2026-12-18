@@ -2971,6 +2971,11 @@
       "designateHelp": "Seules les personnes qui ne sont pas administrateurs, disposant d’un accès en modification au canal d’alerte et ayant activé la vérification en deux étapes, peuvent être désignées. Pour désigner une personne extérieure, invitez-la d’abord dans Utilisateurs.",
       "choose": "Choisir…",
       "withoutTwoStep": "{name} (sans vérification en deux étapes)",
+      "noCandidates": "Personne ne peut être désigné pour le moment. Donnez un accès en modification au canal d’alerte à une personne qui n’est pas administrateur, ou invitez quelqu’un.",
+      "noneWithTwoStep": "Personne ne peut encore être désigné, car aucune de ces personnes n’a activé la vérification en deux étapes. Chacune l’active depuis son propre compte, dans Paramètres → Sécurité. Revenez ensuite ici.",
+      "someWithoutTwoStep": "Pour désigner une personne affichée sans vérification en deux étapes, elle doit d’abord l’activer depuis son propre compte, dans Paramètres → Sécurité.",
+      "openSecurity": "Ouvrir Paramètres → Sécurité",
+      "openUsers": "Ouvrir Utilisateurs",
       "save": "Enregistrer l’équipe",
       "saved": "Équipe enregistrée.",
       "failed": "Enregistrement impossible.",
@@ -9869,7 +9874,7 @@
       },
       "licence": {
         "title": "La licence permet seulement de consulter",
-        "body": "La licence de l’organisation est en lecture seule ou suspendue, donc {subject} n’est pas disponible."
+        "body": "La licence de l’organisation est en lecture seule, donc {subject} n’est pas disponible."
       },
       "notFound": {
         "title": "Cet enregistrement n’existe plus",
@@ -9882,6 +9887,10 @@
       "offline": {
         "title": "Pas de connexion au serveur",
         "body": "Impossible d’obtenir {subject}. Vérifiez votre connexion Internet et réessayez."
+      },
+      "suspended": {
+        "title": "L’accès est suspendu",
+        "body": "La licence de l’organisation est suspendue, donc {subject} n’est pas disponible, même en consultation."
       }
     },
     "banner": {
@@ -9895,22 +9904,27 @@
       },
       "licence": {
         "title": "La licence permet seulement de consulter",
-        "body": "La licence de l’organisation est en lecture seule ou suspendue, donc certaines informations ne sont pas disponibles. Voir Paramètres → Facturation ou contactez le support."
+        "body": "La licence de l’organisation est en lecture seule, donc certaines informations ne sont pas disponibles. Voir Paramètres → Facturation ou contactez le support."
       },
       "notFound": {
         "title": "Cet enregistrement n’existe plus",
         "body": "Il a peut-être été supprimé, ou l’adresse est erronée. Revenez en arrière ou choisissez une autre page dans le menu."
       },
       "toDashboard": "Aller au tableau de bord",
-      "close": "Fermer"
+      "close": "Fermer",
+      "suspended": {
+        "title": "L’accès est suspendu",
+        "body": "La licence de l’organisation est suspendue : pour le moment, ces informations ne peuvent être ni consultées ni modifiées. Voir Paramètres → Facturation ou contactez le support."
+      }
     },
     "toast": {
       "forbidden": "Votre profil n’a pas l’autorisation de faire cela. Demandez à un administrateur de votre organisation d’ajuster votre profil.",
       "plan": "Cela ne fait pas partie du plan de votre organisation. Contactez iComply (info@icomply.pt).",
-      "licence": "La licence de l’organisation est en lecture seule ou suspendue. Voir Paramètres → Facturation.",
+      "licence": "La licence de l’organisation est en lecture seule. Voir Paramètres → Facturation.",
       "notFound": "Cet enregistrement n’existe plus. Il a peut-être été supprimé par quelqu’un d’autre.",
       "expired": "Votre session a expiré. Reconnectez-vous pour continuer.",
-      "offline": "Pas de connexion au serveur. Vérifiez votre connexion Internet et réessayez."
+      "offline": "Pas de connexion au serveur. Vérifiez votre connexion Internet et réessayez.",
+      "suspended": "L’accès est suspendu : pour le moment, rien ne peut être consulté ni modifié. Voir Paramètres → Facturation ou contactez le support."
     }
   },
   "aiLabelling": {
