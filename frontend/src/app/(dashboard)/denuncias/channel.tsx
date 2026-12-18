@@ -3,7 +3,7 @@
 // Who handles the channel, who has each case and who opened it.
 import { useState } from 'react';
 import Link from 'next/link';
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, type UseMutationResult, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useTranslations, useLocale } from 'next-intl';
 import { AlertTriangle, ShieldCheck, UserCheck } from 'lucide-react';
 import { intlLocale } from '@/i18n/format';
@@ -14,6 +14,8 @@ interface Named { id: string; name: string }
 export interface ChannelInfo {
   restricted: boolean;
   canDesignate: boolean;
+  numbersOnly?: boolean; // absent when the server is older than the screen
+  adminsInTeam?: string[];
   myRole: 'OFFICER' | 'DEPUTY' | 'HANDLER' | null;
   needsTwoStep: boolean;
   officer: Named | null;
@@ -47,8 +49,10 @@ export function ChannelNotice({ channel, onDesignate }: { channel?: ChannelInfo;
   if (!channel) return null;
 
   const message =
-    !channel.restricted && channel.canDesignate ? t('askDesignate')
+    channel.canDesignate && channel.adminsInTeam?.length ? t('adminsInTeam', { names: channel.adminsInTeam.join(', ') })
+    : !channel.restricted && channel.canDesignate ? t('askDesignate')
     : channel.restricted && channel.needsTwoStep ? t('needsTwoStep')
+    : channel.restricted && channel.numbersOnly ? t('numbersOnly')
     : channel.restricted && !channel.myRole ? t('notInTeam')
     : null;
   if (!message) return null;
@@ -69,6 +73,12 @@ export function ChannelNotice({ channel, onDesignate }: { channel?: ChannelInfo;
 
 export function ChannelTeamTab({ channel }: { channel: ChannelInfo }) {
   const t = useTranslations('denuncias.channel');
+  const qc = useQueryClient();
+  // Kept here, not in the form: the form starts again when the saved team changes, and the answer must stay.
+  const save = useMutation({
+    mutationFn: (team: TeamChoice) => whistleblowApi.saveChannel(team),
+    onSuccess: () => refresh(qc),
+  });
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -96,30 +106,27 @@ export function ChannelTeamTab({ channel }: { channel: ChannelInfo }) {
         <DesignationForm
           key={[channel.officer?.id, channel.deputy?.id, ...channel.handlers.map(h => h.id)].join()}
           channel={channel}
+          save={save}
         />
       )}
     </div>
   );
 }
 
-function DesignationForm({ channel }: { channel: ChannelInfo }) {
+type TeamChoice = Parameters<typeof whistleblowApi.saveChannel>[0];
+
+function DesignationForm({ channel, save }: { channel: ChannelInfo; save: UseMutationResult<unknown, unknown, TeamChoice> }) {
   const t = useTranslations('denuncias.channel');
-  const qc = useQueryClient();
   // The form starts with who can be designated today: the candidates.
   const kept = (id?: string) => (channel.candidates.some(c => c.id === id) ? id! : '');
   const [officerId, setOfficerId] = useState(kept(channel.officer?.id));
   const [deputyId, setDeputyId] = useState(kept(channel.deputy?.id));
   const [handlerIds, setHandlerIds] = useState<string[]>(channel.handlers.map(h => kept(h.id)).filter(Boolean));
 
-  const save = useMutation({
-    mutationFn: () => whistleblowApi.saveChannel({ officerId, deputyId: deputyId || null, handlerIds }),
-    onSuccess: () => refresh(qc),
-  });
-
   const submit = () => {
     // The first designation is what restricts the cases, and there is no way back from the screen.
     if (!channel.restricted && !window.confirm(t('confirmFirst'))) return;
-    save.mutate();
+    save.mutate({ officerId, deputyId: deputyId || null, handlerIds });
   };
 
   const options = (exclude: string) =>
@@ -204,6 +211,7 @@ export function CaseTeamPanel({ report, onLeft }: { report: any; onLeft: () => v
         // The case is no longer this person's: nothing of it is kept in the browser.
         onLeft();
         qc.removeQueries({ queryKey: ['whistleblow-report', report.id] });
+        qc.removeQueries({ queryKey: ['whistleblow-messages', report.id] });
       }
       refresh(qc);
     },

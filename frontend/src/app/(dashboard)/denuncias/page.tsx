@@ -15,6 +15,7 @@ import { cn, instantOf } from '@/lib/utils';
 import { usePermissions } from '@/hooks/use-permissions';
 import { FeatureLock } from '@/components/layout/feature-lock';
 import { CaseTeamPanel, ChannelNotice, ChannelTeamTab, ReporterIdentity, useChannel } from './channel';
+import { CaseConversation } from './conversation';
 
 // ── Status colors only (labels via t()) ───────────────────────
 
@@ -231,7 +232,7 @@ export default function DenunciasPage() {
                 <Eye className="w-4 h-4 text-gray-400" /> {t('recentReports')}
               </h3>
               {dash.recentReports?.length === 0 ? (
-                <p className="text-sm text-gray-400 py-4 text-center">{t('noReports')}</p>
+                <p className="text-sm text-gray-400 py-4 text-center">{channel?.numbersOnly ? t('channel.noContent') : t('noReports')}</p>
               ) : (
                 <div className="space-y-2">
                   {dash.recentReports?.map((r: any) => (
@@ -422,7 +423,7 @@ export default function DenunciasPage() {
               </tbody>
             </table>
             {(!reportsData?.reports || reportsData.reports.length === 0) && (
-              <p className="text-center py-12 text-gray-400">{t('noReports')}</p>
+              <p className="text-center py-12 text-gray-400">{channel?.numbersOnly ? t('channel.noContent') : t('noReports')}</p>
             )}
           </div>
         </div>
@@ -552,6 +553,8 @@ function ReportDetail({ report, selectedId, onBack, onUpdate, onNoteAdded }: {
           </div>
 
           <ReporterIdentity report={report} />
+
+          <CaseConversation report={report} />
 
           {/* Persons */}
           {report.persons?.length > 0 && (

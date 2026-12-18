@@ -26,7 +26,11 @@ const matches = (a: Account, where: any = {}) =>
     return a[key] === wanted;
   });
 
-async function make(accounts: Account[], license: { plan: string; maxUsers: number } | null = null) {
+async function make(
+  accounts: Account[],
+  license: { plan: string; maxUsers: number } | null = null,
+  channel: { officerId: string; deputyId: string | null; handlerIds: string[] } | null = null,
+) {
   const hash = await argon2.hash(OWN);
   accounts.forEach((a) => { if (a.passwordHash === 'own') a.passwordHash = hash; });
   const organization = { name: 'Cliente, Lda', isDemoMode: false, license };
@@ -57,6 +61,7 @@ async function make(accounts: Account[], license: { plan: string; maxUsers: numb
     },
     organization: { findUnique: jest.fn(async () => organization) },
     orgRole: { findFirst: jest.fn() },
+    whistleblowChannel: { findUnique: jest.fn(async () => channel) },
     auditLog: { create: jest.fn().mockResolvedValue({}), updateMany: jest.fn() },
     userRecoveryCode: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: jest.fn().mockResolvedValue(1),
@@ -112,6 +117,34 @@ describe('An administrator changing how another administrator signs in', () => {
     const { service, prisma } = await make([account('sso', 'ADMIN'), other()]);
     await service.reset2FA('ana', ORG, 'sso', 'ADMIN' as any);
     expect(prisma.auditLog.create.mock.calls[0][0].data.metadata).toMatchObject({ confirmedWith: 'no-password-account' });
+  });
+});
+
+describe('The accounts of who handles reports', () => {
+  const team = { officerId: 'rui', deputyId: null, handlerIds: ['eva'] };
+  const members = () => [admin(), account('rui', 'VIEWER'), account('eva', 'VIEWER')];
+
+  it('never have a password chosen by an administrator', async () => {
+    const { service, prisma } = await make(members(), null, team);
+    for (const id of ['rui', 'eva']) {
+      await expect(service.adminSetPassword(id, ORG, 'brand-new-pass', 'ADMIN' as any, 'boss', OWN)).rejects.toThrow(/link/);
+    }
+    expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('get a new password, chosen from their own mailbox, when 2FA is turned off', async () => {
+    const { service, mail, get } = await make(members(), null, team);
+    get('rui').passwordHash = 'what-was-there';
+    await service.reset2FA('rui', ORG, 'boss', 'ADMIN' as any);
+    expect(get('rui').passwordHash).not.toBe('what-was-there');
+    expect(mail.sendPasswordLink).toHaveBeenCalledWith('rui@example.com', expect.any(String), expect.anything());
+  });
+
+  it('keep their 2FA when the link could not be sent at all', async () => {
+    const { service, mail, prisma } = await make(members(), null, team);
+    mail.getMode.mockReturnValue('stub');
+    await expect(service.reset2FA('rui', ORG, 'boss', 'ADMIN' as any)).rejects.toThrow(BadRequestException);
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 });
 

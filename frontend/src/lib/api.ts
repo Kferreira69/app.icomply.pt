@@ -575,6 +575,12 @@ export const whistleblowApi = {
   submit: (orgSlug: string, data: any) =>
     publicApi.post(`/whistleblow/submit/${encodeURIComponent(orgSlug)}`, data),
   checkStatus: (token: string) => publicApi.post('/whistleblow/status/check', { token }),
+  conversation: (token: string) => publicApi.post('/whistleblow/status/conversation', { token }),
+  // `Content-Type: undefined` lets the browser set the multipart boundary.
+  sendMessage: (form: FormData) =>
+    publicApi.post('/whistleblow/status/messages', form, { headers: { 'Content-Type': undefined }, timeout: 120000 }),
+  reporterFile: (token: string, fileId: string) =>
+    publicApi.post<Blob>('/whistleblow/status/file', { token, fileId }, fileResponse),
 
   // Protected
   dashboard: () => api.get('/whistleblow/dashboard'),
@@ -592,6 +598,11 @@ export const whistleblowApi = {
   declareConflict: (id: string, data: { userId?: string; reason: string }) =>
     api.post(`/whistleblow/reports/${id}/conflict`, data),
   caseTrail: (id: string) => api.get(`/whistleblow/reports/${id}/trail`),
+  messages: (id: string) => api.get(`/whistleblow/reports/${id}/messages`),
+  addMessage: (id: string, form: FormData) =>
+    api.post(`/whistleblow/reports/${id}/messages`, form, { headers: { 'Content-Type': undefined }, timeout: 120000 }),
+  messageFile: (id: string, fileId: string) =>
+    api.get<Blob>(`/whistleblow/reports/${id}/files/${fileId}`, fileResponse),
   menacReport: (year?: number) =>
     api.get('/whistleblow/menac', { params: year ? { year } : {} }),
 

@@ -26,6 +26,7 @@ const SKIP_BODY_LOG = [
   '/public/intake/', // answers typed by people outside the platform
   '/iguard/probe-report', // the customer's internal network: addresses, ports, firmware
   '/iguard/report', // the security state of an employee's device
+  '/whistleblow/', // what is written about a case stays in the case
 ];
 
 // Public side of the whistleblowing channel: not logged at all. The line would tie an address and a time to a report,

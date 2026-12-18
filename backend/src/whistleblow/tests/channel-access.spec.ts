@@ -23,6 +23,7 @@ const matches = (row: any, where: any = {}): boolean =>
     if (value === undefined) return true;
     if (value && typeof value === 'object' && !(value instanceof Date)) {
       if ('in' in value) return value.in.includes(row[key]);
+      if ('notIn' in value) return !value.notIn.includes(row[key]);
       if ('gte' in value) return row[key] >= value.gte;
       return true;
     }
@@ -60,6 +61,7 @@ function make({ team = true }: { team?: boolean } = {}) {
       findMany: jest.fn(async ({ where }: any) =>
         db.users.filter((u) => matches(u, where))),
       findFirst: jest.fn(async ({ where }: any) => db.users.find((u) => matches(u, where)) ?? null),
+      findUnique: jest.fn(async ({ where }: any) => db.users.find((u) => matches(u, where)) ?? null),
     },
     whistleblowReport: {
       findMany: jest.fn(async ({ where }: any) => db.reports.filter((r) => matches(r, where)).map(row)),
@@ -104,7 +106,7 @@ const facts = (over: Partial<CaseFacts> = {}): CaseFacts => ({ assignedToId: nul
 const team = (over: Record<string, Partial<Channel['team'][number]>> = {}): Channel => ({
   team: (['officer', 'deputy', 'handler'] as const).map((id, i) => ({
     id, role: (['OFFICER', 'DEPUTY', 'HANDLER'] as const)[i], firstName: PEOPLE[i].firstName, lastName: PEOPLE[i].lastName,
-    email: `${id}@x.pt`, active: true, twoStep: true, ...over[id],
+    email: `${id}@x.pt`, active: true, twoStep: true, admin: false, ...over[id],
   })),
 });
 
@@ -157,12 +159,23 @@ describe('an organisation without a designated team', () => {
   it('keeps the access it had: module permissions only, without the reporter identity', async () => {
     const t = make({ team: false });
     t.addReport('r1');
-    expect((await t.service.listReports(ORG, {}, 'admin')).total).toBe(1);
-    const report: any = await t.service.getReport(ORG, 'r1', 'admin');
+    expect((await t.service.listReports(ORG, {}, 'other')).total).toBe(1);
+    const report: any = await t.service.getReport(ORG, 'r1', 'other');
     expect(report.reporterName).toBeUndefined();
     expect(report.team).toBeUndefined();
-    await t.service.addNote(ORG, 'r1', 'nota', 'admin');
+    await t.service.addNote(ORG, 'r1', 'nota', 'other');
     expect(t.db.audit.map((e) => e.action)).toEqual(['READ', 'NOTE']);
+  });
+
+  it('gives an administrator the numbers and no report', async () => {
+    const t = make({ team: false });
+    t.addReport('r1');
+    expect((await t.service.listReports(ORG, {}, 'admin')).reports).toEqual([]);
+    expect((await t.service.getDashboard(ORG, 'admin')).total).toBe(1);
+    await expect(t.service.getReport(ORG, 'r1', 'admin')).rejects.toThrow(NotFoundException);
+    await expect(t.service.updateReport(ORG, 'r1', { status: 'ACKNOWLEDGED' }, 'admin')).rejects.toThrow(NotFoundException);
+    await expect(t.service.addNote(ORG, 'r1', 'nota', 'admin')).rejects.toThrow(NotFoundException);
+    expect(t.db.audit).toEqual([]);
   });
 
   it('tells the administrators of a new report and asks them to designate', async () => {
@@ -266,6 +279,28 @@ describe('an organisation with a designated team', () => {
     await t.channel.newReport(ORG, 'r1', 'DEN-r1', new Date('2026-12-14T10:00:00Z'));
     expect(t.db.notices).toEqual([expect.objectContaining({ to: ['deputy', 'officer', 'other'] })]);
     expect(JSON.stringify(t.db.notices)).not.toContain('Quem denuncia');
+  });
+
+  it('never counts an administrator as part of the team, even one designated before', async () => {
+    const t = make();
+    t.addReport('r1', { assignedToId: 'handler' });
+    t.db.users.find((u) => u.id === 'officer')!.role = 'ADMIN';
+    await expect(t.service.getReport(ORG, 'r1', 'officer')).rejects.toThrow(NotFoundException);
+    expect((await t.service.listReports(ORG, {}, 'officer')).reports).toEqual([]);
+    const described = await t.channel.describe(ORG, { id: 'officer', role: 'ADMIN' });
+    expect(described).toMatchObject({ numbersOnly: true, needsTwoStep: false, adminsInTeam: ['Ana Costa'] });
+    const report: any = await t.service.getReport(ORG, 'r1', 'deputy');
+    expect(report.team.available.map((m: any) => m.id)).toEqual(['deputy', 'handler', 'other']);
+  });
+
+  it('cannot have an administrator designated', async () => {
+    const t = make({ team: false });
+    const actor = { id: 'admin', role: 'ADMIN' };
+    for (const input of [{ officerId: 'admin' }, { officerId: 'officer', deputyId: 'admin' }, { officerId: 'officer', handlerIds: ['admin'] }]) {
+      await expect(t.channel.designate(ORG, actor, input)).rejects.toThrow(/administrador não pode/);
+    }
+    expect(t.db.channel).toBeNull();
+    expect((await t.channel.describe(ORG, actor)).candidates.map((c) => c.id)).not.toContain('admin');
   });
 
   it('is designated by an administrator, among people who can act', async () => {

@@ -11,6 +11,7 @@ const setup = (passwordHash: string) => {
       update: jest.fn().mockResolvedValue({}),
     },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
+    whistleblowChannel: { findUnique: jest.fn().mockResolvedValue(null) },
   };
   return { prisma, service: new UsersService(prisma as any, {} as any, {} as any) };
 };

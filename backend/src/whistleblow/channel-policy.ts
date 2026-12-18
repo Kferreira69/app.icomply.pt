@@ -12,10 +12,17 @@ export const CHANNEL_POLICY = {
   showReporterToCaseTeam: true,
   /** A designated person only acts with two-step verification on. */
   requireTwoStep: true,
-  /** Who names the officer, the deputy and the handlers. Naming them gives no access to the cases. */
+  /**
+   * The administrators of the software: they name the officer, the deputy and the handlers and follow the numbers,
+   * and never read a report, with or without a designated team. None of them can be part of it.
+   */
   designatorRoles: ['SUPER_ADMIN', 'ADMIN'] as string[],
   maxHandlers: 20,
   maxSupport: 3,
+  /** Whether who supports a case reads the conversation with the reporter. Only the handler writes in it. */
+  supportReadsConversation: false,
+  /** Whether the names of the files sent by an anonymous reporter are kept: a name can say who it is. */
+  keepAnonymousFileNames: false,
 };
 
 export type ChannelRole = 'OFFICER' | 'DEPUTY' | 'HANDLER';
@@ -28,6 +35,7 @@ export interface ChannelMember {
   email: string;
   active: boolean;
   twoStep: boolean;
+  admin: boolean;
 }
 
 export interface Channel {
@@ -60,9 +68,11 @@ export function isExcluded(person: { id: string; firstName: string; lastName: st
   return facts.excluded.includes(person.id) || facts.accused.some((name) => sameName(person, name));
 }
 
-/** Active, and with two-step verification where the policy asks for it. */
+export const isAdministrator = (role: string | null | undefined) => CHANNEL_POLICY.designatorRoles.includes(role ?? '');
+
+/** Active, not an administrator, and with two-step verification where the policy asks for it. */
 export const canAct = (member: ChannelMember) =>
-  member.active && (!CHANNEL_POLICY.requireTwoStep || member.twoStep);
+  member.active && !member.admin && (!CHANNEL_POLICY.requireTwoStep || member.twoStep);
 
 export function canOpen(channel: Channel, userId: string | undefined, facts: CaseFacts): boolean {
   const member = channel.team.find((m) => m.id === userId);
@@ -82,4 +92,18 @@ export function canOpen(channel: Channel, userId: string | undefined, facts: Cas
 export function leads(channel: Channel, userId: string | undefined, facts: CaseFacts): boolean {
   const member = channel.team.find((m) => m.id === userId);
   return !!member && member.role !== 'HANDLER' && canOpen(channel, userId, facts);
+}
+
+/**
+ * The conversation with the reporter: the handler of the case writes; the officer and the deputy read, because they
+ * answer for the channel.
+ */
+export function conversationAccess(channel: Channel, userId: string | undefined, facts: CaseFacts) {
+  if (!userId || !canOpen(channel, userId, facts)) return { read: false, write: false };
+  const write = facts.assignedToId === userId;
+  const read =
+    write ||
+    leads(channel, userId, facts) ||
+    (CHANNEL_POLICY.supportReadsConversation && facts.support.includes(userId));
+  return { read, write };
 }

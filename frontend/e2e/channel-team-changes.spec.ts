@@ -26,7 +26,7 @@ const report = (team: object) => ({
 });
 
 const channel = (over: object = {}) => ({
-  restricted: true, canDesignate: true, myRole: 'OFFICER', needsTwoStep: false,
+  restricted: true, numbersOnly: false, adminsInTeam: [], canDesignate: true, myRole: 'OFFICER', needsTwoStep: false,
   officer, deputy: null, handlers: [handler], candidates: [officer, handler], ...over,
 });
 

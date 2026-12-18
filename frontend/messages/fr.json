@@ -2953,7 +2953,7 @@
     },
     "tabTeam": "Équipe du canal",
     "channel": {
-      "askDesignate": "Désignez le responsable de la conformité et l’équipe du canal. D’ici là, toute personne ayant accès à ce module voit toujours les dossiers.",
+      "askDesignate": "Désignez le responsable de la conformité et l’équipe du canal. En tant qu’administrateur, vous n’ouvrez pas les signalements, seulement les chiffres. D’ici là, les personnes ayant accès à ce module et qui ne sont pas administrateurs voient toujours les dossiers.",
       "needsTwoStep": "Activez la vérification en deux étapes sur votre compte pour ouvrir les dossiers.",
       "notInTeam": "Seule l’équipe du canal voit les dossiers. Les totaux portent sur l’ensemble du canal.",
       "openTeam": "Voir l’équipe",
@@ -2964,9 +2964,9 @@
       "handlers": "Personnes chargées du traitement",
       "nobody": "Personne",
       "notYet": "Aucune équipe n’est encore désignée.",
-      "rules": "Le responsable et le suppléant voient tous les dossiers et les attribuent. Les personnes chargées du traitement voient les dossiers qui leur sont attribués. Toute personne visée par un signalement, ou déclarant un conflit, ne le voit pas.",
+      "rules": "Les administrateurs désignent l’équipe et ne voient que les chiffres. Le responsable de la conformité et le suppléant voient tous les dossiers et les attribuent. Les chargés de traitement voient les dossiers qui leur sont attribués. Toute personne visée par un signalement, ou déclarant un conflit, ne le voit pas. La conversation avec le lanceur d’alerte appartient à la personne chargée du dossier ; le responsable et le suppléant la lisent sans écrire.",
       "designate": "Désigner l’équipe",
-      "designateHelp": "Seules les personnes disposant d’un accès en modification au canal et ayant activé la vérification en deux étapes peuvent être désignées. Désigner ne donne pas accès aux dossiers.",
+      "designateHelp": "Seules les personnes qui ne sont pas administrateurs, disposant d’un accès en modification au canal d’alerte et ayant activé la vérification en deux étapes, peuvent être désignées. Pour désigner une personne extérieure, invitez-la d’abord dans Utilisateurs.",
       "choose": "Choisir…",
       "withoutTwoStep": "{name} (sans vérification en deux étapes)",
       "save": "Enregistrer l’équipe",
@@ -2992,14 +2992,20 @@
         "UPDATE": "a modifié le dossier",
         "NOTE": "a ajouté une note",
         "TEAM": "a défini qui a le dossier",
-        "EXCLUDE": "a écarté une personne"
+        "EXCLUDE": "a écarté une personne",
+        "CONVERSATION": "a lu la conversation",
+        "MESSAGE": "a écrit au lanceur d’alerte",
+        "DOWNLOAD": "a téléchargé un fichier"
       },
       "reporter": "Lanceur d’alerte",
       "reporterConfidential": "Identité confidentielle : réservée à ceux qui traitent ce dossier.",
       "reporterName": "Nom",
       "reporterEmail": "E-mail",
       "reporterPhone": "Téléphone",
-      "reporterDept": "Service"
+      "reporterDept": "Service",
+      "numbersOnly": "En tant qu’administrateur, vous suivez les chiffres et les délais. Les signalements ne sont ouverts que par les personnes désignées pour le canal.",
+      "adminsInTeam": "{names} : les administrateurs n’ouvrent plus les signalements. Désignez une autre personne.",
+      "noContent": "Les administrateurs n’ouvrent pas les signalements."
     }
   },
   "trustCenter": {
@@ -3622,6 +3628,31 @@
       "newReport": "← Soumettre un nouveau signalement",
       "noOrgTitle": "Lien incomplet",
       "noOrgText": "Ce lien n’indique pas à quelle organisation il s’adresse. Demandez à votre organisation le lien de son dispositif d’alerte."
+    },
+    "conversation": {
+      "title": "Conversation",
+      "help": "Écrivez à la personne chargée de votre dossier, par sujets. Aucune adresse e-mail n’est nécessaire : revenez sur cette page avec votre code pour lire la réponse.",
+      "teamHelp": "Entre le lanceur d’alerte et la personne chargée du dossier. Les messages ne se modifient pas et ne se suppriment pas.",
+      "readOnly": "Seule la personne chargée du dossier écrit au lanceur d’alerte. Vous ne pouvez que lire.",
+      "archived": "Ce dossier est archivé : il ne reçoit plus de messages.",
+      "empty": "Aucun message pour le moment.",
+      "newSubject": "Nouveau sujet",
+      "subject": "Sujet",
+      "message": "Message",
+      "attach": "Joindre des fichiers",
+      "filesHint": "Jusqu’à 5 fichiers de 10 Mo : PDF, images (JPG, PNG), texte, Word, Excel ou OpenDocument.",
+      "metadataWarning": "Avant l’enregistrement, nous retirons des fichiers l’auteur et les autres données cachées (pour les photos, aussi le lieu, la date et l’appareil). Ce qui est écrit ou visible n’est pas modifié : vérifiez que rien ne vous identifie.",
+      "send": "Envoyer",
+      "sending": "Envoi…",
+      "you": "Moi",
+      "reporter": "Lanceur d’alerte",
+      "handler": "Personne chargée du dossier",
+      "read": "Lu",
+      "tooMany": "Au maximum 5 fichiers par message.",
+      "tooBig": "Chaque fichier peut faire au maximum 10 Mo.",
+      "failed": "L’opération n’a pas abouti. Réessayez.",
+      "unavailable": "La conversation n’a pas pu être chargée.",
+      "unassigned": "Le dossier n’est pas encore attribué : seule la personne qui s’en chargera écrit au lanceur d’alerte."
     }
   },
   "esg": {

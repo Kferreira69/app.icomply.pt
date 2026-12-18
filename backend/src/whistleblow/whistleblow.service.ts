@@ -8,8 +8,9 @@ import { emitDomainEvent } from '../common/events/domain-events';
 import { WhistleblowStatus, WhistleblowTimelineEvent } from '../generated/prisma/client';
 import { boolStrict, date, intBetween, oneOf, required, text, webUrl } from '../common/utils/input';
 import { randomBytes, randomInt } from 'crypto';
-import { CHANNEL_POLICY } from './channel-policy';
+import { CHANNEL_POLICY, conversationAccess } from './channel-policy';
 import { WhistleblowChannelService } from './whistleblow-channel.service';
+import { SEALED_FIELDS, hashToken, isHashedToken, open, openFields, seal, sealFields } from './channel-vault';
 
 const WB_CATEGORIES = [
   'CORRUPTION', 'FRAUD', 'BRIBERY', 'CONFLICT_OF_INTEREST', 'ABUSE_OF_POWER', 'EMBEZZLEMENT',
@@ -176,20 +177,22 @@ export class WhistleblowService {
       try {
         const created = await this.prisma.whistleblowReport.create({
           data: {
-            ...data,
+            ...sealFields(organizationId, data, SEALED_FIELDS.report),
             organizationId,
             referenceCode,
-            secureToken,
+            secureToken: hashToken(secureToken),
             ackDeadline,
             resolutionDeadline,
             timeline: {
               create: {
                 event: WhistleblowTimelineEvent.SUBMITTED,
-                description: `Denúncia submetida. Referência: ${referenceCode}. Canal: ${isAnonymous ? 'Anónimo' : 'Identificado'}.`,
+                description: seal(organizationId, `Denúncia submetida. Referência: ${referenceCode}. Canal: ${isAnonymous ? 'Anónimo' : 'Identificado'}.`),
                 actorRole: 'REPORTER',
               },
             },
-            ...(persons.length && { persons: { createMany: { data: persons } } }),
+            ...(persons.length && {
+              persons: { createMany: { data: persons.map((p) => sealFields(organizationId, p, SEALED_FIELDS.person)) } },
+            }),
           },
           select: { id: true },
         });
@@ -239,10 +242,11 @@ export class WhistleblowService {
 
   async getStatusByToken(token: unknown) {
     // Only a plain text value ever reaches the query.
-    if (typeof token !== 'string' || !token) throw new NotFoundException('Denúncia não encontrada.');
-    const report = await this.prisma.whistleblowReport.findUnique({
-      where: { secureToken: token },
+    if (typeof token !== 'string' || !token || isHashedToken(token)) throw new NotFoundException('Denúncia não encontrada.');
+    const find = (secureToken: string) => this.prisma.whistleblowReport.findUnique({
+      where: { secureToken },
       select: {
+        organizationId: true,
         referenceCode: true,
         status: true,
         category: true,
@@ -256,9 +260,14 @@ export class WhistleblowService {
         conclusionType: true,
       },
     });
-    if (!report) throw new NotFoundException('Denúncia não encontrada.');
-    if (!WB_CLOSED.includes(report.status)) return { ...report, conclusionSummary: null, conclusionType: null };
-    return report;
+    // The second look is for a code stored before it was hashed, until the start of the server converts it.
+    const found = (await find(hashToken(token))) ?? (await find(token));
+    if (!found) throw new NotFoundException('Denúncia não encontrada.');
+    const { organizationId, ...report } = found;
+    if (!WB_CLOSED.includes(report.status)) {
+      return { ...report, subject: open(organizationId, report.subject), conclusionSummary: null, conclusionType: null };
+    }
+    return openFields(organizationId, report, SEALED_FIELDS.report);
   }
 
   // ── Management: List Reports ──────────────────────────────────
@@ -281,7 +290,7 @@ export class WhistleblowService {
     const now = new Date();
     return {
       reports: reports.map(r => ({
-        ...r,
+        ...openFields(organizationId, r, SEALED_FIELDS.report),
         ackOverdue: r.status === 'RECEIVED' && r.ackDeadline < now,
         resolutionOverdue:
           !['CONCLUDED', 'UNFOUNDED', 'ARCHIVED'].includes(r.status) &&
@@ -303,7 +312,15 @@ export class WhistleblowService {
     if (!report) throw new NotFoundException('Denúncia não encontrada.');
     // Written before answering: a case is not shown without a record of who saw it.
     await this.channel.recordRead(organizationId, id, userId);
-    return channel && facts ? { ...report, team: this.channel.caseTeam(channel, facts, lead) } : report;
+    const readable: any = openFields(organizationId, report, SEALED_FIELDS.report);
+    if (readable.persons) readable.persons = readable.persons.map((p: any) => openFields(organizationId, p, SEALED_FIELDS.person));
+    if (readable.timeline) readable.timeline = readable.timeline.map((e: any) => openFields(organizationId, e, SEALED_FIELDS.timeline));
+    if (!channel || !facts) return readable;
+    return {
+      ...readable,
+      team: this.channel.caseTeam(channel, facts, lead),
+      conversation: conversationAccess(channel, userId, facts),
+    };
   }
 
   // ── Management: Update Report Status ─────────────────────────
@@ -314,10 +331,11 @@ export class WhistleblowService {
     if (channel && dto?.assignedToId !== undefined) {
       throw new BadRequestException('Use a atribuição do caso para mudar o responsável.');
     }
-    const report = await this.prisma.whistleblowReport.findFirst({
+    const stored = await this.prisma.whistleblowReport.findFirst({
       where: { id, organizationId },
     });
-    if (!report) throw new NotFoundException('Denúncia não encontrada.');
+    if (!stored) throw new NotFoundException('Denúncia não encontrada.');
+    const report: any = openFields(organizationId, stored, SEALED_FIELDS.report);
 
     // Only the fields below can be changed by a manager; organizationId, referenceCode, secureToken, the
     // reporter's data, deadlines and timestamps are never taken from the body.
@@ -394,8 +412,10 @@ export class WhistleblowService {
     const updated = await this.prisma.whistleblowReport.update({
       where: { id },
       data: {
-        ...data,
-        ...(timelineEntries.length && { timeline: { createMany: { data: timelineEntries } } }),
+        ...sealFields(organizationId, data, SEALED_FIELDS.report),
+        ...(timelineEntries.length && {
+          timeline: { createMany: { data: timelineEntries.map((e) => sealFields(organizationId, e, SEALED_FIELDS.timeline)) } },
+        }),
       },
       // The page reads the report again after saving.
       select: { id: true, status: true },
@@ -417,13 +437,13 @@ export class WhistleblowService {
       data: {
         reportId: row.id,
         event: WhistleblowTimelineEvent.NOTE_ADDED,
-        description: required(note, 'Nota', 5000),
+        description: seal(organizationId, required(note, 'Nota', 5000)),
         actorId: userId,
         actorRole: 'MANAGER',
       },
     });
     await this.channel.record(organizationId, row.id, userId, 'NOTE');
-    return created;
+    return openFields(organizationId, created, SEALED_FIELDS.timeline);
   }
 
   // ── Dashboard ─────────────────────────────────────────────────

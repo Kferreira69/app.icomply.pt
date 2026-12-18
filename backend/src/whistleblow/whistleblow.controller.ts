@@ -13,15 +13,33 @@ import {
   HttpCode,
   HttpStatus,
   Header,
+  Res,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator';
 import { WhistleblowService } from './whistleblow.service';
 import { WhistleblowChannelService } from './whistleblow-channel.service';
+import { CONVERSATION_LIMITS, Upload, WhistleblowConversationService } from './whistleblow-conversation.service';
+import { sendAttachment } from '../common/storage/attachment';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../permissions/permissions.guard';
 import { RequireModule } from '../permissions/require-module.decorator';
 import { RequireFeature } from '../licensing/require-feature.decorator';
+
+// The body of a message of the conversation: text fields and the attached files, held in memory while checked.
+const messageUpload = () =>
+  FilesInterceptor('files', CONVERSATION_LIMITS.filesPerMessage, {
+    limits: {
+      fileSize: CONVERSATION_LIMITS.fileBytes,
+      files: CONVERSATION_LIMITS.filesPerMessage,
+      fields: 10,
+      fieldSize: 40_000,
+    },
+  });
 
 // ─────────────────────────────────────────────────────────────
 // PUBLIC routes (no auth) — for anonymous/identified reporters
@@ -33,6 +51,7 @@ export class WhistleblowController {
   constructor(
     private readonly svc: WhistleblowService,
     private readonly channel: WhistleblowChannelService,
+    private readonly conversation: WhistleblowConversationService,
   ) {}
 
   // @Public() is what lifts the global login guard. None of these routes is request-logged or audited (see the two
@@ -64,6 +83,39 @@ export class WhistleblowController {
   @Get('status/:token')
   checkStatus(@Param('token') token: string) {
     return this.svc.getStatusByToken(token);
+  }
+
+  // The conversation, for the reporter. Under status/, like the check above: never logged, and the code travels in the
+  // body.
+
+  // POST /whistleblow/status/conversation { token }
+  @Public()
+  @Throttle({ short: { limit: 60, ttl: 60_000 } })
+  @Header('Cache-Control', 'no-store')
+  @Post('status/conversation')
+  @HttpCode(HttpStatus.OK)
+  reporterConversation(@Body() body: any) {
+    return this.conversation.forReporter(body?.token);
+  }
+
+  // POST /whistleblow/status/messages (multipart: token, threadId | subject, body, files)
+  @Public()
+  @Throttle({ short: { limit: 20, ttl: 600_000 } })
+  @Header('Cache-Control', 'no-store')
+  @Post('status/messages')
+  @UseInterceptors(messageUpload())
+  reporterMessage(@Body() body: any, @UploadedFiles() files?: Upload[]) {
+    return this.conversation.reporterPost(body?.token, body, files);
+  }
+
+  // POST /whistleblow/status/file { token, fileId }
+  @Public()
+  @Throttle({ short: { limit: 30, ttl: 60_000 } })
+  @Post('status/file')
+  @HttpCode(HttpStatus.OK)
+  async reporterFile(@Body() body: any, @Res({ passthrough: true }) res: Response) {
+    const file = await this.conversation.reporterFile(body?.token, body?.fileId);
+    return sendAttachment(res, file.data, file.name);
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -168,6 +220,47 @@ export class WhistleblowController {
   @RequireModule('denuncias', 1)
   async trail(@Request() req: any, @Param('id') id: string) {
     return this.channel.trail(req.user.organizationId, id, req.user.id);
+  }
+
+  // ── The conversation with the reporter ───────────────────────
+
+  // GET /whistleblow/reports/:id/messages
+  @Get('reports/:id/messages')
+  @RequireFeature('whistleblow_reports')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 1)
+  async messages(@Request() req: any, @Param('id') id: string) {
+    return this.conversation.forTeam(req.user.organizationId, id, req.user.id);
+  }
+
+  // POST /whistleblow/reports/:id/messages (multipart: threadId | subject, body, files)
+  @Post('reports/:id/messages')
+  @RequireFeature('whistleblow_reports')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 2)
+  @UseInterceptors(messageUpload())
+  async addMessage(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Body() body: any,
+    @UploadedFiles() files?: Upload[],
+  ) {
+    return this.conversation.teamPost(req.user.organizationId, id, req.user.id, body, files);
+  }
+
+  // GET /whistleblow/reports/:id/files/:fileId
+  @Get('reports/:id/files/:fileId')
+  @RequireFeature('whistleblow_reports')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequireModule('denuncias', 1)
+  async downloadFile(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Param('fileId') fileId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.conversation.teamFile(req.user.organizationId, id, req.user.id, fileId);
+    return sendAttachment(res, file.data, file.name);
   }
 
   // GET /whistleblow/menac?year=2024

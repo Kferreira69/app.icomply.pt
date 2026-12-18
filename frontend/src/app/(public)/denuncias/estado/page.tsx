@@ -6,6 +6,7 @@ import { intlLocale } from '@/i18n/format';
 import { whistleblowApi } from '@/lib/api';
 import { Shield, Search, Clock, CheckCircle, AlertTriangle, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ReporterConversation } from './conversation';
 
 // names of the statuses and categories are in the messages, by code
 const STATUS_CONFIG: Record<string, { color: string; icon: any }> = {
@@ -30,6 +31,8 @@ export default function CheckStatusPage() {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState('');
   const [org, setOrg] = useState('');
+  // The code that found the report: what is typed afterwards does not change whose conversation is shown.
+  const [found, setFound] = useState('');
 
   // Pre-fill the token from the link: after '#' (the link of the success page) or, on links kept from before, in the
   // query. Once read it is taken out of the address bar.
@@ -61,6 +64,7 @@ export default function CheckStatusPage() {
     try {
       const res = await whistleblowApi.checkStatus(tokenToUse.trim());
       setData(res.data);
+      setFound(tokenToUse.trim());
     } catch (err: any) {
       const status = err.response?.status;
       setError(t(status === 404 ? 'public.error.notFound' : status === 429 ? 'public.error.tooMany' : 'public.error.status'));
@@ -101,7 +105,7 @@ export default function CheckStatusPage() {
               onChange={e => setToken(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleCheck()}
               placeholder={t('public.tokenPlaceholder')}
-              className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
+              className="min-w-0 flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono"
             />
             <button
               onClick={() => handleCheck()}
@@ -197,6 +201,8 @@ export default function CheckStatusPage() {
                   <p className="text-sm text-green-800">{data.conclusionSummary}</p>
                 </div>
               )}
+
+              <ReporterConversation key={found} token={found} />
 
               <div className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-500">
                 {t('public.rights')}

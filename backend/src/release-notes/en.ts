@@ -2,6 +2,15 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.74': {
+    title: "Whistleblowing Channel: conversation, attachments and file scanning",
+    items: [[
+      "In the Whistleblowing Channel, the reporter and the responsible team can exchange messages and attachments within the case, with deadline reminders. Attachments are sent without the details of who created them.",
+      "Uploaded files now go through an antivirus check before they are stored.",
+    ], [
+      "Whistleblowing Channel content is now stored encrypted, and organisation administrators see only the channel figures; each case stays with the team appointed to it.",
+    ]],
+  },
   '2026.12.73': {
     title: "Menu and dashboard by role",
     items: [[
