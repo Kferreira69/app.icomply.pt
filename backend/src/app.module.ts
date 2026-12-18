@@ -42,6 +42,7 @@ import { TranslationsModule } from './translations/translations.module';
 import { WhistleblowModule } from './whistleblow/whistleblow.module';
 import { TrustCenterModule } from './trust-center/trust-center.module';
 import { AiAssistantModule } from './ai-assistant/ai-assistant.module';
+import { AiBillingModule } from './ai-billing/ai-billing.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { OrgRolesModule } from './org-roles/org-roles.module';
 import { LicensingModule } from './licensing/licensing.module';
@@ -163,6 +164,8 @@ import { StandardsModule } from './standards/standards.module';
     WhistleblowModule,
     TrustCenterModule,
     AiAssistantModule,
+
+    AiBillingModule,
     PermissionsModule,
     OrgRolesModule,
     LicensingModule,

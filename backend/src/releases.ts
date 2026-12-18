@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.80',
+    date: '2026-12-16',
+    title: 'Preparação do saldo pré-pago de IA',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Preparámos o saldo pré-pago de IA: quando for ativado, o administrador poderá comprar packs, acompanhar o consumo e ser avisado antes de o saldo acabar. Ainda não está ativo e nada muda no que paga.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.79',
     date: '2026-12-16',
     title: 'Validade dos add-ons: avisos e reativação',

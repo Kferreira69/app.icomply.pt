@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.80': {
+    title: "Préparation du solde prépayé d’IA",
+    items: [[
+      "Nous avons préparé le solde prépayé d’IA : une fois activé, l’administrateur pourra acheter des packs, suivre la consommation et être averti avant que le solde soit épuisé. Il n’est pas encore actif et rien ne change dans ce que vous payez.",
+    ]],
+  },
   '2026.12.79': {
     title: "Validité des modules : avis et réactivation",
     items: [[

@@ -7,7 +7,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { licensingApi, usersApi } from '@/lib/api';
 import {
   Loader2, Check, Mail, FileText, CreditCard, Package,
-  ExternalLink, Users, HardDrive, Brain,
+  ExternalLink, Users, HardDrive,
   CheckCircle, ChevronDown, ChevronUp, Clock, AlertTriangle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -176,7 +176,6 @@ export default function BillingPage() {
           )}
           {/* i18n-ignore */}
           <span className="flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" />{license.maxStorageGb ?? 5} GB</span>
-          <span className="flex items-center gap-1.5"><Brain className="w-3.5 h-3.5" />{t('aiCredits', { count: license.maxAiCredits ?? 100 })}</span>
         </div>
 
         {license.trialEndsAt && license.status === 'TRIAL' && (

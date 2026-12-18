@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { aiAssistantApi } from '@/lib/api';
+import { AiBalanceNotice, useRefreshAiBalance } from '@/components/ai/ai-balance';
 import {
   Bot, Send, User, Sparkles, RefreshCw,
   Shield, AlertTriangle, ClipboardCheck, FileText,
@@ -122,6 +123,8 @@ export default function AiAssistantPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
+  const refreshBalance = useRefreshAiBalance();
+
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
@@ -142,6 +145,7 @@ export default function AiAssistantPage() {
       const msg = err?.response?.data?.message ?? t('fallbackError');
       setError(msg);
     } finally {
+      refreshBalance();
       setLoading(false);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
@@ -180,6 +184,7 @@ export default function AiAssistantPage() {
             <p className="text-xs text-gray-500">{t('botSubtitle')}</p>
           </div>
         </div>
+        <AiBalanceNotice className="mx-4 py-1.5 text-xs" />
         <button
           onClick={clearChat}
           className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"

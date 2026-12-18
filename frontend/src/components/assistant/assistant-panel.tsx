@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HelpCircle, Maximize2, Minimize2, Send, SquarePen, X } from 'lucide-react';
 import { aiAssistantApi } from '@/lib/api';
+import { AiBalanceNotice, useRefreshAiBalance } from '@/components/ai/ai-balance';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { useHelp } from '@/components/help/HelpContext';
@@ -109,6 +110,8 @@ export function AssistantPanel() {
   }, [open]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, loading]);
 
+  const refreshBalance = useRefreshAiBalance();
+
   if (!user || user.role === 'SUPPORT' || flagsMap['ai_assistant'] === DISABLED) return null;
 
   // shortcuts have blanks like [norma]: select the first one, so typing replaces it
@@ -141,6 +144,7 @@ export function AssistantPanel() {
         : (err?.response?.data?.message ?? t('panel.noAnswer')));
       setMessages(messages); setInput(text); // keep what was typed
     } finally {
+      refreshBalance();
       if (id === conversation.current) setLoading(false);
     }
   };
@@ -182,6 +186,7 @@ export function AssistantPanel() {
         <button onClick={() => openHelp(segment)} title={t('panel.pageHelp')} aria-label={t('panel.pageHelp')} className={iconButton}><HelpCircle className="h-4 w-4" /></button>
         <button onClick={() => setOpenAndRemember(false)} title={t('panel.closeShortcut')} aria-label={t('panel.close')} className={iconButton}><X className="h-4 w-4" /></button>
       </div>
+      <AiBalanceNotice className="m-2 text-xs" />
 
       {pageLabel && (
         <div className="px-3 pt-2">

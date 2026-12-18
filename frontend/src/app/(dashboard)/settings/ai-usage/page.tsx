@@ -1,5 +1,6 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Brain, Zap, TrendingUp, Database, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -7,6 +8,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { intlLocale } from '@/i18n/format';
 import { api } from '@/lib/api';
 import { OwnAiKeyCard } from './own-ai-key';
+import { AiBalanceCard } from './ai-balance-card';
+import { useAiBalance } from '@/components/ai/ai-balance';
 import { useEntitlements } from '@/hooks/use-entitlements';
 
 // Fetch AI usage stats from the backend
@@ -19,10 +22,14 @@ interface AiUsage {
   inputTokens: number;
   outputTokens: number;
   requestCount: number;
-  /** null while no cost is calculated for any request */
-  estimatedCostUsd: number | null;
-  byEndpoint: { endpoint: string; tokens: number }[];
+  /** what the requests took from the prepaid balance */
+  chargedEur: number;
+  byEndpoint: { endpoint: string; tokens: number; requests: number; chargedEur: number }[];
 }
+
+/** How the person came back from the payment page: "success", "cancelled" or nothing. */
+const noChange = () => () => {};
+const packReturn = () => new URLSearchParams(window.location.search).get('pack');
 
 /** The features the server counts; anything else is shown as it comes. */
 const FEATURES = ['chat', 'generate-policy', 'gap-analysis', 'audit-prep'];
@@ -37,9 +44,15 @@ export default function AiUsagePage() {
     queryKey: ['ai-usage'],
     queryFn: () => aiUsageApi.getUsage().then(r => r.data),
   });
+  const { data: balance } = useAiBalance();
+  const returned = useSyncExternalStore(noChange, packReturn, () => null);
+  // with a prepaid balance the customer reads euros and requests, not tokens
+  const prepaid = !!balance?.enabled && !balance.ownKey;
+  const money = (n: number) => new Intl.NumberFormat(numberLocale, { style: 'currency', currency: 'EUR' }).format(n);
 
   return (
     <div className="max-w-2xl space-y-6">
+      {prepaid && balance && <AiBalanceCard balance={balance} returned={returned} />}
       {hasAssistant && <OwnAiKeyCard />}
 
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
@@ -47,7 +60,7 @@ export default function AiUsagePage() {
           <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center"><Brain className="w-5 h-5 text-violet-600" /></div>
           <div>
             <h2 className="text-base font-semibold text-gray-900">{t('title')}</h2>
-            <p className="text-xs text-gray-500">{t('subtitle')}</p>
+            <p className="text-xs text-gray-500">{t(prepaid ? 'subtitlePrepaid' : 'subtitle')}</p>
           </div>
         </div>
 
@@ -60,25 +73,21 @@ export default function AiUsagePage() {
           <div className="space-y-5">
             {/* Stats grid */}
             <div className="grid grid-cols-2 gap-4">
-              {[
+              {(prepaid ? [
+                { label: t('requests'),    value: stats.requestCount.toLocaleString(numberLocale), icon: Zap,        color: 'bg-blue-50 text-blue-600' },
+                { label: t('spent'),       value: money(stats.chargedEur),                         icon: Brain,      color: 'bg-amber-50 text-amber-600' },
+              ] : [
                 { label: t('totalTokens'), value: stats.totalTokens.toLocaleString(numberLocale),  icon: Database,   color: 'bg-violet-50 text-violet-600' },
                 { label: t('requests'),    value: stats.requestCount.toLocaleString(numberLocale), icon: Zap,        color: 'bg-blue-50 text-blue-600' },
                 { label: t('inputTokens'), value: stats.inputTokens.toLocaleString(numberLocale),  icon: TrendingUp, color: 'bg-green-50 text-green-600' },
-                {
-                  label: t('cost'),
-                  value: stats.estimatedCostUsd == null ? '—' : `$${stats.estimatedCostUsd.toFixed(4)}`,
-                  hint: stats.estimatedCostUsd == null ? t('costUnknown') : undefined,
-                  icon: Brain,
-                  color: 'bg-amber-50 text-amber-600',
-                },
-              ].map(s => (
+                { label: t('outputTokens'), value: stats.outputTokens.toLocaleString(numberLocale), icon: Brain,     color: 'bg-amber-50 text-amber-600' },
+              ]).map(s => (
                 <div key={s.label} className="bg-gray-50 rounded-xl p-4">
                   <div className={cn('w-8 h-8 rounded-lg flex items-center justify-center mb-2', s.color)}>
                     <s.icon className="w-4 h-4" />
                   </div>
                   <p className="text-2xl font-bold text-gray-900">{s.value}</p>
                   <p className="text-xs text-gray-500 mt-0.5">{s.label}</p>
-                  {s.hint && <p className="text-xs text-gray-400 mt-1">{s.hint}</p>}
                 </div>
               ))}
             </div>
@@ -91,7 +100,7 @@ export default function AiUsagePage() {
                   {stats.byEndpoint.map((e) => (
                     <div key={e.endpoint} className="flex items-center justify-between py-2 border-b border-gray-50">
                       <span className="text-sm text-gray-700">{FEATURES.includes(e.endpoint) ? t(`feature.${e.endpoint}`) : e.endpoint}</span>
-                      <span className="text-sm font-semibold text-gray-900">{t('tokens', { count: e.tokens.toLocaleString(numberLocale) })}</span>
+                      <span className="text-sm font-semibold text-gray-900">{prepaid ? money(e.chargedEur) : t('tokens', { count: e.tokens.toLocaleString(numberLocale) })}</span>
                     </div>
                   ))}
                 </div>

@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.80': {
+    title: "Preparación del saldo prepago de IA",
+    items: [[
+      "Hemos preparado el saldo prepago de IA: cuando se active, el administrador podrá comprar paquetes, seguir el consumo y recibir un aviso antes de que se agote el saldo. Todavía no está activo y no cambia nada en lo que paga.",
+    ]],
+  },
   '2026.12.79': {
     title: "Vigencia de los complementos: avisos y reactivación",
     items: [[

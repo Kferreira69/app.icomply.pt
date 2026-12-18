@@ -97,6 +97,10 @@ export const KB_CATEGORIES = [
         body: 'Um administrador abre o menu com o seu nome → Utilização IA → "Chave de IA da organização", escolhe Anthropic ou OpenAI e cola a chave de API. A chave é validada no fornecedor, guardada cifrada e nunca volta a ser mostrada; o consumo é faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês. Uma assinatura do Claude ou do ChatGPT não é uma chave de API. Com a tua chave, um resumo dos dados de conformidade é enviado ao fornecedor escolhido.',
       },
       {
+        title: 'Como funciona o saldo de IA e como se compra mais',
+        body: 'Em Definições → Utilização de IA vês quanto do saldo pré-pago já foi gasto. Os administradores veem o valor em euros, os packs à venda (sem IVA) e até quando cada carregamento é válido, e compram com "Comprar pack": o saldo entra quando o pagamento é confirmado. Recebem aviso na aplicação e por email aos 80 %, aos 95 % e quando o saldo acaba. Sem saldo, o assistente e as ferramentas de IA param; o resto da aplicação continua. Uma organização com a sua própria chave de IA não gasta saldo. O ecrã só aparece com saldo depois de a iComply ligar a cobrança.',
+      },
+      {
         title: 'Quanto custa a verificação de identidade',
         body: 'O modo manual não tem custo. A verificação automática custa 15 € por mês, com 15 € de consumo incluído: dentro desse pack, pessoa (KYC) conta 1,20 €, empresa (KYB) 4,40 € e rastreio de sanções/PEP 0,40 €. O pack dá, por exemplo, para 12 pessoas, ou 3 empresas, ou 37 rastreios, ou uma mistura. Fora do pack paga 2,50 € por pessoa, 9,00 € por empresa e 0,75 € por rastreio; o que não usar não passa para o mês seguinte e o primeiro mês é cobrado por inteiro. Não há taxa de arranque, o teto mensal é ajustável (250 € por omissão) e os valores não incluem IVA. Valem as condições que lhe forem propostas e que um administrador aceitar. O pack pode ser acordado à medida do seu consumo; uma alteração à mensalidade ou aos preços só vale a partir da mensalidade seguinte (ou da próxima anuidade), mantendo-se até lá as condições em vigor.',
       },

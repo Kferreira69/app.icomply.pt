@@ -107,6 +107,13 @@ export class LicensingController {
     return this.payments.createCheckout(orgId);
   }
 
+  /** One prepaid AI pack, paid once. The amount must be one of the packs on sale. */
+  @Post('stripe/ai-pack')
+  @Roles(UserRole.ADMIN)
+  stripeAiPack(@CurrentUser('organizationId') orgId: string, @Body() body: { amount?: unknown }) {
+    return this.payments.createAiPackCheckout(orgId, body?.amount);
+  }
+
   @Post('stripe/portal')
   @Roles(UserRole.ADMIN)
   stripePortal(@CurrentUser('organizationId') orgId: string) {

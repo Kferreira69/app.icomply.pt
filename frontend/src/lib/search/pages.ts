@@ -120,7 +120,7 @@ export const PAGES: PageEntry[] = [
   { href: '/settings/audit-log', title: 'Registo de auditoria', group: 'Definições', keywords: 'audit log atividade histórico de ações quem fez' },
   { href: '/settings/legal', title: 'Avisos legais', group: 'Definições', keywords: 'dpa acordo de tratamento de dados subcontratantes privacidade aviso oposição rgpd' },
   { href: '/settings/translations', title: 'Traduções', group: 'Definições', keywords: 'idiomas textos personalizar' },
-  { href: '/settings/ai-usage', title: 'Utilização de IA', group: 'Definições', keywords: 'créditos consumo ia tokens chave api própria anthropic openai chatgpt claude' },
+  { href: '/settings/ai-usage', title: 'Utilização de IA', group: 'Definições', keywords: 'créditos consumo ia tokens saldo pack comprar chave api própria anthropic openai chatgpt claude' },
 ];
 
 // ── Languages ─────────────────────────────────────────────────

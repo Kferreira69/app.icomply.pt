@@ -61,6 +61,8 @@ export const apiDocsFr: ApiDocsContent = {
         'GET /ai-assistant/key': 'État de la clé d’IA (admin ; ne renvoie jamais la clé)',
         'PUT /ai-assistant/key': 'Valider et enregistrer la clé : provider, apiKey, model (admin)',
         'DELETE /ai-assistant/key': 'Supprimer la clé de l’organisation (admin)',
+        'GET /ai-usage/balance': 'Solde d’IA prépayé de l’organisation (montants réservés aux administrateurs)',
+        'POST /licensing/stripe/ai-pack': 'Ouvrir le paiement d’un pack d’IA : amount (admin)',
         'GET /health/releases': 'Versions de l’application et ce que chacune a apporté (public)',
       },
     },

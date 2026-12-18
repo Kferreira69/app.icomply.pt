@@ -499,6 +499,10 @@ export const helpContent: Record<string, HelpContent> = {
         heading: 'Chave de IA própria',
         text: 'Em Definições, Utilização de IA, o administrador pode guardar a chave de API da organização (Anthropic ou OpenAI). O consumo passa a ser faturado na conta do fornecedor e o add-on AI Copilot passa de 99 € para 49 €/mês.',
       },
+      {
+        heading: 'Saldo de IA',
+        text: 'Quando a iComply tem a cobrança de IA ligada, o assistente e as ferramentas de IA gastam de um saldo pré-pago da organização. Os administradores são avisados aos 80 % e aos 95 % e compram mais em Definições, Utilização de IA. Sem saldo, a IA para até haver um pack novo. Com a chave própria não há saldo a gastar.',
+      },
     ],
     tips: ['Escreva / para ver os atalhos.', 'Confirme sempre as respostas antes de as usar num documento oficial.'],
   },

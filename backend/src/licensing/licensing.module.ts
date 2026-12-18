@@ -8,9 +8,10 @@ import { LicenceAccessService } from './licence-access.service';
 import { EntitlementsService } from './entitlements.service';
 import { FeatureAccessInterceptor } from './feature-access.interceptor';
 import { StripePaymentsService } from './stripe/stripe-payments.service';
+import { AiWalletModule } from '../ai-billing/ai-wallet.module';
 
 @Module({
-  imports:     [MailModule],
+  imports:     [MailModule, AiWalletModule],
   controllers: [LicensingController],
   providers:   [
     LicensingService,

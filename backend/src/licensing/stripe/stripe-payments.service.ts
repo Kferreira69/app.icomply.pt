@@ -9,6 +9,7 @@ import { vatTreatment } from '../moloni/moloni.billing';
 import { collectionOf } from '../collection';
 import { LicensingService } from '../licensing.service';
 import { LicenceAccessService } from '../licence-access.service';
+import { AiWalletService } from '../../ai-billing/ai-wallet.service';
 import { stripeStatus } from './stripe.config';
 
 // loaded at start-up on purpose: if the package is missing the application must fail, not ignore payments
@@ -16,6 +17,8 @@ const StripeSdk = require('stripe');
 
 const CLAIM_STALE_MS = 5 * 60_000;
 const LIVE_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE'];
+/** Marks the Stripe sessions that buy an AI pack: they never touch the subscription. */
+const AI_PACK = 'ai_pack';
 
 /** The subscription of a Stripe invoice, in the old and in the current shape of the webhook payload. */
 const subscriptionOf = (invoice: any): string | undefined => {
@@ -36,6 +39,7 @@ export class StripePaymentsService {
     private config: ConfigService,
     private licensing: LicensingService,
     private access: LicenceAccessService,
+    private wallet: AiWalletService,
   ) {}
 
   private get db(): any { return this.prisma; }
@@ -155,6 +159,107 @@ export class StripePaymentsService {
     return { sessionId: session.id, url: session.url };
   }
 
+  // ── Prepaid AI packs ─────────────────────────────────────────
+
+  async createAiPackCheckout(organizationId: string, amount: unknown) {
+    const config = await this.wallet.config();
+    if (!(await this.wallet.charges(organizationId, config))) throw new BadRequestException('A compra de packs de IA não está disponível.');
+    if (typeof amount !== 'number' || !config.packs.includes(amount)) throw new BadRequestException('Escolha um dos packs disponíveis.');
+    const { stripe } = this.ready();
+
+    const org = await this.db.organization.findUnique({ where: { id: organizationId }, include: { license: true } });
+    const licence = org?.license;
+    if (!licence) throw new NotFoundException('License not found');
+    const treatment = vatTreatment(org.country, org.vatNumber);
+    const rate = treatment.kind === 'REVIEW' ? 23 : treatment.rate;
+
+    let customerId = licence.stripeCustomerId;
+    if (!customerId) {
+      const customer = await stripe.customers.create(
+        {
+          email: licence.contactEmail || org.billingEmail || undefined,
+          name: org.legalName || org.name,
+          metadata: { organizationId },
+        },
+        { idempotencyKey: `customer-${licence.id}` },
+      );
+      customerId = customer.id;
+      await this.db.license.update({ where: { id: licence.id }, data: { stripeCustomerId: customerId } });
+    }
+
+    const metadata = { kind: AI_PACK, organizationId, amountEur: String(amount), taxRate: String(rate) };
+    const name = `iComply: Pack de IA de ${amount} € (válido ${config.validityMonths} meses)`;
+    const params = {
+      customer: customerId,
+      payment_method_types: ['card', 'sepa_debit'],
+      mode: 'payment',
+      line_items: [{
+        price_data: {
+          currency: 'eur',
+          product_data: { name: rate ? `${name}, IVA ${rate} % incluído` : name },
+          unit_amount: Math.round(amount * (1 + rate / 100) * 100),
+        },
+        quantity: 1,
+      }],
+      metadata,
+      payment_intent_data: { metadata },
+      success_url: `${this.frontendUrl}/settings/ai-usage?pack=success`,
+      cancel_url: `${this.frontendUrl}/settings/ai-usage?pack=cancelled`,
+    };
+    // a double click gets the same session; a minute later it is a new purchase
+    const key = createHash('sha256').update(JSON.stringify([params, Math.floor(Date.now() / 60_000)])).digest('hex').slice(0, 32);
+    const session = await stripe.checkout.sessions.create(params, { idempotencyKey: `ai-pack-${licence.id}-${key}` });
+    return { sessionId: session.id, url: session.url };
+  }
+
+  private async onAiPackEvent(type: string, session: any) {
+    const { organizationId } = session.metadata;
+    const paid = type === 'checkout.session.async_payment_succeeded'
+      || (type === 'checkout.session.completed' && session.payment_status === 'paid');
+    if (!paid) {
+      // SEPA confirms days later: the balance waits for the money
+      const licence = organizationId && await this.db.license.findUnique({ where: { organizationId } });
+      if (licence) {
+        await this.logEvent(licence.id, type === 'checkout.session.async_payment_failed' ? 'AI_PACK_FAILED' : 'AI_PACK_PENDING', { checkoutSession: session.id });
+      }
+      return;
+    }
+
+    const amount = Number(session.metadata.amountEur);
+    if (!organizationId || !(amount > 0)) {
+      // sending the event again would not fix it: it is left for a person
+      this.logger.error(`AI pack session ${session.id} has no organisation or amount: nothing was credited`);
+      return;
+    }
+    await this.wallet.credit(organizationId, { kind: 'PACK', amount, stripeSessionId: session.id });
+
+    if (await this.db.licenseInvoice.findFirst({ where: { stripeInvoiceId: session.id } })) return;
+    const licence = await this.db.license.findUnique({ where: { organizationId } });
+    if (!licence) {
+      this.logger.error(`AI pack paid by organisation ${organizationId}, which has no licence: no invoice created (session ${session.id})`);
+      return;
+    }
+    const taxRate = Number(session.metadata.taxRate);
+    const taxAmount = Math.round(amount * taxRate) / 100;
+    const invoice = await this.db.licenseInvoice.create({
+      data: {
+        licenseId: licence.id,
+        amount,
+        taxRate,
+        taxAmount,
+        totalAmount: Math.round((amount + taxAmount) * 100) / 100,
+        currency: 'EUR',
+        status: 'PAID',
+        paidAt: new Date(),
+        description: `iComply: Pack pré-pago de IA de ${amount} €`,
+        lines: [{ reference: 'ICY-IA-PACK', name: `iComply: Pack pré-pago de IA de ${amount} €`, qty: 1, unitPrice: amount }],
+        stripeInvoiceId: session.id,
+      },
+    });
+    await this.logEvent(licence.id, 'AI_PACK_PAID', { checkoutSession: session.id, amount });
+    await this.emitIfMatches(invoice, session.amount_total);
+  }
+
   async portalUrl(organizationId: string) {
     const { stripe } = this.ready();
     const licence = await this.db.license.findUnique({ where: { organizationId } });
@@ -219,6 +324,11 @@ export class StripePaymentsService {
   }
 
   private async process(type: string, obj: any) {
+    if (type.startsWith('checkout.session.') && obj.metadata?.kind === AI_PACK) {
+      return ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed'].includes(type)
+        ? this.onAiPackEvent(type, obj)
+        : undefined;
+    }
     switch (type) {
       case 'checkout.session.completed':
         // SEPA only confirms days later: nothing changes until the money is in
@@ -351,7 +461,10 @@ export class StripePaymentsService {
       return;
     }
     await this.db.licenseInvoice.update({ where: { id: invoice.id }, data: { status: 'PAID', paidAt: new Date() } });
+    await this.emitIfMatches(invoice, chargedCents);
+  }
 
+  private async emitIfMatches(invoice: any, chargedCents: number | undefined) {
     const charged = typeof chargedCents === 'number' ? chargedCents / 100 : undefined;
     if (charged === undefined || Math.abs(charged - Number(invoice.totalAmount)) > 0.05) {
       await this.licensing.recordMoloniError(invoice.licenseId, invoice.id,
