@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.75': {
+    title: "Clear messages when a page is not available",
+    items: [[
+      "When your role cannot open a page, the app explains why and whom to ask for access. If only part of a page is unavailable, a notice at the top gives the reason.",
+      "An address that does not exist shows links to the Dashboard, Search and Help, and when your session expires the sign-in screen says so.",
+    ]],
+  },
   '2026.12.74': {
     title: "Whistleblowing Channel: conversation, attachments and file scanning",
     items: [[

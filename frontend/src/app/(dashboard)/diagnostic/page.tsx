@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
@@ -2006,7 +2007,7 @@ function ActionPlanTab({
         {projects.length === 0 ? (
           <span className="text-sm text-blue-600 italic">
             {tDiag.rich('plan.noProjects', {
-              link: (chunks) => <a href="/action-plans" className="underline">{chunks}</a>,
+              link: (chunks) => <Link href="/action-plans" className="underline">{chunks}</Link>,
             })}
           </span>
         ) : (

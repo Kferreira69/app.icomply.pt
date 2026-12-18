@@ -68,7 +68,8 @@ async function expectToStayOn(page: Page, path: string) {
 }
 
 async function expectLogin(page: Page) {
-  await page.waitForURL('**/login');
+  // the sign-in screen may carry the reason the person is back there (?reason=expired)
+  await page.waitForURL(/\/login(\?.*)?$/);
   await expect(page.locator('input[type="password"]')).toBeVisible();
 }
 

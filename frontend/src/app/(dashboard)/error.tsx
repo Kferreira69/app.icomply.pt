@@ -78,9 +78,13 @@ export default function DashboardError({
       <div className="bg-red-50 border border-red-200 rounded-2xl p-8 max-w-lg w-full shadow-sm">
         <AlertTriangle className="w-10 h-10 text-red-500 mx-auto mb-4" />
         <h2 className="text-lg font-bold text-red-800 mb-2">{t('title')}</h2>
-        <p className="text-sm text-red-600 mb-1 font-mono break-all">
-          {error.message || t('unexpected')}
-        </p>
+        <p className="text-sm text-red-600 mb-2">{t('unexpected')}</p>
+        {error.message && (
+          <details className="mb-2 text-left">
+            <summary className="cursor-pointer text-xs text-red-400">{t('technical')}</summary>
+            <p className="mt-1 text-xs text-red-500 font-mono break-all">{error.message}</p>
+          </details>
+        )}
         {error.digest && (
           <p className="text-xs text-red-400 mb-2 font-mono">{t('id', { id: error.digest })}</p>
         )}

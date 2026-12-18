@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -18,6 +18,9 @@ export default function LoginPage() {
   const { setTokens, setUser } = useAuthStore();
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+  // Sent back here because the session ended (api.ts): the screen says so, instead of looking like a fresh start.
+  const [expired, setExpired] = useState(false);
+  useEffect(() => { setExpired(new URLSearchParams(window.location.search).get('reason') === 'expired'); }, []);
   // Accounts with 2FA: the server asks for the code once the password is right.
   const [mfaRequired, setMfaRequired] = useState(false);
   // Without the phone: one of the recovery codes takes the place of the code of the app.
@@ -60,6 +63,12 @@ export default function LoginPage() {
     <>
       <h1 className="text-2xl font-bold text-gray-900 mb-1">{t('welcomeBack')}</h1>
       <p className="text-gray-500 text-sm mb-6">{t('loginSubtitle')}</p>
+
+      {expired && !error && (
+        <div role="status" data-access="expired" className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-sm">
+          {t('sessionExpired')}
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">

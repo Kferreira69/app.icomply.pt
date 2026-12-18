@@ -6,6 +6,8 @@ import { useAuthStore } from '@/store/auth-store';
 import { markBrowserSession } from '@/lib/browser-session';
 import { NavRail } from '@/components/layout/nav-rail';
 import { PlanGate } from '@/components/layout/plan-gate';
+import { RoleGate } from '@/components/layout/access-denied';
+import { RequestIssuesBanner } from '@/components/ui/request-error';
 import { AssistantPanel } from '@/components/assistant/assistant-panel';
 import { Topbar } from '@/components/layout/topbar';
 import { CommandPalette } from '@/components/ui/command-palette';
@@ -88,7 +90,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Topbar onMenuClick={togglePanel} menuOpen={panelOpen} />
           <LicenceBanner />
           <main className="flex-1 overflow-y-auto p-6">
-            <FeatureGate><PlanGate>{children}</PlanGate></FeatureGate>
+            <FeatureGate>
+              <RoleGate>
+                <PlanGate>
+                  <RequestIssuesBanner />
+                  {children}
+                </PlanGate>
+              </RoleGate>
+            </FeatureGate>
           </main>
         </div>
 

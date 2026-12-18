@@ -76,7 +76,8 @@ async function doTokenRefresh(): Promise<string | null> {
     if (current.refreshToken !== refreshToken) return current.accessToken;
     if (nextSession) return null;
     logout();
-    if (typeof window !== 'undefined') window.location.href = '/login';
+    // the sign-in screen says why the person is back there
+    if (typeof window !== 'undefined') window.location.href = '/login?reason=expired';
     return null;
   }
 }

@@ -432,7 +432,8 @@
     "acceptInviteIntro": "Set your password to activate the account.",
     "passwordRequiredLabel": "Password *",
     "confirmRequiredLabel": "Confirm password *",
-    "activateAccount": "Activate account"
+    "activateAccount": "Activate account",
+    "sessionExpired": "Your session has expired. Sign in again to continue."
   },
   "reports": {
     "complianceIndex": "Compliance Index",
@@ -5392,7 +5393,11 @@
     "withoutAccount": "No account in this organisation (they receive no email and can only sign once they have an account): {emails}",
     "notSent": "The email could not be sent to: {emails}. Try resending later.",
     "emailNotConfigured": "Email sending is not configured in this environment: let the signatories know some other way.",
-    "actionFailed": "The action could not be completed. Please try again."
+    "actionFailed": "The action could not be completed. Please try again.",
+    "missing": {
+      "title": "Some figures do not appear",
+      "body": "Your profile does not have access to: {modules}. The figures that depend on those modules are left out; if you need them, ask an administrator of your organisation to adjust your profile."
+    }
   },
   "managementBody": {
     "title": "Management Body",
@@ -8820,7 +8825,8 @@
       "mailDate": "Date/Time: {date}",
       "mailBrowser": "Browser: {browser}",
       "mailAttach": "The screenshot was downloaded automatically (icomply-erro-*.png). Please attach it to this email.",
-      "mailNoScreenshot": "— Please attach a screenshot of what you were doing before the error occurred. —"
+      "mailNoScreenshot": "— Please attach a screenshot of what you were doing before the error occurred. —",
+      "technical": "Technical details"
     }
   },
   "dsarPublic": {
@@ -9821,5 +9827,88 @@
     "subtitle": "What each version of iComply brought. Current version: {version}.",
     "loadError": "Could not load what’s new.",
     "current": "Current"
+  },
+  "access": {
+    "denied": {
+      "title": "No access to {page}",
+      "titleGeneric": "No access to this page",
+      "thisPage": "this page",
+      "adminsOnly": "This page can only be opened by administrators of the organisation. Your profile ({role}) does not have that access.",
+      "readOnly": "Your profile ({role}) can only view this information. Opening {page} needs permission to edit.",
+      "noModule": "Your profile ({role}) does not include access to {page}.",
+      "askAdmin": "If you need it, ask an administrator of your organisation to adjust your profile.",
+      "askAdminIsAdmin": "As an administrator, you can give this profile the access in Settings → Roles and permissions.",
+      "toDashboard": "Go to the dashboard",
+      "back": "Go back",
+      "openRoles": "Open Roles and permissions"
+    },
+    "notFound": {
+      "title": "This page does not exist",
+      "body": "The address may be wrong, or the page was moved or no longer exists. Choose where you want to go.",
+      "dashboard": "Dashboard",
+      "search": "Search the app",
+      "help": "Help centre",
+      "login": "Sign in",
+      "back": "Back to the previous page"
+    },
+    "request": {
+      "thisInformation": "this information",
+      "retry": "Try again",
+      "forbiddenHint": "Ask an administrator of your organisation to adjust your profile.",
+      "planHint": "Contact iComply (info@icomply.pt) to enable it.",
+      "licenceHint": "See Settings → Billing or contact support.",
+      "forbidden": {
+        "title": "You do not have access to {subject}",
+        "body": "Your profile does not have permission to see this information."
+      },
+      "plan": {
+        "title": "{subject} is not part of your plan",
+        "body": "This module is not included in your organisation’s plan."
+      },
+      "licence": {
+        "title": "The licence only allows viewing",
+        "body": "The organisation’s licence is read-only or suspended, so {subject} is not available."
+      },
+      "notFound": {
+        "title": "This record no longer exists",
+        "body": "It may have been deleted, or the address is wrong. Go back or choose another page."
+      },
+      "expired": {
+        "title": "Your session has expired",
+        "body": "Sign in again to continue."
+      },
+      "offline": {
+        "title": "No connection to the server",
+        "body": "We could not get {subject}. Check your internet connection and try again."
+      }
+    },
+    "banner": {
+      "forbidden": {
+        "title": "Part of this page is not available to your profile",
+        "body": "Some information does not appear because your profile does not have permission to see it. If you need it, ask an administrator of your organisation to adjust your profile."
+      },
+      "plan": {
+        "title": "Part of this page is not in your plan",
+        "body": "Some information does not appear because the organisation’s plan does not include this module. Contact iComply (info@icomply.pt) to enable it."
+      },
+      "licence": {
+        "title": "The licence only allows viewing",
+        "body": "The organisation’s licence is read-only or suspended, so some information is not available. See Settings → Billing or contact support."
+      },
+      "notFound": {
+        "title": "This record no longer exists",
+        "body": "It may have been deleted, or the address is wrong. Go back or choose another page in the menu."
+      },
+      "toDashboard": "Go to the dashboard",
+      "close": "Close"
+    },
+    "toast": {
+      "forbidden": "Your profile does not have permission to do this. Ask an administrator of your organisation to adjust your profile.",
+      "plan": "This is not part of your organisation’s plan. Contact iComply (info@icomply.pt).",
+      "licence": "The organisation’s licence is read-only or suspended. See Settings → Billing.",
+      "notFound": "This record no longer exists. It may have been deleted by someone else.",
+      "expired": "Your session has expired. Sign in again to continue.",
+      "offline": "No connection to the server. Check your internet connection and try again."
+    }
   }
 }

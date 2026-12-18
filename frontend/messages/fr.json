@@ -432,7 +432,8 @@
     "acceptInviteIntro": "Définissez votre mot de passe pour activer le compte.",
     "passwordRequiredLabel": "Mot de passe *",
     "confirmRequiredLabel": "Confirmer le mot de passe *",
-    "activateAccount": "Activer le compte"
+    "activateAccount": "Activer le compte",
+    "sessionExpired": "Votre session a expiré. Reconnectez-vous pour continuer."
   },
   "reports": {
     "complianceIndex": "Indice de Conformité",
@@ -5392,7 +5393,11 @@
     "withoutAccount": "Sans compte dans cette organisation (ils ne reçoivent pas d’e-mail et ne pourront signer qu’avec un compte) : {emails}",
     "notSent": "L’e-mail n’a pas pu être envoyé à : {emails}. Réessayez plus tard.",
     "emailNotConfigured": "L’envoi d’e-mails n’est pas configuré dans cet environnement : prévenez les signataires par un autre moyen.",
-    "actionFailed": "L’action n’a pas pu aboutir. Veuillez réessayer."
+    "actionFailed": "L’action n’a pas pu aboutir. Veuillez réessayer.",
+    "missing": {
+      "title": "Certains chiffres n’apparaissent pas",
+      "body": "Votre profil n’a pas accès à : {modules}. Les chiffres qui dépendent de ces modules sont omis ; si vous en avez besoin, demandez à un administrateur de votre organisation d’ajuster votre profil."
+    }
   },
   "managementBody": {
     "title": "Organe de Gestion",
@@ -8820,7 +8825,8 @@
       "mailDate": "Date/Heure : {date}",
       "mailBrowser": "Navigateur : {browser}",
       "mailAttach": "La capture a été téléchargée automatiquement (icomply-erro-*.png). Veuillez la joindre à cet e-mail.",
-      "mailNoScreenshot": "— Veuillez joindre une capture d'écran de ce que vous faisiez avant l'erreur. —"
+      "mailNoScreenshot": "— Veuillez joindre une capture d'écran de ce que vous faisiez avant l'erreur. —",
+      "technical": "Détails techniques"
     }
   },
   "dsarPublic": {
@@ -9821,5 +9827,88 @@
     "subtitle": "Ce que chaque version d’iComply a apporté. Version actuelle : {version}.",
     "loadError": "Impossible de charger les nouveautés.",
     "current": "Actuelle"
+  },
+  "access": {
+    "denied": {
+      "title": "Pas d’accès à {page}",
+      "titleGeneric": "Pas d’accès à cette page",
+      "thisPage": "cette page",
+      "adminsOnly": "Cette page ne peut être ouverte que par les administrateurs de l’organisation. Votre profil ({role}) n’a pas cet accès.",
+      "readOnly": "Votre profil ({role}) peut seulement consulter cette information. Ouvrir {page} demande l’autorisation de modifier.",
+      "noModule": "Votre profil ({role}) n’inclut pas l’accès à {page}.",
+      "askAdmin": "Si vous en avez besoin, demandez à un administrateur de votre organisation d’ajuster votre profil.",
+      "askAdminIsAdmin": "En tant qu’administrateur, vous pouvez donner cet accès au profil dans Paramètres → Profils et autorisations.",
+      "toDashboard": "Aller au tableau de bord",
+      "back": "Retour",
+      "openRoles": "Ouvrir Profils et autorisations"
+    },
+    "notFound": {
+      "title": "Cette page n’existe pas",
+      "body": "L’adresse est peut-être erronée, ou la page a été déplacée ou n’existe plus. Choisissez où aller.",
+      "dashboard": "Tableau de bord",
+      "search": "Rechercher dans l’application",
+      "help": "Centre d’aide",
+      "login": "Se connecter",
+      "back": "Retour à la page précédente"
+    },
+    "request": {
+      "thisInformation": "cette information",
+      "retry": "Réessayer",
+      "forbiddenHint": "Demandez à un administrateur de votre organisation d’ajuster votre profil.",
+      "planHint": "Contactez iComply (info@icomply.pt) pour l’activer.",
+      "licenceHint": "Voir Paramètres → Facturation ou contactez le support.",
+      "forbidden": {
+        "title": "Vous n’avez pas accès à {subject}",
+        "body": "Votre profil n’a pas l’autorisation de voir cette information."
+      },
+      "plan": {
+        "title": "{subject} ne fait pas partie de votre plan",
+        "body": "Ce module n’est pas inclus dans le plan de votre organisation."
+      },
+      "licence": {
+        "title": "La licence permet seulement de consulter",
+        "body": "La licence de l’organisation est en lecture seule ou suspendue, donc {subject} n’est pas disponible."
+      },
+      "notFound": {
+        "title": "Cet enregistrement n’existe plus",
+        "body": "Il a peut-être été supprimé, ou l’adresse est erronée. Revenez en arrière ou choisissez une autre page."
+      },
+      "expired": {
+        "title": "Votre session a expiré",
+        "body": "Reconnectez-vous pour continuer."
+      },
+      "offline": {
+        "title": "Pas de connexion au serveur",
+        "body": "Impossible d’obtenir {subject}. Vérifiez votre connexion Internet et réessayez."
+      }
+    },
+    "banner": {
+      "forbidden": {
+        "title": "Une partie de cette page n’est pas disponible pour votre profil",
+        "body": "Certaines informations n’apparaissent pas car votre profil n’a pas l’autorisation de les voir. Si vous en avez besoin, demandez à un administrateur de votre organisation d’ajuster votre profil."
+      },
+      "plan": {
+        "title": "Une partie de cette page ne fait pas partie de votre plan",
+        "body": "Certaines informations n’apparaissent pas car le plan de l’organisation n’inclut pas ce module. Contactez iComply (info@icomply.pt) pour l’activer."
+      },
+      "licence": {
+        "title": "La licence permet seulement de consulter",
+        "body": "La licence de l’organisation est en lecture seule ou suspendue, donc certaines informations ne sont pas disponibles. Voir Paramètres → Facturation ou contactez le support."
+      },
+      "notFound": {
+        "title": "Cet enregistrement n’existe plus",
+        "body": "Il a peut-être été supprimé, ou l’adresse est erronée. Revenez en arrière ou choisissez une autre page dans le menu."
+      },
+      "toDashboard": "Aller au tableau de bord",
+      "close": "Fermer"
+    },
+    "toast": {
+      "forbidden": "Votre profil n’a pas l’autorisation de faire cela. Demandez à un administrateur de votre organisation d’ajuster votre profil.",
+      "plan": "Cela ne fait pas partie du plan de votre organisation. Contactez iComply (info@icomply.pt).",
+      "licence": "La licence de l’organisation est en lecture seule ou suspendue. Voir Paramètres → Facturation.",
+      "notFound": "Cet enregistrement n’existe plus. Il a peut-être été supprimé par quelqu’un d’autre.",
+      "expired": "Votre session a expiré. Reconnectez-vous pour continuer.",
+      "offline": "Pas de connexion au serveur. Vérifiez votre connexion Internet et réessayez."
+    }
   }
 }

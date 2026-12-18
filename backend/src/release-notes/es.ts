@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_ES: ReleaseTexts = {
+  '2026.12.75': {
+    title: "Mensajes claros cuando una página no está disponible",
+    items: [[
+      "Cuando su perfil no puede abrir una página, la aplicación explica por qué y a quién pedir acceso. Si solo una parte de la página no está disponible, un aviso arriba indica el motivo.",
+      "Una dirección que no existe muestra enlaces al Panel, la Búsqueda y la Ayuda, y cuando la sesión caduca la pantalla de acceso lo indica.",
+    ]],
+  },
   '2026.12.74': {
     title: "Canal de Denuncias: conversación, anexos y verificación de archivos",
     items: [[

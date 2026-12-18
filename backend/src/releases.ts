@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.75',
+    date: '2026-12-16',
+    title: 'Mensagens claras quando uma página não está disponível',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'Quando o seu perfil não pode abrir uma página, a aplicação explica porquê e a quem pedir acesso. Se só uma parte da página não estiver disponível, um aviso no topo diz o motivo.',
+          'Um endereço que não existe mostra ligações para o Painel, a Pesquisa e a Ajuda, e quando a sessão expira o ecrã de entrada diz que expirou.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.74',
     date: '2026-12-15',
     title: 'Canal de Denúncias: conversa, anexos e verificação de ficheiros',

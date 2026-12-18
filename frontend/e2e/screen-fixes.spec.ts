@@ -107,7 +107,7 @@ test('ITSM without access says so instead of showing an empty list', async ({ pa
   test.slow();
   await openSignedIn(page, '/itsm', { itsm: 0 });
 
-  await expect(page.getByRole('heading', { name: 'Acesso Restrito' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Sem acesso/ })).toBeVisible();
   await expect(page.getByText('Nenhum incidente registado')).toHaveCount(0);
 });
 
