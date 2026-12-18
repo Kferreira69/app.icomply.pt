@@ -8,7 +8,7 @@ import {
   GitMerge, Eye, Leaf, ShieldAlert, Award, Car,
   HardHat, ClipboardList, CalendarDays, Handshake, Rss,
   Grid3X3, GanttChart, BookTemplate, Plug2, GraduationCap,
-  Flag, Recycle, Bug,
+  Flag, Recycle, Bug, Tag,
 } from 'lucide-react';
 import { splitDisabled } from '@/lib/nav-flags';
 
@@ -170,6 +170,7 @@ export function buildNavModel(t: NavT, ctx: NavContext, flagsMap: Record<string,
           items: [
             { href: '/ai-governance', label: t('item.aiAct'), icon: Brain, flagKey: 'ai_governance' },
             { href: '/fria', label: t('item.fria'), icon: Scale, flagKey: 'ai_governance', feature: 'fria' },
+            { href: '/ai-labelling', label: t('item.aiLabelling'), icon: Tag, flagKey: 'ai_governance', feature: 'ai_labelling' },
             { href: '/standards/NIST_AI_RMF', label: 'NIST AI RMF', icon: FileCheck2 },
             { href: '/standards/ISO_23894', label: t('item.iso23894'), icon: FileCheck2 },
           ],

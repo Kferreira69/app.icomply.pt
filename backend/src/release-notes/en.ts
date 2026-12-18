@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.76': {
+    title: "AI content labelling",
+    items: [[
+      "New AI Labelling add-on: it helps you decide whether content made with AI must be marked under Article 50 of the AI Act, choose the label, approve it and keep the evidence.",
+      "It includes a labelling policy, the official European Union icons and a short course for your team.",
+    ]],
+  },
   '2026.12.75': {
     title: "Clear messages when a page is not available",
     items: [[

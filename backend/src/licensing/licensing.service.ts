@@ -71,7 +71,7 @@ export const GOVERNANCE_SUITES = [
   {
     key: 'ai_suite',
     label: 'AI Governance Suite',
-    description: 'EU AI Act · ISO 42001 · FRIA · Model Monitoring',
+    description: 'EU AI Act · ISO 42001 · FRIA · Rotulagem de IA · Model Monitoring',
     modules: ['ai_governance'],
     monthlyPrice: 149,
     annualPrice: 1490,
@@ -122,6 +122,7 @@ export const ADDON_CATALOGUE = [
   { key: 'vendor_security',     label: 'Vendor Security Assessments', monthlyPrice: 49, annualPrice: 490 },
   { key: 'ai_inventory',        label: 'AI Inventory',             monthlyPrice: 29,  annualPrice: 290  },
   { key: 'fria_engine',         label: 'FRIA Engine',              monthlyPrice: 39,  annualPrice: 390  },
+  { key: 'ai_labelling',        label: 'AI Labelling',             monthlyPrice: 29,  annualPrice: 290  },
   { key: 'model_monitoring',    label: 'Model Monitoring',         monthlyPrice: 49,  annualPrice: 490  },
   { key: 'signed_evidence',     label: 'Evidência Assinada',       monthlyPrice: 49,  annualPrice: 490  },
   { key: 'identity_verification', label: 'Verificação de Identidade (KYC/KYB/AML)', monthlyPrice: 0, annualPrice: 0 },

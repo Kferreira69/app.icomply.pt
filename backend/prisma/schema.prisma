@@ -418,6 +418,7 @@ model Organization {
   supportTickets      SupportTicket[]
   ticketAttachments   TicketAttachment[]
   frias Fria[]
+  aiContents AiContentItem[]
 
   @@map("organizations")
 }
@@ -557,6 +558,7 @@ model User {
   assignedTickets          SupportTicket[] @relation("TicketAssignee")
   ticketReplies            TicketReply[]   @relation("TicketReplies")
   frias Fria[] @relation("FriaOwner")
+  aiContents AiContentItem[] @relation("AiContentOwner")
 
   @@map("users")
 }
@@ -3251,6 +3253,7 @@ model AiSystem {
   risks              AiRisk[]
   impactAssessments  AiImpactAssessment[]
   frias              Fria[]
+  contents           AiContentItem[]
 
   @@index([organizationId, status])
   @@index([organizationId, aiActRiskLevel])
@@ -5657,4 +5660,101 @@ model FriaVersion {
 
   @@unique([friaId, version])
   @@map("fria_versions")
+}
+
+// ── AI content labelling (AI Act art. 50): register, decision, approval, publication and checks ──
+
+model AiContentItem {
+  id             String    @id @default(uuid())
+  organizationId String
+  number         Int
+  title          String
+  formats        String[] // TEXT, IMAGE, AUDIO, VIDEO
+  channel        String?
+  businessUnit   String?
+  audience       String?
+  contentVersion String?
+  supplier       String? // agency or supplier that delivered the content, when not made in-house
+  aiSystemId     String?
+  systemVersion  String?
+  ownerId        String?
+  status         String    @default("DRAFT") // DRAFT, APPROVED, PUBLISHED, WITHDRAWN
+  version        Int       @default(1)
+  revision       Int       @default(0) // counts changes to the content, so that nobody saves or approves over one they have not seen
+  assessment     Json // answers that decide what art. 50 asks for
+  treatment      Json // what is done: label, text, placement, accessibility, machine-readable marking
+  plannedAt      DateTime?
+  publishedAt    DateTime?
+  publishedUrl   String?
+  withdrawnAt    DateTime?
+  nextCheckAt    DateTime?
+  reminderStage  String?
+  approvedAt     DateTime?
+  approvedByName String?
+  createdById    String?
+  editedById     String? // who last changed the content: never the second person who approves it
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  aiSystem     AiSystem?          @relation(fields: [aiSystemId], references: [id], onDelete: SetNull)
+  owner        User?              @relation("AiContentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  versions     AiContentVersion[]
+  checks       AiContentCheck[]
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@map("ai_content_items")
+}
+
+// what was approved stays as it was: the evidence of who decided what, and on which version of the content
+model AiContentVersion {
+  id             String   @id @default(uuid())
+  contentId      String
+  version        Int
+  snapshot       Json
+  approvedAt     DateTime
+  approvedByName String
+  publishedAt    DateTime?
+  publishedUrl   String?
+  publishedOutcome Json? // what art. 50 asked, evaluated with the real publication date
+  withdrawnAt    DateTime?
+
+  content AiContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@unique([contentId, version])
+  @@map("ai_content_versions")
+}
+
+// sample reviews, complaints and supplier failures; a failed one stays open until it is corrected
+model AiContentCheck {
+  id           String    @id @default(uuid())
+  contentId    String
+  version      Int
+  source       String // SAMPLE, COMPLAINT, SUPPLIER, OTHER
+  result       String // OK, NONCONFORMITY
+  checkedAt    DateTime
+  checkedByName String
+  findings     String?
+  impact       String?
+  cause        String?
+  correction   String?
+  closedAt     DateTime?
+  closedByName String?
+  createdAt    DateTime  @default(now())
+
+  content AiContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  @@index([contentId])
+  @@map("ai_content_checks")
+}
+
+// the organisation's labelling policy: who does what and which wording is approved
+model AiLabelPolicy {
+  organizationId String   @id
+  content        Json
+  updatedByName  String?
+  updatedAt      DateTime @updatedAt
+
+  @@map("ai_label_policies")
 }

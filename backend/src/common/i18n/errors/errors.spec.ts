@@ -7,6 +7,7 @@ import { getMetadataStorage } from 'class-validator';
 import { AllExceptionsFilter } from '../../filters/http-exception.filter';
 import { DOC_STANDARDS } from '../../../quality-documents/document-standards';
 import { ELEMENT_PT } from '../../../fria/fria-rules';
+import { PROBLEM_PT } from '../../../ai-labelling/ai-labelling.rules';
 import { LANGS } from '../language';
 import { FROM_EN } from './from-en';
 import { FROM_PT } from './from-pt';
@@ -183,8 +184,8 @@ describe('the catalogues', () => {
     expect(names.filter((n) => !LABELS[n] && !/^[a-z][A-Za-z0-9]*$/.test(n))).toEqual([]);
   });
 
-  it('has the names of the document standards and of the FRIA elements', () => {
-    const words = [...DOC_STANDARDS.flatMap((s) => s.label.split(' · ').slice(-1)), ...Object.values(ELEMENT_PT)];
+  it('has the names of the document standards, of the FRIA elements and of what a label is missing', () => {
+    const words = [...DOC_STANDARDS.flatMap((s) => s.label.split(' · ').slice(-1)), ...Object.values(ELEMENT_PT), ...Object.values(PROBLEM_PT)];
     expect(words.filter((w) => !LABELS[w])).toEqual([]);
   });
 

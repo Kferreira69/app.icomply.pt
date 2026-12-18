@@ -363,6 +363,19 @@ const content: Record<string, HelpContent> = {
       'Si vous avez déjà une AIPD, reliez-la et indiquez les sections auxquelles elle renvoie.',
     ],
   },
+  'ai-labelling': {
+    title: 'Étiquetage des contenus d’IA',
+    description: 'Le registre de l’article 50 du règlement sur l’IA : ce que chaque contenu exige, la mention, l’approbation et les vérifications.',
+    sections: [
+      { heading: 'Enregistrer', text: 'Créez le contenu, répondez aux questions et enregistrez. Le résultat indique ce que demande l’article 50.' },
+      { heading: 'Approuver et publier', text: 'L’étape d’approbation montre ce qui manque. Indiquez ensuite où et quand vous avez publié.' },
+      { heading: 'Vérifier', text: 'Consignez les vérifications et défaillances ; une défaillance reste ouverte jusqu’à sa correction.' },
+    ],
+    tips: [
+      'Remplissez d’abord la politique : les textes approuvés sont alors prêts à l’emploi.',
+      'Corriger l’orthographe n’est pas une révision humaine : les faits doivent être vérifiés.',
+    ],
+  },
   'regulatory-feed': {
     title: 'Actualités réglementaires',
     description: 'Publications des sources officielles, filtrées par les thèmes de l’organisation.',

@@ -4,6 +4,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { APP_VERSION, RELEASES } from '../releases';
 import { AiCredentialsService, type OwnAiCredential } from './ai-credentials.service';
 import { AiUsageService, type AiCallUsage } from './ai-usage.service';
+import { AI_LABELLING_FACTS, AI_LABELLING_GUIDE } from '../ai-labelling/ai-labelling.assistant';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -120,6 +121,7 @@ export class AiAssistantService {
       vendors:  'O utilizador está no módulo de Fornecedores. Foca em TPRM, avaliação de risco de terceiros e DPA.',
       policies: 'O utilizador está no módulo de Políticas. Foca em criação, aprovação, revisão e reconhecimento.',
       'ai-governance': 'O utilizador está no módulo de AI Governance. Foca em EU AI Act, ISO 42001, FRIA e inventário de sistemas IA.',
+      'ai-labelling': AI_LABELLING_GUIDE,
     };
     // the module comes from the browser: "constructor" or "__proto__" are not modules
     const moduleCtx = typeof currentModule === 'string' && Object.prototype.hasOwnProperty.call(moduleGuidance, currentModule)
@@ -131,6 +133,9 @@ ${this.appFacts()}
 
 CONTEXTO ATUAL DA ORGANIZAÇÃO:
 ${context}
+
+ROTULAGEM DE CONTEÚDOS DE IA (menu Governação de IA → Rotulagem de IA, add-on AI Labelling):
+${AI_LABELLING_FACTS}
 
 ${moduleCtx ? `CONTEXTO DO MÓDULO ATUAL:\n${moduleCtx}\n` : ''}INSTRUÇÕES:
 - Responde sempre em português europeu (não brasileiro)

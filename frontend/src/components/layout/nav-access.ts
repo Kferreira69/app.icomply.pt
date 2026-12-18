@@ -57,6 +57,8 @@ export const PAGE_NEEDS: Record<string, NavNeed> = {
   '/standards/ISO_27018': of('iso27701'),
   '/ai-governance': of('aiGovernance'),
   '/fria': of('aiGovernance'),
+
+  '/ai-labelling': of('aiGovernance'),
   '/standards/NIST_AI_RMF': of('aiGovernance'),
   '/standards/ISO_23894': of('aiGovernance'),
   '/denuncias': of('denuncias'),

@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.76': {
+    title: "Étiquetage des contenus d’IA",
+    items: [[
+      "Nouveau module Étiquetage de l’IA : il aide à déterminer si un contenu réalisé avec l’IA doit être signalé au titre de l’article 50 du règlement sur l’IA, à choisir l’étiquette, à la faire approuver et à conserver la preuve.",
+      "Il comprend une politique d’étiquetage, les icônes officielles de l’Union européenne et une courte formation pour l’équipe.",
+    ]],
+  },
   '2026.12.75': {
     title: "Messages clairs quand une page n’est pas disponible",
     items: [[

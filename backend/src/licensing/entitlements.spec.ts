@@ -48,6 +48,14 @@ describe('plan rule', () => {
     expect(decide('ai_tools', FLAGS, fria).allowed).toBe(false);
   });
 
+  it('opens AI labelling with its add-on only, and the add-on opens the AI Act screen', () => {
+    const labelling = org({ plan: 'FREE', addons: set('ai_labelling') });
+    expect(decide('ai_labelling', FLAGS, labelling)).toMatchObject({ allowed: true, via: 'addon' });
+    expect(decide('ai_governance', FLAGS, labelling).allowed).toBe(true);
+    expect(decide('fria', FLAGS, labelling).allowed).toBe(false);
+    expect(decide('ai_labelling', FLAGS, org({ plan: 'FREE', addons: set('fria_engine') })).allowed).toBe(false);
+  });
+
   it('opens the AI assistant to who bought the module or the AI Copilot add-on', () => {
     expect(decide('ai_assistant', FLAGS, org({ plan: 'PROFESSIONAL' })).allowed).toBe(false);
     expect(decide('ai_assistant', FLAGS, org({ plan: 'PROFESSIONAL', modules: set('aiAssistant') })).allowed).toBe(true);
