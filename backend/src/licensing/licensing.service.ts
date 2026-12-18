@@ -15,7 +15,7 @@ import {
   invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle,
 } from './billing-lines';
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
-import { addonEndDate, addonExpired, addonInForce } from './addon-validity';
+import { ADDON_EXPIRED_MESSAGE, addonEndDate, addonExpired, addonInForce } from './addon-validity';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
 import { EntitlementsService } from './entitlements.service';
@@ -429,6 +429,8 @@ export class LicensingService {
     const method = collectionMethod === undefined ? undefined : collectionMethod || null;
     if (method && !COLLECTION_METHODS.includes(method)) throw new BadRequestException('Forma de cobrança inválida');
 
+    const addonDates = await this.addonDatesFor(organizationId, addons);
+
     if (billing && typeof billing === 'object') await this.saveBillingData(organizationId, billing);
 
     const existing = await this.prisma.license.findUnique({ where: { organizationId } });
@@ -565,11 +567,13 @@ export class LicensingService {
             addonKey:  addon.addonKey,
             enabled:   addon.enabled ?? true,
             price:     addon.price ?? 0,
+            ...addonDates.get(addon.addonKey),
           },
           // sem preço no pedido, o preço acordado mantém-se
           update: {
             enabled: addon.enabled ?? true,
             price:   addon.price ?? undefined,
+            ...addonDates.get(addon.addonKey),
           },
         });
       }
@@ -577,6 +581,21 @@ export class LicensingService {
 
     this.entitlements?.invalidate(organizationId);
     return this.getByOrg(organizationId);
+  }
+
+  /** End dates for add-ons sent with the licence, under the same rule as toggleAddon. Throws before anything is written. */
+  private async addonDatesFor(organizationId: string, addons: unknown) {
+    const dates = new Map<string, { expiresAt: Date | null }>();
+    if (!Array.isArray(addons) || !addons.length) return dates;
+    const license = await this.prisma.license.findUnique({ where: { organizationId }, select: { id: true } });
+    const stored: any[] = license ? await (this.prisma as any).licenseAddon.findMany({ where: { licenseId: license.id } }) : [];
+    for (const addon of addons as any[]) {
+      if (addon.expiresAt !== undefined) { dates.set(addon.addonKey, { expiresAt: addonEndDate(addon.expiresAt) }); continue; }
+      const row = stored.find((a) => a.addonKey === addon.addonKey);
+      // one that is already on and past its date is left as it is (the form is only being saved again)
+      if (row && !row.enabled && addonExpired(row) && (addon.enabled ?? true)) throw new BadRequestException(ADDON_EXPIRED_MESSAGE);
+    }
+    return dates;
   }
 
   // ── Invoice creation ──────────────────────────────────────────
@@ -888,14 +907,10 @@ export class LicensingService {
     if (negotiated.expiresAt !== undefined) {
       validity = { expiresAt: addonEndDate(negotiated.expiresAt) };
     } else if (enabled) {
-      // switching on again after the end date has passed starts without one; saving a price does not revive it
+      // switching on after the end date has passed takes a new date, or null for none; saving a price does not revive it
       const stored = await (this.prisma as any).licenseAddon.findUnique({ where: { licenseId_addonKey: { licenseId: license.id, addonKey } } });
-      if (stored && addonExpired(stored)) {
-        if (!stored.enabled) validity = { expiresAt: null };
-        else if (negotiated.price === undefined && negotiated.annualPrice === undefined) {
-          throw new BadRequestException('Este add-on expirou. Indique uma nova data de validade ou remova a data.');
-        }
-      }
+      const priceOnly = stored?.enabled && (negotiated.price !== undefined || negotiated.annualPrice !== undefined);
+      if (stored && addonExpired(stored) && !priceOnly) throw new BadRequestException(ADDON_EXPIRED_MESSAGE);
     }
 
     const dbEntry = await (this.prisma as any).addonCatalogueItem.findUnique({ where: { key: addonKey } });

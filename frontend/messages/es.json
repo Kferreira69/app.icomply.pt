@@ -7446,6 +7446,8 @@
     "addonExpired": "Caducado",
 
     "addonExpiredOn": "Caducó el {date}: no da acceso ni se factura.",
+
+    "addonReactivateNoEnd": "{addon} caducó el {date}. Para activarlo con plazo, cancele y elija una nueva fecha en «Válido hasta». ¿Activarlo ahora sin plazo?",
     "addonActivate": "Activar",
     "invoice": {
       "next": "Próxima factura (con lo guardado)",

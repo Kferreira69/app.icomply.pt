@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.79': {
+    title: "Validité des modules : avis et réactivation",
+    items: [[
+      "La facturation affiche la date à laquelle un module a expiré.",
+      "Pour réactiver un module dont la validité est terminée, il faut choisir une nouvelle date ou confirmer qu’il est sans échéance.",
+    ]],
+  },
   '2026.12.78': {
     title: "Validité des modules",
     items: [[

@@ -2,6 +2,13 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.79': {
+    title: "Add-on validity: notices and reactivation",
+    items: [[
+      "Billing shows the date on which an add-on expired.",
+      "To switch an expired add-on back on, a new end date must be chosen or “no end date” confirmed.",
+    ]],
+  },
   '2026.12.78': {
     title: "Add-on validity",
     items: [[

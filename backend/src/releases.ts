@@ -18,6 +18,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.79',
+    date: '2026-12-16',
+    title: 'Validade dos add-ons: avisos e reativação',
+    changes: [
+      {
+        kind: 'melhorado',
+        items: [
+          'A Faturação mostra a data em que um add-on expirou.',
+          'Para voltar a ligar um add-on cuja validade terminou, é preciso escolher uma data nova ou confirmar que fica sem prazo.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.78',
     date: '2026-12-16',
     title: 'Validade dos add-ons',

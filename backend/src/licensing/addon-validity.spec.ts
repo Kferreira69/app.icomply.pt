@@ -73,10 +73,13 @@ describe('what the server answers', () => {
     await expect(service({ enabled: true, expiresAt: future }).svc.hasActiveAddon('o', 'fria_engine')).resolves.toBe(true);
   });
 
-  it('switching on again after it expired clears the old date', async () => {
-    const { svc, upsert } = service({ enabled: false, expiresAt: past });
-    await svc.toggleAddon('o', 'fria_engine', true);
-    expect(upsert.mock.calls[0][0].update).toEqual({ enabled: true, expiresAt: null });
+  it('switching on again after it expired takes a new date or an explicit none', async () => {
+    const a = service({ enabled: false, expiresAt: past });
+    await expect(a.svc.toggleAddon('o', 'fria_engine', true)).rejects.toThrow('Este add-on expirou');
+    await expect(a.svc.toggleAddon('o', 'fria_engine', true, undefined, { price: 30 })).rejects.toThrow('Este add-on expirou');
+    expect(a.upsert).not.toHaveBeenCalled();
+    await a.svc.toggleAddon('o', 'fria_engine', true, undefined, { expiresAt: null });
+    expect(a.upsert.mock.calls[0][0].update).toEqual({ enabled: true, expiresAt: null });
   });
   it('saving the price of an expired add-on does not revive it', async () => {
     const { svc, upsert } = service({ enabled: true, expiresAt: past });
@@ -134,6 +137,7 @@ describe('the other places that decide by add-on', () => {
     ];
     for (const role of ['USER', 'ADMIN', 'SUPER_ADMIN']) {
       expect(addonsForCustomer(rows, role).map((a: any) => a.enabled)).toEqual([false, true, true]);
+
       expect(addonsForCustomer(rows, role).map((a: any) => !!a.expired)).toEqual([true, false, false]);
       expect(licenceForCustomer({ addons: rows }, role).addons.map((a: any) => a.enabled)).toEqual([false, true, true]);
     }
@@ -242,24 +246,94 @@ describe('what is remembered and what is shown', () => {
   it('the customer is told which add-ons ended', () => {
     expect(addonsForCustomer([{ addonKey: 'a', enabled: true, expiresAt: past }], 'USER')).toEqual([{ addonKey: 'a', enabled: false, expiresAt: past, expired: true }]);
     expect(addonsForCustomer([{ addonKey: 'b', enabled: false, expiresAt: past }], 'USER')).toEqual([{ addonKey: 'b', enabled: false, expiresAt: past }]);
+    expect(addonsForCustomer([{ addonKey: 'a', enabled: true, expiresAt: past, price: 9 }], 'ADMIN')).toEqual([{ addonKey: 'a', enabled: false, expiresAt: past, price: 9, expired: true }]);
+  });
+});
+
+describe('add-ons sent with the licence', () => {
+  const service = (rows: any[]) => {
+    const svc: any = Object.create(LicensingService.prototype);
+    svc.prisma = {
+      license: { findUnique: jest.fn().mockResolvedValue({ id: 'lic' }) },
+      licenseAddon: { findMany: jest.fn().mockResolvedValue(rows) },
+    };
+    return svc;
+  };
+  it('switching on one that is past its date is refused before anything is written', async () => {
+    const svc = service([{ addonKey: 'fria_engine', enabled: false, expiresAt: past }]);
+    svc.prisma.license.upsert = jest.fn();
+    svc.saveBillingData = jest.fn();
+    await expect(svc.upsert('o', { billing: {}, addons: [{ addonKey: 'fria_engine' }] })).rejects.toThrow('Este add-on expirou');
+    expect(svc.prisma.license.upsert).not.toHaveBeenCalled();
+    expect(svc.saveBillingData).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['with no end date', { expiresAt: null }, null],
+    ['with a new date', { expiresAt: '2999-12-31' }, new Date('2999-12-31T23:59:59.999Z')],
+  ])('it can be switched on %s', async (_name, extra, expected) => {
+    const svc = service([{ addonKey: 'fria_engine', enabled: false, expiresAt: past }]);
+    const dates = await svc.addonDatesFor('o', [{ addonKey: 'fria_engine', ...extra }]);
+    expect(dates.get('fria_engine')).toEqual({ expiresAt: expected });
+  });
+  it.each([
+    ['already on and past its date', { enabled: true, expiresAt: past }, {}],
+    ['off and staying off', { enabled: false, expiresAt: past }, { enabled: false }],
+    ['off, with a date ahead', { enabled: false, expiresAt: future }, {}],
+    ['off, with no date', { enabled: false, expiresAt: null }, {}],
+  ])('%s: the date is left alone', async (_name, row, sent) => {
+    const svc = service([{ addonKey: 'fria_engine', ...row }]);
+    await expect(svc.addonDatesFor('o', [{ addonKey: 'fria_engine', ...sent }])).resolves.toEqual(new Map());
   });
 });
 
 describe('new code uses the shared rule', () => {
+  const root = join(__dirname, '..');
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? (e.name === 'generated' || e.name === 'tests' ? [] : files(join(dir, e.name)))
-    : e.name.endsWith('.ts') && !e.name.endsWith('.spec.ts') && e.name !== 'addon-validity.ts' ? [join(dir, e.name)] : []);
-  const sources = files(join(__dirname, '..')).map((path) => [path, readFileSync(path, 'utf8')] as const);
+    : e.name.endsWith('.ts') && !e.name.endsWith('.spec.ts') ? [join(dir, e.name)] : []);
 
-  it('no query on licenseAddon filters by enabled alone: use inForceWhere()', () => {
-    const found = sources.filter(([, code]) =>
-      /licenseAddon\s*\.\s*(findMany|findFirst|findUnique|count|groupBy|aggregate)\s*\(\s*\{[^;]{0,400}?enabled\s*:\s*true/.test(code)
-      || /addons\s*:\s*\{\s*where\s*:\s*\{\s*enabled/.test(code)).map(([path]) => path);
-    expect(found).toEqual([]);
+  /**
+   * Every place that reads add-on rows, and why it is right. A new read makes this test fail: decide whether it
+   * grants anything (then use inForceWhere() or addonInForce()) and add it here with the reason.
+   */
+  const reviewed: Record<string, string[]> = {
+    'identity-verification/identity-verification.service.ts': [
+      'licenseAddon.findUnique', // provider choice and agreed terms (metadata); access is asked with hasActiveAddon
+      'licenseAddon.findMany',   // provider routing for every organisation (metadata only)
+      'licenseAddon.findMany',   // invoicing report: history stays, the monthly fee checks addonExpired
+    ],
+    'licensing/entitlements.service.ts': ['addons: {'], // plan access, with inForceWhere()
+    'licensing/licensing.service.ts': [
+      'addons: true',            // backoffice list of clients: shows the rows; MRR goes through buildInvoiceLines
+      'licenseAddon.findMany',   // addonDatesFor: looks for rows past their date
+      'addons: true',            // invoicing: buildInvoiceLines applies addonInForce
+      'addons: true',            // the licence as stored (backoffice); customer views go through client-view
+      'licenseAddon.findMany',   // listAddons: rows as stored; customer views go through client-view
+      'licenseAddon.findUnique', // hasActiveAddon, with addonInForce
+      'licenseAddon.findUnique', // toggleAddon, with addonExpired
+      'addons: true',            // MRR, through buildInvoiceLines
+    ],
+    'licensing/stripe/stripe-payments.service.ts': ['addons: true'], // checkout lines, through buildInvoiceLines
+    'regulatory-feed/regulatory-monitor.service.ts': ['licenseAddon.count'], // with inForceWhere()
+    'reports/advanced/advanced.service.ts': ['licenseAddon.findMany'],       // with inForceWhere()
+  };
+
+  it('every read of add-on rows has been reviewed for the end date', () => {
+    const found: Record<string, string[]> = {};
+    for (const path of files(root)) {
+      const reads = readFileSync(path, 'utf8').match(/licenseAddon\s*\.\s*(findMany|findFirst|findUnique|findUniqueOrThrow|findFirstOrThrow|count|groupBy|aggregate)|addons\s*:\s*(true|\{)/g);
+      if (reads) found[path.slice(root.length + 1).split('\\').join('/')] = reads.map((r) => r.replace(/\s+/g, ' ').replace(' .', '.').replace('. ', '.')).sort();
+    }
+    const expected = Object.fromEntries(Object.entries(reviewed).map(([file, reads]) => [file, [...reads].sort()]));
+    expect(found).toEqual(expected);
   });
 
-  it('nobody answers "is the add-on active" from enabled alone: use addonInForce()', () => {
-    const found = sources.filter(([, code]) => /return\s+!!\s*addon\??\.enabled/.test(code)).map(([path]) => path);
+  it('no query on add-on rows filters by enabled alone', () => {
+    const found = files(root).filter((path) => {
+      const code = readFileSync(path, 'utf8');
+      return /licenseAddon\s*\.\s*(findMany|findFirst|findUnique|count|groupBy|aggregate)\s*\(\s*\{[^;]{0,400}?enabled\s*:\s*true/.test(code)
+        || /addons\s*:\s*\{\s*where\s*:\s*\{\s*enabled/.test(code);
+    });
     expect(found).toEqual([]);
   });
 });

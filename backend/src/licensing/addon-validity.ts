@@ -16,6 +16,8 @@ export function inForceWhere(now = new Date()) {
   return { enabled: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
 }
 
+export const ADDON_EXPIRED_MESSAGE = 'Este add-on expirou. Indique uma nova data de validade ou remova a data.';
+
 const lisbonDay = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(at);
 
 /**
