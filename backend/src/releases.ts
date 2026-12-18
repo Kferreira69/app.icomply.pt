@@ -18,6 +18,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '2026.12.81',
+    date: '2026-12-16',
+    title: 'Preparação da renovação ao dia 1',
+    changes: [
+      {
+        kind: 'novo',
+        items: [
+          'Preparámos uma forma mais simples de pagar a subscrição mensal: renovação sempre no dia 1, pagamento só dos dias que faltam ao comprar ou ao juntar um add-on, e cancelamento com uso até ao fim do período pago. Ainda não está ativo e nada muda no que paga hoje.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2026.12.80',
     date: '2026-12-16',
     title: 'Preparação do saldo pré-pago de IA',

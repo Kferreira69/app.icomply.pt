@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.81': {
+    title: "Renewal on the 1st, in preparation",
+    items: [[
+      "We have prepared a simpler way to pay the monthly subscription: renewal always on the 1st, paying only for the remaining days when you buy or add an add-on, and cancellation with use until the end of the paid period. It is not active yet and nothing changes in what you pay today.",
+    ]],
+  },
   '2026.12.80': {
     title: "Prepaid AI balance, in preparation",
     items: [[

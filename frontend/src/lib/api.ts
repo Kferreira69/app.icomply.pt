@@ -709,6 +709,12 @@ export const licensingApi = {
   billingData:     (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-data`),
   billingPreview:  (orgId: string)                  => api.get(`/licensing/clients/${orgId}/billing-preview`),
   myBillingPreview: ()                              => api.get('/licensing/my/billing-preview'),
+  mySubscription:  ()                               => api.get('/licensing/my/subscription'),
+  clientSubscription: (orgId: string)               => api.get(`/licensing/clients/${orgId}/subscription`),
+  clientToCharge:  (orgId: string)                  => api.get(`/licensing/clients/${orgId}/subscription/to-charge`),
+  clientCharge:    (orgId: string, total: number)   => api.post(`/licensing/clients/${orgId}/subscription/charge`, { total }, { timeout: 120000 }),
+  clientCancel:    (orgId: string, kind: string, key?: string) => api.post(`/licensing/clients/${orgId}/subscription/cancel`, { kind, key }),
+  clientKeep:      (orgId: string, kind: string, key?: string) => api.post(`/licensing/clients/${orgId}/subscription/keep`, { kind, key }),
   emitMoloni:      (invoiceId: string)              => api.post(`/licensing/invoices/${invoiceId}/moloni`, {}),
   cancelInvoice:   (invoiceId: string)              => api.put(`/licensing/invoices/${invoiceId}/cancel`, {}),
   // o Moloni é consultado artigo a artigo: pode demorar mais do que o tempo normal de um pedido

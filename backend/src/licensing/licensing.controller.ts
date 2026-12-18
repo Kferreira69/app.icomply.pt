@@ -10,6 +10,7 @@ import { LicensingService, MODULE_CATALOGUE, PLANS } from './licensing.service';
 import { LicenceAccessService } from './licence-access.service';
 import { EntitlementsService } from './entitlements.service';
 import { StripePaymentsService } from './stripe/stripe-payments.service';
+import { SubscriptionChangesService, type Kind } from './stripe/subscription-changes.service';
 import { addonsForCustomer, eventsForCustomer, licenceForCustomer } from './client-view';
 
 @UseGuards(JwtAuthGuard)
@@ -20,6 +21,7 @@ export class LicensingController {
     private readonly payments: StripePaymentsService,
     private readonly access: LicenceAccessService,
     private readonly entitlements: EntitlementsService,
+    private readonly changes: SubscriptionChangesService,
   ) {}
 
   // ── Catalogue ────────────────────────────────────────────────
@@ -56,6 +58,13 @@ export class LicensingController {
   @Roles(UserRole.ADMIN)
   getMyBillingPreview(@CurrentUser('organizationId') orgId: string) {
     return this.svc.billingPreview(orgId);
+  }
+
+  /** What is paid now, when it renews and until when a cancelled item can be used. */
+  @Get('my/subscription')
+  @Roles(UserRole.ADMIN)
+  getMySubscription(@CurrentUser('organizationId') orgId: string) {
+    return this.changes.summary(orgId);
   }
 
   /** What this organisation may use (plan, licence modules, add-ons, grants): one answer for the menu, the screen and the API. */
@@ -190,6 +199,38 @@ export class LicensingController {
   async billingPreview(@Param('orgId') orgId: string, @Request() req: any) {
     await this.svc.assertSuperAdmin(req.user.userId);
     return this.svc.billingPreview(orgId);
+  }
+
+  // ── Running subscription: buying and cancelling between renewals ──
+
+  @Get('clients/:orgId/subscription')
+  async clientSubscription(@Param('orgId') orgId: string, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.changes.summary(orgId);
+  }
+
+  @Get('clients/:orgId/subscription/to-charge')
+  async clientToCharge(@Param('orgId') orgId: string, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.changes.preview(orgId);
+  }
+
+  @Post('clients/:orgId/subscription/charge')
+  async clientCharge(@Param('orgId') orgId: string, @Body() body: { total: number }, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.changes.charge(orgId, body.total, req.user.userId);
+  }
+
+  @Post('clients/:orgId/subscription/cancel')
+  async clientCancel(@Param('orgId') orgId: string, @Body() body: { kind: Kind; key?: string }, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.changes.cancel(orgId, body.kind, body.key, req.user.userId);
+  }
+
+  @Post('clients/:orgId/subscription/keep')
+  async clientKeep(@Param('orgId') orgId: string, @Body() body: { kind: Kind; key?: string }, @Request() req: any) {
+    await this.svc.assertSuperAdmin(req.user.userId);
+    return this.changes.keep(orgId, body.kind, body.key, req.user.userId);
   }
 
   @Get('moloni/articles')

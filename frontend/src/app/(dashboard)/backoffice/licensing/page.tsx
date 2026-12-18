@@ -12,6 +12,7 @@ import {
   ArrowUpRight, CreditCard, Package, Activity,
 } from 'lucide-react';
 import { cn, formatDateTime, formatDate } from '@/lib/utils';
+import { SubscriptionPanel } from '@/components/backoffice/subscription-panel';
 import { useAuthStore } from '@/store/auth-store';
 import { FeatureGrants } from '@/components/backoffice/feature-grants';
 import { KYC_COSTS_USD, KYC_PRICING, USD_PER_EUR } from '@/lib/content/kyc-pricing';
@@ -868,6 +869,7 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                   </div>
                 );
               })}
+              {licence?.collectionMethod === 'STRIPE' && <SubscriptionPanel orgId={org.id} />}
               <FeatureGrants orgId={org.id} plan={form?.plan ?? licence?.plan ?? 'FREE'} granted={licence?.featureFlags ?? []} onChange={() => qc.invalidateQueries({ queryKey: ['license', org.id] })} />
             </div>
           )}
