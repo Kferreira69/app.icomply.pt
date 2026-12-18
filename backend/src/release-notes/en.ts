@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.85': {
+    title: "Payment page updated",
+    items: [[
+      "We have adapted the payment page to the payment provider’s current rules, including purchases in the middle of the month with renewal on the 1st.",
+    ]],
+  },
   '2026.12.84': {
     title: "Data subject requests in four languages",
     items: [[

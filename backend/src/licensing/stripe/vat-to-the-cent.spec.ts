@@ -33,7 +33,7 @@ function world(addons: any[], subscribed: boolean) {
     organization: { findUnique: jest.fn(async () => ({ id: 'org1', name: 'Cliente', country: 'PT', license: licence })) },
     license: { update: jest.fn() },
     licenseInvoice: { findFirst: jest.fn(async () => null) },
-    subscriptionEvent: { findMany: jest.fn(async () => []), count: jest.fn(async () => 0), create: jest.fn() },
+    subscriptionEvent: { findMany: jest.fn(async () => []), findFirst: jest.fn(async () => null), count: jest.fn(async () => 0), create: jest.fn() },
   };
   const stripe = {
     checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_1', url: 'https://pay.test' })) } },
@@ -56,9 +56,11 @@ function world(addons: any[], subscribed: boolean) {
   const checkout = async () => {
     await payments.createCheckout('org1');
     const items: any[] = (stripe.checkout.sessions.create.mock.calls[0] as any[])[0].line_items;
+    // mid-month the session only has today's lines; what will renew is written down for the subscription
+    const written: any[] = (prisma.subscriptionEvent.create.mock.calls as any[][]).map((c) => c[0].data);
     return {
-      renews: items.filter((i) => i.price_data.recurring).map((i) => i.price_data.unit_amount),
-      once: items.filter((i) => !i.price_data.recurring).map((i) => i.price_data.unit_amount),
+      renews: written.find((e) => e.type === 'STRIPE_CHECKOUT_RENEWS').metadata.items.map((i: any) => i.amount),
+      once: items.map((i) => i.price_data.unit_amount),
     };
   };
   return { licence, stripe, changes, checkout };

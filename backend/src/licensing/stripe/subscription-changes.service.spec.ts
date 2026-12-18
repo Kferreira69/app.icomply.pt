@@ -403,7 +403,7 @@ describe('the checkout and its payment', () => {
       licenseInvoice: { findFirst: jest.fn(async () => null), update: jest.fn() },
       subscriptionEvent: {
         create: jest.fn(), count: jest.fn(async () => 0),
-        findFirst: jest.fn(async () => ({
+        findFirst: jest.fn(async ({ where }) => (where.type === 'STRIPE_CHECKOUT_RENEWS' ? null : {
           licenseId: 'lic1', license: row,
           metadata: { stripeInvoiceId: 'in_1', from: '2027-01-10', to: '2027-01-31', lines: [{ reference: 'ICY-ADDON-FRIA-M', name: 'linha', qty: 1, unitPrice: 27.68 }] },
         })),
@@ -430,15 +430,20 @@ describe('the checkout and its payment', () => {
     return { service, prisma, licensing, access, stripe, send };
   }
 
-  it('on the 10th: the days until the 1st are charged now and the subscription is anchored to the 1st', async () => {
+  /** What the checkout wrote down for the subscription to renew. */
+  const renewing = (t: any) => (t.prisma.subscriptionEvent.create.mock.calls as any[][])
+    .map((c) => c[0].data).find((e) => e.type === 'STRIPE_CHECKOUT_RENEWS')?.metadata;
+
+  it('on the 10th: the days until the 1st are charged now and the subscription will renew on the 1st', async () => {
     const t = payments();
     await t.service.createCheckout('org1');
     const params: any = (t.stripe.checkout.sessions.create.mock.calls[0] as any[])[0];
+    expect(params.mode).toBe('payment');
     expect(params.line_items).toEqual([
-      { quantity: 1, price_data: { currency: 'eur', product_data: { name: PLAN }, unit_amount: 12300, recurring: { interval: 'month' } } },
       { quantity: 1, price_data: { currency: 'eur', product_data: { name: 'iComply: Plano Starter (mensal), de 10 a 31 de janeiro de 2027 (22 de 31 dias), IVA 23 % incluído' }, unit_amount: 8729 } },
     ]);
-    expect(params.subscription_data).toMatchObject({ billing_cycle_anchor: startOf('2027-02-01').getTime() / 1000, proration_behavior: 'none' });
+    expect(params.subscription_data).toBeUndefined();
+    expect(renewing(t)).toEqual({ checkoutSession: 'cs_1', renewsOn: '2027-02-01', items: [{ name: PLAN, amount: 12300, quantity: 1 }] });
     expect(params.metadata).toMatchObject({ partFrom: '2027-01-10', renewsOn: '2027-02-01' });
     expect(params.custom_text.submit.message).toBe(
       'Hoje paga só o período de 10 a 31 de janeiro de 2027 (22 de 31 dias). A partir de 1 de fevereiro de 2027 paga 123,00 € por mês, sempre no dia 1. Se cancelar, continua a usar até ao fim do mês já pago e não volta a ser cobrado.',
@@ -467,23 +472,23 @@ describe('the checkout and its payment', () => {
   const session = async (addons: any[]) => {
     const t = payments(TEST, addons);
     await t.service.createCheckout('org1');
-    return (t.stripe.checkout.sessions.create.mock.calls[0] as any[])[0];
+    return { ...(t.stripe.checkout.sessions.create.mock.calls[0] as any[])[0], renews: renewing(t)?.items };
   };
 
   it('an add-on valid until the 20th: paid once, until the 20th, and not a line of the subscription', async () => {
     const params: any = await session(fria('2027-01-20T23:59:59.999Z'));
     expect(params.line_items.map((l: any) => [l.price_data.product_data.name, l.price_data.unit_amount, !!l.price_data.recurring])).toEqual([
-      [PLAN, 12300, true],
       ['iComply: Plano Starter (mensal), de 10 a 31 de janeiro de 2027 (22 de 31 dias), IVA 23 % incluído', 8729, false],
       ['iComply: FRIA Engine (mensal), de 10 a 20 de janeiro de 2027 (11 de 31 dias), IVA 23 % incluído', 1702, false],
     ]);
+    expect(params.renews.map((i: any) => [i.name, i.amount])).toEqual([[PLAN, 12300]]);
     expect(params.custom_text.submit.message).toContain('paga 123,00 € por mês');
     expect(params.metadata.untilEnd).toBe('fria_engine');
   });
 
   it('an add-on valid until March is a line of the subscription like the others', async () => {
     const params: any = await session(fria('2027-03-15T23:59:59.999Z'));
-    expect(params.line_items.filter((l: any) => l.price_data.recurring).map((l: any) => l.price_data.product_data.name)).toEqual([PLAN, FRIA]);
+    expect(params.renews.map((i: any) => i.name)).toEqual([PLAN, FRIA]);
     expect(params.custom_text.submit.message).toContain('paga 170,97 € por mês');
     expect(params.metadata.untilEnd).toBeUndefined();
   });

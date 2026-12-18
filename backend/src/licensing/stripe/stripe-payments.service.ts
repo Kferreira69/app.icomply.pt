@@ -21,6 +21,14 @@ const CLAIM_STALE_MS = 5 * 60_000;
 const LIVE_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE'];
 /** Marks the Stripe sessions that buy an AI pack: they never touch the subscription. */
 const AI_PACK = 'ai_pack';
+/** What a checkout that only takes the days until the renewal agreed to renew, and the subscription made from it. */
+const CHECKOUT_RENEWS = 'STRIPE_CHECKOUT_RENEWS';
+const CHECKOUT_SUBSCRIPTION = 'STRIPE_CHECKOUT_SUBSCRIPTION';
+/**
+ * Common to every Checkout Session. Managed Payments makes Stripe the seller and the one who invoices; here Stripe only
+ * takes the money, so it is switched off whatever the account default is.
+ */
+const CHECKOUT_OPTIONS = { allowed_payment_method_types: ['card', 'sepa_debit'], managed_payments: { enabled: false } };
 
 /** The subscription of a Stripe invoice, in the old and in the current shape of the webhook payload. */
 const subscriptionOf = (invoice: any): string | undefined => {
@@ -153,31 +161,36 @@ export class StripePaymentsService {
       organizationId, planKey: licence.plan, billingCycle: cycle,
       ...(part && (aligned || first?.untilEnd.length) && { partFrom: part.from, renewsOn: part.renewsOn }),
       ...(first?.untilEnd.length && { untilEnd: first.untilEnd.join(',') }),
+      ...(aligned && { startSubscription: '1' }),
     };
+    if (aligned && !once.length) throw new BadRequestException('Nada a cobrar');
     const euros = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
     const renewal = renews.reduce((sum, l) => sum + l.qty * centsWithVat(l.unitPrice, rate), 0);
-    const params = {
+    const oneTime = once.map((l) => ({ price_data: price(l, false), quantity: l.qty }));
+    const common = {
       customer: customerId,
-      payment_method_types: ['card', 'sepa_debit'],
-      mode: 'subscription',
-      line_items: [
-        ...renews.map((l) => ({ price_data: price(l, true), quantity: l.qty })),
-        ...once.map((l) => ({ price_data: price(l, false), quantity: l.qty })),
-      ],
+      ...CHECKOUT_OPTIONS,
       metadata,
-      subscription_data: {
-        metadata,
-        ...(aligned && { billing_cycle_anchor: Math.floor(startOf(aligned.renewsOn).getTime() / 1000), proration_behavior: 'none' }),
-      },
-      ...(aligned && {
-        custom_text: { submit: { message:
-          `Hoje paga só o período ${rangeText(aligned.from, aligned.to)} (${aligned.days} de ${aligned.of} dias). ` +
-          `A partir de ${rangeText(aligned.renewsOn, aligned.renewsOn).replace('dia ', '')} paga ${euros(renewal)} por mês, sempre no dia 1. ` +
-          'Se cancelar, continua a usar até ao fim do mês já pago e não volta a ser cobrado.',
-        } },
-      }),
       success_url: `${this.frontendUrl}/settings/billing?success=1`,
       cancel_url: `${this.frontendUrl}/settings/billing?cancelled=1`,
+    };
+    // Checkout does not take a subscription that starts later together with something to pay today. The days until the
+    // renewal are a single payment that keeps the card, and the subscription is created when Stripe says it was made.
+    const params = aligned ? {
+      ...common,
+      mode: 'payment',
+      line_items: oneTime,
+      payment_intent_data: { setup_future_usage: 'off_session', metadata },
+      custom_text: { submit: { message:
+        `Hoje paga só o período ${rangeText(aligned.from, aligned.to)} (${aligned.days} de ${aligned.of} dias). ` +
+        `A partir de ${rangeText(aligned.renewsOn, aligned.renewsOn).replace('dia ', '')} paga ${euros(renewal)} por mês, sempre no dia 1. ` +
+        'Se cancelar, continua a usar até ao fim do mês já pago e não volta a ser cobrado.',
+      } },
+    } : {
+      ...common,
+      mode: 'subscription',
+      line_items: [...renews.map((l) => ({ price_data: price(l, true), quantity: l.qty })), ...oneTime],
+      subscription_data: { metadata },
     };
     // pressing "pay" twice gives the same session; after a failed or cancelled attempt, a new one
     const attempts = await this.db.subscriptionEvent.count({
@@ -185,8 +198,56 @@ export class StripePaymentsService {
     });
     const key = createHash('sha256').update(JSON.stringify([params, attempts])).digest('hex').slice(0, 32);
     const session = await stripe.checkout.sessions.create(params, { idempotencyKey: `checkout-${licence.id}-${key}` });
+    // written down before the customer can pay: the subscription is made from this
+    if (aligned && !(await this.checkoutEvent(CHECKOUT_RENEWS, session.id))) {
+      const items = renews.map((l) => ({ name: productName(l.name, rate), amount: centsWithVat(l.unitPrice, rate), quantity: l.qty }));
+      await this.logEvent(licence.id, CHECKOUT_RENEWS, { checkoutSession: session.id, renewsOn: aligned.renewsOn, items });
+    }
 
     return { sessionId: session.id, url: session.url };
+  }
+
+  private checkoutEvent(type: string, checkoutSession: string) {
+    return this.db.subscriptionEvent.findFirst({ where: { type, metadata: { path: ['checkoutSession'], equals: checkoutSession } } });
+  }
+
+  /** The subscription of a checkout. One that only took the days until the renewal has none yet: it is made here, once. */
+  private async subscriptionFor(session: any, licence: any): Promise<string | null> {
+    if (session.subscription || !session.metadata?.startSubscription) return session.subscription ?? null;
+    const made = await this.checkoutEvent(CHECKOUT_SUBSCRIPTION, session.id);
+    if (made) return made.metadata.subscription;
+    const agreed = await this.checkoutEvent(CHECKOUT_RENEWS, session.id);
+    if (!agreed) throw new Error('O pagamento do Stripe não tem registo do que se renova.');
+
+    const { stripe } = this.ready();
+    const intent = await stripe.paymentIntents.retrieve(
+      typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id,
+    );
+    const method = typeof intent.payment_method === 'string' ? intent.payment_method : intent.payment_method?.id;
+    if (!method) throw new Error('O pagamento do Stripe não guardou o meio de pagamento para as renovações.');
+
+    const items = [];
+    for (const [i, item] of (agreed.metadata.items as { name: string; amount: number; quantity: number }[]).entries()) {
+      const product = await stripe.products.create({ name: item.name }, { idempotencyKey: `renews-${session.id}-${i}` });
+      items.push({ quantity: item.quantity, price_data: { currency: 'eur', product: product.id, unit_amount: item.amount, recurring: { interval: 'month' } } });
+    }
+    let renewsOn: string = agreed.metadata.renewsOn;
+    if (startOf(renewsOn) <= new Date()) {
+      // the event arrived after the day it should renew on: Stripe only takes a date ahead, and a person has to look
+      renewsOn = nextFirst(dayOf(new Date()));
+      await this.licensing.recordMoloniError(licence.id, session.id,
+        `o checkout só foi tratado depois de ${agreed.metadata.renewsOn}: a subscrição renova a ${renewsOn} e a renovação de ${agreed.metadata.renewsOn} não foi cobrada, rever.`);
+    }
+    const subscription = await stripe.subscriptions.create({
+      customer: session.customer,
+      items,
+      default_payment_method: method,
+      billing_cycle_anchor: Math.floor(startOf(renewsOn).getTime() / 1000),
+      proration_behavior: 'none',
+      metadata: session.metadata,
+    }, { idempotencyKey: `subscription-${session.id}` });
+    await this.logEvent(licence.id, CHECKOUT_SUBSCRIPTION, { checkoutSession: session.id, subscription: subscription.id });
+    return subscription.id;
   }
 
   // ── Prepaid AI packs ─────────────────────────────────────────
@@ -221,7 +282,7 @@ export class StripePaymentsService {
     const name = `iComply: Pack de IA de ${amount} € (válido ${config.validityMonths} meses)`;
     const params = {
       customer: customerId,
-      payment_method_types: ['card', 'sepa_debit'],
+      ...CHECKOUT_OPTIONS,
       mode: 'payment',
       line_items: [{
         price_data: {
@@ -391,9 +452,10 @@ export class StripePaymentsService {
     const licence = organizationId && await this.db.license.findUnique({ where: { organizationId } });
     if (!licence) return;
     // the subscription is kept so that a second one cannot be started while this one is being collected
+    const subscription = await this.subscriptionFor(session, licence);
     await this.db.license.update({
       where: { id: licence.id },
-      data: { stripeCustomerId: session.customer, stripeSubscriptionId: session.subscription ?? null },
+      data: { stripeCustomerId: session.customer, stripeSubscriptionId: subscription },
     });
     await this.logEvent(licence.id, 'PAYMENT_PENDING', { checkoutSession: session.id });
   }
@@ -402,14 +464,16 @@ export class StripePaymentsService {
     const { organizationId } = session.metadata || {};
     const licence = organizationId && await this.db.license.findUnique({ where: { organizationId } });
     if (!licence) return;
-    if (session.subscription && licence.stripeSubscriptionId === session.subscription) {
+    const subscription: string | null = session.subscription
+      ?? (session.metadata.startSubscription ? (await this.checkoutEvent(CHECKOUT_SUBSCRIPTION, session.id))?.metadata.subscription ?? null : null);
+    if (subscription && licence.stripeSubscriptionId === subscription) {
       await this.db.license.update({ where: { id: licence.id }, data: { stripeSubscriptionId: null } });
     }
     await this.logEvent(licence.id, 'PAYMENT_FAILED', { checkoutSession: session.id });
     const s = this.status();
-    if (s.ok && session.subscription) {
-      await this.client(s.secretKey).subscriptions.cancel(session.subscription)
-        .catch((e: any) => this.logger.error(`subscription ${session.subscription} not cancelled: ${e.message}`));
+    if (s.ok && subscription) {
+      await this.client(s.secretKey).subscriptions.cancel(subscription)
+        .catch((e: any) => this.logger.error(`subscription ${subscription} not cancelled: ${e.message}`));
     }
   }
 
@@ -421,6 +485,7 @@ export class StripePaymentsService {
     const licence = await this.db.license.findUnique({ where: { organizationId } });
     if (!licence) return;
 
+    const subscription = await this.subscriptionFor(session, licence);
     const cycle = toCycle(billingCycle);
     // a first payment that only covered the days until the renewal says which days they were
     const { partFrom, renewsOn } = session.metadata;
@@ -429,12 +494,12 @@ export class StripePaymentsService {
     await this.licensing.upsert(organizationId, {
       status: 'ACTIVE',
       stripeCustomerId: session.customer,
-      stripeSubscriptionId: session.subscription ?? null,
+      stripeSubscriptionId: subscription,
       nextBillingDate: part ? startOf(part.renewsOn) : addPeriod(start, cycle),
     });
     await this.logEvent(licence.id, 'PAYMENT_SUCCEEDED', { checkoutSession: session.id });
     for (const addonKey of String(session.metadata.untilEnd || '').split(',').filter(Boolean)) {
-      await this.logEvent(licence.id, ADDON_UNCHARGED, { addonKey, subscription: session.subscription ?? null });
+      await this.logEvent(licence.id, ADDON_UNCHARGED, { addonKey, subscription });
     }
     await this.bill(organizationId, { stripeInvoiceId: session.id, periodStart: start, ...(part && { part }) }, session.amount_total);
   }
