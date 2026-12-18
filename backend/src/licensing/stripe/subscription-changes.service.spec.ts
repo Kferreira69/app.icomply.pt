@@ -1,4 +1,5 @@
 import { alignedBilling, dayOf, nextFirst, partLines, partText, partUntil, rangeText, startOf } from './billing-period';
+import { LicensingService } from '../licensing.service';
 import { SubscriptionChangesService } from './subscription-changes.service';
 import { StripePaymentsService } from './stripe-payments.service';
 
@@ -285,6 +286,44 @@ describe('cancelling', () => {
     await expect(t.service.keep('org1', 'addon', 'fria_engine')).rejects.toThrow('Não há um cancelamento por desfazer');
   });
 
+  const until = (iso: string) => [{ addonKey: 'fria_engine', enabled: true, price: 39, expiresAt: new Date(iso) }];
+
+  it('an add-on valid until March: the date is kept aside and undoing gives it back', async () => {
+    const t = setup({ today: '2027-01-20', addons: until('2027-03-15T23:59:59.999Z'), items: [item('si_plan', PLAN), item('si_fria', FRIA)] });
+    await t.service.cancel('org1', 'addon', 'fria_engine');
+    expect(t.licence.addons[0].expiresAt.toISOString()).toBe('2027-01-31T23:59:59.999Z');
+    expect(t.events[0].metadata.previousExpiresAt).toBe('2027-03-15T23:59:59.999Z');
+    await t.service.keep('org1', 'addon', 'fria_engine');
+    expect(t.licence.addons[0].expiresAt.toISOString()).toBe('2027-03-15T23:59:59.999Z');
+  });
+
+  it('cancelling never gives an add-on more days than it had', async () => {
+    const t = setup({ today: '2027-01-12', addons: until('2027-01-20T23:59:59.999Z'), items: [item('si_plan', PLAN), item('si_fria', FRIA)] });
+    await t.service.cancel('org1', 'addon', 'fria_engine');
+    expect(t.licence.addons[0].expiresAt.toISOString()).toBe('2027-01-20T23:59:59.999Z');
+    expect(t.prisma.licenseAddon.update).not.toHaveBeenCalled();
+    await expect(t.service.keep('org1', 'addon', 'fria_engine')).rejects.toThrow('acaba antes da renovação');
+    expect(t.stripe.subscriptionItems.create).not.toHaveBeenCalled();
+    expect(t.licence.addons[0].expiresAt.toISOString()).toBe('2027-01-20T23:59:59.999Z');
+  });
+
+  it('a line taken out because of the date does not come back with «Manter»', async () => {
+    const events = [{ id: 'ev0', type: 'ADDON_STRIPE_REMOVED', metadata: { addonKey: 'fria_engine', subscription: 'sub_1', price: 'price_si_fria', renewsOn: '2027-02-01' } }];
+    const t = setup({ events, addons: until('2027-01-20T23:59:59.999Z') });
+    await expect(t.service.keep('org1', 'addon', 'fria_engine')).rejects.toThrow('acaba antes da renovação');
+    expect(t.stripe.subscriptionItems.create).not.toHaveBeenCalled();
+  });
+
+  it('an add-on not charged yet: undoing gives the date back without touching Stripe', async () => {
+    const t = setup({ addons: until('2027-03-15T23:59:59.999Z') });
+    await t.service.cancel('org1', 'addon', 'fria_engine');
+    expect(t.events).toEqual([expect.objectContaining({ type: 'ADDON_STRIPE_UNCHARGED' })]);
+    await t.service.keep('org1', 'addon', 'fria_engine');
+    expect(t.licence.addons[0].expiresAt.toISOString()).toBe('2027-03-15T23:59:59.999Z');
+    expect(t.stripe.subscriptionItems.create).not.toHaveBeenCalled();
+    await expect(t.service.keep('org1', 'addon', 'fria_engine')).rejects.toThrow('Não há um cancelamento por desfazer');
+  });
+
   it('cannot be undone for free once the paid month is over', async () => {
     const t = withFria();
     await t.service.cancel('org1', 'addon', 'fria_engine');
@@ -314,6 +353,34 @@ describe('what the customer reads', () => {
     });
   });
 
+  it.each([
+    ['with a subscription', {}],
+    ['before paying for the first time', { stripeSubscriptionId: null, nextBillingDate: null }],
+  ])('%s, an add-on valid until after the renewal renews and is in the total', async (_name, licence) => {
+    const t = setup({ licence, addons: [{ addonKey: 'fria_engine', enabled: true, price: 39, expiresAt: new Date('2027-03-15T23:59:59.999Z') }] });
+    await expect(t.service.summary('org1')).resolves.toMatchObject({
+      renewsOn: '2027-02-01', renewalTotal: 170.97, renewalNet: 139,
+      items: [
+        { kind: 'plan', endsOn: null },
+        { kind: 'addon', key: 'fria_engine', price: 39, endsOn: null },
+      ],
+    });
+  });
+
+  it('before paying, an add-on that ends on the 20th is charged until the 20th and is not in what each month costs', async () => {
+    const t = setup({ licence: { stripeSubscriptionId: null, nextBillingDate: null }, addons: [{ addonKey: 'fria_engine', enabled: true, price: 39, expiresAt: new Date('2027-01-20T23:59:59.999Z') }] });
+    await expect(t.service.summary('org1')).resolves.toMatchObject({
+      renewalTotal: 123, renewalNet: 100,
+      firstPayment: {
+        total: 104.31,
+        lines: [
+          { name: 'iComply: Plano Starter (mensal), de 10 a 31 de janeiro de 2027 (22 de 31 dias)', unitPrice: 70.97 },
+          { name: 'iComply: FRIA Engine (mensal), de 10 a 20 de janeiro de 2027 (11 de 31 dias)', unitPrice: 13.84 },
+        ],
+      },
+    });
+  });
+
   it('with the licence cancelled, nothing renews', async () => {
     const t = setup({ events: [{ type: 'LICENCE_STRIPE_ENDING', metadata: { subscription: 'sub_1', endsOn: '2027-01-31' } }] });
     const summary: any = await t.service.summary('org1');
@@ -324,10 +391,10 @@ describe('what the customer reads', () => {
 });
 
 describe('the checkout and its payment', () => {
-  function payments(env = TEST) {
+  function payments(env = TEST, addons: any[] = []) {
     const row: any = {
       id: 'lic1', organizationId: 'org1', plan: 'STARTER', status: 'ACTIVE', billingCycle: 'MONTHLY', collectionMethod: 'STRIPE',
-      stripeCustomerId: 'cus_1', stripeSubscriptionId: null, modules: [], addons: [],
+      stripeCustomerId: 'cus_1', stripeSubscriptionId: null, modules: [], addons,
     };
     const events: any[] = [];
     const prisma: any = {
@@ -354,7 +421,7 @@ describe('the checkout and its payment', () => {
       webhooks: new StripeSdk('sk_test_x').webhooks,
       checkout: { sessions: { create: jest.fn(async () => ({ id: 'cs_1', url: 'https://pay.test' })) } },
     };
-    const service = new StripePaymentsService(prisma, { get: (k: string, d?: string) => (env as any)[k] ?? d } as any, licensing, access);
+    const service = new StripePaymentsService(prisma, { get: (k: string, d?: string) => (env as any)[k] ?? d } as any, licensing, access, {} as any);
     jest.spyOn(service as any, 'client').mockReturnValue(stripe);
     const send = (type: string, object: any) => {
       const body = JSON.stringify({ id: `evt_${type}_${events.push(type)}`, type, livemode: env === LIVE, data: { object } });
@@ -394,6 +461,84 @@ describe('the checkout and its payment', () => {
     const params: any = (t.stripe.checkout.sessions.create.mock.calls[0] as any[])[0];
     expect(params.line_items).toHaveLength(1);
     expect(params.custom_text).toBeUndefined();
+  });
+
+  const fria = (iso: string) => [{ addonKey: 'fria_engine', enabled: true, price: 39, expiresAt: new Date(iso) }];
+  const session = async (addons: any[]) => {
+    const t = payments(TEST, addons);
+    await t.service.createCheckout('org1');
+    return (t.stripe.checkout.sessions.create.mock.calls[0] as any[])[0];
+  };
+
+  it('an add-on valid until the 20th: paid once, until the 20th, and not a line of the subscription', async () => {
+    const params: any = await session(fria('2027-01-20T23:59:59.999Z'));
+    expect(params.line_items.map((l: any) => [l.price_data.product_data.name, l.price_data.unit_amount, !!l.price_data.recurring])).toEqual([
+      [PLAN, 12300, true],
+      ['iComply: Plano Starter (mensal), de 10 a 31 de janeiro de 2027 (22 de 31 dias), IVA 23 % incluído', 8729, false],
+      ['iComply: FRIA Engine (mensal), de 10 a 20 de janeiro de 2027 (11 de 31 dias), IVA 23 % incluído', 1702, false],
+    ]);
+    expect(params.custom_text.submit.message).toContain('paga 123,00 € por mês');
+    expect(params.metadata.untilEnd).toBe('fria_engine');
+  });
+
+  it('an add-on valid until March is a line of the subscription like the others', async () => {
+    const params: any = await session(fria('2027-03-15T23:59:59.999Z'));
+    expect(params.line_items.filter((l: any) => l.price_data.recurring).map((l: any) => l.price_data.product_data.name)).toEqual([PLAN, FRIA]);
+    expect(params.custom_text.submit.message).toContain('paga 170,97 € por mês');
+    expect(params.metadata.untilEnd).toBeUndefined();
+  });
+
+  it('paying on the 1st with an add-on valid until the 20th: the plan as usual, the add-on once', async () => {
+    jest.setSystemTime(new Date('2027-02-01T12:00:00Z'));
+    try {
+      const params: any = await session(fria('2027-02-20T23:59:59.999Z'));
+      expect(params.line_items.map((l: any) => [l.price_data.product_data.name, !!l.price_data.recurring])).toEqual([
+        [PLAN, true],
+        ['iComply: FRIA Engine (mensal), de 1 a 20 de fevereiro de 2027 (20 de 28 dias), IVA 23 % incluído', false],
+      ]);
+      expect(params.subscription_data.billing_cycle_anchor).toBeUndefined();
+      expect(params.metadata).toMatchObject({ partFrom: '2027-02-01', renewsOn: '2027-03-01', untilEnd: 'fria_engine' });
+    } finally {
+      jest.setSystemTime(new Date('2027-01-10T12:00:00Z'));
+    }
+  });
+
+  it('the invoice of that first payment has the same lines, even if it is made after the add-on ended', async () => {
+    const created: any[] = [];
+    const prisma: any = {
+      license: {
+        findUnique: jest.fn(async () => ({
+          id: 'lic1', plan: 'STARTER', billingCycle: 'MONTHLY', collectionMethod: 'STRIPE',
+          organization: { country: 'PT' }, modules: [], addons: fria('2027-01-20T23:59:59.999Z'),
+        })),
+      },
+      licenseInvoice: { create: jest.fn(async ({ data }) => { created.push(data); return { id: 'inv1', ...data }; }) },
+    };
+    const service = new LicensingService(prisma, { get: () => undefined } as any, {} as any);
+    jest.spyOn(service, 'priceList').mockResolvedValue(list);
+    jest.setSystemTime(new Date('2027-01-24T12:00:00Z'));
+    try {
+      const part = partUntil('2027-01-10', '2027-02-01', 'MONTHLY');
+      await service.createInvoice('org1', { stripeInvoiceId: 'cs_1', periodStart: startOf('2027-01-10'), part }, 'stripe');
+    } finally {
+      jest.setSystemTime(new Date('2027-01-10T12:00:00Z'));
+    }
+    expect(created[0].lines).toEqual([
+      expect.objectContaining({ name: 'iComply: Plano Starter (mensal), de 10 a 31 de janeiro de 2027 (22 de 31 dias)', unitPrice: 70.97 }),
+      expect.objectContaining({ name: 'iComply: FRIA Engine (mensal), de 10 a 20 de janeiro de 2027 (11 de 31 dias)', unitPrice: 13.84 }),
+    ]);
+    expect(created[0].amount).toBe(84.81);
+  });
+
+  it('once paid, the add-on is written down as having no line in the subscription', async () => {
+    const t = payments();
+    await t.send('checkout.session.completed', {
+      id: 'cs_1', payment_status: 'paid', customer: 'cus_1', subscription: 'sub_1', amount_total: 10431,
+      metadata: { organizationId: 'org1', billingCycle: 'MONTHLY', partFrom: '2027-01-10', renewsOn: '2027-02-01', untilEnd: 'fria_engine' },
+    });
+    expect(t.prisma.subscriptionEvent.create).toHaveBeenCalledWith({
+      data: { licenseId: 'lic1', type: 'ADDON_STRIPE_UNCHARGED', metadata: { addonKey: 'fria_engine', subscription: 'sub_1' } },
+    });
   });
 
   it('the first payment is invoiced for its days and the next renewal is the 1st', async () => {

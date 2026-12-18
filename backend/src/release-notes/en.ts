@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_EN: ReleaseTexts = {
+  '2026.12.82': {
+    title: "Confirmation when switching off an expired add-on",
+    items: [[
+      "In licence management, switching off an add-on that has already expired now explains what happens and asks for confirmation.",
+    ]],
+  },
   '2026.12.81': {
     title: "Renewal on the 1st, in preparation",
     items: [[

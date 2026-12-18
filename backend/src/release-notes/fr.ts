@@ -2,6 +2,12 @@
 import type { ReleaseTexts } from '.';
 
 export const RELEASES_FR: ReleaseTexts = {
+  '2026.12.82': {
+    title: "Confirmation avant de désactiver un module expiré",
+    items: [[
+      "Dans la gestion des licences, désactiver un module déjà expiré explique désormais ce qui se passe et demande une confirmation.",
+    ]],
+  },
   '2026.12.81': {
     title: "Préparation du renouvellement le 1er",
     items: [[

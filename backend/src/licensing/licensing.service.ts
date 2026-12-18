@@ -14,7 +14,7 @@ import {
   BillingError, InvoiceLine, PriceList, PLAN_CODES, addPeriod, billingAnchor, buildInvoiceLines, cycleLabel,
   invoiceTotals, modulesAfterPlanChange, periodEnd, toCycle, round2 } from './billing-lines';
 import { mergeCatalogue, sellPrices } from './addon-catalogue';
-import { dayOf, partLines, rangeText, startOf, type Part } from './stripe/billing-period';
+import { dayOf, firstPayment, rangeText, startOf, type Part } from './stripe/billing-period';
 import { ADDON_EXPIRED_MESSAGE, addonEndDate, addonExpired, addonInForce } from './addon-validity';
 import { COLLECTION_METHODS, SUSPEND_AFTER_DAYS, collectionOf } from './collection';
 import { LicenceAccessService } from './licence-access.service';
@@ -655,7 +655,7 @@ export class LicensingService {
     // what Stripe charged for part of a period comes with its days, or with its lines already made
     const part = source === 'stripe' ? (dto.part as Part | undefined) : undefined;
     const given = source === 'stripe' ? (dto.lines as InvoiceLine[] | undefined) : undefined;
-    let lines = given ?? (part ? partLines(built.lines, part) : built.lines);
+    let lines = given ?? (part ? firstPayment(license, await this.priceList(), part).now : built.lines);
     if (!lines.length) {
       throw new BadRequestException('Nada a faturar: o plano não tem preço e não há módulos ou add-ons pagos ativos.');
     }

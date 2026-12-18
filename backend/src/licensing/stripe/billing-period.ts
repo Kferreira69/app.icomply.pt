@@ -3,7 +3,8 @@
  * days left until the renewal date, and whatever is cancelled can be used until the day before it.
  * All days are calendar days in Lisbon.
  */
-import { round2, type Cycle, type InvoiceLine } from '../billing-lines';
+import { addonReference, buildInvoiceLines, round2, type BillableLicence, type Cycle, type InvoiceLine, type PriceList } from '../billing-lines';
+import { addonExpired } from '../addon-validity';
 import { stripeStatus } from './stripe.config';
 
 const DAY_MS = 86_400_000;
@@ -94,6 +95,25 @@ export function partLines(lines: InvoiceLine[], p: Part): InvoiceLine[] {
   return lines
     .map((l) => ({ ...l, name: `${l.name}, ${partText(p)}`, unitPrice: round2((l.unitPrice * p.days) / p.of) }))
     .filter((l) => l.unitPrice > 0);
+}
+
+/**
+ * A first payment. `renews` is what the subscription will charge at each renewal. An add-on whose end date comes before
+ * the first renewal is not part of that: it is charged once, until its last day (`once`). `now` is everything paid today.
+ */
+export function firstPayment(licence: BillableLicence, list: PriceList, p: Part) {
+  const { lines, cycle } = buildInvoiceLines(licence, list, startOf(p.from));
+  const ending = new Map((licence.addons ?? [])
+    .filter((a) => a.expiresAt && addonExpired(a, startOf(p.renewsOn)))
+    .map((a) => [addonReference(a.addonKey, cycle), { key: a.addonKey, to: dayOf(new Date(a.expiresAt!)) }]));
+  const renews = lines.filter((l) => !ending.has(l.reference));
+  const short = lines.filter((l) => ending.has(l.reference));
+  const once = short.flatMap((l) => {
+    const { to } = ending.get(l.reference)!;
+    const days = Math.min(p.days, Math.max(0, Math.round((utc(to) - utc(p.from)) / DAY_MS) + 1));
+    return partLines([l], { ...p, to, days });
+  });
+  return { renews, once, untilEnd: short.map((l) => ending.get(l.reference)!.key), now: [...partLines(renews, p), ...once] };
 }
 
 export const centsWithVat = (net: number, rate: number) => Math.round(net * (1 + rate / 100) * 100);

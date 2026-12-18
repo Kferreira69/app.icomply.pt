@@ -7492,6 +7492,9 @@
 
     "addonExpiredOn": "Expired on {date}: it gives no access and is not invoiced.",
 
+
+    "addonSwitchOffExpired": "{addon} expired on {date} and the client can no longer use it.\n\nIf you switch it off, it stops showing as expired, here and on the client’s Billing screen. To renew it, cancel and pick a new date in “Valid until”.\n\nSwitch the add-on off?",
+
     "addonReactivateNoEnd": "{addon} expired on {date}. To switch it on with an end date, cancel and pick a new date in “Valid until”. Switch it on now with no end date?",
     "addonActivate": "Activate",
     "invoice": {

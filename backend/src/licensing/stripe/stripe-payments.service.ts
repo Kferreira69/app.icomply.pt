@@ -11,8 +11,8 @@ import { LicensingService } from '../licensing.service';
 import { LicenceAccessService } from '../licence-access.service';
 import { AiWalletService } from '../../ai-billing/ai-wallet.service';
 import { stripeStatus } from './stripe.config';
-import { alignedBilling, centsWithVat, dayOf, nextFirst, partLines, partUntil, productName, startOf, addDays, rangeText } from './billing-period';
-import { PART_INVOICE } from './subscription-changes.service';
+import { alignedBilling, centsWithVat, dayOf, firstPayment, nextFirst, partUntil, productName, startOf, addDays, rangeText } from './billing-period';
+import { ADDON_UNCHARGED, PART_INVOICE } from './subscription-changes.service';
 
 // loaded at start-up on purpose: if the package is missing the application must fail, not ignore payments
 const StripeSdk = require('stripe');
@@ -107,8 +107,9 @@ export class StripePaymentsService {
 
     // Stripe charges exactly the lines the invoice will have, with VAT included
     let built: ReturnType<typeof buildInvoiceLines>;
+    const priceList = await this.licensing.priceList();
     try {
-      built = buildInvoiceLines(licence, await this.licensing.priceList());
+      built = buildInvoiceLines(licence, priceList);
     } catch (e: any) {
       if (e instanceof BillingError) throw new BadRequestException(e.message);
       throw e;
@@ -136,6 +137,11 @@ export class StripePaymentsService {
     const today = dayOf(new Date());
     const part = cycle === 'MONTHLY' && alignedBilling((k) => this.config.get<string>(k)) ? partUntil(today, nextFirst(today), cycle) : null;
     const aligned = part && part.days < part.of ? part : null;
+    // an add-on that ends before the renewal is paid once, until its last day, and is not part of the subscription
+    const first = part ? firstPayment(licence, priceList, part) : null;
+    const renews = first ? first.renews : lines;
+    if (!renews.length) throw new BadRequestException('Tudo o que tem para pagar termina antes da renovação, por isso não há uma subscrição para criar. Fale connosco.');
+    const once = first ? (aligned ? first.now : first.once) : [];
     const price = (l: { name: string; unitPrice: number }, recurring: boolean) => ({
       currency: 'eur',
       product_data: { name: productName(l.name, rate) },
@@ -145,17 +151,18 @@ export class StripePaymentsService {
 
     const metadata = {
       organizationId, planKey: licence.plan, billingCycle: cycle,
-      ...(aligned && { partFrom: aligned.from, renewsOn: aligned.renewsOn }),
+      ...(part && (aligned || first?.untilEnd.length) && { partFrom: part.from, renewsOn: part.renewsOn }),
+      ...(first?.untilEnd.length && { untilEnd: first.untilEnd.join(',') }),
     };
     const euros = (cents: number) => `${(cents / 100).toFixed(2).replace('.', ',')} €`;
-    const renewal = lines.reduce((sum, l) => sum + l.qty * centsWithVat(l.unitPrice, rate), 0);
+    const renewal = renews.reduce((sum, l) => sum + l.qty * centsWithVat(l.unitPrice, rate), 0);
     const params = {
       customer: customerId,
       payment_method_types: ['card', 'sepa_debit'],
       mode: 'subscription',
       line_items: [
-        ...lines.map((l) => ({ price_data: price(l, true), quantity: l.qty })),
-        ...(aligned ? partLines(lines, aligned).map((l) => ({ price_data: price(l, false), quantity: l.qty })) : []),
+        ...renews.map((l) => ({ price_data: price(l, true), quantity: l.qty })),
+        ...once.map((l) => ({ price_data: price(l, false), quantity: l.qty })),
       ],
       metadata,
       subscription_data: {
@@ -426,6 +433,9 @@ export class StripePaymentsService {
       nextBillingDate: part ? startOf(part.renewsOn) : addPeriod(start, cycle),
     });
     await this.logEvent(licence.id, 'PAYMENT_SUCCEEDED', { checkoutSession: session.id });
+    for (const addonKey of String(session.metadata.untilEnd || '').split(',').filter(Boolean)) {
+      await this.logEvent(licence.id, ADDON_UNCHARGED, { addonKey, subscription: session.subscription ?? null });
+    }
     await this.bill(organizationId, { stripeInvoiceId: session.id, periodStart: start, ...(part && { part }) }, session.amount_total);
   }
 

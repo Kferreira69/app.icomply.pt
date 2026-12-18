@@ -853,7 +853,11 @@ function ClientDrawer({ org, onClose }: { org: any; onClose: () => void }) {
                     )}
                     <button
                       onClick={() => {
-                        if (enabled) return addonMutation.mutate({ key: addon.key, enabled: false, prices: {} });
+                        if (enabled) {
+                          // the button reads "Expired": nobody expects a click on a state to change it
+                          if (expired && !window.confirm(t('addonSwitchOffExpired', { addon: addon.label, date: formatDate(active.expiresAt) }))) return;
+                          return addonMutation.mutate({ key: addon.key, enabled: false, prices: {} });
+                        }
                         // the old end date has passed: a new one, or an explicit choice of none
                         if (!typedDate && addonExpired(active)) {
                           if (!window.confirm(t('addonReactivateNoEnd', { addon: addon.label, date: formatDate(active.expiresAt) }))) return;
